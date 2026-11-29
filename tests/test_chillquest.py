@@ -927,6 +927,7 @@ class FlecheAuSol(Base):
     def test_sans_cible_ou_autre_continent(self):
         self.preparer(cible=False)
         self.jeu.cmd("/chill fleche")
+        self.jeu.sim.click("OK")                                 # ferme le reglage ouvert a la 1re activation
         self.maj()
         self.assertFalse(self.montree())                         # TomTom ne vise rien
         self.jeu.run("SIM.tomtom_target('pt2', nil, 0)")         # point sur un autre continent : pas de distance
@@ -954,13 +955,73 @@ class FlecheAuSol(Base):
         self.jeu.cmd("/chill fleche")
         self.jeu.cmd("/chill fleche haut")
         self.jeu.cmd("/chill fleche plus")
-        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -56)
-        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 52)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -58)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 50)
         self.jeu.run("SIM.zoom = 30")                            # reglage fait a un autre zoom :
         self.jeu.cmd("/chill fleche bas")                        # ce zoom devient la reference
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.zoom"), 30)
-        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -34)     # -56 / 2 - 6
-        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 26)   # 52 / 2
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -33)     # -58 / 2 - 4
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 25)   # 50 / 2
+
+    def test_premiere_activation_ouvre_le_panneau_de_reglage(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.assertTrue(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
+        self.jeu.sim.click("OK")
+        self.assertFalse(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
+        self.jeu.cmd("/chill fleche")                            # coupee
+        self.jeu.cmd("/chill fleche")                            # remise : deja reglee, pas de panneau
+        self.assertFalse(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
+        self.assertIn("ChillQuestGroundTune", self.jeu.eval("table.concat(UISpecialFrames, ',')"))  # Echap ferme
+
+    def test_boutons_de_reglage(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche regler")
+        clic = self.jeu.sim.click
+        clic("Monter")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -58)
+        clic("Descendre")
+        clic("Descendre")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -66)
+        clic("Plus grand")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 50)
+        clic("Plus petit")
+        clic("Plus petit")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 42)
+        self.maj()
+        cy = self.jeu.eval("(function() local _, _, _, x, y = ChillQuestGroundArrow:GetPoint(1) return y end)()")
+        self.assertEqual(cy, -66)                                # la fleche a bouge tout de suite
+        clic("Par defaut")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -62)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 46)
+        clic("OK")
+        self.assertFalse(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
+        self.sans_erreur()
+
+    def test_reglage_visible_sans_destination(self):
+        """Pendant le reglage, la fleche se montre meme si TomTom ne vise rien (droit devant)."""
+        self.preparer(cible=False)
+        self.jeu.cmd("/chill fleche regler")
+        self.maj()
+        self.assertTrue(self.montree())
+        self.assertIn("Reglage", self.texte())
+        x, y = self.xy()
+        self.assertAlmostEqual(x, 0, delta=0.01)
+        self.assertGreater(y, 0)
+        self.jeu.sim.click("OK")
+        self.maj()
+        self.assertFalse(self.montree())
+
+    def test_options_fleche_au_sol(self):
+        self.preparer()
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Fleche au sol (sous le personnage)")
+        self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
+        self.jeu.sim.click("OK")
+        self.jeu.sim.click("Regler la fleche au sol")
+        self.assertTrue(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.sans_erreur()
 
     def test_reprise_apres_reload(self):
         self.preparer()

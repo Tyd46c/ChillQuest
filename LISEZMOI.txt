@@ -19,9 +19,10 @@ CE QUE FAIT L'ADDON
   (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
 - /chill fleche : une flèche « au sol » sous votre personnage, à la place de la flèche TomTom :
   un anneau couché autour de vos pieds et la flèche vue de dessus, du côté où aller, avec la
-  distance. Elle suit le zoom de la caméra et ne gêne pas les clics. Réglages : /chill fleche
-  haut, bas, plus, moins. /chill fleche à nouveau pour retrouver la flèche TomTom habituelle.
-  (Nécessite TomTom.)
+  distance. Elle suit le zoom de la caméra et ne gêne pas les clics. Pour la caler sur vos
+  pieds : bouton « Régler la flèche au sol » dans les options (/chill), avec des boutons
+  Monter, Descendre, Plus grand, Plus petit. /chill fleche à nouveau pour retrouver la
+  flèche TomTom habituelle. (Nécessite TomTom.)
 - Quand vous mourez : la flèche TomTom vous guide vers votre corps, puis revient à votre quête
   une fois ressuscité. Un petit cadre (déplaçable) indique la distance en mètres, un mot
   (« Loin », « Tout près », « Ressuscitable ! ») et si vous vous rapprochez ou vous éloignez.

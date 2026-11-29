@@ -552,12 +552,13 @@ end
 -- montre exactement ce que montrerait la fleche de TomTom, dont elle prend la place.
 -- (Bloc "do ... end" : ses variables restent internes. Lua 5.1 limite le fichier a 200 variables
 -- de premier niveau, et ChillQuest en est tout pres.)
-local ApplyGroundArrow, GroundZoomFactor
+local ApplyGroundArrow, GroundCommand
 do
 local GROUND_K = 0.42             -- aplatissement : la camera regarde le sol en biais
 local GROUND_DOTS = 32
 local GROUND_IMG = "Interface\\AddOns\\TomTom\\Images\\Modern\\ArrowNavTopDownColour"
 local groundTarget, groundHooked, groundResolver, groundRingR, groundArrived
+local groundTuning = false        -- panneau de reglage ouvert : la fleche se montre meme sans destination
 
 local ground = CreateFrame("Frame", "ChillQuestGroundArrow", UIParent)
 ground:SetSize(10, 10)
@@ -618,7 +619,7 @@ local function GroundDistText(yards)
 end
 
 -- facteur de taille selon le zoom de la camera (1 = zoom du reglage) ; nil = vue a la premiere personne
-GroundZoomFactor = function()
+local function GroundZoomFactor()
     local z = GetCameraZoom and tonumber(GetCameraZoom())
     if not z then return 1 end
     if z < 1 then return nil end
@@ -629,16 +630,23 @@ end
 
 local function UpdateGround()
     local af = DB and DB.arrowFeet
-    if not (af and af.on and groundTarget and TomTom and TomTom.GetDistanceToWaypoint) then
+    if not (af and af.on and TomTom and TomTom.GetDistanceToWaypoint) then
         ground:Hide()
         return
     end
-    local okD, dist = pcall(TomTom.GetDistanceToWaypoint, TomTom, groundTarget)
-    local okA, dir = pcall(TomTom.GetDirectionToWaypoint, TomTom, groundTarget)
+    local dist, dir
     local facing = GetPlayerFacing and GetPlayerFacing()
+    if groundTarget and type(facing) == "number" then
+        local okD, d = pcall(TomTom.GetDistanceToWaypoint, TomTom, groundTarget)
+        local okA, a = pcall(TomTom.GetDirectionToWaypoint, TomTom, groundTarget)
+        if okD and okA and type(d) == "number" and type(a) == "number" then dist, dir = d, a end
+    end
+    -- pendant le reglage, sans destination : la fleche se montre quand meme, droit devant
+    local demo = (not dist) and groundTuning
+    if demo then dir, facing = 0, 0 end
     local f = GroundZoomFactor()
-    -- autre continent, donjon (le jeu cache la position), vue a la premiere personne : rien a montrer
-    if not (okD and okA and type(dist) == "number" and type(dir) == "number" and type(facing) == "number" and f) then
+    -- pas de destination, autre continent, donjon (le jeu cache la position), vue a la premiere personne
+    if not ((dist or demo) and f) then
         ground:Hide()
         return
     end
@@ -649,7 +657,7 @@ local function UpdateGround()
     local arrival = 10
     local okP, prof = pcall(function() return TomTom.db.profile.arrow.arrival end)
     if okP and type(prof) == "number" then arrival = prof end
-    local arrived = dist <= arrival
+    local arrived = (not demo) and dist <= arrival
 
     -- l'anneau : ne bouge qu'avec le zoom ; points du fond plus petits et plus pales (profondeur) ;
     -- vert et pulsant a l'arrivee
@@ -690,7 +698,7 @@ local function UpdateGround()
             ground.arrow:SetRotation(a)
         end
         ground.arrow:Show()
-        ground.dist:SetText(GroundDistText(dist))
+        ground.dist:SetText(demo and "|cffffd100Reglage|r" or GroundDistText(dist))
     end
     ground.dist:ClearAllPoints()
     ground.dist:SetPoint("TOP", ground, "CENTER", 0, -R * GROUND_K - 4)
@@ -707,7 +715,7 @@ groundDriver:SetScript("OnUpdate", function(_, el)
 end)
 
 -- met en place (ou retire) la fleche au sol selon le reglage
-ApplyGroundArrow = function()
+local function ApplyCore()
     if not DB then return end
     GroundHook()
     if DB.arrowFeet.on and not DB.arrowFeet.zoom and GetCameraZoom then
@@ -717,6 +725,117 @@ ApplyGroundArrow = function()
     SetTomTomArrowHidden(DB.arrowFeet.on)
     groundRingR = nil
     UpdateGround()
+end
+
+-- ---- reglage par boutons : un petit panneau a cote de la fleche -----------------------------------------
+-- Chaque clic prend le zoom du moment comme reference (on regle a son zoom habituel).
+local STEP = 4
+
+local function TuneGround(dy, ds, reset)
+    local af = DB.arrowFeet
+    local f = af.on and GroundZoomFactor() or 1
+    if reset then
+        af.y, af.size = defaults.arrowFeet.y, defaults.arrowFeet.size
+    else
+        af.y = math.floor((af.y or -62) * f + 0.5) + dy
+        af.size = math.max(20, math.min(120, math.floor((af.size or 46) * f + 0.5) + ds))
+    end
+    local z = GetCameraZoom and tonumber(GetCameraZoom())
+    if z and z >= 1 then af.zoom = z end
+    af.on = true
+    ApplyCore()
+end
+
+-- (meme style que les autres boutons de ChillQuest ; MakeButton est defini plus bas dans le fichier)
+local tune = CreateFrame("Frame", "ChillQuestGroundTune", UIParent)
+tune:SetSize(190, 122)
+tune:SetPoint("CENTER", UIParent, "CENTER", 210, -40)      -- a droite du personnage
+tune:SetFrameStrata("HIGH")
+tune:SetClampedToScreen(true)
+tune:SetMovable(true)
+tune:EnableMouse(true)
+tune:RegisterForDrag("LeftButton")
+tune:SetScript("OnDragStart", function(self) self:StartMoving() end)
+tune:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+tune:SetScript("OnHide", function() groundTuning = false end)
+tune.bg = tune:CreateTexture(nil, "BACKGROUND")
+tune.bg:SetAllPoints()
+tune.bg:SetColorTexture(0, 0, 0, 0.85)
+tune.title = tune:CreateFontString(nil, "OVERLAY")
+tune.title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+tune.title:SetPoint("TOP", 0, -6)
+tune.title:SetTextColor(1, 0.82, 0)
+tune.title:SetText("Fleche au sol")
+tune.hint = tune:CreateFontString(nil, "OVERLAY")
+tune.hint:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+tune.hint:SetPoint("TOP", 0, -21)
+tune.hint:SetTextColor(0.75, 0.75, 0.75)
+tune.hint:SetText("Cale l'anneau sur tes pieds, a ton zoom habituel")
+tune:Hide()
+table.insert(UISpecialFrames, "ChillQuestGroundTune")      -- Echap ferme le panneau
+
+local function TuneButton(label, x, y, r, g, b, fn)
+    local btn = CreateFrame("Button", nil, tune)
+    btn:SetSize(84, 20)
+    btn:SetPoint("TOPLEFT", x, y)
+    btn.bg = btn:CreateTexture(nil, "BACKGROUND")
+    btn.bg:SetAllPoints()
+    btn.bg:SetColorTexture(r, g, b, 0.9)
+    btn.txt = btn:CreateFontString(nil, "OVERLAY")
+    btn.txt:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    btn.txt:SetPoint("CENTER")
+    btn.txt:SetText(label)
+    btn:SetScript("OnClick", function() safe("reglage fleche", fn) end)
+end
+TuneButton("Monter", 8, -38, 0.2, 0.2, 0.24, function() TuneGround(STEP, 0) end)
+TuneButton("Descendre", 98, -38, 0.2, 0.2, 0.24, function() TuneGround(-STEP, 0) end)
+TuneButton("Plus grand", 8, -62, 0.2, 0.2, 0.24, function() TuneGround(0, STEP) end)
+TuneButton("Plus petit", 98, -62, 0.2, 0.2, 0.24, function() TuneGround(0, -STEP) end)
+TuneButton("Par defaut", 8, -94, 0.27, 0.27, 0.3, function() TuneGround(0, 0, true) end)
+TuneButton("OK", 98, -94, 0.18, 0.49, 0.29, function() tune:Hide() end)
+
+local function OpenTune()
+    DB.arrowFeet.tuned = true
+    groundTuning = true
+    groundRingR = nil
+    tune:Show()
+    UpdateGround()
+end
+
+-- tout ce que font /chill fleche et les boutons des options
+GroundCommand = function(arg)
+    if not (TomTom and TomTom.GetDirectionToWaypoint and TomTom.RegisterCallback) then
+        Print("La fleche au sol a besoin de TomTom (version recente).")
+        return
+    end
+    local af = DB.arrowFeet
+    if arg == "haut" or arg == "bas" or arg == "plus" or arg == "moins" then
+        TuneGround(arg == "haut" and STEP or arg == "bas" and -STEP or 0,
+                   arg == "plus" and STEP or arg == "moins" and -STEP or 0)
+        return
+    end
+    if arg == "regler" or arg == "reglage" then
+        if not af.on then af.on = true ApplyCore() end
+        OpenTune()
+        return
+    end
+    af.on = not af.on
+    ApplyCore()
+    if af.on then
+        Print("Fleche au sol sous ton personnage (la fleche habituelle de TomTom est masquee)."
+            .. " |cff999999Reglage : bouton dans /chill (options) ou /chill fleche regler.|r")
+        if not af.tuned then OpenTune() end              -- premiere fois : on ouvre le reglage
+    else
+        tune:Hide()
+        Print("Fleche au sol coupee : la fleche de TomTom est revenue a sa place.")
+    end
+end
+
+-- au chargement : applique le reglage ; fleche active mais jamais reglee (ancien reglage converti) ->
+-- on propose le panneau de reglage, une seule fois
+ApplyGroundArrow = function()
+    ApplyCore()
+    if DB and DB.arrowFeet.on and not DB.arrowFeet.tuned and TomTom and TomTom.RegisterCallback then OpenTune() end
 end
 end -- fin du bloc de la fleche au sol
 
@@ -2876,7 +2995,7 @@ local function Help()
     Print("  |cffffd100sorts|r  - sorts a apprendre chez ton maitre (d'apres ta derniere visite)")
     Print("  |cffffd100sorts tous|r  - tous les sorts de ta classe vus chez les maitres, par niveau")
     Print("  |cffffd100portee|r  - (ennemi cible) ce que le jeu repond pour sa distance")
-    Print("  |cffffd100fleche|r  - fleche au sol sous ton personnage (on/off) ; |cffffd100fleche haut|r, |cffffd100bas|r, |cffffd100plus|r, |cffffd100moins|r pour l'ajuster")
+    Print("  |cffffd100fleche|r  - fleche au sol sous ton personnage (on/off) ; |cffffd100fleche regler|r : boutons pour la caler")
     Print("  |cffffd100sorts prochains|r  - prochains sorts et ce qu'ils couteront (aussi : bouton sablier)")
     Print("  |cffffd100/chill|r (sans rien) ou |cffffd100options|r - fenetre d'options graphique")
     Print("  |cffffd100chaines|r - etapes de chaines de tes quetes")
@@ -2897,7 +3016,7 @@ local function OnOff(v) return v and "|cff55ff55active|r" or "|cffff5555desactiv
 
 ------------------------------------------------------------------ fenetre d'options (/chill)
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(320, 428)
+optFrame:SetSize(320, 482)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -2981,6 +3100,13 @@ local function BuildOptions()
     y = y - 26
     AddToggle(y, "Parcours TomTom auto", function() return DB.auto end, function(v) DB.auto = v end)
     y = y - 26
+    AddToggle(y, "Fleche au sol (sous le personnage)", function() return DB.arrowFeet.on end,
+        function(v) if v ~= DB.arrowFeet.on then GroundCommand("") end end)
+    y = y - 26
+    local tuneBtn = MakeButton(optFrame, "Regler la fleche au sol", 296, 0.23, 0.44, 0.83)
+    tuneBtn:SetPoint("TOP", 0, y)
+    tuneBtn:SetScript("OnClick", function() optFrame:Hide(); GroundCommand("regler") end)
+    y = y - 28
     AddToggle(y, "Mode lecture des quetes", function() return DB.read.enabled end, function(v) DB.read.enabled = v end)
     y = y - 26
     AddStepper(y, "Taille du texte de quete", function() return DB.read.scale end,
@@ -3028,30 +3154,7 @@ SlashCmdList["CHILLQUEST"] = function(msg)
     elseif cmd == "portee" then
         PrintRangeDebug()
     elseif cmd == "fleche" then
-        if not (TomTom and TomTom.GetDirectionToWaypoint and TomTom.RegisterCallback) then
-            Print("La fleche au sol a besoin de TomTom (version recente).")
-            return
-        end
-        local af = DB.arrowFeet
-        if arg == "haut" or arg == "bas" or arg == "plus" or arg == "moins" then
-            -- reglage au zoom du moment : ce zoom devient la reference
-            local f = af.on and GroundZoomFactor() or 1
-            local z = GetCameraZoom and tonumber(GetCameraZoom())
-            af.y = math.floor((af.y or -62) * (f or 1) + 0.5) + (arg == "haut" and 6 or arg == "bas" and -6 or 0)
-            af.size = math.max(20, math.min(120, math.floor((af.size or 46) * (f or 1) + 0.5)
-                + (arg == "plus" and 6 or arg == "moins" and -6 or 0)))
-            if z and z >= 1 then af.zoom = z end
-            af.on = true
-        else
-            af.on = not af.on
-        end
-        ApplyGroundArrow()
-        if af.on then
-            Print("Fleche au sol sous ton personnage (la fleche habituelle de TomTom est masquee)."
-                .. " |cff999999Ajuster : /chill fleche haut, bas, plus, moins. Couper : /chill fleche.|r")
-        else
-            Print("Fleche au sol coupee : la fleche de TomTom est revenue a sa place.")
-        end
+        GroundCommand(arg)
     elseif cmd == "rendre" then
         PrintReady()
     elseif cmd == "sorts" or cmd == "sort" or cmd == "maitre" then
