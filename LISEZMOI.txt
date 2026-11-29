@@ -33,7 +33,7 @@ Addons conseillés (facultatifs) :
 SÉCURITÉ
 --------
 Le zip officiel ne contient QUE des fichiers texte :
-      ChillQuest.toc   ChillQuest.lua   LISEZMOI.txt
+      ChillQuest.toc   ChillQuest.lua   LISEZMOI.txt   LICENSE.txt
 Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un
 « installateur », ce n'est PAS la version officielle : supprimez-le sans l'ouvrir.
 
@@ -54,7 +54,9 @@ Ce que ChillQuest envoie : RIEN. Il n'envoie aucun message à personne, ni dans 
 ni par courrier, ni ailleurs. (Si une future version ajoute un échange avec la guilde,
 cette notice le dira clairement, avec ce qui est échangé.)
 
-Le code est lisible par tous : ouvrez ChillQuest.lua avec le Bloc-notes.
+Le code est lisible par tous : ouvrez ChillQuest.lua avec le Bloc-notes,
+ou sur GitHub, avec l'historique de chaque modification :
+      https://github.com/Tyd46c/ChillQuest
 Rien n'est caché ni compressé.
 
 
@@ -76,6 +78,11 @@ Pour calculer l'empreinte de votre zip :
       Get-FileHash "$HOME\Downloads\ChillQuest-1.0.0.zip"
 3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
    Identique : c'est bien la version officielle. Différente : ne l'installez pas.
+
+
+LICENCE
+-------
+Licence MIT (voir LICENSE.txt) - (c) 2026 Tyd46c (Frederic).
 
 
 IDÉES ET BUGS

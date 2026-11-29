@@ -2,7 +2,7 @@
 ## Title: ChillQuest
 ## Notes: Confort pour le quest tranquille : quetes a rendre, chaines, bilan de session, prochaine quete, mode lecture, horloge et temps de jeu.
 ## Notes-frFR: Confort pour le quest tranquille : quetes a rendre, chaines, bilan de session, prochaine quete, mode lecture, horloge et temps de jeu.
-## Author: Frederic
+## Author: Tyd46c (Frederic)
 ## Version: 1.0.0
 ## OptionalDeps: TomTom
 ## SavedVariables: ChillQuestDB

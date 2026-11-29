@@ -27,7 +27,7 @@ ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SORTIE = os.path.join(os.path.expanduser("~"), "Documents", "ChillQuest Claude", "distribution")
 # versions reellement publiees sur Discord ("1.0.0 <empreinte>" par ligne) : celles-la ne changent plus jamais
 PUBLIEES = os.path.join(SORTIE, "versions_publiees.txt")
-FICHIERS = ["ChillQuest.toc", "ChillQuest.lua", "LISEZMOI.txt"]
+FICHIERS = ["ChillQuest.toc", "ChillQuest.lua", "LISEZMOI.txt", "LICENSE.txt"]
 EXTENSIONS = {".toc", ".lua", ".txt"}
 DATE_FIXE = (2026, 1, 1, 0, 0, 0)          # dates identiques dans le zip -> empreinte reproductible
 
@@ -133,8 +133,9 @@ def main():
         "Fichier : ChillQuest-%s.zip (ci-joint)\n"
         "Empreinte SHA-256 :\n`%s`\n"
         "Verifier : `Get-FileHash \"$HOME\\Downloads\\ChillQuest-%s.zip\"` dans PowerShell, la ligne Hash doit etre identique.\n"
-        "Le zip ne contient que 3 fichiers texte (ChillQuest.toc, ChillQuest.lua, LISEZMOI.txt). "
+        "Le zip ne contient que 4 fichiers texte (ChillQuest.toc, ChillQuest.lua, LISEZMOI.txt, LICENSE.txt). "
         "Installation et securite : voir LISEZMOI.txt.\n"
+        "Code source lisible : https://github.com/Tyd46c/ChillQuest\n"
         "Source officielle : ce message epingle uniquement. Jamais par lien en message prive.\n"
     ) % (ver, ver, empreinte, ver)
     with open(os.path.join(SORTIE, "ChillQuest-%s.discord.txt" % ver), "w", encoding="utf-8") as f:
