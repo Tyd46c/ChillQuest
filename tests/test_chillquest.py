@@ -627,7 +627,63 @@ class PorteeEnnemi(Base):
         self.jeu.cmd("/chill portee")
         out = self.jeu.sortie()
         self.assertIn("Paliers qui repondent : 20, 30 m", out)
-        self.assertIn("sans reponse : 5, 8, 10, 15, 25, 35", out)
+        self.assertIn("sans reponse : 5, 8, 10, 11, 15, 25, 28, 35", out)
+        self.assertIn("Sorts utilises : aucun", out)
+
+    def mage_vanilla(self):
+        """Comme WoW Forever : seuls 2 objets d'epoque, les interactions du jeu, et le livre de sorts d'un mage."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.rangeItems = { [10645] = 20, [835] = 30 }
+            SIM.interact = true
+            SIM.spells = {
+                { id = 2136, name = "Trait de feu", range = 20, harmful = true },
+                { id = 1459, name = "Intelligence des arcanes", range = 30, harmful = false },
+                { id = 116, name = "Eclair de givre", range = 30, harmful = true },
+                { id = 133, name = "Boule de feu", range = 35, harmful = true },
+                { id = 1953, name = "Transfert", range = 0, harmful = false },
+            }
+        """)
+
+    def test_vanilla_mesure_avec_interactions_et_sorts(self):
+        """Capture du 29/11 : 'plus de 30 m' a 33 m. Avec la Boule de feu (35 m), on sait dire 'entre 30 et 35 m'."""
+        self.mage_vanilla()
+        self.cible(33)
+        self.assertIn("entre 30 et 35 m", self.lignes())
+        self.cible(25)
+        self.assertIn("entre 20 et 28 m", self.lignes())           # 28 = distance "suivre"
+        self.cible(10.5)
+        self.assertIn("entre 10 et 11 m", self.lignes())           # duel / echange
+        self.cible(50)
+        self.assertIn("plus de 35 m", self.lignes())
+        self.sans_erreur()
+
+    def test_sort_d_ami_ignore_au_profit_d_un_sort_offensif(self):
+        """Intelligence des arcanes (30 m) ne repond pas sur un ennemi : on prend l'Eclair de givre."""
+        self.mage_vanilla()
+        self.cible(29)
+        self.assertIn("entre 28 et 30 m", self.lignes())
+
+    def test_commande_portee_vanilla(self):
+        self.mage_vanilla()
+        self.cible(33)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill portee")
+        out = self.jeu.sortie()
+        self.assertIn("Paliers qui repondent : 10, 11, 20, 28, 30, 35 m", out)
+        self.assertIn("Boule de feu (35 m)", out)
+        self.assertIn("Eclair de givre (30 m)", out)
+        self.assertNotIn("Intelligence des arcanes", out)
+        self.assertIn("entre 30 et 35 m", out)
+
+    def test_nouveau_sort_appris_pris_en_compte(self):
+        self.mage_vanilla()
+        self.cible(38)
+        self.assertIn("plus de 35 m", self.lignes())
+        self.jeu.run('table.insert(SIM.spells, { id = 11366, name = "Explosion pyrotechnique", range = 40, harmful = true })')
+        self.jeu.sim.fire("SPELLS_CHANGED")
+        self.cible(38)
+        self.assertIn("entre 35 et 40 m", self.lignes())
 
     def test_au_contact(self):
         self.jeu.connexion()

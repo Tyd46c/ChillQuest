@@ -561,6 +561,33 @@ C_Item.IsItemInRange = function(id, unit)
     return SIM.enemy.dist <= r
 end
 
+-- livre de sorts du joueur (API de la version vanilla) : SIM.spells = { {id=, name=, range=, harmful=} }
+SIM.spells = {}
+GetNumSpellTabs = function() return 1 end
+GetSpellTabInfo = function(i) if i == 1 then return "General", nil, 0, #SIM.spells end end
+GetSpellBookItemInfo = function(j) local s = SIM.spells[j] if s then return "SPELL", s.id end end
+GetSpellInfo = function(id)
+    for _, s in ipairs(SIM.spells) do
+        if s.id == id then return s.name, nil, 136243, 0, 0, s.range, s.id end
+    end
+end
+IsSpellInRange = function(name, unit)
+    for _, s in ipairs(SIM.spells) do
+        if s.name == name then
+            if not (s.harmful and SIM.enemy) then return nil end       -- sort d'ami sur un ennemi : pas de reponse
+            return SIM.enemy.dist <= s.range and 1 or 0
+        end
+    end
+end
+-- distances d'interaction (duel 9,9 / echange 11,11 / suivre 28) : SIM.interact = vrai pour qu'elles repondent
+SIM.interact = false
+CheckInteractDistance = function(unit, idx)
+    if not (SIM.interact and SIM.enemy) then return nil end
+    local r = ({ [3] = 9.9, [2] = 11.11, [4] = 28 })[idx]
+    if not r then return nil end
+    return SIM.enemy.dist <= r
+end
+
 -- clic (gauche par defaut, ou "RightButton") sur un bouton a icone
 function SIM.click_icon(texture_part, button)
     for _, f in ipairs(frames) do

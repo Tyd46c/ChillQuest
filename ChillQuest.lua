@@ -1184,14 +1184,118 @@ local function ItemRange(item, unit)
     return nil
 end
 
--- renvoie : (distance maxi, distance mini) : "moins de 10 m" = (10, 8) ; plus loin que tout ce qu'on sait
+-- Sur un client "vanilla" (WoW Forever), la plupart des objets ci-dessus n'existent pas (ils viennent des
+-- extensions). On mesure donc aussi avec :
+--   - les distances d'interaction du jeu (duel 10 m, echange 11 m, suivre 28 m), valables pour tous ;
+--   - les sorts du livre du joueur : le jeu dit toujours si la cible est a portee d'un sort.
+local interactTiers = { { 10, 3 }, { 11, 2 }, { 28, 4 } }
+local allTiers        -- tous les paliers tries par distance : { d =, kind = "item"|"interact"|"spell", ... }
+
+local function SpellMaxRange(id)
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, id)
+        if ok and type(info) == "table" and type(info.maxRange) == "number" then return info.maxRange, info.name end
+    end
+    if GetSpellInfo then
+        local ok, name, _, _, _, _, mx = pcall(GetSpellInfo, id)
+        if ok and type(mx) == "number" then return mx, name end
+    end
+end
+
+local function ForEachSpellbookSpell(fn)
+    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemInfo then
+        local found = 0
+        pcall(function()
+            local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+            for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+                local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
+                if line then
+                    for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
+                        local it = C_SpellBook.GetSpellBookItemInfo(j, bank)
+                        if it and it.spellID and not it.isPassive then found = found + 1 fn(it.spellID) end
+                    end
+                end
+            end
+        end)
+        if found > 0 then return end
+    end
+    if GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemInfo then
+        pcall(function()
+            for i = 1, GetNumSpellTabs() do
+                local _, _, offset, num = GetSpellTabInfo(i)
+                for j = offset + 1, offset + num do
+                    local kind, id = GetSpellBookItemInfo(j, BOOKTYPE_SPELL or "spell")
+                    if kind == "SPELL" and id then fn(id) end
+                end
+            end
+        end)
+    end
+end
+
+local function BuildRangeTiers()
+    allTiers = {}
+    for _, t in ipairs(rangeTiers) do table.insert(allTiers, { d = t[1], kind = "item", key = t[2] }) end
+    for _, t in ipairs(interactTiers) do table.insert(allTiers, { d = t[1], kind = "interact", key = t[2] }) end
+    -- sorts : jusqu'a 4 sorts par portee (certains ne visent que les amis : on essaie le suivant)
+    local byRange = {}
+    ForEachSpellbookSpell(function(id)
+        local mx, name = SpellMaxRange(id)
+        if type(mx) == "number" and mx >= 5 and mx <= 60 and name then
+            local r = math.floor(mx + 0.5)
+            local tier = byRange[r]
+            if not tier then
+                tier = { d = r, kind = "spell", spells = {} }
+                byRange[r] = tier
+                table.insert(allTiers, tier)
+            end
+            if #tier.spells < 4 then table.insert(tier.spells, { id = id, name = name }) end
+        end
+    end)
+    table.sort(allTiers, function(a, b) return a.d < b.d end)
+end
+
+local function SpellInRange(sp, unit)
+    if C_Spell and C_Spell.IsSpellInRange then
+        local ok, r = pcall(C_Spell.IsSpellInRange, sp.id, unit)
+        if ok and (r == true or r == false) then return r end
+    end
+    if IsSpellInRange then
+        local ok, r = pcall(IsSpellInRange, sp.name, unit)
+        if ok then
+            if r == 1 or r == true then return true end
+            if r == 0 or r == false then return false end
+        end
+    end
+    return nil
+end
+
+-- true / false / nil (on ne sait pas mesurer avec ce palier)
+local function TierInRange(t, unit)
+    if t.kind == "item" then return ItemRange(t.key, unit) end
+    if t.kind == "interact" then
+        if not CheckInteractDistance then return nil end
+        local ok, r = pcall(CheckInteractDistance, unit, t.key)
+        if not ok then return nil end
+        if r == true or r == 1 then return true end
+        if r == false or r == 0 then return false end
+        return nil
+    end
+    for _, sp in ipairs(t.spells) do                 -- sort : le premier qui donne une reponse
+        local r = SpellInRange(sp, unit)
+        if r ~= nil then return r end
+    end
+    return nil
+end
+
+-- renvoie : (distance maxi, distance mini) : "entre 8 et 10 m" = (10, 8) ; plus loin que tout ce qu'on sait
 -- mesurer = (99, derniere portee depassee) ; nil si on ne sait pas mesurer
 local function MeasureRange(unit)
+    if not allTiers then BuildRangeTiers() end
     local lastOut
-    for _, t in ipairs(rangeTiers) do
-        local r = ItemRange(t[2], unit)
-        if r == true then return t[1], lastOut or 0 end
-        if r == false then lastOut = t[1] end
+    for _, t in ipairs(allTiers) do
+        local r = TierInRange(t, unit)
+        if r == true then return t.d, lastOut or 0 end
+        if r == false then lastOut = t.d end
     end
     if lastOut then return 99, lastOut end
     return nil
@@ -1476,12 +1580,28 @@ local function PrintRangeDebug()
     local ex = ExactDistance("target")
     Print("Distance exacte : " .. (ex and string.format("|cff55ff55%d m|r (le client la donne)", math.floor(ex + 0.5))
         or "|cffff9955indisponible|r (le client ne donne pas la position d'un ennemi)"))
-    local okT, badT = {}, {}
-    for _, t in ipairs(rangeTiers) do
-        table.insert(ItemRange(t[2], "target") == nil and badT or okT, t[1])
+    if not allTiers then BuildRangeTiers() end
+    local okT, badT, seenOk, seenBad, spellsUsed = {}, {}, {}, {}, {}
+    for _, t in ipairs(allTiers) do
+        if TierInRange(t, "target") == nil then
+            if not seenBad[t.d] then seenBad[t.d] = true table.insert(badT, t.d) end
+        elseif not seenOk[t.d] then
+            seenOk[t.d] = true
+            table.insert(okT, t.d)
+        end
+        if t.kind == "spell" then
+            for _, sp in ipairs(t.spells) do                   -- le sort qui mesure vraiment (pas un sort d'ami)
+                if SpellInRange(sp, "target") ~= nil then
+                    table.insert(spellsUsed, sp.name .. " (" .. t.d .. " m)")
+                    break
+                end
+            end
+        end
     end
+    for i = #badT, 1, -1 do if seenOk[badT[i]] then table.remove(badT, i) end end    -- mesure par un autre moyen
     Print("Paliers qui repondent : " .. (#okT > 0 and table.concat(okT, ", ") .. " m" or "aucun")
         .. "  |  sans reponse : " .. (#badT > 0 and table.concat(badT, ", ") .. " m" or "aucun"))
+    Print("Sorts utilises : " .. (#spellsUsed > 0 and table.concat(spellsUsed, ", ") or "aucun"))
     local d, from = MeasureRange("target")
     Print("Fourchette par objets : " .. (d and (d == 99 and ("plus de " .. from .. " m")
         or ("entre " .. (from or 0) .. " et " .. d .. " m")) or "inconnue"))
@@ -2597,6 +2717,9 @@ handlers.SUPER_TRACKING_CHANGED = function()
     local ok = SetWaypoint({ id = id, title = title })
     if ok then Print("Parcours TomTom vers : |cffffd100" .. title .. "|r") end
 end
+
+-- nouveaux sorts appris : la liste des paliers de portee sera refaite a la prochaine mesure
+handlers.SPELLS_CHANGED = function() allTiers = nil end
 
 -- mort, liberation de l'esprit, retour a la vie : le corps n'est connu qu'un instant apres la liberation
 local function CheckCorpseSoon() C_Timer.After(1, function() safe("corps", SyncCorpse) end) end
