@@ -1,0 +1,10 @@
+## Interface: 16001, 120000, 110207
+## Title: ChillQuest
+## Notes: Confort pour le quest tranquille : quetes a rendre, chaines, bilan de session, prochaine quete, mode lecture, horloge et temps de jeu.
+## Notes-frFR: Confort pour le quest tranquille : quetes a rendre, chaines, bilan de session, prochaine quete, mode lecture, horloge et temps de jeu.
+## Author: Frederic
+## Version: 1.0.0
+## OptionalDeps: TomTom
+## SavedVariables: ChillQuestDB
+
+ChillQuest.lua

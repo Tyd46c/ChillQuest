@@ -1,0 +1,5 @@
+# anciennes copies de securite (avant le depot git)
+*.bak_*
+# fichiers temporaires de Python
+__pycache__/
+*.pyc

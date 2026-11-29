@@ -1,0 +1,524 @@
+# -*- coding: utf-8 -*-
+"""Tests de ChillQuest hors du jeu : l'addon est charge tel quel dans un Lua 5.1 (celui de WoW),
+avec le simulateur tests/wow_simule.lua. Chaque fonction de l'addon a son scenario.
+
+Lancer :  "<venv>\\Scripts\\python.exe" -m unittest discover -s tests -v   (depuis le dossier de l'addon)
+ou double-cliquer sur tests\\lancer_tests.bat
+"""
+import os
+import unittest
+
+from lupa.lua51 import LuaRuntime
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+ADDON = os.path.dirname(ICI)
+LUA_ADDON = os.path.join(ADDON, "ChillQuest.lua")
+LUA_SIM = os.path.join(ICI, "wow_simule.lua")
+
+
+class Jeu:
+    """Un client WoW simule, avec ChillQuest charge."""
+
+    def __init__(self, db_texte=None):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        with open(LUA_SIM, encoding="utf-8") as f:
+            self.lua.execute(f.read())
+        self.sim = self.lua.globals().SIM
+        if db_texte is not None:            # sauvegarde d'une session precedente
+            self.lua.execute("ChillQuestDB = " + db_texte)
+        self.sim.load_addon(LUA_ADDON)
+
+    # --- raccourcis
+    def run(self, code):
+        return self.lua.execute(code)
+
+    def eval(self, expr):
+        return self.lua.eval(expr)
+
+    def connexion(self, attendre=10):
+        self.sim.fire("PLAYER_LOGIN")
+        self.sim.fire("PLAYER_ENTERING_WORLD", True, False)
+        self.sim.advance(attendre)
+
+    def cmd(self, texte):
+        self.sim.slash(texte)
+
+    def sortie(self):
+        return self.sim.output()
+
+    def erreurs(self):
+        return self.sim.errors()
+
+    def db(self):
+        return self.lua.globals().ChillQuestDB
+
+    def recharger(self):
+        """Equivalent de /reload : nouvelle session, meme ChillQuestDB."""
+        self.sim.fire("PLAYER_LOGOUT")
+        return Jeu(db_texte=self.sim.serialize(self.db()))
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.jeu = Jeu()
+
+    def sans_erreur(self, jeu=None):
+        j = jeu or self.jeu
+        self.assertEqual(j.erreurs(), "", "ChillQuest a affiche une erreur :\n" + j.erreurs())
+
+
+class Chargement(Base):
+    def test_fichier_se_charge_et_connexion_sans_erreur(self):
+        self.jeu.connexion()
+        self.sans_erreur()
+
+    def test_cadres_nommes_crees(self):
+        for nom in ("ChillQuestFeed", "ChillQuestClock", "ChillQuestNext", "ChillQuestCopy",
+                    "ChillQuestIdea", "ChillQuestRange", "ChillQuestOptions"):
+            self.assertIsNotNone(self.jeu.lua.globals()[nom], nom)
+
+    def test_reglages_par_defaut(self):
+        self.jeu.connexion()
+        db = self.jeu.db()
+        self.assertTrue(db.clock.shown)
+        self.assertTrue(db.recipes.shown)
+        self.assertEqual(db.recipes.size, 12)
+
+    def test_toutes_les_commandes_sans_erreur(self):
+        self.jeu.connexion()
+        for c in ("/chill aide", "/chill bilan", "/chill bilan dernier", "/chill rendre", "/chill sorts",
+                  "/chill sorts debug", "/chill sorts tous", "/chill chaines", "/chill horloge", "/chill horloge", "/chill taille 1.5",
+                  "/chill 12h", "/chill 24h", "/chill recettes", "/chill recettes", "/chill recettes reset",
+                  "/chill prochaine", "/chill prochaine", "/chill lecture", "/chill lecture", "/chill lecture 1.4",
+                  "/chill quete", "/chill idees", "/chill copier", "/chill portee", "/chill portee",
+                  "/chill auto", "/chill auto", "/chill rappel", "/chill rappel", "/chill son", "/chill son",
+                  "/chill verrou", "/chill verrou", "/chill", "/chill options", "/cq aide"):
+            with self.subTest(commande=c):
+                self.jeu.cmd(c)
+                self.jeu.sim.advance(1)
+                self.sans_erreur()
+
+
+def journal(jeu):
+    """Journal de quetes type : une quete a rendre et une en cours dans la Foret d'Elwynn."""
+    jeu.run("""
+        SIM.quests = {
+            { header = "Foret d'Elwynn" },
+            { id = 1, title = "Les loups", ready = true },
+            { id = 2, title = "Le moulin", ready = false,
+              objectives = { { text = "Sacs de grain : 2/5", finished = false } } },
+        }
+    """)
+
+
+class Quetes(Base):
+    def test_rappel_en_quittant_la_zone(self):
+        journal(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run('SIM.zone = "Hurlevent"')
+        self.jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
+        out = self.jeu.sortie()
+        self.assertIn("Tu quittes Foret d'Elwynn avec 1 quete(s) a rendre", out)
+        self.assertIn("Les loups", out)
+        self.sans_erreur()
+
+    def test_rappel_desactivable(self):
+        journal(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill rappel")
+        self.jeu.run('SIM.zone = "Hurlevent"')
+        self.jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
+        self.assertNotIn("Tu quittes", self.jeu.sortie())
+
+    def test_liste_des_quetes_a_rendre(self):
+        journal(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill rendre")
+        self.assertIn("1 quete(s) a rendre", self.jeu.sortie())
+
+    def test_bouton_prochaine_quete_priorise_celle_a_rendre(self):
+        journal(self.jeu)
+        self.jeu.connexion()
+        texte, _ = self.jeu.sim.find_text("A rendre : ")
+        self.assertEqual(texte, "A rendre : Les loups")
+
+    def test_objectifs_affiches_a_l_acceptation(self):
+        journal(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.fire("QUEST_ACCEPTED", 2)
+        self.jeu.sim.advance(2)
+        self.assertIn("Sacs de grain : 2/5", self.jeu.sortie())
+        self.sans_erreur()
+
+
+class Bilan(Base):
+    def test_bilan_de_session(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.xp = 600")
+        self.jeu.sim.fire("PLAYER_XP_UPDATE")
+        self.jeu.sim.fire("QUEST_TURNED_IN", 1, 300, 0)
+        self.jeu.run("SIM.items[123] = { name = 'Epee', quality = 3 }")
+        self.jeu.sim.fire("CHAT_MSG_LOOT", "Vous recevez le butin : |cff0070dd|Hitem:123::|h[Epee]|h|r.")
+        self.jeu.cmd("/chill bilan")
+        out = self.jeu.sortie()
+        self.assertIn("XP gagnee : 500 (dont quetes : 300)", out)
+        self.assertIn("Quetes rendues : 1", out)
+        self.assertIn("Meilleur objet", out)
+        self.sans_erreur()
+
+    def test_session_precedente_retenue_apres_reload(self):
+        self.jeu.connexion()
+        self.jeu.sim.fire("QUEST_TURNED_IN", 1, 300, 0)
+        jeu2 = self.jeu.recharger()
+        jeu2.connexion()
+        self.assertIn("Derniere session", jeu2.sortie())
+        jeu2.cmd("/chill bilan dernier")
+        self.assertIn("Quetes rendues : 1", jeu2.sortie())
+        self.sans_erreur(jeu2)
+
+
+def maitre(jeu):
+    """Maitre de classe : 2 sorts a apprendre (1000 + 2000 pieces), 1 deja appris, 1 trop haut niveau."""
+    jeu.run("""
+        SIM.trainer = {
+            { name = "Frappe heroique", rank = "Rang 4", state = "available", level = 20, cost = 1000 },
+            { name = "Charge", rank = "Rang 2", state = "available", level = 18, cost = 2000 },
+            { name = "Coup de tonnerre", rank = "Rang 1", state = "used", level = 6, cost = 100 },
+            { name = "Execution", rank = "Rang 1", state = "unavailable", level = 24, cost = 5000 },
+        }
+    """)
+
+
+class Sorts(Base):
+    def ouvrir_maitre(self, jeu=None):
+        j = jeu or self.jeu
+        j.sim.fire("TRAINER_SHOW")
+        j.sim.advance(1)
+
+    def test_liste_et_argent(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.cmd("/chill sorts")
+        out = self.jeu.sortie()
+        self.assertIn("Tu as 2 sort(s) a apprendre", out)
+        self.assertIn("Frappe heroique", out)
+        self.assertNotIn("- Execution", out)        # niveau 24 : pas encore a apprendre...
+        self.assertIn("niv 24 : Execution", out)    # ... mais annonce dans les prochains sorts
+        self.assertIn("assez d'argent pour tout acheter", out)
+        self.sans_erreur()
+
+    def test_argent_manquant(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.money = 1000")
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.cmd("/chill sorts")
+        self.assertIn("Il te manque 20|TInterface\\MoneyFrame\\UI-SilverIcon", self.jeu.sortie())
+
+    def test_bouton_livre_affiche_le_nombre(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(6)
+        visible, texte = self.jeu.sim.icon_button("Book_09")
+        self.assertTrue(visible)
+        self.assertEqual(texte, 2)
+
+    def test_bouton_cache_sans_sort_a_apprendre(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.trainer = {}")          # le jeu masque les sorts deja appris
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(6)
+        visible, _ = self.jeu.sim.icon_button("Book_09")
+        self.assertFalse(visible)
+        self.jeu.cmd("/chill sorts")
+        self.assertIn("Aucun sort a apprendre", self.jeu.sortie())
+
+    def test_regression_derniers_sorts_appris(self):
+        """Apres avoir appris ses derniers sorts, la liste du maitre devient vide : le bouton doit disparaitre."""
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(1)                      # le joueur clique "Apprendre" un peu apres l'ouverture
+        self.jeu.run("SIM.trainer = {}")
+        self.jeu.sim.fire("TRAINER_UPDATE")
+        self.jeu.sim.advance(6)
+        visible, _ = self.jeu.sim.icon_button("Book_09")
+        self.assertFalse(visible)
+
+    def test_regression_fermeture_ne_vide_pas_la_liste(self):
+        """Une mise a jour recue apres la fermeture de la fenetre du maitre ne doit pas effacer la liste."""
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.fire("TRAINER_CLOSED")
+        self.jeu.run("SIM.trainer = {}")
+        self.jeu.sim.fire("TRAINER_UPDATE")
+        self.jeu.cmd("/chill sorts")
+        self.assertIn("Tu as 2 sort(s) a apprendre", self.jeu.sortie())
+
+    def test_alerte_quand_on_a_assez_d_argent(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.money = 1000")
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(6)
+        self.jeu.run("SIM.player.money = 50000")
+        self.jeu.sim.advance(6)
+        self.assertIn("Tu as maintenant assez d'argent pour tes 2 sort(s)", self.jeu.sortie())
+
+    def test_lecture_complete_malgre_les_filtres_du_maitre(self):
+        """Le maitre masque par defaut les sorts deja appris : ChillQuest doit quand meme tout lire,
+        puis remettre les filtres du joueur comme avant, sans boucle."""
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(3)
+        noms = self.jeu.eval("(function() local t = {} for _, e in ipairs(ChillQuestDB.trainer['Testeur-'].list) "
+                             "do table.insert(t, e.n) end return table.concat(t, ',') end)()")
+        self.assertEqual(noms, "Frappe heroique,Charge,Coup de tonnerre,Execution")
+        self.assertFalse(self.jeu.eval("SIM.trainerFilter.used"))
+        self.assertTrue(self.jeu.eval("SIM.trainerFilter.available"))
+        self.sans_erreur()
+
+    def test_niveau_superieur_sans_retourner_au_maitre(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.run("SIM.player.level = 24")
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 24)
+        self.jeu.sim.advance(6)
+        visible, texte = self.jeu.sim.icon_button("Book_09")
+        self.assertTrue(visible)
+        self.assertEqual(texte, 3)                      # Execution devient apprenable
+        self.assertIn("Tu as 3 sort(s) a apprendre", self.jeu.sortie())
+
+    def test_sorts_deja_appris_ne_comptent_pas(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(1)
+        self.jeu.run('for _, s in ipairs(SIM.trainer) do if s.state == "available" then s.state = "used" end end')
+        self.jeu.sim.fire("TRAINER_UPDATE")
+        self.jeu.sim.advance(6)
+        visible, _ = self.jeu.sim.icon_button("Book_09")
+        self.assertFalse(visible)
+
+    def test_prochains_sorts_et_catalogue_de_classe(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.cmd("/chill sorts")
+        self.assertIn("niv 24 : Execution Rang 1", self.jeu.sortie())
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill sorts tous")
+        out = self.jeu.sortie()
+        self.assertIn("Sorts de ta classe connus de ChillQuest : 4", out)
+        self.assertIn("Coup de tonnerre Rang 1", out)
+        self.assertIn("appris", out)
+        self.assertIn("niveau 24", out)
+        self.sans_erreur()
+
+    def test_catalogue_partage_avec_un_autre_personnage_de_la_classe(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        texte = self.jeu.sim.serialize(self.jeu.db())
+        reroll = Jeu(db_texte=texte)
+        reroll.run('SIM.player.name = "Reroll" SIM.player.level = 10')
+        reroll.connexion()
+        reroll.cmd("/chill sorts tous")
+        self.assertIn("Sorts de ta classe connus de ChillQuest : 4", reroll.sortie())
+        reroll.cmd("/chill sorts")
+        self.assertIn("niv 18 : Charge", reroll.sortie())   # prochains sorts d'apres le catalogue
+        self.sans_erreur(reroll)
+
+    def test_liste_retenue_apres_reload(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        jeu2 = self.jeu.recharger()
+        jeu2.connexion()
+        jeu2.cmd("/chill sorts")
+        self.assertIn("Tu as 2 sort(s) a apprendre", jeu2.sortie())
+
+
+class Idees(Base):
+    def test_ajout_et_suppression(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill idee Une super idee")
+        self.assertEqual(self.jeu.db().ideas[1].text, "Une super idee")
+        self.jeu.cmd("/chill idee suppr 1")
+        self.assertIsNone(self.jeu.db().ideas[1])
+        self.sans_erreur()
+
+
+def monde_recettes(jeu, avec_questie=True):
+    jeu.run("""
+        SIM.items[2589] = { name = "Tissu de lin" }
+        SIM.items[2320] = { name = "Fil grossier" }
+        SIM.items[14047] = { name = "Tissu runique" }
+        SIM.items[999] = { name = "Poudre secrete" }
+        SIM.bags[2589] = 12
+        SIM.bags[2320] = 1
+        SIM.areas = { [12] = "Foret d'Elwynn", [1519] = "Hurlevent", [14] = "Durotar" }
+        SIM.recipes[1234] = { reagentSlotSchematics = {
+            { reagents = { { itemID = 2589 } }, quantityRequired = 4, reagentType = 1 },
+            { reagents = { { itemID = 2320 } }, quantityRequired = 2, reagentType = 1 },
+            { reagents = { { itemID = 14047 } }, quantityRequired = 3, reagentType = 1 },
+            { reagents = { { itemID = 999 } }, quantityRequired = 1, reagentType = 1 },
+            { reagents = { { itemID = 555 } }, quantityRequired = 1, reagentType = 0 },
+        } }
+    """)
+    if avec_questie:
+        jeu.run("""
+            local itemDb = {
+                [2589] = { vendors = { 1, 2, 3 }, npcDrops = { 10, 11, 12, 13, 14 } },
+                [2320] = { vendors = { 1, 4 } },
+                [14047] = { npcDrops = { 10 }, objectDrops = { 50 } },
+            }
+            local npcDb = {
+                [1] = { name = "Marchand Alma", zoneID = 1519, friendlyToFaction = "AH" },
+                [2] = { name = "Marchand Orc", zoneID = 14, friendlyToFaction = "H" },
+                [3] = { name = "Tisserand Doe", zoneID = 12, friendlyToFaction = "A" },
+                [4] = { name = "Fileuse", zoneID = 12, friendlyToFaction = "A" },
+                [10] = { name = "Gnoll", zoneID = 12 }, [11] = { name = "Kobold", zoneID = 12 },
+                [12] = { name = "Murloc", zoneID = 12 }, [13] = { name = "Bandit", zoneID = 12 },
+                [14] = { name = "Loup", zoneID = 12 },
+            }
+            local objDb = { [50] = { name = "Coffre abandonne", zoneID = 12 } }
+            LibQuestieDB = {
+                Item = { Get = function(id, f) return itemDb[id] and itemDb[id][f] end },
+                Npc = { Get = function(id, f) return npcDb[id] and npcDb[id][f] end },
+                Object = { Get = function(id, f) return objDb[id] and objDb[id][f] end },
+            }
+        """)
+
+
+class Recettes(Base):
+    def panneau(self, jeu=None):
+        j = jeu or self.jeu
+        texte, cadre = j.sim.find_text("Composants : ou les trouver")
+        return texte, cadre
+
+    def choisir(self, jeu=None):
+        j = jeu or self.jeu
+        j.sim.open_professions()
+        j.sim.select_recipe(1234)
+
+    def test_origine_des_composants(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        texte, _ = self.panneau()
+        self.assertIsNotNone(texte)
+        self.assertIn("Tisserand Doe (Foret d'Elwynn)", texte)       # zone actuelle en premier
+        self.assertNotIn("Marchand Orc", texte)                      # vendeur de l'autre faction
+        self.assertIn("Butin (5 monstres)", texte)
+        self.assertIn("+2 autres", texte)
+        self.assertIn("Coffre abandonne", texte)
+        self.assertIn("1/2 (il manque 1)", texte)
+        self.assertIn("12/4", texte)
+        self.assertIn("Origine inconnue", texte)                     # Poudre secrete
+        self.assertNotIn("objet 555", texte)                         # composant facultatif ignore
+        self.sans_erreur()
+
+    def test_sans_questie(self):
+        monde_recettes(self.jeu, avec_questie=False)
+        self.jeu.connexion()
+        self.choisir()
+        texte, _ = self.panneau()
+        self.assertIn("Base QuestieDB absente", texte)
+
+    def test_vendeur_appris_en_jeu(self):
+        monde_recettes(self.jeu, avec_questie=False)
+        self.jeu.connexion()
+        self.jeu.run('SIM.npc = "Marchand Test" SIM.merchant = { 2589, 2320 }')
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.db().vendorsSeen[2589].n, "Marchand Test")
+        self.choisir()
+        texte, _ = self.panneau()
+        self.assertIn("Vu chez un vendeur :|r Marchand Test (Foret d'Elwynn)", texte)
+
+    def test_mise_a_jour_quand_les_sacs_changent(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.run("SIM.bags[2320] = 2")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        texte, _ = self.panneau()
+        self.assertIn("Fil grossier|r  |cff55ff552/2|r", texte)
+        self.assertNotIn("1/2 (il manque 1)", texte)
+
+    def test_boutons_taille_et_fond(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("A+")
+        self.assertEqual(self.jeu.db().recipes.size, 13)
+        self.jeu.sim.click("A-")
+        self.jeu.sim.click("A-")
+        self.assertEqual(self.jeu.db().recipes.size, 11)
+        self.jeu.sim.click("-")
+        self.assertAlmostEqual(self.jeu.db().recipes.alpha, 0.7)
+        self.jeu.sim.click("+")
+        self.jeu.sim.click("+")
+        self.assertAlmostEqual(self.jeu.db().recipes.alpha, 0.9)
+        self.sans_erreur()
+
+    def test_verrouillage_reste_affiche_et_survit_au_reload(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Verrouiller")
+        self.assertTrue(self.jeu.db().recipes.locked)
+        self.jeu.sim.close_professions()
+        # verrouille : le panneau ne depend plus de la fenetre des metiers, il reste visible
+        self.assertTrue(self.jeu.eval(
+            "(function() local _, fs = SIM.find_text('Composants') return fs._parent:IsVisible() end)()"))
+        jeu2 = self.jeu.recharger()
+        monde_recettes(jeu2)
+        jeu2.connexion()
+        texte, _ = self.panneau(jeu2)
+        self.assertIsNotNone(texte, "le panneau verrouille doit revenir apres /reload")
+        self.sans_erreur(jeu2)
+
+    def test_croix_ferme_et_deverrouille(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Verrouiller")
+        self.jeu.sim.click("|cffff5555X|r")
+        self.assertFalse(self.jeu.db().recipes.locked)
+
+    def test_replacer(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.run('ChillQuestDB.recipes.pos = { "TOPLEFT", "BOTTOMLEFT", 10, 10 }')
+        self.jeu.sim.click("Replacer")
+        self.assertIsNone(self.jeu.db().recipes.pos)
+
+    def test_commande_masque_le_panneau(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill recettes")
+        self.assertFalse(self.jeu.db().recipes.shown)
+
+
+class Horloge(Base):
+    def test_affichage_taille_et_positions(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill horloge")
+        self.assertFalse(self.jeu.db().clock.shown)
+        self.jeu.cmd("/chill taille 1.5")
+        self.assertEqual(self.jeu.db().clock.scale, 1.5)
+        self.jeu.run("ChillQuestDB.clock.x = 999")
+        self.jeu.cmd("/chill reset")
+        self.assertEqual(self.jeu.db().clock.x, 0)
+        self.sans_erreur()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

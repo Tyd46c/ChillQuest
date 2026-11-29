@@ -1,0 +1,471 @@
+-- Simulateur de l'API WoW pour tester ChillQuest hors du jeu (Lua 5.1, comme le client).
+-- Il simule un petit monde (journal de quetes, maitre de classe, vendeur, sacs, argent, XP, zones,
+-- minuteries, evenements). Une fonction du jeu NON simulee reste absente (nil) : si l'addon l'appelle
+-- sans verifier, le test echoue, ce qui revele la dependance au lieu de la cacher.
+-- Ce fichier n'est pas charge par le jeu (il n'est pas dans ChillQuest.toc).
+
+SIM = {}
+
+function SIM.reset_world()
+    SIM.now = 100000
+    SIM.timers = {}
+    SIM.printed = {}
+    SIM.feed = {}
+    SIM.tooltip = {}
+    SIM.sounds = 0
+    SIM.callbacks = {}
+    SIM.player = { name = "Testeur", level = 20, xp = 100, xpMax = 1000, money = 50000, faction = "Alliance" }
+    SIM.zone = "Foret d'Elwynn"
+    SIM.npc = nil
+    SIM.quests = {}          -- { {header="Zone"}, {id=, title=, ready=, objectives={...}} }
+    SIM.trainer = {}         -- { {name=, rank=, state="available"|"unavailable"|"used", level=, cost=} }
+    SIM.merchant = {}        -- { itemID, ... }
+    SIM.bags = {}            -- [itemID] = nombre
+    SIM.items = {}           -- [itemID] = { name=, quality= }
+    SIM.recipes = {}         -- [recipeID] = schema C_TradeSkillUI
+    SIM.areas = {}           -- [areaID] = nom
+    SIM.addons = {}          -- [nom] = true si charge
+    SIM.superTracked = 0
+end
+
+------------------------------------------------------------------ cadres (frames)
+local frames = {}
+SIM.frames = frames
+
+local M = {}                 -- methodes des cadres
+local function noop() end
+
+function M:SetScript(n, f) self._scripts[n] = f end
+function M:GetScript(n) return self._scripts[n] end
+function M:HookScript(n, f)
+    local old = self._scripts[n]
+    self._scripts[n] = function(...) if old then old(...) end return f(...) end
+end
+function M:SetText(t) self._text = t end
+function M:GetText() return self._text end
+function M:SetFormattedText(fmt, ...) self._text = string.format(fmt, ...) end
+function M:Show() self._shown = true end
+function M:Hide()
+    if self._shown and self._scripts.OnHide then self._scripts.OnHide(self) end
+    self._shown = false
+end
+function M:SetShown(v) if v then self:Show() else self:Hide() end end
+function M:IsShown() return self._shown end
+function M:IsVisible()
+    if not self._shown then return false end
+    if self._parent and self._parent.IsVisible then return self._parent:IsVisible() end
+    return true
+end
+function M:SetParent(p) self._parent = p end
+function M:GetParent() return self._parent end
+function M:SetSize(w, h) self._w, self._h = w, h end
+function M:SetWidth(w) self._w = w end
+function M:SetHeight(h) self._h = h end
+function M:GetWidth() return self._w or 100 end
+function M:GetHeight() return self._h or 100 end
+function M:GetSize() return self:GetWidth(), self:GetHeight() end
+function M:GetLeft() return self._left or 500 end
+function M:GetTop() return self._top or 600 end
+function M:GetRight() return self:GetLeft() + self:GetWidth() end
+function M:GetBottom() return self:GetTop() - self:GetHeight() end
+function M:GetCenter() return self:GetLeft() + self:GetWidth() / 2, self:GetTop() - self:GetHeight() / 2 end
+function M:GetStringHeight()
+    local t = self._text or ""
+    local n = 1
+    for _ in t:gmatch("\n") do n = n + 1 end
+    return n * ((self._font and self._font[2]) or 12)
+end
+function M:GetStringWidth() return #(self._text or "") * 6 end
+function M:GetEffectiveScale() return 1 end
+function M:GetScale() return self._scale or 1 end
+function M:SetScale(s) self._scale = s end
+function M:SetPoint(...) self._points = self._points or {} table.insert(self._points, { ... }) end
+function M:ClearAllPoints() self._points = {} end
+function M:GetPoint(i)
+    local p = self._points and self._points[i or 1]
+    if p then return unpack(p) end
+end
+function M:GetNumPoints() return self._points and #self._points or 0 end
+function M:RegisterEvent(e) self._events[e] = true end
+function M:UnregisterEvent(e) self._events[e] = nil end
+function M:UnregisterAllEvents() self._events = {} end
+function M:IsEventRegistered(e) return self._events[e] == true end
+function M:RegisterForDrag(...) self._drag = select("#", ...) > 0 end
+function M:RegisterForClicks() end
+function M:SetMovable(v) self._movable = v end
+function M:IsMovable() return self._movable end
+function M:StartMoving() end
+function M:StopMovingOrSizing() end
+function M:GetName() return self._name end
+function M:GetObjectType() return self._type end
+function M:SetAlpha(a) self._alpha = a end
+function M:GetAlpha() return self._alpha or 1 end
+function M:SetFont(f, size, flags) self._font = { f, size, flags } return true end
+function M:GetFont() if self._font then return unpack(self._font) end return "Fonts\\FRIZQT__.TTF", 12, "" end
+function M:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } end
+function M:SetTexture(t) self._texture = t end
+function M:GetTexture() return self._texture end
+function M:SetVertexColor(r, g, b, a) self._vcolor = { r, g, b, a } end
+function M:SetTextColor(r, g, b, a) self._tcolor = { r, g, b, a } end
+function M:SetChecked(v) self._checked = v and true or false end
+function M:GetChecked() return self._checked end
+function M:SetValue(v) self._value = v end
+function M:GetValue() return self._value or 0 end
+function M:GetMinMaxValues() return self._min or 0, self._max or 1 end
+function M:SetMinMaxValues(a, b) self._min, self._max = a, b end
+function M:IsMouseOver() return false end
+function M:GetFrameStrata() return self._strata or "MEDIUM" end
+function M:SetFrameStrata(s) self._strata = s end
+function M:GetFrameLevel() return 1 end
+function M:GetNumLines() return 0 end
+function M:IsForbidden() return false end
+function M:AddMessage(m) table.insert(SIM.feed, m) end
+function M:AddLine(t) table.insert(SIM.tooltip, t or "") end
+function M:AddDoubleLine(a, b) table.insert(SIM.tooltip, (a or "") .. " | " .. (b or "")) end
+function M:SetOwner() SIM.tooltip = {} end
+function M:CreateFontString(name, layer, tmpl) return SIM.NewRegion("FontString", name, self) end
+function M:CreateTexture(name, layer) return SIM.NewRegion("Texture", name, self) end
+function M:CreateAnimationGroup() return SIM.NewRegion("AnimationGroup", nil, self) end
+function M:CreateAnimation() return SIM.NewRegion("Animation", nil, self) end
+
+-- methode connue -> la vraie ; autre methode (Majuscule) -> sans effet ; champ inconnu -> nil (comme le jeu)
+local Meta = { __index = function(t, k)
+    if M[k] then return M[k] end
+    if type(k) == "string" and k:match("^%u") then return noop end
+    return nil
+end }
+
+function SIM.NewRegion(kind, name, parent)
+    local o = setmetatable({ _type = kind, _name = name, _parent = parent, _scripts = {}, _events = {}, _shown = true }, Meta)
+    table.insert(frames, o)
+    if name then _G[name] = o end
+    return o
+end
+
+function CreateFrame(kind, name, parent, template)
+    return SIM.NewRegion(kind or "Frame", name, parent)
+end
+
+------------------------------------------------------------------ evenements, minuteries, commandes
+function SIM.fire(event, ...)
+    for _, f in ipairs(frames) do
+        if f._events[event] and f._scripts.OnEvent then f._scripts.OnEvent(f, event, ...) end
+    end
+end
+
+C_Timer = {}
+function C_Timer.After(d, fn) table.insert(SIM.timers, { at = SIM.now + d, fn = fn }) end
+function C_Timer.NewTicker(d, fn, n)
+    local t = { every = d, fn = fn, left = n, cancelled = false }
+    t.at = SIM.now + d
+    function t:Cancel() self.cancelled = true end
+    function t:IsCancelled() return self.cancelled end
+    table.insert(SIM.timers, t)
+    return t
+end
+C_Timer.NewTimer = function(d, fn) return C_Timer.NewTicker(d, fn, 1) end
+
+function SIM.advance(sec)
+    local target = SIM.now + sec
+    while true do
+        local best, bi = nil, nil
+        for i, t in ipairs(SIM.timers) do
+            if not t.cancelled and t.at <= target and (not best or t.at < best.at) then best, bi = t, i end
+        end
+        if not best then break end
+        SIM.now = best.at
+        if best.every then
+            best.at = best.at + best.every
+            if best.left then
+                best.left = best.left - 1
+                if best.left <= 0 then table.remove(SIM.timers, bi) end
+            end
+        else
+            table.remove(SIM.timers, bi)
+        end
+        best.fn(best)
+    end
+    SIM.now = target
+end
+
+SlashCmdList = {}
+hash_SlashCmdList = {}
+function SIM.slash(text)
+    local cmd, rest = text:match("^(/%S+)%s*(.-)$")
+    for key, fn in pairs(SlashCmdList) do
+        local i = 1
+        while _G["SLASH_" .. key .. i] do
+            if _G["SLASH_" .. key .. i] == cmd then return fn(rest) end
+            i = i + 1
+        end
+    end
+    error("commande inconnue : " .. tostring(cmd))
+end
+
+EventRegistry = {}
+function EventRegistry:RegisterCallback(name, fn, owner)
+    SIM.callbacks[name] = SIM.callbacks[name] or {}
+    table.insert(SIM.callbacks[name], { fn = fn, owner = owner })
+end
+function EventRegistry:TriggerEvent(name, ...)
+    for _, c in ipairs(SIM.callbacks[name] or {}) do c.fn(c.owner, ...) end
+end
+
+function hooksecurefunc(a, b, c)
+    if type(a) == "string" then
+        local old = _G[a]
+        _G[a] = function(...) local r = { old(...) } b(...) return unpack(r) end
+    else
+        local old = a[b]
+        a[b] = function(...) local r = { old(...) } c(...) return unpack(r) end
+    end
+end
+
+------------------------------------------------------------------ joueur, monde
+time = function(t) if t then return os.time(t) end return SIM.now end
+date = os.date
+GetTime = function() return SIM.now end
+GetGameTime = function() return 14, 30 end
+GetServerTime = function() return SIM.now end
+
+UnitName = function(u)
+    if u == "player" then return SIM.player.name end
+    if u == "npc" or u == "target" then return SIM.npc end
+end
+UnitLevel = function(u) return u == "player" and SIM.player.level or 1 end
+UnitXP = function() return SIM.player.xp end
+UnitXPMax = function() return SIM.player.xpMax end
+UnitClass = function() return "Guerrier", "WARRIOR", 1 end
+UnitRace = function() return "Humain", "Human", 1 end
+UnitFactionGroup = function() return SIM.player.faction, SIM.player.faction end
+UnitExists = function(u) return u == "player" or ((u == "target" or u == "npc") and SIM.npc ~= nil) end
+UnitCanAttack = function() return false end
+UnitIsDead = function() return false end
+UnitGUID = function(u) return "Player-0-00000001" end
+GetMoney = function() return SIM.player.money end
+GetRealmName = function() return "" end
+GetLocale = function() return "frFR" end
+InCombatLockdown = function() return false end
+IsShiftKeyDown = function() return false end
+IsControlKeyDown = function() return false end
+IsAltKeyDown = function() return false end
+PlaySound = function() SIM.sounds = SIM.sounds + 1 end
+SOUNDKIT = { IG_QUEST_LIST_COMPLETE = 878, LEVELUP = 888, RAID_WARNING = 8959 }
+RequestTimePlayed = function() end
+UIFrameFadeOut = function() end
+ShowUIPanel = function() end
+HideUIPanel = function() end
+QuestMapFrame_OpenToQuestDetails = function() end
+GetCoinTextureString = function(c)
+    return string.format("%dg %ds %dc", math.floor(c / 10000), math.floor((c % 10000) / 100), c % 100)
+end
+NUM_CHAT_WINDOWS = 10
+UISpecialFrames = {}
+STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+LOOT_ITEM_SELF = "Vous recevez le butin : %s."
+LOOT_ITEM_SELF_MULTIPLE = "Vous recevez le butin : %sx%d."
+LOOT_ITEM_PUSHED_SELF = "Vous recevez l'objet : %s."
+LOOT_ITEM_PUSHED_SELF_MULTIPLE = "Vous recevez l'objet : %sx%d."
+Enum = { CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2 } }
+
+GetRealZoneText = function() return SIM.zone end
+GetZoneText = function() return SIM.zone end
+GetSubZoneText = function() return "" end
+GetMinimapZoneText = function() return SIM.zone end
+
+C_Map = {}
+C_Map.GetBestMapForUnit = function() return 1429 end
+C_Map.GetMapInfo = function(id) return { mapID = id, name = SIM.zone, mapType = 3 } end
+C_Map.GetAreaInfo = function(id) return SIM.areas[id] end
+C_Map.GetPlayerMapPosition = function() return nil end
+
+C_AddOns = {}
+C_AddOns.IsAddOnLoaded = function(n) return SIM.addons[n] == true end
+C_AddOns.GetAddOnMetadata = function(n, field) if field == "Version" then return "test" end end
+GetAddOnMetadata = C_AddOns.GetAddOnMetadata
+
+------------------------------------------------------------------ quetes
+C_QuestLog = {}
+local function questById(id)
+    for i, q in ipairs(SIM.quests) do if q.id == id then return q, i end end
+end
+C_QuestLog.GetNumQuestLogEntries = function() return #SIM.quests end
+C_QuestLog.GetInfo = function(i)
+    local q = SIM.quests[i]
+    if not q then return nil end
+    if q.header then return { title = q.header, isHeader = true } end
+    return { title = q.title, questID = q.id, isHeader = false, isHidden = false, level = 20 }
+end
+C_QuestLog.ReadyForTurnIn = function(id) local q = questById(id) return q and q.ready or false end
+C_QuestLog.IsComplete = C_QuestLog.ReadyForTurnIn
+C_QuestLog.GetLogIndexForQuestID = function(id) local _, i = questById(id) return i end
+C_QuestLog.GetTitleForQuestID = function(id) local q = questById(id) return q and q.title end
+C_QuestLog.GetQuestsOnMap = function() return {} end
+C_QuestLog.GetDistanceSqToQuest = function() return nil end
+C_QuestLog.GetQuestObjectives = function(id)
+    local q = questById(id)
+    return q and q.objectives or {}
+end
+C_QuestLog.IsOnQuest = function(id) return questById(id) ~= nil end
+C_QuestLog.SetSelectedQuest = function() end
+C_SuperTrack = {}
+C_SuperTrack.GetSuperTrackedQuestID = function() return SIM.superTracked end
+C_SuperTrack.SetSuperTrackedQuestID = function(id) SIM.superTracked = id end
+GetTitleText = function() return "Une quete de test" end
+GetQuestText = function() return "Il faut aider le village." end
+GetObjectiveText = function() return "Tuer 5 loups." end
+GetQuestLogQuestText = function(i) return "Description", "Tuer 5 loups." end
+
+------------------------------------------------------------------ maitre de classe, vendeur, objets, metiers
+-- fenetre du maitre : comme dans le jeu, la liste ne montre que les types coches dans les filtres
+-- (par defaut, les sorts deja appris sont masques). Changer un filtre declenche TRAINER_UPDATE.
+SIM.trainerFilter = { available = true, unavailable = true, used = false }
+local function trainerVisible()
+    local out = {}
+    for _, s in ipairs(SIM.trainer) do
+        if SIM.trainerFilter[s.state or "available"] then table.insert(out, s) end
+    end
+    return out
+end
+GetNumTrainerServices = function() return #trainerVisible() end
+GetTrainerServiceInfo = function(i)
+    local s = trainerVisible()[i]
+    if s then return s.name, s.rank or "", s.state or "available" end
+end
+GetTrainerServiceLevelReq = function(i) local s = trainerVisible()[i] return s and s.level or 1 end
+GetTrainerServiceCost = function(i) local s = trainerVisible()[i] return s and s.cost or 0 end
+GetTrainerServiceTypeFilter = function(ty) return SIM.trainerFilter[ty] and 1 or nil end
+SetTrainerServiceTypeFilter = function(ty, on)
+    SIM.trainerFilter[ty] = (on == 1 or on == true)
+    C_Timer.After(0, function() SIM.fire("TRAINER_UPDATE") end)
+end
+
+GetMerchantNumItems = function() return #SIM.merchant end
+GetMerchantItemLink = function(i)
+    local id = SIM.merchant[i]
+    if not id then return nil end
+    local it = SIM.items[id] or {}
+    return "|cffffffff|Hitem:" .. id .. "::::::::20:::::|h[" .. (it.name or ("objet " .. id)) .. "]|h|r"
+end
+
+C_Item = {}
+C_Item.GetItemCount = function(id) return SIM.bags[id] or 0 end
+GetItemCount = C_Item.GetItemCount
+C_Item.GetItemNameByID = function(id) return SIM.items[id] and SIM.items[id].name end
+C_Item.GetItemIconByID = function(id) return 134400 end
+C_Item.RequestLoadItemDataByID = function() end
+GetItemInfo = function(link)
+    local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
+    local it = id and SIM.items[id]
+    if it then return it.name, link, it.quality or 1 end
+end
+C_Item.GetItemInfo = GetItemInfo
+
+C_TradeSkillUI = {}
+C_TradeSkillUI.GetRecipeSchematic = function(rid) return SIM.recipes[rid] end
+
+------------------------------------------------------------------ cadres du jeu
+UIParent = SIM.NewRegion("Frame", "UIParent")
+WorldFrame = SIM.NewRegion("Frame", "WorldFrame")
+DEFAULT_CHAT_FRAME = SIM.NewRegion("ScrollingMessageFrame", "ChatFrame1")
+DEFAULT_CHAT_FRAME.AddMessage = function(self, m) table.insert(SIM.printed, m) end
+GameTooltip = SIM.NewRegion("GameTooltip", "GameTooltip")
+QuestFrame = SIM.NewRegion("Frame", "QuestFrame")
+QuestFrameDetailPanel = SIM.NewRegion("Frame", "QuestFrameDetailPanel")
+QuestDetailScrollFrame = SIM.NewRegion("ScrollFrame", "QuestDetailScrollFrame")
+QuestInfoDescriptionText = SIM.NewRegion("FontString", "QuestInfoDescriptionText")
+QuestInfoObjectivesText = SIM.NewRegion("FontString", "QuestInfoObjectivesText")
+QuestInfoTitleHeader = SIM.NewRegion("FontString", "QuestInfoTitleHeader")
+QuestInfoRewardText = SIM.NewRegion("FontString", "QuestInfoRewardText")
+QuestProgressText = SIM.NewRegion("FontString", "QuestProgressText")
+QuestFrameGreetingPanel = SIM.NewRegion("Frame", "QuestFrameGreetingPanel")
+GameFontNormal, GameFontHighlight, GameFontNormalSmall, GameFontHighlightSmall = {}, {}, {}, {}
+GameFontNormalLarge, GameFontHighlightLarge, ChatFontNormal = {}, {}, {}
+
+function SIM.open_professions()
+    if not ProfessionsFrame then ProfessionsFrame = SIM.NewRegion("Frame", "ProfessionsFrame", UIParent) end
+    ProfessionsFrame._shown = true
+    return ProfessionsFrame
+end
+function SIM.close_professions()
+    if ProfessionsFrame then ProfessionsFrame:Hide() end
+end
+function SIM.select_recipe(rid)
+    EventRegistry:TriggerEvent("ProfessionsRecipeListMixin.Event.OnRecipeSelected", { recipeID = rid })
+end
+
+------------------------------------------------------------------ chargement de l'addon
+function SIM.load_addon(path)
+    local chunk, err = loadfile(path)
+    if not chunk then error(err) end
+    chunk("ChillQuest", {})
+end
+
+-- texte de tous les messages affiches par l'addon (tchat + bande flottante)
+function SIM.output()
+    return table.concat(SIM.printed, "\n")
+end
+-- erreurs interceptees par safe() de l'addon
+function SIM.errors()
+    local out = {}
+    for _, m in ipairs(SIM.printed) do
+        if m:find("erreur (", 1, true) then table.insert(out, m) end
+    end
+    return table.concat(out, "\n")
+end
+function SIM.clear_output() SIM.printed = {} SIM.feed = {} end
+
+-- sauvegarde -> texte Lua (comme le fichier SavedVariables du jeu), pour simuler un /reload
+function SIM.serialize(v)
+    local t = type(v)
+    if t == "table" then
+        local parts = {}
+        for k, x in pairs(v) do
+            local key = type(k) == "string" and string.format("[%q]", k) or ("[" .. tostring(k) .. "]")
+            if type(x) ~= "function" then table.insert(parts, key .. "=" .. SIM.serialize(x)) end
+        end
+        return "{" .. table.concat(parts, ",") .. "}"
+    elseif t == "string" then
+        return string.format("%q", v)
+    elseif t == "number" or t == "boolean" then
+        return tostring(v)
+    end
+    return "nil"
+end
+
+-- clic sur un bouton de l'addon, retrouve par le texte de son libelle (champ .txt)
+-- (libelle identique d'abord, sinon libelle qui le contient)
+function SIM.click(label)
+    for pass = 1, 2 do
+        for _, f in ipairs(frames) do
+            local t = rawget(f, "txt")
+            local s = t and t._text
+            if type(s) == "string" and f._scripts.OnClick
+                and ((pass == 1 and s == label) or (pass == 2 and s:find(label, 1, true))) then
+                f._scripts.OnClick(f, "LeftButton")
+                return true
+            end
+        end
+    end
+    error("bouton introuvable : " .. label)
+end
+
+-- cadre dont l'icone (champ .icon) utilise cette texture : renvoie visible?, texte du libelle
+function SIM.icon_button(texture_part)
+    for _, f in ipairs(frames) do
+        local ic = rawget(f, "icon")
+        if ic and type(ic._texture) == "string" and ic._texture:find(texture_part, 1, true) then
+            local t = rawget(f, "txt")
+            return f:IsShown(), t and t._text
+        end
+    end
+end
+
+-- texte d'un cadre visible (fontstring) contenant un motif
+function SIM.find_text(pattern)
+    for _, f in ipairs(frames) do
+        if type(f._text) == "string" and f._text:find(pattern, 1, true) then return f._text, f end
+    end
+end
+
+SIM.reset_world()
