@@ -1,0 +1,84 @@
+ChillQuest - addon pour WoW Forever
+===================================
+
+Un addon de confort pour quêter tranquillement.
+
+CE QUE FAIT L'ADDON
+-------------------
+- Rappel des quêtes terminées à rendre quand vous quittez une zone.
+- Bouton « prochaine quête » avec l'objectif suivant, et flèche TomTom (si TomTom est installé).
+- Bilan de session : XP, quêtes rendues, argent, zones visitées, meilleur objet.
+- Sorts du maître de classe : bouton « livre » quand des sorts sont à apprendre, avec le prix
+  et l'argent qui manque ; prochains sorts par niveau ; catalogue de votre classe.
+- Fenêtre des métiers : pour chaque composant d'une recette, ce que vous avez et où le trouver
+  (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
+- Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de l'ennemi.
+- Commandes : tapez /chill aide dans le jeu.
+
+
+INSTALLATION
+------------
+1. Fermez le jeu.
+2. Ouvrez le dossier de WoW Forever :  World of Warcraft\_forever_\Interface\AddOns
+3. Copiez-y le dossier « ChillQuest » du zip. Vous devez obtenir :
+      ...\Interface\AddOns\ChillQuest\ChillQuest.toc
+      ...\Interface\AddOns\ChillQuest\ChillQuest.lua
+4. Lancez le jeu. Dans le jeu : /chill  ouvre les options.
+
+Addons conseillés (facultatifs) :
+- Questie : donne la base « où trouver les composants » et les positions.
+- TomTom : affiche les flèches de direction.
+
+
+SÉCURITÉ
+--------
+Le zip officiel ne contient QUE des fichiers texte :
+      ChillQuest.toc   ChillQuest.lua   LISEZMOI.txt
+Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un
+« installateur », ce n'est PAS la version officielle : supprimez-le sans l'ouvrir.
+
+Ce qu'un addon WoW peut faire : seulement ce que le jeu autorise, à l'intérieur du jeu.
+Ce qu'il ne peut PAS faire (interdit par Blizzard) : lire ou écrire des fichiers de votre
+ordinateur, aller sur Internet, lancer un programme, voir votre mot de passe ou votre compte.
+
+Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
+      World of Warcraft\_forever_\WTF\Account\<votre compte>\SavedVariables\ChillQuest.lua
+- vos réglages (horloge, boutons, positions, taille du texte...) ;
+- le bilan de la dernière session ;
+- les sorts vus chez vos maîtres de classe et le catalogue de votre classe ;
+- les objets vus chez les vendeurs, avec l'endroit où était le vendeur ;
+- les idées que vous notez avec /chill idee.
+Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
+
+Ce que ChillQuest envoie : RIEN. Il n'envoie aucun message à personne, ni dans le tchat,
+ni par courrier, ni ailleurs. (Si une future version ajoute un échange avec la guilde,
+cette notice le dira clairement, avec ce qui est échangé.)
+
+Le code est lisible par tous : ouvrez ChillQuest.lua avec le Bloc-notes.
+Rien n'est caché ni compressé.
+
+
+SOURCE OFFICIELLE
+-----------------
+ChillQuest se télécharge UNIQUEMENT depuis le message épinglé du salon #chillquest
+du Discord de la guilde.
+Ne le téléchargez jamais ailleurs, ni depuis un lien reçu en message privé,
+même d'un membre de la guilde.
+
+
+VÉRIFIER QUE VOTRE ZIP EST LE BON
+---------------------------------
+Chaque version est publiée avec son « empreinte » (SHA-256) : un code unique,
+qui change si un seul caractère du zip est modifié.
+Pour calculer l'empreinte de votre zip :
+1. Clic droit sur le menu Démarrer > Terminal (ou PowerShell).
+2. Tapez (en adaptant le chemin et la version) :
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.0.0.zip"
+3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
+   Identique : c'est bien la version officielle. Différente : ne l'installez pas.
+
+
+IDÉES ET BUGS
+-------------
+Dans le salon #chillquest du Discord. Pour un bug, dites ce que vous faisiez
+et copiez le message d'erreur affiché par ChillQuest dans le tchat.
