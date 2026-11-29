@@ -379,15 +379,18 @@ def monde_recettes(jeu, avec_questie=True):
                 [14047] = { npcDrops = { 10 }, objectDrops = { 50 } },
             }
             local npcDb = {
-                [1] = { name = "Marchand Alma", zoneID = 1519, friendlyToFaction = "AH" },
+                [1] = { name = "Marchand Alma", zoneID = 1519, friendlyToFaction = "AH", spawns = { [1519] = { { 50, 50 } } } },
                 [2] = { name = "Marchand Orc", zoneID = 14, friendlyToFaction = "H" },
-                [3] = { name = "Tisserand Doe", zoneID = 12, friendlyToFaction = "A" },
+                [3] = { name = "Tisserand Doe", zoneID = 12, friendlyToFaction = "A",
+                        spawns = { [12] = { { 80, 80 }, { 42, 61 } } } },     -- 2 apparitions : la 2e est pres du joueur
                 [4] = { name = "Fileuse", zoneID = 12, friendlyToFaction = "A" },
-                [10] = { name = "Gnoll", zoneID = 12 }, [11] = { name = "Kobold", zoneID = 12 },
+                [10] = { name = "Gnoll", zoneID = 12, spawns = { [1581] = { { -1, -1 } } } },   -- dans un donjon
+                [11] = { name = "Kobold", zoneID = 12, spawns = { [40] = { { 30, 20 } } } },
                 [12] = { name = "Murloc", zoneID = 12 }, [13] = { name = "Bandit", zoneID = 12 },
                 [14] = { name = "Loup", zoneID = 12 },
             }
-            local objDb = { [50] = { name = "Coffre abandonne", zoneID = 12 } }
+            local objDb = { [50] = { name = "Coffre abandonne", zoneID = 12, spawns = { [12] = { { 10, 90 } } } } }
+            SIM.dungeons[1581] = { { 40, 42.5, 71.7 } }       -- entree du donjon, dans la Marche de l'Ouest
             LibQuestieDB = {
                 Item = { Get = function(id, f) return itemDb[id] and itemDb[id][f] end },
                 Npc = { Get = function(id, f) return npcDb[id] and npcDb[id][f] end },
@@ -398,9 +401,16 @@ def monde_recettes(jeu, avec_questie=True):
 
 class Recettes(Base):
     def panneau(self, jeu=None):
+        """Texte complet du panneau (None s'il n'est pas affiche)."""
         j = jeu or self.jeu
-        texte, cadre = j.sim.find_text("Composants : ou les trouver")
-        return texte, cadre
+        p = j.lua.globals().ChillQuestRecipes
+        if p is None or not p.IsShown(p):
+            return None, p
+        return p.fullText, p
+
+    def point(self):
+        w = self.jeu.sim.last_waypoint()
+        return (w.map, round(w.x, 3), round(w.y, 3), w.title) if w else None
 
     def choisir(self, jeu=None):
         j = jeu or self.jeu
@@ -439,7 +449,60 @@ class Recettes(Base):
         self.assertEqual(self.jeu.db().vendorsSeen[2589].n, "Marchand Test")
         self.choisir()
         texte, _ = self.panneau()
-        self.assertIn("Vu chez un vendeur :|r Marchand Test (Foret d'Elwynn)", texte)
+        self.assertIn("Vu chez un vendeur :|r", texte)
+        self.assertIn("Marchand Test (Foret d'Elwynn)", texte)
+        # on etait a cote du vendeur : sa position est retenue, la ligne est cliquable
+        self.jeu.sim.click("Marchand Test")
+        self.assertEqual(self.point(), (1429, 0.4, 0.6, "Marchand Test"))
+
+    def test_clic_vendeur_point_tomtom_le_plus_proche(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Tisserand Doe")
+        self.assertEqual(self.point(), (1429, 0.42, 0.61, "Tisserand Doe"))
+        self.assertIn("Point vers |cffffd100Tisserand Doe|r : Foret d'Elwynn 42.0 61.0", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_clic_monstre_d_une_autre_zone(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Kobold")
+        self.assertEqual(self.point(), (1436, 0.3, 0.2, "Kobold"))
+
+    def test_clic_monstre_en_donjon_donne_l_entree(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Gnoll")
+        self.assertEqual(self.point(), (1436, 0.425, 0.717, "Gnoll (entree du donjon)"))
+
+    def test_clic_objet_du_monde(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Coffre abandonne")
+        self.assertEqual(self.point(), (1429, 0.1, 0.9, "Coffre abandonne"))
+
+    def test_sans_coordonnees(self):
+        monde_recettes(self.jeu)
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Fileuse")
+        self.assertIsNone(self.point())
+        self.assertIn("Position inconnue pour Fileuse", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_sans_tomtom_point_de_carte_du_jeu(self):
+        monde_recettes(self.jeu)
+        self.jeu.run("SIM.no_tomtom()")
+        self.jeu.connexion()
+        self.choisir()
+        self.jeu.sim.click("Tisserand Doe")
+        wp = self.jeu.eval("SIM.userWaypoint")
+        self.assertEqual((wp.map, round(wp.x, 2), round(wp.y, 2)), (1429, 0.42, 0.61))
+        self.sans_erreur()
 
     def test_mise_a_jour_quand_les_sacs_changent(self):
         monde_recettes(self.jeu)

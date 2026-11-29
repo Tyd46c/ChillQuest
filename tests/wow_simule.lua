@@ -274,10 +274,42 @@ GetSubZoneText = function() return "" end
 GetMinimapZoneText = function() return SIM.zone end
 
 C_Map = {}
-C_Map.GetBestMapForUnit = function() return 1429 end
-C_Map.GetMapInfo = function(id) return { mapID = id, name = SIM.zone, mapType = 3 } end
+SIM.playerMap, SIM.playerX, SIM.playerY = 1429, 0.40, 0.60
+SIM.mapNames = { [1429] = "Foret d'Elwynn", [1453] = "Hurlevent", [1411] = "Durotar", [1436] = "Marche de l'Ouest" }
+C_Map.GetBestMapForUnit = function() return SIM.playerMap end
+C_Map.GetMapInfo = function(id) return { mapID = id, name = SIM.mapNames[id] or ("carte " .. id), mapType = 3 } end
 C_Map.GetAreaInfo = function(id) return SIM.areas[id] end
-C_Map.GetPlayerMapPosition = function() return nil end
+C_Map.GetPlayerMapPosition = function(m)
+    if m ~= SIM.playerMap or not SIM.playerX then return nil end
+    return { GetXY = function() return SIM.playerX, SIM.playerY end }
+end
+SIM.userWaypoint = nil
+C_Map.SetUserWaypoint = function(p) SIM.userWaypoint = p end
+UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { map = m, x = x, y = y } end }
+
+-- TomTom (addon facultatif) : retient les points poses ; SIM.no_tomtom() le retire
+SIM.waypoints = {}
+TomTom = {
+    AddWaypoint = function(self, m, x, y, opts)
+        table.insert(SIM.waypoints, { map = m, x = x, y = y, title = opts and opts.title })
+        return #SIM.waypoints
+    end,
+    RemoveWaypoint = function(self, uid) end,
+}
+function SIM.no_tomtom() TomTom = nil end
+function SIM.last_waypoint() return SIM.waypoints[#SIM.waypoints] end
+
+-- module de zones de Questie (zone de la base -> carte ; entrees de donjon)
+SIM.areaToMap = { [12] = 1429, [1519] = 1453, [14] = 1411, [40] = 1436 }
+SIM.dungeons = {}       -- [areaId de donjon] = { {areaId, x, y}, ... }
+QuestieLoader = { ImportModule = function(self, name)
+    if name == "ZoneDB" then
+        return {
+            GetUiMapIdByAreaId = function(z, a) return SIM.areaToMap[a] end,
+            GetDungeonLocation = function(z, a) return SIM.dungeons[a] end,
+        }
+    end
+end }
 
 C_AddOns = {}
 C_AddOns.IsAddOnLoaded = function(n) return SIM.addons[n] == true end

@@ -1418,11 +1418,11 @@ local function NpcFriendly(id)       -- ecarte les vendeurs de la faction advers
     return (not letter) or f:find(letter, 1, true) ~= nil
 end
 
--- ids -> "Nom (Zone), Nom (Zone) +N autres" (ceux de la zone ou tu es d'abord) ; withZone=false : noms seuls
-local function ListSources(ids, kind, withZone, max, factionFilter)
-    if type(ids) ~= "table" then return nil, 0 end
-    local zoneNow = (GetZoneText and GetZoneText()) or ""
+-- sources (PNJ ou objets du monde) d'un objet : { {kind, id, name, zone, here}, ... }, ceux de ta zone d'abord
+local function CollectSources(ids, kind, factionFilter)
     local items, seen = {}, {}
+    if type(ids) ~= "table" then return items end
+    local zoneNow = (GetZoneText and GetZoneText()) or ""
     for _, id in pairs(ids) do
         if type(id) == "number" and (not factionFilter or NpcFriendly(id)) then
             local name = QDB(kind, id, "name")
@@ -1431,7 +1431,7 @@ local function ListSources(ids, kind, withZone, max, factionFilter)
                 local key = name .. "|" .. (zone or "")
                 if not seen[key] then
                     seen[key] = true
-                    table.insert(items, { name = name, zone = zone, here = (zone ~= nil and zone == zoneNow) })
+                    table.insert(items, { kind = kind, id = id, name = name, zone = zone, here = (zone ~= nil and zone == zoneNow) })
                 end
             end
         end
@@ -1440,35 +1440,135 @@ local function ListSources(ids, kind, withZone, max, factionFilter)
         if a.here ~= b.here then return a.here end
         return a.name < b.name
     end)
-    local out = {}
-    for i = 1, math.min(#items, max) do
-        local e = items[i]
-        out[i] = e.name .. ((withZone and e.zone) and (" (" .. e.zone .. ")") or "")
-    end
-    local s = table.concat(out, ", ")
-    if #items > #out then s = s .. " +" .. (#items - #out) .. " autres" end
-    return (s ~= "" and s or nil), #items
+    return items
 end
 
--- lignes d'origine d'un objet (liste de textes deja colores)
-local function SourceLines(itemID)
-    local lines = {}
-    local vend = ListSources(QDB("Item", itemID, "vendors"), "Npc", true, 3, true)
-    if vend then table.insert(lines, "|cff55ff55Vendeur :|r " .. vend) end
+local LINK = "|cff9fd5ff"     -- couleur des lignes cliquables (point TomTom)
+
+-- lignes d'origine d'un objet : { {text=, target=} } ; target = source cliquable
+local function SourceRows(itemID)
+    local rows = {}
+    local function add(label, items, max)
+        for i = 1, math.min(#items, max) do
+            local e = items[i]
+            local lead = (i == 1) and label or "      "
+            table.insert(rows, { text = lead .. LINK .. e.name .. (e.zone and (" (" .. e.zone .. ")") or "") .. "|r", target = e })
+        end
+        if #items > max then table.insert(rows, { text = "|cff999999      +" .. (#items - max) .. " autres|r" }) end
+    end
+    local vend = CollectSources(QDB("Item", itemID, "vendors"), "Npc", true)
+    add("|cff55ff55Vendeur :|r ", vend, 3)
     local seenV = DB and DB.vendorsSeen and DB.vendorsSeen[itemID]
-    if seenV and seenV.n and not (vend and vend:find(seenV.n, 1, true)) then
-        table.insert(lines, "|cff55ff55Vu chez un vendeur :|r " .. seenV.n .. ((seenV.z and seenV.z ~= "") and (" (" .. seenV.z .. ")") or ""))
+    if seenV and seenV.n then
+        local dup = false
+        for _, e in ipairs(vend) do if e.name == seenV.n then dup = true end end
+        if not dup then
+            local where = seenV.n .. ((seenV.z and seenV.z ~= "") and (" (" .. seenV.z .. ")") or "")
+            local t = (seenV.m and seenV.x and seenV.y) and { name = seenV.n, map = seenV.m, x = seenV.x, y = seenV.y } or nil
+            table.insert(rows, { text = "|cff55ff55Vu chez un vendeur :|r " .. (t and (LINK .. where .. "|r") or where), target = t })
+        end
     end
-    local drops, nd = ListSources(QDB("Item", itemID, "npcDrops"), "Npc", false, 3, false)
-    if drops then table.insert(lines, "|cffffd100Butin" .. (nd > 3 and " (" .. nd .. " monstres)" or "") .. " :|r " .. drops) end
-    local objs = ListSources(QDB("Item", itemID, "objectDrops"), "Object", true, 2, false)
-    if objs then table.insert(lines, "|cffffd100Dans :|r " .. objs) end
-    if #lines == 0 then
+    local drops = CollectSources(QDB("Item", itemID, "npcDrops"), "Npc", false)
+    add("|cffffd100Butin" .. (#drops > 3 and (" (" .. #drops .. " monstres)") or "") .. " :|r ", drops, 3)
+    add("|cffffd100Dans :|r ", CollectSources(QDB("Item", itemID, "objectDrops"), "Object", false), 2)
+    if #rows == 0 then
         local hasDb = _G.LibQuestieDB ~= nil
-        table.insert(lines, "|cff999999" .. (hasDb and "Origine inconnue (metier, quete ou recompense)."
-            or "Base QuestieDB absente : visite un vendeur pour que je m'en souvienne.") .. "|r")
+        table.insert(rows, { text = "|cff999999" .. (hasDb and "Origine inconnue (metier, quete ou recompense)."
+            or "Base QuestieDB absente : visite un vendeur pour que je m'en souvienne.") .. "|r" })
     end
-    return lines
+    return rows
+end
+
+------------------------------------------------------------------ point TomTom vers une source
+local function QuestieZoneDB()
+    if not (QuestieLoader and QuestieLoader.ImportModule) then return nil end
+    local ok, Z = pcall(QuestieLoader.ImportModule, QuestieLoader, "ZoneDB")
+    if ok and type(Z) == "table" then return Z end
+end
+
+local function AreaToMap(areaId)            -- zone de la base Questie -> numero de carte (TomTom)
+    local Z = QuestieZoneDB()
+    if Z and Z.GetUiMapIdByAreaId then
+        local ok, m = pcall(Z.GetUiMapIdByAreaId, Z, areaId)
+        if ok and type(m) == "number" and m > 0 then return m end
+    end
+end
+
+-- toutes les positions d'une source : { {carte, x, y} } avec x, y entre 0 et 1 ; en donjon : son entree
+local function SourcePoints(t)
+    if t.map then return { { t.map, t.x, t.y } } end
+    local pts = {}
+    local spawns = QDB(t.kind, t.id, "spawns")
+    if type(spawns) ~= "table" then return pts end
+    for area, list in pairs(spawns) do
+        if type(list) == "table" then
+            for _, c in ipairs(list) do
+                if type(c) == "table" and c[1] and c[2] then
+                    if c[1] == -1 or c[2] == -1 then
+                        local Z = QuestieZoneDB()
+                        local ok, ent = false, nil
+                        if Z and Z.GetDungeonLocation then ok, ent = pcall(Z.GetDungeonLocation, Z, area) end
+                        if ok and type(ent) == "table" then
+                            for _, e in ipairs(ent) do
+                                local m = type(e) == "table" and AreaToMap(e[1])
+                                if m then table.insert(pts, { m, e[2] / 100, e[3] / 100, dungeon = true }) end
+                            end
+                        end
+                    else
+                        local m = AreaToMap(area)
+                        if m then table.insert(pts, { m, c[1] / 100, c[2] / 100 }) end
+                    end
+                end
+            end
+        end
+    end
+    return pts
+end
+
+local function PlayerPos()
+    if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
+    local m = C_Map.GetBestMapForUnit("player")
+    if not m then return nil end
+    if C_Map.GetPlayerMapPosition then
+        local ok, pos = pcall(C_Map.GetPlayerMapPosition, m, "player")
+        if ok and pos and pos.GetXY then
+            local x, y = pos:GetXY()
+            return m, x, y
+        end
+    end
+    return m
+end
+
+local function BestPoint(pts)              -- le plus proche sur ta carte, sinon le premier
+    local pm, px, py = PlayerPos()
+    local best, bd
+    for _, p in ipairs(pts) do
+        local d = 10
+        if pm and p[1] == pm then d = (px and ((p[2] - px) ^ 2 + (p[3] - py) ^ 2)) or 0.5 end
+        if not bd or d < bd then best, bd = p, d end
+    end
+    return best
+end
+
+local compWp      -- dernier point TomTom pose depuis le panneau des composants
+
+local function PointToSource(t)
+    local p = BestPoint(SourcePoints(t))
+    if not p then
+        Print("Position inconnue pour " .. t.name .. " (pas de coordonnees dans la base).")
+        return
+    end
+    local title = t.name .. (p.dungeon and " (entree du donjon)" or "")
+    local mi = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(p[1])
+    local mapName = (mi and mi.name) or ("carte " .. p[1])
+    if TomTomOK() then
+        if compWp and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, compWp) end
+        compWp = TomTom:AddWaypoint(p[1], p[2], p[3], { title = title, from = "ChillQuest", persistent = false, crazy = true })
+    elseif C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(p[1], p[2], p[3]))
+        if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+    end
+    Print(string.format("Point vers |cffffd100%s|r : %s %.1f %.1f", title, mapName, p[2] * 100, p[3] * 100))
 end
 
 local function ItemHave(id)
@@ -1479,14 +1579,16 @@ local function ItemHave(id)
     return (ok and tonumber(n)) or 0
 end
 
-local recipeOwner, recipePanel, recipeText, recipeSelected = {}, nil, nil, nil
+local recipeOwner, recipePanel, recipeTitle, recipeSelected = {}, nil, nil, nil
 local recipeRetry = false
+local rowPool = {}
 
-local function BuildRecipeText(recipeID)
+-- lignes du panneau pour une recette : { {text=, target=} }
+local function BuildRecipeRows(recipeID)
     local ok, schem = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
     if not ok or type(schem) ~= "table" or not schem.reagentSlotSchematics then return nil end
     local basic = (Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic) or 1
-    local parts, pending = { "|cffffd100Composants : ou les trouver|r" }, false
+    local rows, pending = {}, false
     for _, slot in ipairs(schem.reagentSlotSchematics) do
         local r = slot.reagents and slot.reagents[1]
         local id = r and r.itemID
@@ -1502,13 +1604,39 @@ local function BuildRecipeText(recipeID)
             local have = ItemHave(id)
             local state = (have >= need) and ("|cff55ff55" .. have .. "/" .. need .. "|r")
                 or ("|cffff5555" .. have .. "/" .. need .. " (il manque " .. (need - have) .. ")|r")
-            table.insert(parts, "")
-            table.insert(parts, (icon and ("|T" .. icon .. ":14|t ") or "") .. "|cffffffff" .. name .. "|r  " .. state)
-            for _, l in ipairs(SourceLines(id)) do table.insert(parts, "   " .. l) end
+            if #rows > 0 then table.insert(rows, { text = " ", gap = true }) end
+            table.insert(rows, { text = (icon and ("|T" .. icon .. ":14|t ") or "") .. "|cffffffff" .. name .. "|r  " .. state })
+            for _, r in ipairs(SourceRows(id)) do
+                r.text = "   " .. r.text
+                table.insert(rows, r)
+            end
         end
     end
-    if #parts == 1 then return nil end
-    return table.concat(parts, "\n"), pending
+    if #rows == 0 then return nil end
+    return rows, pending
+end
+
+local function GetRow(i)
+    local b = rowPool[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, recipePanel)
+    b.txt = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.txt:SetPoint("TOPLEFT")
+    b.txt:SetJustifyH("LEFT")
+    b.txt:SetWordWrap(true)
+    b:SetScript("OnClick", function(self)
+        if self.target then safe("tomtom", PointToSource, self.target) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not self.target then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.target.name, 1, 1, 1)
+        GameTooltip:AddLine(TomTomOK() and "Clic : fleche TomTom vers le plus proche" or "Clic : point sur la carte", 0.6, 0.8, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    rowPool[i] = b
+    return b
 end
 
 -- emplacement : position choisie par glisser-deposer, sinon a gauche de la fenetre des metiers s'il y a la place,
@@ -1560,8 +1688,7 @@ local function ApplyRecipeFont()
     size = math.max(9, math.min(24, size))
     local w = math.floor(380 * size / 12)
     recipePanel:SetWidth(w)
-    recipeText:SetWidth(w - 20)
-    recipeText:SetFont(STANDARD_TEXT_FONT, size, "")
+    recipePanel.textSize, recipePanel.textWidth = size, w - 20
     local alpha = tonumber(DB and DB.recipes and DB.recipes.alpha) or 0.8
     alpha = math.max(0.1, math.min(1, alpha))
     if recipePanel.bg then recipePanel.bg:SetColorTexture(0, 0, 0, alpha) end
@@ -1574,7 +1701,7 @@ local function RenderRecipePanel()
         return
     end
     if not recipePanel then
-        recipePanel = CreateFrame("Frame", nil, ProfessionsFrame)
+        recipePanel = CreateFrame("Frame", "ChillQuestRecipes", ProfessionsFrame)
         recipePanel:SetWidth(360)
         recipePanel:SetFrameStrata("HIGH")
         recipePanel:SetClampedToScreen(true)
@@ -1591,12 +1718,9 @@ local function RenderRecipePanel()
         bg:SetAllPoints()
         bg:SetColorTexture(0, 0, 0, 0.8)
         recipePanel.bg = bg
-        recipeText = recipePanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        recipeText:SetPoint("TOPLEFT", 10, -28)
-        recipeText:SetWidth(340)
-        recipeText:SetJustifyH("LEFT")
-        recipeText:SetJustifyV("TOP")
-        recipeText:SetWordWrap(true)
+        recipeTitle = recipePanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        recipeTitle:SetPoint("TOPLEFT", 10, -24)
+        recipeTitle:SetText("|cffffd100Composants : ou les trouver|r")
         -- croix : ferme le panneau (et le deverrouille) ; il reviendra a la prochaine recette choisie
         local xb = CreateFrame("Button", nil, recipePanel)
         xb:SetSize(16, 16)
@@ -1672,13 +1796,32 @@ local function RenderRecipePanel()
             end)
         end
     end
-    local txt, pending = BuildRecipeText(recipeSelected)
-    if not txt then recipePanel:Hide() return end
+    local rows, pending = BuildRecipeRows(recipeSelected)
+    if not rows then recipePanel:Hide() return end
     ApplyRecipeLock()
     ApplyRecipeFont()
     PlaceRecipePanel()
-    recipeText:SetText(txt)
-    recipePanel:SetHeight(recipeText:GetStringHeight() + 38)
+    -- une ligne par element ; les vendeurs, monstres et objets sont cliquables (point TomTom)
+    local size, width = recipePanel.textSize or 12, recipePanel.textWidth or 360
+    local y, all = -40, { "Composants : ou les trouver" }
+    for i, r in ipairs(rows) do
+        local b = GetRow(i)
+        b.target = r.target
+        b:EnableMouse(r.target ~= nil)       -- les autres lignes laissent glisser le panneau
+        b.txt:SetFont(STANDARD_TEXT_FONT, size, "")
+        b.txt:SetWidth(width)
+        b.txt:SetText(r.text)
+        local h = r.gap and math.floor(size / 2) or b.txt:GetStringHeight()
+        b:SetSize(width, h)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 10, y)
+        b:Show()
+        y = y - h - 1
+        table.insert(all, r.text)
+    end
+    for i = #rows + 1, #rowPool do rowPool[i]:Hide() end
+    recipePanel.fullText = table.concat(all, "\n")      -- texte complet (tests, /chill debug)
+    recipePanel:SetHeight(-y + 8)
     recipePanel:Show()
     if pending and not recipeRetry then      -- noms d'objets pas encore charges : on relit un peu plus tard
         recipeRetry = true
@@ -1692,14 +1835,19 @@ local function LearnVendor()
     if type(npc) ~= "string" or npc == "" then return end
     DB.vendorsSeen = DB.vendorsSeen or {}
     local zone, count = GetZoneText() or "", 0
+    local m, x, y = PlayerPos()                  -- ou tu es = ou est le vendeur (pour le point TomTom)
     for _ in pairs(DB.vendorsSeen) do count = count + 1 end
     for i = 1, GetMerchantNumItems() do
         local link = GetMerchantItemLink(i)
         local id = link and tonumber(link:match("item:(%d+)"))
-        if id and not DB.vendorsSeen[id] then
-            if count >= 4000 then break end
-            DB.vendorsSeen[id] = { n = npc, z = zone }
-            count = count + 1
+        if id then
+            local old = DB.vendorsSeen[id]
+            if old and old.n == npc and not old.m and x then      -- ancienne entree sans position : on complete
+                old.m, old.x, old.y = m, x, y
+            elseif not old and count < 4000 then
+                DB.vendorsSeen[id] = { n = npc, z = zone, m = x and m or nil, x = x, y = y }
+                count = count + 1
+            end
         end
     end
 end
