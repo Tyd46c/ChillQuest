@@ -314,10 +314,31 @@ class Sorts(Base):
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill sorts tous")
         out = self.jeu.sortie()
-        self.assertIn("Sorts de ta classe connus de ChillQuest : 4", out)
-        self.assertIn("Coup de tonnerre Rang 1", out)
-        self.assertIn("appris", out)
-        self.assertIn("niveau 24", out)
+        self.assertIn("4 connus de ChillQuest", out)
+        self.assertIn("1 appris", out)
+        self.assertIn("2 a apprendre", out)
+        self.assertIn("1 plus tard", out)
+        self.assertIn("niv 24|r : Execution Rang 1", out)
+        self.assertNotIn("Coup de tonnerre", out)         # les sorts deja appris sont seulement comptes
+        self.sans_erreur()
+
+    def test_catalogue_regroupe_par_niveau(self):
+        """Une ligne par niveau, pas une ligne par sort ; les niveaux lointains sont resumes."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.trainer = {}
+            for niv = 22, 60, 2 do
+                table.insert(SIM.trainer, { name = "Sort A", rank = "", state = "unavailable", level = niv, cost = 100 })
+                table.insert(SIM.trainer, { name = "Sort B", rank = "", state = "unavailable", level = niv, cost = 100 })
+            end
+        """)
+        self.ouvrir_maitre()
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill sorts tous")
+        out = self.jeu.sortie()
+        self.assertIn("niv 22|r : Sort A, Sort B", out)
+        self.assertIn("et 24 autre(s) sort(s) jusqu'au niveau 60", out)
+        self.assertNotIn("niv 38|r", out)
         self.sans_erreur()
 
     def test_catalogue_partage_avec_un_autre_personnage_de_la_classe(self):
@@ -329,7 +350,7 @@ class Sorts(Base):
         reroll.run('SIM.player.name = "Reroll" SIM.player.level = 10')
         reroll.connexion()
         reroll.cmd("/chill sorts tous")
-        self.assertIn("Sorts de ta classe connus de ChillQuest : 4", reroll.sortie())
+        self.assertIn("4 connus de ChillQuest", reroll.sortie())
         reroll.cmd("/chill sorts")
         self.assertIn("niv 18 : Charge", reroll.sortie())   # prochains sorts d'apres le catalogue
         self.sans_erreur(reroll)
@@ -352,7 +373,7 @@ class Sorts(Base):
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill sorts tous")
         out = self.jeu.sortie()
-        self.assertIn("Sorts de ta classe connus de ChillQuest : 4", out)
+        self.assertIn("4 connus de ChillQuest", out)
         self.assertNotIn("Bandage", out)
         self.jeu.cmd("/chill sorts")
         self.assertIn("Tu as 2 sort(s) a apprendre", self.jeu.sortie())   # liste du maitre de classe intacte
@@ -373,12 +394,12 @@ class Sorts(Base):
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill sorts tous")
         out = self.jeu.sortie()
-        self.assertIn("Sorts de ta classe connus de ChillQuest : 3", out)
+        self.assertIn("3 connus de ChillQuest", out)
         self.assertNotIn("132282", out)
-        self.assertIn("appris", out)
-        self.assertIn("a apprendre", out)
-        self.assertIn("niveau 24", out)
-        self.assertNotIn("?", out)
+        self.assertIn("1 appris", out)
+        self.assertIn("1 a apprendre", out)
+        self.assertIn("niv 24|r : Frappe heroique", out)
+        self.assertNotIn("Pas encore verifies", out)
         self.sans_erreur()
 
     def test_menage_des_anciennes_donnees(self):
@@ -395,7 +416,7 @@ class Sorts(Base):
         jeu.connexion()
         jeu.cmd("/chill sorts tous")
         out = jeu.sortie()
-        self.assertIn("Sorts de ta classe connus de ChillQuest : 1", out)
+        self.assertIn("1 connus de ChillQuest", out)
         self.assertIn("Charge", out)
         self.assertNotIn("Bandage", out)
         self.assertNotIn("132337", out)

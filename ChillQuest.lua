@@ -1261,15 +1261,49 @@ local function PrintClassCatalog()
     for _, e in pairs(cat) do table.insert(all, e) end
     table.sort(all, function(a, b) if a.l ~= b.l then return a.l < b.l end return a.n < b.n end)
     local lvl = UnitLevel("player") or 1
-    Print(string.format("|cffffd100Sorts de ta classe connus de ChillQuest : %d|r", #all))
+    -- on range chaque sort dans un groupe, puis on affiche une ligne par niveau (et pas une ligne par sort)
+    local now, later, unknown, learned = {}, {}, {}, 0
     for _, e in ipairs(all) do
         local s = state[SpellKey(e)]
-        local tag
-        if s == "used" then tag = "|cff999999appris|r"
-        elseif (e.l or 0) > lvl then tag = "|cffaaaaaaniveau " .. e.l .. "|r"
-        elseif s then tag = "|cff55ff55a apprendre|r"
-        else tag = "|cffaaaaaa?|r" end
-        Print(string.format("  niv %d  %s%s  %s  %s", e.l or 0, e.n, ((e.r or "") ~= "" and (" " .. e.r) or ""), CoinText(e.c), tag))
+        if s == "used" then learned = learned + 1
+        elseif (e.l or 0) > lvl then table.insert(later, e)
+        elseif s then table.insert(now, e)
+        else table.insert(unknown, e) end
+    end
+    local function label(e) return e.n .. (((e.r or "") ~= "") and (" " .. e.r) or "") end
+    local function byLevel(list, maxGroups)
+        local groups, order = {}, {}
+        for _, e in ipairs(list) do
+            local l = e.l or 0
+            if not groups[l] then groups[l] = { names = {}, cost = 0 } table.insert(order, l) end
+            table.insert(groups[l].names, label(e))
+            groups[l].cost = groups[l].cost + (e.c or 0)
+        end
+        for i, l in ipairs(order) do
+            if maxGroups and i > maxGroups then
+                local rest = 0
+                for j = i, #order do rest = rest + #groups[order[j]].names end
+                Print(string.format("    |cff999999... et %d autre(s) sort(s) jusqu'au niveau %d|r", rest, order[#order]))
+                break
+            end
+            local g = groups[l]
+            Print(string.format("  |cffffd100niv %d|r : %s |cff999999(%s)|r", l, table.concat(g.names, ", "), CoinText(g.cost)))
+        end
+    end
+    Print(string.format("|cffffd100Sorts de ta classe :|r %d connus de ChillQuest - |cff999999%d appris|r, |cff55ff55%d a apprendre|r, %d plus tard",
+        #all, learned, #now, #later))
+    if #now > 0 then
+        Print("|cff55ff55A apprendre maintenant :|r")
+        byLevel(now)
+    end
+    if #later > 0 then
+        Print("|cffaaaaaaPlus tard :|r")
+        byLevel(later, 8)
+    end
+    if #unknown > 0 then
+        local names = {}
+        for _, e in ipairs(unknown) do table.insert(names, label(e)) end
+        Print("|cffaaaaaaPas encore verifies avec ce personnage|r (va voir ton maitre) : " .. table.concat(names, ", "))
     end
 end
 
