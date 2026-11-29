@@ -349,7 +349,7 @@ class Sorts(Base):
         self.jeu.sim.advance(6)
         visible, texte = self.jeu.sim.icon_button("PocketWatch")
         self.assertTrue(visible)
-        self.assertEqual(texte, 24)
+        self.assertIn("Niv 24|r - 86|T", texte)            # 2 x 43 pa = 86 pa
         bulle = self.jeu.sim.hover_icon("PocketWatch")
         self.assertIn("Niveau 24", bulle)
         self.assertIn("Boule de feu", bulle)
@@ -367,9 +367,9 @@ class Sorts(Base):
         self.assertIn("Tu as deja de quoi payer les sorts du niveau 24", self.jeu.sortie())
         self.sans_erreur()
 
-    def test_ligne_permanente_des_prochains_sorts(self):
-        """Ligne toujours visible sous l'horloge : niveau, nombre de sorts, prix, argent qui manque, noms ;
-        clic droit sur le sablier = masquer/afficher (retenu apres /reload)."""
+    def test_sablier_affiche_niveau_et_prix(self):
+        """Le sablier affiche en permanence 'Niv 24 - prix', orange s'il manque de l'argent, vert sinon ;
+        clic droit = version courte '24' (retenu apres /reload)."""
         self.jeu.connexion()
         self.jeu.run("SIM.player.money = 3000")
         self.jeu.run("""
@@ -381,14 +381,16 @@ class Sorts(Base):
         """)
         self.ouvrir_maitre()
         self.jeu.sim.advance(6)
-        texte, cadre = self.jeu.sim.find_text("Niv 24")
-        self.assertTrue(cadre.IsShown(cadre))
-        self.assertIn("2 sort(s)", texte)
-        self.assertIn("il manque", texte)
-        self.assertIn("Boule de feu, Contresort", texte)
-        self.assertNotIn("Blizzard", texte)                 # seulement le prochain lot
+        _, texte = self.jeu.sim.icon_button("PocketWatch")
+        self.assertIn("|cffffaa33Niv 24", texte)            # orange : il manque de l'argent
+        self.assertIn("UI-SilverIcon", texte)                # 86 pa
+        self.jeu.run("SIM.player.money = 100000")
+        self.jeu.sim.advance(6)
+        _, texte = self.jeu.sim.icon_button("PocketWatch")
+        self.assertIn("|cff55ff55Niv 24", texte)             # vert : assez d'argent
         self.jeu.sim.click_icon("PocketWatch", "RightButton")
-        self.assertFalse(cadre.IsShown(cadre))
+        _, texte = self.jeu.sim.icon_button("PocketWatch")
+        self.assertEqual(texte, "24")
         jeu2 = self.jeu.recharger()
         jeu2.connexion()
         jeu2.sim.advance(6)
