@@ -676,6 +676,18 @@ class PorteeEnnemi(Base):
         self.assertNotIn("Intelligence des arcanes", out)
         self.assertIn("entre 30 et 35 m", out)
 
+    def test_au_contact_avec_l_attaque_de_melee(self):
+        """Capture du 29/11 : rien sous 10 m sur WoW Forever. L'auto-attaque (6603) donne le contact."""
+        self.mage_vanilla()
+        self.jeu.run('table.insert(SIM.spells, { id = 6603, name = "Attaque", range = 0, harmful = true })')
+        self.jeu.run('SIM.spells[#SIM.spells].range = 5')         # portee reelle utilisee par IsSpellInRange
+        self.jeu.sim.fire("SPELLS_CHANGED")
+        self.cible(3)
+        self.assertIn("Au contact", self.lignes())
+        self.assertIn("moins de 5 m", self.lignes())
+        self.cible(8)
+        self.assertIn("entre 5 et 10 m", self.lignes())
+
     def test_nouveau_sort_appris_pris_en_compte(self):
         self.mage_vanilla()
         self.cible(38)

@@ -1251,6 +1251,9 @@ local function BuildRangeTiers()
             if #tier.spells < 4 then table.insert(tier.spells, { id = id, name = name }) end
         end
     end)
+    -- "Attaque" (auto-attaque, connue de toutes les classes) : portee de melee, environ 5 m
+    local meleeName = select(2, SpellMaxRange(6603))
+    if meleeName then table.insert(allTiers, { d = 5, kind = "spell", spells = { { id = 6603, name = meleeName } } }) end
     table.sort(allTiers, function(a, b) return a.d < b.d end)
 end
 
@@ -1603,7 +1606,7 @@ local function PrintRangeDebug()
         .. "  |  sans reponse : " .. (#badT > 0 and table.concat(badT, ", ") .. " m" or "aucun"))
     Print("Sorts utilises : " .. (#spellsUsed > 0 and table.concat(spellsUsed, ", ") or "aucun"))
     local d, from = MeasureRange("target")
-    Print("Fourchette par objets : " .. (d and (d == 99 and ("plus de " .. from .. " m")
+    Print("Fourchette mesuree : " .. (d and (d == 99 and ("plus de " .. from .. " m")
         or ("entre " .. (from or 0) .. " et " .. d .. " m")) or "inconnue"))
 end
 
