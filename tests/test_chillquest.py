@@ -334,6 +334,75 @@ class Sorts(Base):
         self.assertIn("niv 18 : Charge", reroll.sortie())   # prochains sorts d'apres le catalogue
         self.sans_erreur(reroll)
 
+    def test_maitre_de_metier_ignore(self):
+        """Capture du 29/11 : les recettes du maitre de cuisine/secourisme se melangeaient aux sorts de classe."""
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.fire("TRAINER_CLOSED")
+        self.jeu.run("""
+            SIM.tradeskillTrainer = true
+            SIM.trainer = {
+                { name = "Bandage en soie", rank = "133671", state = "available", level = 0, cost = 5000 },
+                { name = "Saucisse d'araignee", rank = "134022", state = "available", level = 0, cost = 4000 },
+            }
+        """)
+        self.ouvrir_maitre()
+        self.jeu.sim.fire("TRAINER_CLOSED")
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill sorts tous")
+        out = self.jeu.sortie()
+        self.assertIn("Sorts de ta classe connus de ChillQuest : 4", out)
+        self.assertNotIn("Bandage", out)
+        self.jeu.cmd("/chill sorts")
+        self.assertIn("Tu as 2 sort(s) a apprendre", self.jeu.sortie())   # liste du maitre de classe intacte
+        self.sans_erreur()
+
+    def test_numero_d_icone_a_la_place_du_rang(self):
+        """Le client Forever renvoie un numero d'icone la ou on attend 'Rang 2' : pas de nombre affiche,
+        et deux rangs du meme sort (niveaux differents) restent distincts."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.trainer = {
+                { name = "Frappe heroique", rank = "132282", state = "used", level = 8, cost = 100 },
+                { name = "Frappe heroique", rank = "132282", state = "available", level = 16, cost = 1000 },
+                { name = "Frappe heroique", rank = "132282", state = "unavailable", level = 24, cost = 3000 },
+            }
+        """)
+        self.ouvrir_maitre()
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill sorts tous")
+        out = self.jeu.sortie()
+        self.assertIn("Sorts de ta classe connus de ChillQuest : 3", out)
+        self.assertNotIn("132282", out)
+        self.assertIn("appris", out)
+        self.assertIn("a apprendre", out)
+        self.assertIn("niveau 24", out)
+        self.assertNotIn("?", out)
+        self.sans_erreur()
+
+    def test_menage_des_anciennes_donnees(self):
+        """Donnees enregistrees par la version precedente (recettes de metier, numeros d'icone) : nettoyees a la connexion."""
+        jeu = Jeu(db_texte="""{
+            classSpells = { WARRIOR = {
+                ["Bandage en soie|133671"] = { n = "Bandage en soie", r = "133671", l = 0, c = 5000 },
+                ["Charge|132337"] = { n = "Charge", r = "132337", l = 18, c = 2000 },
+            } },
+            trainer = { ["Testeur-"] = { t = 0, list = {
+                { n = "Saucisse d'araignee", r = "134022", l = 0, c = 4000, s = "available" },
+            } } },
+        }""")
+        jeu.connexion()
+        jeu.cmd("/chill sorts tous")
+        out = jeu.sortie()
+        self.assertIn("Sorts de ta classe connus de ChillQuest : 1", out)
+        self.assertIn("Charge", out)
+        self.assertNotIn("Bandage", out)
+        self.assertNotIn("132337", out)
+        jeu.cmd("/chill sorts")
+        self.assertIn("Je ne connais pas encore les sorts de ton maitre", jeu.sortie())
+        self.sans_erreur(jeu)
+
     def test_liste_retenue_apres_reload(self):
         self.jeu.connexion()
         maitre(self.jeu)

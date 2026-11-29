@@ -1099,19 +1099,70 @@ local function ClassKey()
     return token or "?"
 end
 
+-- rang lisible ("Rang 2") ; le client Forever renvoie parfois un numero d'icone a la place : on l'ignore
+local function CleanRank(r)
+    if type(r) ~= "string" or r:match("^%d+$") or r == "available" or r == "unavailable" or r == "used" then
+        return ""
+    end
+    return r
+end
+
+-- cle d'un sort : nom + rang, ou nom + niveau quand le rang est inconnu (sinon les rangs s'ecraseraient)
+local function SpellKey(e)
+    local r = CleanRank(e.r)
+    return e.n .. "|" .. (r ~= "" and r or ("niv" .. tostring(e.l or 0)))
+end
+
+-- maitre de metier (cuisine, secourisme...) : ses recettes ne sont pas des sorts de classe
+local function IsProfessionTrainer()
+    if IsTradeskillTrainer then
+        local ok, r = pcall(IsTradeskillTrainer)
+        if ok and r then return true end
+    end
+    return false
+end
+
 -- catalogue de la classe : tous les sorts vus chez les maitres, cumules (sert a tous les personnages de la classe)
 local function MergeClassCatalog(list)
     DB.classSpells = DB.classSpells or {}
     local cat = DB.classSpells[ClassKey()] or {}
     DB.classSpells[ClassKey()] = cat
     for _, e in ipairs(list) do
-        cat[e.n .. "|" .. (e.r or "")] = { n = e.n, r = e.r, l = e.l, c = e.c }
+        cat[SpellKey(e)] = { n = e.n, r = CleanRank(e.r), l = e.l, c = e.c }
+    end
+end
+
+-- menage des donnees enregistrees par les versions precedentes : recettes de metier (niveau 0) melangees
+-- aux sorts de classe, et numeros d'icone pris pour des rangs
+local function CleanTrainerData()
+    for class, cat in pairs(DB.classSpells or {}) do
+        local clean = {}
+        for _, e in pairs(cat) do
+            if type(e) == "table" and e.n and (e.l or 0) > 0 then
+                e.r = CleanRank(e.r)
+                clean[SpellKey(e)] = e
+            end
+        end
+        DB.classSpells[class] = clean
+    end
+    for char, rec in pairs(DB.trainer or {}) do
+        local list = type(rec) == "table" and rec.list or {}
+        local keep = {}
+        for _, e in ipairs(list) do
+            if (e.l or 0) > 0 then e.r = CleanRank(e.r) table.insert(keep, e) end
+        end
+        if #list > 0 and #keep == 0 then
+            DB.trainer[char] = nil          -- c'etait la liste d'un maitre de metier : on l'oublie
+        elseif type(rec) == "table" then
+            rec.list = keep
+        end
     end
 end
 
 local function ScanTrainer(announce)
     if not DB or not GetNumTrainerServices or not GetTrainerServiceInfo then return end
     if not trainerOpen then return end            -- fenetre fermee : les donnees du jeu ne veulent plus rien dire
+    if IsProfessionTrainer() then return end      -- maitre de metier : on ne touche pas aux sorts de classe
     -- on coche un instant tous les filtres du maitre (sorts disponibles, trop haut niveau, deja appris) pour tout
     -- lire, puis on remet les filtres du joueur tels qu'ils etaient
     local saved
@@ -1133,7 +1184,7 @@ local function ScanTrainer(announce)
         if name and cat ~= "header" then
             local lvl = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0
             local cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0
-            table.insert(list, { n = name, r = sub or "", l = lvl or 0, c = cost or 0, s = cat or "" })
+            table.insert(list, { n = name, r = CleanRank(sub), l = lvl or 0, c = cost or 0, s = cat or "" })
         end
     end
     if saved then
@@ -1204,14 +1255,14 @@ local function PrintClassCatalog()
     end
     local state = {}
     local rec = DB.trainer and DB.trainer[CharKey()]
-    for _, e in ipairs(rec and rec.list or {}) do state[e.n .. "|" .. (e.r or "")] = e.s end
+    for _, e in ipairs(rec and rec.list or {}) do state[SpellKey(e)] = e.s end
     local all = {}
     for _, e in pairs(cat) do table.insert(all, e) end
     table.sort(all, function(a, b) if a.l ~= b.l then return a.l < b.l end return a.n < b.n end)
     local lvl = UnitLevel("player") or 1
     Print(string.format("|cffffd100Sorts de ta classe connus de ChillQuest : %d|r", #all))
     for _, e in ipairs(all) do
-        local s = state[e.n .. "|" .. (e.r or "")]
+        local s = state[SpellKey(e)]
         local tag
         if s == "used" then tag = "|cff999999appris|r"
         elseif (e.l or 0) > lvl then tag = "|cffaaaaaaniveau " .. e.l .. "|r"
@@ -1873,6 +1924,7 @@ handlers.PLAYER_LOGIN = function()
     ChillQuestDB = ChillQuestDB or {}
     DB = ChillQuestDB
     merge(DB, defaults)
+    safe("menage sorts", CleanTrainerData)
     BuildLootPatterns()
     S.startMoney = GetMoney()
     S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))

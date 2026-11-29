@@ -364,6 +364,8 @@ GetTrainerServiceInfo = function(i)
     local s = trainerVisible()[i]
     if s then return s.name, s.rank or "", s.state or "available" end
 end
+SIM.tradeskillTrainer = false   -- vrai = maitre de metier (cuisine, secourisme...)
+IsTradeskillTrainer = function() return SIM.tradeskillTrainer and 1 or nil end
 GetTrainerServiceLevelReq = function(i) local s = trainerVisible()[i] return s and s.level or 1 end
 GetTrainerServiceCost = function(i) local s = trainerVisible()[i] return s and s.cost or 0 end
 GetTrainerServiceTypeFilter = function(ty) return SIM.trainerFilter[ty] and 1 or nil end
