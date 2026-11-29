@@ -1372,28 +1372,43 @@ local function RefinePoint(p, circles)       -- quelques pas de Gauss-Newton : a
     return p
 end
 
--- position estimee de l'ennemi, ou nil s'il n'y a pas assez de cercles / pas de solution fiable
-local function EstimateTarget(circles)
-    if #circles < 3 then return nil end
-    local best, bi, bj, bd = nil, nil, nil, -1                 -- les 2 cercles les plus eloignes l'un de l'autre
+-- nombre de mesures (fourchettes prises en marchant) qu'un point contredit, avec une marge de tolerance
+local function Violations(p, samples)
+    local n = 0
+    for _, s in ipairs(samples) do
+        local dist = math.sqrt((p.x - s.x) ^ 2 + (p.y - s.y) ^ 2)
+        if dist < s.from - 2 or (s.d ~= 99 and dist > s.d + 2) then n = n + 1 end
+    end
+    return n
+end
+
+-- position estimee de l'ennemi, ou nil s'il n'y a pas assez d'informations / pas de solution fiable.
+-- 2 passages de palier suffisent : les 2 positions possibles (de chaque cote du chemin) sont departagees
+-- par toutes les fourchettes mesurees en marchant.
+local function EstimateTarget(circles, samples)
+    if #circles < 2 then return nil end
+    local bi, bj, bd = nil, nil, -1                             -- les 2 cercles les plus eloignes l'un de l'autre
     for i = 1, #circles do
         for j = i + 1, #circles do
             local d = math.sqrt((circles[i].x - circles[j].x) ^ 2 + (circles[i].y - circles[j].y) ^ 2)
             if d > bd then bd, bi, bj = d, i, j end
         end
     end
-    if bd < 5 then return nil end                               -- on n'a pas assez bouge
+    if bd < 3 then return nil end                               -- on n'a pas assez bouge
     local cands = {}
     for _, p in ipairs(CircleIntersections(circles[bi], circles[bj])) do
-        p = RefinePoint(p, circles)
-        table.insert(cands, { p = p, res = CirclesResidual(p, circles) })
+        if #circles >= 3 then p = RefinePoint(p, circles) end
+        table.insert(cands, { p = p, res = CirclesResidual(p, circles), bad = Violations(p, samples or {}) })
     end
-    table.sort(cands, function(a, b) return a.res < b.res end)
-    local first = cands[1]
-    if not first or first.res > 3.5 then return nil end
-    -- les deux solutions se valent (on a marche en ligne droite) : impossible de choisir
-    if cands[2] and (cands[2].res - first.res) < 1 and
-       math.sqrt((cands[2].p.x - first.p.x) ^ 2 + (cands[2].p.y - first.p.y) ^ 2) > 4 then
+    table.sort(cands, function(a, b)
+        if a.bad ~= b.bad then return a.bad < b.bad end
+        return a.res < b.res
+    end)
+    local first, second = cands[1], cands[2]
+    if not first or first.res > 3.5 or first.bad > 1 then return nil end
+    -- les deux solutions se valent encore (rien ne permet de choisir le cote) : on attend
+    if second and second.bad <= first.bad and (second.res - first.res) < 1 and
+       math.sqrt((second.p.x - first.p.x) ^ 2 + (second.p.y - first.p.y) ^ 2) > 4 then
         return nil
     end
     return first.p, first.res
@@ -1401,7 +1416,10 @@ end
 
 -- appelee a chaque mesure par paliers : enregistre les passages de palier et renvoie la distance estimee
 local function TrackTarget(name, d, from)
-    if est.name ~= name then est.circles, est.pos, est.name, est.prevD, est.prevFrom = {}, nil, name, nil, nil end
+    if est.name ~= name then
+        est.circles, est.samples, est.pos, est.name, est.prevD, est.prevFrom = {}, {}, nil, name, nil, nil
+    end
+    est.samples = est.samples or {}
     local px, py = PlayerXY()
     if not px or not d then est.prevD, est.prevFrom = nil, nil return nil end
     local now = GetTime and GetTime() or 0
@@ -1410,22 +1428,34 @@ local function TrackTarget(name, d, from)
         local loFrom, hiFrom = from, est.prevFrom
         if d > est.prevD then lo, hi, loFrom, hiFrom = est.prevD, d, est.prevFrom, from end
         if hiFrom == lo then                                     -- paliers voisins : le passage est a "lo" metres
-            table.insert(est.circles, { x = px, y = py, r = lo, t = now })
+            -- le passage a eu lieu entre la mesure precedente et celle-ci : on prend le milieu
+            local cx, cy = px, py
+            if est.prevX then cx, cy = (px + est.prevX) / 2, (py + est.prevY) / 2 end
+            table.insert(est.circles, { x = cx, y = cy, r = lo, t = now })
             while #est.circles > 10 do table.remove(est.circles, 1) end
         end
     end
-    est.prevD, est.prevFrom = d, from
+    -- chaque fourchette mesuree en marchant (tous les 1 m) aide a choisir le bon cote du chemin
+    local last = est.samples[#est.samples]
+    if not last or (px - last.x) ^ 2 + (py - last.y) ^ 2 >= 1 or last.d ~= d then
+        table.insert(est.samples, { x = px, y = py, d = d, from = from or 0, t = now })
+        while #est.samples > 80 do table.remove(est.samples, 1) end
+    end
+    est.prevD, est.prevFrom, est.prevX, est.prevY = d, from, px, py
     for i = #est.circles, 1, -1 do                               -- cercles trop vieux : l'ennemi a pu bouger
         if now - est.circles[i].t > 90 then table.remove(est.circles, i) end
     end
-    local p = EstimateTarget(est.circles)
+    for i = #est.samples, 1, -1 do
+        if now - est.samples[i].t > 90 then table.remove(est.samples, i) end
+    end
+    local p = EstimateTarget(est.circles, est.samples)
     if not p then est.pos = nil return nil end
     local dist = math.sqrt((p.x - px) ^ 2 + (p.y - py) ^ 2)
     -- l'estimation doit rester coherente avec la mesure par paliers : sinon l'ennemi a bouge
     local upper = d == 99 and 1e9 or d
     if dist > upper + 3 or dist < (from or 0) - 3 then
-        local last = est.circles[#est.circles]
-        est.circles, est.pos = { last }, nil
+        local lastC = est.circles[#est.circles]
+        est.circles, est.samples, est.pos = { lastC }, {}, nil     -- l'ennemi a bouge : on repart de zero
         return nil
     end
     est.pos = p
@@ -1496,7 +1526,7 @@ local function UpdateRange()
     if not (ok and show == true) then
         rangeFrame:Hide()
         rangeLastD, rangeTrend = nil, nil
-        est.circles, est.name, est.pos, est.prevD = {}, nil, nil, nil
+        est.circles, est.samples, est.name, est.pos, est.prevD, est.prevX = {}, {}, nil, nil, nil, nil
         return
     end
     local okn, nm = pcall(UnitName, "target")
@@ -1556,7 +1586,7 @@ rangeFrame:SetScript("OnUpdate", nil)
 local rangeDriver = CreateFrame("Frame")
 rangeDriver:SetScript("OnUpdate", function(_, el)
     rangeAcc = rangeAcc + el
-    if rangeAcc < 0.2 then return end
+    if rangeAcc < 0.1 then return end        -- 10 mesures par seconde : passages de palier plus precis
     rangeAcc = 0
     safe("portee", UpdateRange)
 end)

@@ -688,6 +688,36 @@ class PorteeEnnemi(Base):
         self.cible(8)
         self.assertIn("entre 5 et 10 m", self.lignes())
 
+    def test_estimation_rapide_sur_client_vanilla(self):
+        """Retour du 29/11 : il fallait s'eloigner et revenir plusieurs fois. Maintenant : une approche
+        en ligne droite puis quelques pas de cote suffisent (paliers de WoW Forever : 10/11/20/28/30/35 m)."""
+        self.mage_vanilla()
+        self.marche("""
+            SIM.enemy = { name = "Grand Broche-tripes", dist = 99, pos = { 0, 0 } }
+            for x = 45, 14, -1 do pas(x, 12) end       -- approche en ligne droite
+        """)
+        self.assertIsNone(self.estime())                # en ligne droite : de quel cote ? on ne devine pas
+        self.marche("for y = 11, 5, -1 do pas(14, y) end")   # 7 pas de cote
+        e = self.estime()
+        self.assertIsNotNone(e, self.lignes())
+        vrai = (14 ** 2 + 5 ** 2) ** 0.5                # 14,9 m
+        self.assertAlmostEqual(e, vrai, delta=2)
+        self.sans_erreur()
+
+    def test_estimation_vanilla_en_tournant_autour(self):
+        """On tourne autour de l'ennemi a 25-35 m : l'estimation arrive sans s'en approcher."""
+        self.mage_vanilla()
+        self.marche("""
+            SIM.enemy = { name = "Grand Broche-tripes", dist = 99, pos = { 0, 0 } }
+            for a = 0, 60, 3 do
+                local r = 31 - a / 10                    -- spirale lente de 31 a 25 m
+                pas(r * math.cos(math.rad(a)), r * math.sin(math.rad(a)))
+            end
+        """)
+        e = self.estime()
+        self.assertIsNotNone(e, self.lignes())
+        self.assertAlmostEqual(e, 25, delta=2.5)
+
     def test_nouveau_sort_appris_pris_en_compte(self):
         self.mage_vanilla()
         self.cible(38)
