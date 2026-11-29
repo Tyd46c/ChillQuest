@@ -677,6 +677,70 @@ class PorteeEnnemi(Base):
         self.assertIn("plus pres", self.lignes())
         self.sans_erreur()
 
+    def marche(self, code):
+        """Joue un trajet du joueur : pas() deplace le joueur et laisse le cadre se mettre a jour."""
+        self.jeu.run("""
+            local function pas(x, y) SIM.move_player(x, y) SIM.onupdate(0.3) end
+        """ + code)
+
+    def estime(self):
+        import re
+        m = re.search(r"~(\d+) m", self.jeu.eval("ChillQuestRange.state:GetText()") or "")
+        return int(m.group(1)) if m else None
+
+    def test_estimation_d_un_ennemi_immobile_en_marchant(self):
+        """L'ennemi est en (0,0). On marche en courbe : les passages de palier recoupent sa position."""
+        self.jeu.connexion()
+        self.marche("""
+            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } }
+            for x = 40, 12, -1 do pas(x, 12) end       -- on s'approche en ligne droite
+            for y = 11, -12, -1 do pas(12, y) end      -- puis on tourne : le recoupement devient possible
+        """)
+        # position finale (12, -12) : l'ennemi est a 16,97 m
+        e = self.estime()
+        self.assertIsNotNone(e, self.jeu.eval("ChillQuestRange.state:GetText()"))
+        self.assertAlmostEqual(e, 17, delta=2)
+        self.assertIn("estime", self.jeu.eval("ChillQuestRange.trend:GetText()"))
+        self.sans_erreur()
+
+    def test_pas_d_estimation_en_ligne_droite(self):
+        """En ligne droite, l'ennemi peut etre de chaque cote du chemin : on ne devine pas."""
+        self.jeu.connexion()
+        self.marche("""
+            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 12 } }
+            for x = 40, 5, -1 do pas(x, 0) end
+        """)
+        self.assertIsNone(self.estime())
+        self.assertIn("entre", self.jeu.eval("ChillQuestRange.trend:GetText()"))
+
+    def test_ennemi_qui_bouge_estimation_abandonnee(self):
+        self.jeu.connexion()
+        self.marche("""
+            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } }
+            for x = 40, 12, -1 do pas(x, 12) end
+            for y = 11, -12, -1 do pas(12, y) end
+        """)
+        self.assertIsNotNone(self.estime())
+        self.marche("""
+            SIM.enemy.pos = { 60, 40 }                 -- l'ennemi s'enfuit, le joueur ne bouge pas
+            for i = 1, 6 do SIM.move_player(12, -12) SIM.onupdate(0.3) end
+        """)
+        e = self.estime()
+        vrai = ((12 - 60) ** 2 + (-12 - 40) ** 2) ** 0.5       # ~71 m : il est tres loin maintenant
+        self.assertTrue(e is None or abs(e - vrai) > 10)       # surtout pas "~17 m"
+        self.sans_erreur()
+
+    def test_estimation_remise_a_zero_si_on_change_de_cible(self):
+        self.jeu.connexion()
+        self.marche("""
+            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } }
+            for x = 40, 12, -1 do pas(x, 12) end
+            for y = 11, -12, -1 do pas(12, y) end
+            SIM.enemy = { name = "Autre gnoll", dist = 20, pos = { 12, 8 } }
+            pas(12, -12)
+        """)
+        self.assertIsNone(self.estime())
+
     def test_position_secrete_ou_absente_retombe_sur_la_fourchette(self):
         self.jeu.connexion()
         self.jeu.run("UnitPosition = function() error('valeur secrete') end")

@@ -23,7 +23,8 @@ CE QUE FAIT L'ADDON
 - Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de
   l'ennemi ciblé (fourchette de distance en mètres, mot parlant « Au contact », « Distance de
   sort », « Trop loin »..., et plus près / plus loin ; le jeu ne donne pas la distance exacte
-  d'un ennemi).
+  d'un ennemi : sur un ennemi immobile, ChillQuest l'estime en recoupant ce que vous mesurez
+  en marchant, affichée avec « ~ »).
 - Commandes : tapez /chill aide dans le jeu.
 
 

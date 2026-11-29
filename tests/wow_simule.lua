@@ -547,6 +547,13 @@ end
 SIM.enemy = nil              -- { name = , dist = metres } ou nil (pas de cible)
 SIM.rangeItems = { [37727] = 5, [34368] = 8, [32321] = 10, [33069] = 15, [10645] = 20, [24268] = 25,
                    [835] = 30, [24269] = 35, [28767] = 40, [23836] = 45, [32825] = 60, [35278] = 80 }
+-- deplace le joueur (UnitPosition) ; si l'ennemi a une position (SIM.enemy.pos), sa distance en decoule
+function SIM.move_player(x, y)
+    SIM.unitPos.player = { x, y }
+    local e = SIM.enemy
+    if e and e.pos then e.dist = math.sqrt((x - e.pos[1]) ^ 2 + (y - e.pos[2]) ^ 2) end
+end
+
 C_Item.IsItemInRange = function(id, unit)
     local r = SIM.rangeItems[id]
     if not (SIM.enemy and r) then return nil end
