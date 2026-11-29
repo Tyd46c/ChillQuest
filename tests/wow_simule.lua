@@ -416,7 +416,8 @@ C_Item.GetItemCount = function(id) return SIM.bags[id] or 0 end
 GetItemCount = C_Item.GetItemCount
 C_Item.GetItemNameByID = function(id) return SIM.items[id] and SIM.items[id].name end
 C_Item.GetItemIconByID = function(id) return 134400 end
-C_Item.RequestLoadItemDataByID = function() end
+SIM.itemLoads = {}       -- objets que l'addon a demandes au serveur
+C_Item.RequestLoadItemDataByID = function(id) SIM.itemLoads[id] = true end
 GetItemInfo = function(link)
     local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
     local it = id and SIM.items[id]

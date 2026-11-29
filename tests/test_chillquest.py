@@ -612,6 +612,23 @@ class PorteeEnnemi(Base):
         self.jeu.sim.onupdate(0.3)
         self.assertFalse(self.jeu.eval("ChillQuestRange:IsShown()"))
 
+    def test_objets_de_mesure_demandes_au_demarrage(self):
+        """Capture du 29/11 : seuls 2 paliers repondaient (objets pas en memoire) -> fourchettes de 10 m."""
+        self.jeu.connexion()
+        self.jeu.sim.advance(25)
+        for item in (37727, 34368, 32321, 33069, 10645, 24268, 835, 24269, 28767, 23836, 32825, 35278):
+            self.assertTrue(self.jeu.eval("SIM.itemLoads[%d]" % item), "objet %d non demande" % item)
+
+    def test_commande_portee_liste_les_paliers_qui_repondent(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.rangeItems = { [10645] = 20, [835] = 30 }")       # comme sur le client de la capture
+        self.cible(25)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill portee")
+        out = self.jeu.sortie()
+        self.assertIn("Paliers qui repondent : 20, 30 m", out)
+        self.assertIn("sans reponse : 5, 8, 10, 15, 25, 35", out)
+
     def test_au_contact(self):
         self.jeu.connexion()
         self.cible(4)

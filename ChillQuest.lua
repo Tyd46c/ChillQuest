@@ -1164,6 +1164,16 @@ end
 local rangeTiers = { { 5, 37727 }, { 8, 34368 }, { 10, 32321 }, { 15, 33069 }, { 20, 10645 }, { 25, 24268 },
                      { 30, 835 }, { 35, 24269 }, { 40, 28767 }, { 45, 23836 }, { 60, 32825 }, { 80, 35278 } }
 
+-- Le client ne repond pour un objet que s'il l'a deja en memoire : on les demande tous au demarrage
+-- (sinon seuls quelques paliers repondent et la fourchette est grossiere, ex. "entre 20 et 30 m").
+local function PreloadRangeItems()
+    for _, t in ipairs(rangeTiers) do
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, t[2]) end
+        local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+        if gi then pcall(gi, t[2]) end
+    end
+end
+
 local function ItemRange(item, unit)
     local fn = (C_Item and C_Item.IsItemInRange) or IsItemInRange
     if not fn then return nil end
@@ -1334,7 +1344,21 @@ rangeFrame:EnableMouse(true)
 rangeFrame:RegisterForDrag("LeftButton")
 rangeFrame.bg = rangeFrame:CreateTexture(nil, "BACKGROUND")
 rangeFrame.bg:SetAllPoints()
-rangeFrame.bg:SetColorTexture(0, 0, 0, 0.35)
+rangeFrame.bg:SetColorTexture(0.04, 0.04, 0.06, 0.7)
+-- fine bordure de 1 pixel, de la couleur du verdict (vert au contact, orange a distance de sort, rouge trop loin...)
+rangeFrame.edges = {}
+for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" },
+                     { "TOPLEFT", "BOTTOMLEFT", "w" }, { "TOPRIGHT", "BOTTOMRIGHT", "w" } }) do
+    local t = rangeFrame:CreateTexture(nil, "BORDER")
+    t:SetPoint(e[1])
+    t:SetPoint(e[2])
+    if e[3] == "h" then t:SetHeight(1) else t:SetWidth(1) end
+    t:SetColorTexture(0.5, 0.5, 0.5, 0.9)
+    table.insert(rangeFrame.edges, t)
+end
+local function RangeBorder(r, g, b)
+    for _, t in ipairs(rangeFrame.edges) do t:SetColorTexture(r, g, b, 0.9) end
+end
 rangeFrame.name = rangeFrame:CreateFontString(nil, "OVERLAY")
 rangeFrame.name:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 rangeFrame.name:SetPoint("TOP", 0, -5)
@@ -1379,6 +1403,7 @@ local function UpdateRange()
         -- ennemi immobile : position retrouvee en recoupant les passages de palier pendant que tu marches
         local word, r, g, b = RangeWord(estimated)
         rangeFrame.state:SetTextColor(r, g, b)
+        RangeBorder(r, g, b)
         rangeFrame.state:SetText(string.format("~%d m - %s", math.floor(estimated + 0.5), word))
         if rangeLastD and math.abs(estimated - rangeLastD) >= 2 then
             rangeTrend = estimated < rangeLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r"
@@ -1391,6 +1416,7 @@ local function UpdateRange()
         -- distance exacte au metre pres
         local word, r, g, b = RangeWord(exact)
         rangeFrame.state:SetTextColor(r, g, b)
+        RangeBorder(r, g, b)
         rangeFrame.state:SetText(string.format("%d m - %s", math.floor(exact + 0.5), word))
         if rangeLastD and math.abs(exact - rangeLastD) >= 2 then
             rangeTrend = exact < rangeLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r"
@@ -1400,6 +1426,7 @@ local function UpdateRange()
     elseif d == nil then
         rangeFrame.state:SetText("Distance inconnue")
         rangeFrame.state:SetTextColor(0.7, 0.7, 0.7)
+        RangeBorder(0.5, 0.5, 0.5)
         rangeFrame.trend:SetText("")
     else
         local word, r, g, b = RangeWord(d)
@@ -1407,6 +1434,7 @@ local function UpdateRange()
         -- donc pas de "Trop loin" tant qu'on n'a pas depasse 40 m
         if d == 99 and from < 40 then word, r, g, b = "Loin", 1, 0.6, 0.2 end
         rangeFrame.state:SetTextColor(r, g, b)
+        RangeBorder(r, g, b)
         -- la distance exacte n'existe pas pour un ennemi : on donne la fourchette mesuree
         local span = d == 99 and string.format("plus de %d m", from)
             or (from > 0 and string.format("entre %d et %d m", from, d) or string.format("moins de %d m", d))
@@ -1448,6 +1476,12 @@ local function PrintRangeDebug()
     local ex = ExactDistance("target")
     Print("Distance exacte : " .. (ex and string.format("|cff55ff55%d m|r (le client la donne)", math.floor(ex + 0.5))
         or "|cffff9955indisponible|r (le client ne donne pas la position d'un ennemi)"))
+    local okT, badT = {}, {}
+    for _, t in ipairs(rangeTiers) do
+        table.insert(ItemRange(t[2], "target") == nil and badT or okT, t[1])
+    end
+    Print("Paliers qui repondent : " .. (#okT > 0 and table.concat(okT, ", ") .. " m" or "aucun")
+        .. "  |  sans reponse : " .. (#badT > 0 and table.concat(badT, ", ") .. " m" or "aucun"))
     local d, from = MeasureRange("target")
     Print("Fourchette par objets : " .. (d and (d == 99 and ("plus de " .. from .. " m")
         or ("entre " .. (from or 0) .. " et " .. d .. " m")) or "inconnue"))
@@ -2472,6 +2506,9 @@ handlers.PLAYER_LOGIN = function()
     merge(DB, defaults)
     safe("menage sorts", CleanTrainerData)
     safe("fiche perso", RememberChar)
+    for _, delay in ipairs({ 1, 6, 20 }) do                  -- les donnees arrivent peu a peu du serveur
+        C_Timer.After(delay, function() safe("paliers", PreloadRangeItems) end)
+    end
     BuildLootPatterns()
     S.startMoney = GetMoney()
     S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))
