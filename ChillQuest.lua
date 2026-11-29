@@ -1250,7 +1250,8 @@ end
 local function PrintClassCatalog()
     local cat = DB.classSpells and DB.classSpells[ClassKey()]
     if not cat or not next(cat) then
-        Print("Catalogue vide : va voir ton maitre de classe une fois, je retiendrai tous ses sorts.")
+        Print("|cffff9900Catalogue vide :|r |cffffd100va voir ton maitre de classe|r et ouvre sa liste de sorts, je les retiendrai tous.")
+        Toast("|cffff9900Catalogue de sorts vide|r\n|cffffd100Va voir ton maitre de classe|r")
         return
     end
     local state = {}
@@ -1276,7 +1277,8 @@ local function PrintLearnable(quietIfNone, withToast)
     local out, rec = Learnable()
     if not out then
         if not quietIfNone then
-            Print("Je ne connais pas encore les sorts de ton maitre : va le voir une fois, je les memoriserai.")
+            Print("|cffff9900Je ne connais pas encore les sorts de ton maitre :|r |cffffd100va le voir une fois|r, je les memoriserai.")
+            Toast("|cffff9900Sorts du maitre inconnus|r\n|cffffd100Va voir ton maitre de classe|r")
             PrintUpcoming(5)         -- d'apres le catalogue de la classe (autres personnages)
         end
         return
