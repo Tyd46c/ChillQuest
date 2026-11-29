@@ -136,7 +136,8 @@ def main():
         "Le zip ne contient que 4 fichiers texte (ChillQuest.toc, ChillQuest.lua, LISEZMOI.txt, LICENSE.txt). "
         "Installation et securite : voir LISEZMOI.txt.\n"
         "Code source lisible : https://github.com/Tyd46c/ChillQuest\n"
-        "Source officielle : ce message epingle uniquement. Jamais par lien en message prive.\n"
+        "Source officielle : ce post uniquement (messages de Frederic). Jamais par lien en message prive.\n"
+        "Idees et bugs : repondez dans ce post.\n"
     ) % (ver, ver, empreinte, ver)
     with open(os.path.join(SORTIE, "ChillQuest-%s.discord.txt" % ver), "w", encoding="utf-8") as f:
         f.write(message)
