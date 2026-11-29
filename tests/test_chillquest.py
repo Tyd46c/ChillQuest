@@ -1015,13 +1015,203 @@ class FlecheAuSol(Base):
     def test_options_fleche_au_sol(self):
         self.preparer()
         self.jeu.cmd("/chill options")
-        self.jeu.sim.click("Fleche au sol (sous le personnage)")
+        self.jeu.sim.click("Fleche au sol / boussole fixe")
         self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
         self.jeu.sim.click("OK")
-        self.jeu.sim.click("Regler la fleche au sol")
+        self.jeu.sim.click("Regler la fleche (sol / boussole)")
         self.assertTrue(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
         self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
         self.sans_erreur()
+
+    # ---- mode « boussole fixe » : la meme fleche en bas de l'ecran, qui ne depend pas de l'angle de camera ----
+
+    def ancre(self, jeu=None):
+        """(point, point de l'ecran, x, y, ancre sur UIParent ?) de la premiere ancre du cadre de la fleche."""
+        t = (jeu or self.jeu).eval(
+            "(function() local p, rel, rp, x, y = ChillQuestGroundArrow:GetPoint(1) "
+            "return {p, rp, x, y, rel == UIParent} end)()")
+        return t[1], t[2], t[3], t[4], t[5]
+
+    def test_boussole_fixe_en_bas_de_l_ecran(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.jeu.sim.click("OK")
+        self.jeu.cmd("/chill fleche fixe")
+        self.maj()
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
+        self.assertIn("Boussole fixe", self.jeu.sortie())
+        self.assertEqual(self.ancre(), ("CENTER", "BOTTOM", 0, 190, True))      # bas de l'ecran, au milieu
+        self.assertTrue(self.montree())
+        x, y = self.xy()
+        self.assertAlmostEqual(x, 0, delta=0.01)
+        self.assertAlmostEqual(y, 34, delta=0.01)                # un vrai cercle (rayon 34), pas aplati
+        self.assertEqual(self.texte(), "137 m")
+        self.jeu.run("SIM.tomtom.dir = math.pi / 2")             # cible a l'ouest, on regarde au nord
+        self.maj()
+        x, y = self.xy()
+        self.assertAlmostEqual(x, -34, delta=0.01)               # a gauche du cercle
+        self.assertAlmostEqual(y, 0, delta=0.01)
+        self.assertEqual(self.jeu.eval("select(2, ChillQuestGroundArrow.arrow:GetSize()) == ChillQuestGroundArrow.arrow:GetWidth()"),
+                         True)                                   # fleche carree : pas aplatie
+        self.assertTrue(self.jeu.eval("TomTomCrazyArrow:GetParent() ~= UIParent"))    # celle de TomTom reste cachee
+        self.jeu.run("SIM.tomtom.dist = 10")                     # arrivee
+        self.maj()
+        self.assertIn("Arrive", self.texte())
+        self.assertFalse(self.jeu.eval("ChillQuestGroundArrow.arrow:IsShown()"))
+        self.sans_erreur()
+
+    def test_boussole_ne_depend_ni_du_zoom_ni_de_l_angle_de_camera(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche fixe")
+        self.jeu.sim.click("OK")
+        self.maj()
+        avant = (self.ancre(), self.xy())
+        self.jeu.run("SIM.zoom = 30")
+        self.maj()
+        self.assertEqual((self.ancre(), self.xy()), avant)       # le zoom ne change rien
+        self.jeu.run("SIM.zoom = 0")                             # meme a la premiere personne
+        self.maj()
+        self.assertTrue(self.montree())
+        self.assertEqual((self.ancre(), self.xy()), avant)
+
+    def test_fixe_directement_allume_la_fleche_et_ouvre_le_reglage(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche fixe")                       # fleche coupee jusque-la
+        self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
+        self.assertTrue(self.jeu.eval("ChillQuestGroundTune:IsShown()"))     # premiere fois : le reglage s'ouvre
+        self.jeu.sim.click("OK")
+        self.jeu.cmd("/chill fleche fixe")                       # deja regle : pas de panneau
+        self.assertFalse(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
+        self.sans_erreur()
+
+    def test_commandes_sol_boussole_et_marche_arret(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")                            # au sol
+        self.jeu.sim.click("OK")
+        self.jeu.cmd("/chill fleche boussole")                   # synonyme de « fixe »
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
+        self.jeu.cmd("/chill fleche")                            # coupee
+        self.assertFalse(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
+        self.assertIn("revenue a sa place", self.jeu.sortie())
+        self.jeu.cmd("/chill fleche")                            # rallumee : dans le dernier mode
+        self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
+        self.assertIn("Boussole fixe en bas de l'ecran", self.jeu.sortie())
+        self.jeu.cmd("/chill fleche sol")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "sol")
+        self.maj()
+        self.assertEqual(self.ancre()[:2], ("CENTER", "CENTER"))                # de nouveau sous le personnage
+        self.sans_erreur()
+
+    def test_boutons_de_mode_et_reglages_separes(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche regler")
+        clic = self.jeu.sim.click
+        vert = lambda b: self.jeu.eval("ChillQuestGroundTune.%s.bg._color[2]" % b)    # composante verte du fond
+        self.assertGreater(vert("btnSol"), vert("btnFixe"))      # au sol : son bouton est le vert
+        clic("Monter")                                           # au sol : -62 -> -58
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -58)
+        clic("Boussole")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
+        self.assertEqual(self.jeu.eval("ChillQuestGroundTune.title:GetText()"), "Boussole fixe")
+        self.assertGreater(vert("btnFixe"), vert("btnSol"))
+        clic("Monter")                                           # boussole : 190 -> 202 (pas plus grand)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fy"), 202)
+        clic("Descendre")
+        clic("Descendre")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fy"), 178)
+        clic("Plus grand")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fsize"), 38)
+        clic("Plus petit")
+        clic("Plus petit")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fsize"), 30)
+        self.maj()
+        self.assertEqual(self.ancre(), ("CENTER", "BOTTOM", 0, 178, True))      # elle a bouge tout de suite
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -58)        # le reglage au sol n'a pas bouge
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 46)
+        clic("Par defaut")                                       # remet seulement le mode en cours
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fy"), 190)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fsize"), 34)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -58)
+        clic("Au sol")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "sol")
+        self.assertEqual(self.jeu.eval("ChillQuestGroundTune.title:GetText()"), "Fleche au sol")
+        self.assertGreater(vert("btnSol"), vert("btnFixe"))
+        self.maj()
+        self.assertEqual(self.ancre()[:4], ("CENTER", "CENTER", 0, -58))         # son reglage est retrouve
+        self.sans_erreur()
+
+    def test_boussole_glissee_a_la_souris_pendant_le_reglage(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche fixe")
+        self.jeu.sim.click("OK")
+        self.maj()
+        self.assertFalse(self.jeu.eval("ChillQuestGroundArrow:IsMouseEnabled()"))   # hors reglage : clics libres
+        self.jeu.cmd("/chill fleche regler")
+        self.maj()
+        self.assertTrue(self.jeu.eval("ChillQuestGroundArrow:IsMouseEnabled()"))    # reglage : on peut la saisir
+        self.assertTrue(self.jeu.eval("ChillQuestGroundArrow._drag"))
+        # on la saisit : le jeu la deplace lui-meme, l'addon ne la replace pas pendant ce temps
+        self.jeu.run("ChillQuestGroundArrow._scripts.OnDragStart(ChillQuestGroundArrow)")
+        self.jeu.run("ChillQuestGroundArrow._points = { { 'BOTTOMLEFT', UIParent, 'BOTTOMLEFT', 1260, 358 } }")
+        self.maj()
+        self.assertEqual(self.ancre()[:4], ("BOTTOMLEFT", "BOTTOMLEFT", 1260, 358))
+        # on la lache : cadre de 84 x 84 (cercle de rayon 34), coin haut gauche en (1260, 400)
+        self.jeu.run("ChillQuestGroundArrow._left, ChillQuestGroundArrow._top = 1260, 400")
+        self.jeu.run("ChillQuestGroundArrow._scripts.OnDragStop(ChillQuestGroundArrow)")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fx"), 342)           # 1302 (centre) - 960 (milieu de l'ecran)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fy"), 358)           # 400 - 42 : depuis le bas de l'ecran
+        self.assertEqual(self.ancre(), ("CENTER", "BOTTOM", 342, 358, True))
+        self.maj()
+        self.assertEqual(self.ancre(), ("CENTER", "BOTTOM", 342, 358, True))        # et elle y reste
+        self.jeu.sim.click("OK")
+        self.maj()
+        self.assertFalse(self.jeu.eval("ChillQuestGroundArrow:IsMouseEnabled()"))   # les clics passent de nouveau
+        self.sans_erreur()
+
+    def test_fermer_le_reglage_pendant_un_glisser_ne_bloque_rien(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche fixe")
+        self.jeu.cmd("/chill fleche regler")
+        self.maj()
+        self.jeu.run("ChillQuestGroundArrow._scripts.OnDragStart(ChillQuestGroundArrow)")
+        self.jeu.sim.click("OK")                                 # le panneau se ferme avant que la souris soit lachee
+        self.jeu.run("ChillQuestGroundArrow._points = {}")
+        self.maj()
+        self.assertEqual(self.ancre()[:4], ("CENTER", "BOTTOM", 0, 190))          # replacee normalement
+        self.assertFalse(self.jeu.eval("ChillQuestGroundArrow:IsMouseEnabled()"))
+        self.sans_erreur()
+
+    def test_la_souris_n_est_jamais_captee_au_sol(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche regler")                     # reglage au sol : rien a glisser
+        self.maj()
+        self.assertFalse(self.jeu.eval("ChillQuestGroundArrow:IsMouseEnabled()"))
+
+    def test_boussole_reprise_apres_reload(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche fixe")
+        self.jeu.sim.click("OK")
+        self.jeu.run("ChillQuestDB.arrowFeet.fy = 250")
+        jeu2 = self.jeu.recharger()
+        self.preparer(jeu2)
+        self.maj(jeu2)
+        self.assertTrue(self.montree(jeu2))
+        self.assertEqual(self.ancre(jeu2), ("CENTER", "BOTTOM", 0, 250, True))
+        self.assertTrue(jeu2.eval("TomTomCrazyArrow:GetParent() ~= UIParent"))
+        self.assertFalse(jeu2.eval("ChillQuestGroundTune:IsShown()"))             # deja regle : pas de panneau
+
+    def test_reglage_precedent_sans_mode_reste_au_sol(self):
+        """Le reglage de la version precedente n'a pas de mode : on reste au sol, la boussole a ses valeurs."""
+        jeu = Jeu(db_texte="{ arrowFeet = { on = true, y = -50, size = 40, v = 2, tuned = true, zoom = 15 } }")
+        self.preparer(jeu)
+        self.maj(jeu)
+        self.assertEqual(jeu.eval("ChillQuestDB.arrowFeet.mode"), "sol")
+        self.assertEqual(jeu.eval("ChillQuestDB.arrowFeet.fy"), 190)
+        self.assertEqual(jeu.eval("ChillQuestDB.arrowFeet.fsize"), 34)
+        self.assertEqual(self.ancre(jeu)[:4], ("CENTER", "CENTER", 0, -50))
+        self.assertTrue(self.montree(jeu))
 
     def test_reprise_apres_reload(self):
         self.preparer()

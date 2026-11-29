@@ -466,6 +466,7 @@ C_TradeSkillUI.GetRecipeSchematic = function(rid) return SIM.recipes[rid] end
 
 ------------------------------------------------------------------ cadres du jeu
 UIParent = SIM.NewRegion("Frame", "UIParent")
+UIParent._w, UIParent._h, UIParent._left, UIParent._top = 1920, 1080, 0, 1080     -- l'ecran : 1920 x 1080, coin bas gauche = 0,0
 WorldFrame = SIM.NewRegion("Frame", "WorldFrame")
 DEFAULT_CHAT_FRAME = SIM.NewRegion("ScrollingMessageFrame", "ChatFrame1")
 DEFAULT_CHAT_FRAME.AddMessage = function(self, m) table.insert(SIM.printed, m) end

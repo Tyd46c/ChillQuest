@@ -8,6 +8,7 @@ Addon de confort pour quêter tranquillement sur **WoW Forever** (en français).
 - **Bilan de session** : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - **Sorts du maître de classe** : bouton « livre » quand des sorts sont à apprendre (prix, argent manquant), catalogue de la classe (`/chill sorts tous`), bouton « sablier » avec le niveau et le prix du prochain lot de sorts (orange s'il manque de l'argent, vert sinon).
 - **Métiers** : pour chaque composant d'une recette, ce que vous avez et où le trouver (vendeurs, monstres, objets du monde) ; un clic pose une flèche TomTom vers le plus proche. Panneau verrouillable, taille du texte et opacité réglables.
+- **Flèche TomTom au sol** (`/chill fleche`) : la flèche de TomTom dessinée sous le personnage, avec la distance, ou en « boussole fixe » en bas de l'écran (`/chill fleche fixe`) pour jouer avec la caméra basse. Réglage par boutons. Nécessite TomTom.
 - Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de l'ennemi.
 
 Commandes : `/chill aide` dans le jeu. Addons conseillés (facultatifs) : **Questie** (base des composants et positions) et **TomTom** (flèches).

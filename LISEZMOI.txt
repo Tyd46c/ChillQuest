@@ -20,9 +20,14 @@ CE QUE FAIT L'ADDON
 - /chill fleche : une flèche « au sol » sous votre personnage, à la place de la flèche TomTom :
   un anneau couché autour de vos pieds et la flèche vue de dessus, du côté où aller, avec la
   distance. Elle suit le zoom de la caméra et ne gêne pas les clics. Pour la caler sur vos
-  pieds : bouton « Régler la flèche au sol » dans les options (/chill), avec des boutons
+  pieds : bouton « Régler la flèche » dans les options (/chill), avec des boutons
   Monter, Descendre, Plus grand, Plus petit. /chill fleche à nouveau pour retrouver la
   flèche TomTom habituelle. (Nécessite TomTom.)
+  Le jeu ne dit pas où est votre personnage à l'écran quand la caméra s'incline : l'anneau
+  ne colle aux pieds qu'à l'angle habituel. Si vous jouez avec la caméra très basse, prenez la
+  « boussole fixe » (bouton « Boussole » du réglage, ou /chill fleche fixe) : la même flèche,
+  en cercle, en bas de l'écran au-dessus des barres d'action, juste quel que soit l'angle ni
+  le zoom. Pendant le réglage, glissez-la à la souris. /chill fleche sol pour revenir au sol.
 - Quand vous mourez : la flèche TomTom vous guide vers votre corps, puis revient à votre quête
   une fois ressuscité. Un petit cadre (déplaçable) indique la distance en mètres, un mot
   (« Loin », « Tout près », « Ressuscitable ! ») et si vous vous rapprochez ou vous éloignez.
