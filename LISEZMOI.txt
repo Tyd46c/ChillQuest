@@ -9,7 +9,11 @@ CE QUE FAIT L'ADDON
 - Bouton « prochaine quête » avec l'objectif suivant, et flèche TomTom (si TomTom est installé).
 - Bilan de session : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - Sorts du maître de classe : bouton « livre » quand des sorts sont à apprendre, avec le prix
-  et l'argent qui manque ; prochains sorts par niveau ; catalogue de votre classe.
+  et l'argent qui manque ; catalogue de votre classe (/chill sorts tous).
+- Bouton « sablier » : niveau et prix du prochain lot de sorts, en orange s'il vous manque de
+  l'argent, en vert sinon. Survol : les sorts et leur prix. Clic droit : version courte.
+  Maj + clic : infobulle avec 1 ou 3 niveaux.
+  (Il faut être passé une fois chez son maître de classe pour que ChillQuest connaisse ses sorts.)
 - Fenêtre des métiers : pour chaque composant d'une recette, ce que vous avez et où le trouver
   (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
 - Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de l'ennemi.
@@ -44,6 +48,7 @@ ordinateur, aller sur Internet, lancer un programme, voir votre mot de passe ou 
 Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
       World of Warcraft\_forever_\WTF\Account\<votre compte>\SavedVariables\ChillQuest.lua
 - vos réglages (horloge, boutons, positions, taille du texte...) ;
+- le nom, le niveau et la classe de vos personnages (pour les sorts à venir) ;
 - le bilan de la dernière session ;
 - les sorts vus chez vos maîtres de classe et le catalogue de votre classe ;
 - les objets vus chez les vendeurs, avec l'endroit où était le vendeur ;
