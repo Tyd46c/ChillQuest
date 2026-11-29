@@ -16,7 +16,8 @@ local defaults = {
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
     recipes = { shown = true, size = 12, alpha = 0.8 },
-    nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)   -- panneau "ou trouver les composants" dans la fenetre des metiers
+    nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)
+    nextLevels = 3,     -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)   -- panneau "ou trouver les composants" dans la fenetre des metiers
     remind = true,
     chains = true,
     sound  = true,
@@ -1511,7 +1512,14 @@ local function RefreshNextBtn()
 end
 
 nextBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-nextBtn:SetScript("OnClick", function(_, button)
+nextBtn:SetScript("OnClick", function(self, button)
+    if IsShiftKeyDown and IsShiftKeyDown() then
+        DB.nextLevels = (DB.nextLevels == 1) and 3 or 1
+        Print(DB.nextLevels == 1 and "Sablier : infobulle avec le prochain niveau seulement."
+            or "Sablier : infobulle avec les 3 prochains niveaux.")
+        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+        return
+    end
     if button == "RightButton" then
         DB.nextLine = not DB.nextLine
         safe("prochains sorts", RefreshNextBtn)
@@ -1524,7 +1532,7 @@ nextBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Prochains sorts a apprendre", 1, 0.82, 0)
     local have, cumul = GetMoney() or 0, 0
-    local groups = UpcomingGroups(3)
+    local groups = UpcomingGroups(DB.nextLevels == 1 and 1 or 3)
     for i, g in ipairs(groups) do
         cumul = cumul + g.cost
         GameTooltip:AddDoubleLine("Niveau " .. g.l, CoinText(g.cost), 1, 0.82, 0, 1, 1, 1)
@@ -1543,6 +1551,8 @@ nextBtn:SetScript("OnEnter", function(self)
     end
     GameTooltip:AddLine("Clic : detail dans le tchat", 0.6, 0.6, 0.6)
     GameTooltip:AddLine("Clic droit : version courte / avec le prix", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(DB.nextLevels == 1 and "Maj + clic : voir les 3 prochains niveaux"
+        or "Maj + clic : voir le prochain niveau seulement", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 nextBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)

@@ -397,6 +397,32 @@ class Sorts(Base):
         self.assertFalse(jeu2.eval("ChillQuestDB.nextLine"))
         self.sans_erreur()
 
+    def test_sablier_infobulle_un_ou_trois_niveaux(self):
+        """Maj + clic : infobulle avec le prochain niveau seulement, ou les 3 prochains (retenu apres /reload)."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.trainer = {
+                { name = "Boule de feu", rank = "", state = "unavailable", level = 24, cost = 4300 },
+                { name = "Blizzard", rank = "", state = "unavailable", level = 28, cost = 5500 },
+            }
+        """)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(6)
+        bulle = self.jeu.sim.hover_icon("PocketWatch")
+        self.assertIn("Niveau 28", bulle)                    # 3 niveaux par defaut
+        self.jeu.run("SIM.shift = true")
+        self.jeu.sim.click_icon("PocketWatch")
+        self.jeu.run("SIM.shift = false")
+        bulle = self.jeu.sim.hover_icon("PocketWatch")
+        self.assertIn("Niveau 24", bulle)
+        self.assertNotIn("Niveau 28", bulle)
+        self.assertIn("Maj + clic : voir les 3 prochains niveaux", bulle)
+        self.assertNotIn("Prochains sorts et leur cout", self.jeu.sortie())   # Maj + clic n'ecrit pas le detail
+        jeu2 = self.jeu.recharger()
+        jeu2.connexion()
+        self.assertEqual(jeu2.eval("ChillQuestDB.nextLevels"), 1)
+        self.sans_erreur()
+
     def test_bouton_prochains_sorts_cache_sans_donnees(self):
         self.jeu.connexion()
         self.jeu.sim.advance(6)

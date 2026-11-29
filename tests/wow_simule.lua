@@ -246,7 +246,8 @@ GetMoney = function() return SIM.player.money end
 GetRealmName = function() return "" end
 GetLocale = function() return "frFR" end
 InCombatLockdown = function() return false end
-IsShiftKeyDown = function() return false end
+SIM.shift = false
+IsShiftKeyDown = function() return SIM.shift end
 IsControlKeyDown = function() return false end
 IsAltKeyDown = function() return false end
 PlaySound = function() SIM.sounds = SIM.sounds + 1 end
