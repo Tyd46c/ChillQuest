@@ -17,6 +17,8 @@ CE QUE FAIT L'ADDON
   (Il faut être passé une fois chez son maître de classe pour que ChillQuest connaisse ses sorts.)
 - Fenêtre des métiers : pour chaque composant d'une recette, ce que vous avez et où le trouver
   (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
+- /chill fleche : place la flèche TomTom juste sous votre personnage (/chill fleche haut ou bas
+  pour l'ajuster à votre zoom ; /chill fleche à nouveau pour la rendre à TomTom).
 - Quand vous mourez : la flèche TomTom vous guide vers votre corps, puis revient à votre quête
   une fois ressuscité. Un petit cadre (déplaçable) indique la distance en mètres, un mot
   (« Loin », « Tout près », « Ressuscitable ! ») et si vous vous rapprochez ou vous éloignez.

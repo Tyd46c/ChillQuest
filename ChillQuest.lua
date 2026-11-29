@@ -18,7 +18,8 @@ local defaults = {
     recipes = { shown = true, size = 12, alpha = 0.8 },
     nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)
     corpse = true,      -- mort : la fleche TomTom guide vers le corps (false = desactive)
-    corpseUi = { point = "CENTER", x = 0, y = 120 },   -- indicateur de distance au corps (deplacable)
+    corpseUi = { point = "CENTER", x = 0, y = 120 },
+    arrowFeet = { on = false, y = -90 },   -- fleche TomTom sous le personnage (/chill fleche)   -- indicateur de distance au corps (deplacable)
     nextLevels = 3,     -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)
     remind = true,
     chains = true,
@@ -539,6 +540,17 @@ local wp = {}   -- notre waypoint : uid, questID, mapID, x, y
 
 local function TomTomOK()
     return TomTom ~= nil and TomTom.AddWaypoint ~= nil
+end
+
+-- Fleche TomTom "sous les pieds" : un addon ne peut pas dessiner dans le monde 3D, mais le personnage est
+-- toujours au centre de l'ecran (horizontalement) : on place la fleche juste en dessous de lui.
+-- TomTom remet sa propre position au chargement : on repasse apres lui.
+local function ApplyArrowFeet()
+    local a = _G.TomTomCrazyArrow
+    if not (DB and DB.arrowFeet and DB.arrowFeet.on and a and a.ClearAllPoints) then return false end
+    a:ClearAllPoints()
+    a:SetPoint("CENTER", UIParent, "CENTER", 0, DB.arrowFeet.y or -90)
+    return true
 end
 
 -- ou envoyer le joueur : prochain point de passage (gere les changements de zone),
@@ -2503,6 +2515,9 @@ handlers.PLAYER_LOGIN = function()
     merge(DB, defaults)
     safe("menage sorts", CleanTrainerData)
     safe("fiche perso", RememberChar)
+    for _, delay in ipairs({ 1, 3, 8 }) do                    -- apres que TomTom a remis sa propre position
+        C_Timer.After(delay, function() safe("fleche", ApplyArrowFeet) end)
+    end
     for _, delay in ipairs({ 1, 6, 20 }) do                  -- les donnees arrivent peu a peu du serveur
         C_Timer.After(delay, function() safe("paliers", PreloadRangeItems) end)
     end
@@ -2686,6 +2701,7 @@ local function Help()
     Print("  |cffffd100sorts|r  - sorts a apprendre chez ton maitre (d'apres ta derniere visite)")
     Print("  |cffffd100sorts tous|r  - tous les sorts de ta classe vus chez les maitres, par niveau")
     Print("  |cffffd100portee|r  - (ennemi cible) ce que le jeu repond pour sa distance")
+    Print("  |cffffd100fleche|r  - fleche TomTom sous ton personnage (on/off) ; |cffffd100fleche haut|r / |cffffd100bas|r pour l'ajuster")
     Print("  |cffffd100sorts prochains|r  - prochains sorts et ce qu'ils couteront (aussi : bouton sablier)")
     Print("  |cffffd100/chill|r (sans rien) ou |cffffd100options|r - fenetre d'options graphique")
     Print("  |cffffd100chaines|r - etapes de chaines de tes quetes")
@@ -2836,6 +2852,21 @@ SlashCmdList["CHILLQUEST"] = function(msg)
         PrintSummary(arg)
     elseif cmd == "portee" then
         PrintRangeDebug()
+    elseif cmd == "fleche" then
+        if not _G.TomTomCrazyArrow then Print("La fleche TomTom n'est pas chargee (TomTom absent ?).") return end
+        if arg == "haut" or arg == "bas" then
+            DB.arrowFeet.on = true
+            DB.arrowFeet.y = (DB.arrowFeet.y or -90) + (arg == "haut" and 10 or -10)
+        else
+            DB.arrowFeet.on = not DB.arrowFeet.on
+        end
+        if DB.arrowFeet.on then
+            ApplyArrowFeet()
+            Print("Fleche TomTom sous ton personnage (hauteur " .. DB.arrowFeet.y .. ")."
+                .. " |cff999999(/chill fleche haut ou bas pour l'ajuster, /chill fleche pour la rendre a TomTom)|r")
+        else
+            Print("Fleche TomTom rendue a TomTom (elle reprendra sa place au prochain /reload).")
+        end
     elseif cmd == "rendre" then
         PrintReady()
     elseif cmd == "sorts" or cmd == "sort" or cmd == "maitre" then

@@ -817,6 +817,47 @@ class PorteeEnnemi(Base):
         self.assertFalse(self.jeu.eval("ChillQuestRange:IsShown()"))
 
 
+class FlecheSousLesPieds(Base):
+    def point(self, jeu=None):
+        j = jeu or self.jeu
+        return j.eval("(function() local p, _, rp, x, y = TomTomCrazyArrow:GetPoint(1) "
+                      "return tostring(p) .. ' ' .. tostring(x) .. ' ' .. tostring(y) end)()")
+
+    def fleche_tomtom(self, jeu=None):
+        (jeu or self.jeu).run('local a = CreateFrame("Button", "TomTomCrazyArrow", UIParent) '
+                              'a:SetPoint("TOP", UIParent, "TOP", 300, -50)')
+
+    def test_fleche_sous_le_personnage_et_reglage(self):
+        self.fleche_tomtom()
+        self.jeu.connexion()
+        self.jeu.cmd("/chill fleche")
+        self.assertEqual(self.point(), "CENTER 0 -90")
+        self.assertIn("sous ton personnage", self.jeu.sortie())
+        self.jeu.cmd("/chill fleche bas")
+        self.assertEqual(self.point(), "CENTER 0 -100")
+        self.jeu.cmd("/chill fleche haut")
+        self.jeu.cmd("/chill fleche haut")
+        self.assertEqual(self.point(), "CENTER 0 -80")
+        self.sans_erreur()
+
+    def test_position_reprise_apres_reload_malgre_tomtom(self):
+        self.fleche_tomtom()
+        self.jeu.connexion()
+        self.jeu.cmd("/chill fleche")
+        jeu2 = self.jeu.recharger()
+        self.fleche_tomtom(jeu2)                  # TomTom remet sa propre position au chargement
+        jeu2.connexion()
+        jeu2.sim.advance(10)
+        self.assertEqual(self.point(jeu2), "CENTER 0 -90")
+
+    def test_desactive_par_defaut_et_sans_tomtom(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(10)
+        self.jeu.cmd("/chill fleche")
+        self.assertIn("n'est pas chargee", self.jeu.sortie())
+        self.sans_erreur()
+
+
 class Mort(Base):
     def titres(self):
         return self.jeu.eval("(function() local t = {} for _, w in ipairs(SIM.waypoints) do table.insert(t, tostring(w.title)) end "
