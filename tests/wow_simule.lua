@@ -230,6 +230,7 @@ GetServerTime = function() return SIM.now end
 
 UnitName = function(u)
     if u == "player" then return SIM.player.name end
+    if u == "target" and SIM.enemy then return SIM.enemy.name end
     if u == "npc" or u == "target" then return SIM.npc end
 end
 UnitLevel = function(u) return u == "player" and SIM.player.level or 1 end
@@ -238,8 +239,10 @@ UnitXPMax = function() return SIM.player.xpMax end
 UnitClass = function() return "Guerrier", "WARRIOR", 1 end
 UnitRace = function() return "Humain", "Human", 1 end
 UnitFactionGroup = function() return SIM.player.faction, SIM.player.faction end
-UnitExists = function(u) return u == "player" or ((u == "target" or u == "npc") and SIM.npc ~= nil) end
-UnitCanAttack = function() return false end
+UnitExists = function(u)
+    return u == "player" or (u == "target" and SIM.enemy ~= nil) or ((u == "target" or u == "npc") and SIM.npc ~= nil)
+end
+UnitCanAttack = function(a, b) return b == "target" and SIM.enemy ~= nil end
 UnitIsDead = function() return false end
 UnitGUID = function(u) return "Player-0-00000001" end
 GetMoney = function() return SIM.player.money end
@@ -523,6 +526,24 @@ function SIM.icon_button(texture_part)
             return f:IsShown(), t and t._text
         end
     end
+end
+
+-- un tour d'affichage : appelle le script OnUpdate de chaque cadre (el secondes ecoulees)
+function SIM.onupdate(el)
+    for _, f in ipairs(frames) do
+        local fn = f._scripts and f._scripts.OnUpdate
+        if fn then fn(f, el or 0.3) end
+    end
+end
+
+-- ennemi cible a une distance donnee : IsItemInRange repond "a portee" si l'objet porte assez loin
+SIM.enemy = nil              -- { name = , dist = metres } ou nil (pas de cible)
+SIM.rangeItems = { [37727] = 5, [34368] = 8, [32321] = 10, [33069] = 15, [10645] = 20, [24268] = 25,
+                   [835] = 30, [24269] = 35, [28767] = 40, [23836] = 45, [32825] = 60, [35278] = 80 }
+C_Item.IsItemInRange = function(id, unit)
+    local r = SIM.rangeItems[id]
+    if not (SIM.enemy and r) then return nil end
+    return SIM.enemy.dist <= r
 end
 
 -- clic (gauche par defaut, ou "RightButton") sur un bouton a icone

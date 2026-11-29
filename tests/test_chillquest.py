@@ -598,6 +598,69 @@ def monde_recettes(jeu, avec_questie=True):
         """)
 
 
+class PorteeEnnemi(Base):
+    def cible(self, dist, nom="Gnoll Rodeur"):
+        self.jeu.run('SIM.enemy = { name = "%s", dist = %s }' % (nom, dist))
+        self.jeu.sim.onupdate(0.3)
+
+    def lignes(self):
+        return self.jeu.eval("ChillQuestRange.name:GetText() .. ' / ' .. ChillQuestRange.state:GetText() .. ' / ' "
+                             "..  ChillQuestRange.trend:GetText()")
+
+    def test_pas_de_cible_cadre_cache(self):
+        self.jeu.connexion()
+        self.jeu.sim.onupdate(0.3)
+        self.assertFalse(self.jeu.eval("ChillQuestRange:IsShown()"))
+
+    def test_au_contact(self):
+        self.jeu.connexion()
+        self.cible(4)
+        self.assertTrue(self.jeu.eval("ChillQuestRange:IsShown()"))
+        t = self.lignes()
+        self.assertIn("Gnoll Rodeur", t)
+        self.assertIn("Au contact", t)
+        self.assertIn("moins de 5 m", t)
+
+    def test_fourchette_et_mot_parlant(self):
+        self.jeu.connexion()
+        self.cible(22)                       # entre 20 et 25
+        t = self.lignes()
+        self.assertIn("Distance de sort", t)
+        self.assertIn("entre 20 et 25 m", t)
+        self.cible(36)
+        self.assertIn("Limite de portee", self.lignes())
+        self.assertIn("entre 35 et 40 m", self.lignes())
+
+    def test_trop_loin(self):
+        self.jeu.connexion()
+        self.cible(100)                      # plus loin que tous les paliers : on dit "plus de 80 m"
+        t = self.lignes()
+        self.assertIn("Trop loin", t)
+        self.assertIn("plus de 80 m", t)
+
+    def test_tendance(self):
+        self.jeu.connexion()
+        self.cible(30)
+        self.cible(12)
+        self.assertIn("plus pres", self.lignes())
+        self.cible(28)
+        self.assertIn("plus loin", self.lignes())
+
+    def test_distance_inconnue_si_le_client_ne_sait_pas_mesurer(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.rangeItems = {}")
+        self.cible(10)
+        self.assertIn("Distance inconnue", self.lignes())
+        self.sans_erreur()
+
+    def test_cible_perdue_cache_le_cadre(self):
+        self.jeu.connexion()
+        self.cible(10)
+        self.jeu.run("SIM.enemy = nil")
+        self.jeu.sim.onupdate(0.3)
+        self.assertFalse(self.jeu.eval("ChillQuestRange:IsShown()"))
+
+
 class Mort(Base):
     def titres(self):
         return self.jeu.eval("(function() local t = {} for _, w in ipairs(SIM.waypoints) do table.insert(t, tostring(w.title)) end "

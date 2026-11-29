@@ -1158,7 +1158,11 @@ end
 ------------------------------------------------------------------ cadre de portee de l'ennemi cible
 -- Mesure par objets (IsItemInRange) : paliers 5/8/10/30/40 m. Tout est protege par pcall et par
 -- un test de type, car ce client peut renvoyer des valeurs secretes.
-local rangeTiers = { { 5, 37727 }, { 8, 34368 }, { 10, 32321 }, { 30, 835 }, { 40, 28767 } }
+-- Le jeu ne donne PAS la distance exacte d'un ennemi (seulement "a portee ou non" pour un objet donne) :
+-- on teste plusieurs objets de portees croissantes pour encadrer la distance. Un objet inconnu du client
+-- est simplement ignore.
+local rangeTiers = { { 5, 37727 }, { 8, 34368 }, { 10, 32321 }, { 15, 33069 }, { 20, 10645 }, { 25, 24268 },
+                     { 30, 835 }, { 35, 24269 }, { 40, 28767 }, { 45, 23836 }, { 60, 32825 }, { 80, 35278 } }
 
 local function ItemRange(item, unit)
     local fn = (C_Item and C_Item.IsItemInRange) or IsItemInRange
@@ -1170,19 +1174,31 @@ local function ItemRange(item, unit)
     return nil
 end
 
--- renvoie : distance maxi estimee (5..40), 99 si plus loin, ou nil si on ne sait pas mesurer
+-- renvoie : (distance maxi, distance mini) : "moins de 10 m" = (10, 8) ; plus loin que tout ce qu'on sait
+-- mesurer = (99, derniere portee depassee) ; nil si on ne sait pas mesurer
 local function MeasureRange(unit)
-    local measured = false
+    local lastOut
     for _, t in ipairs(rangeTiers) do
         local r = ItemRange(t[2], unit)
-        if r == true then return t[1] end
-        if r == false then measured = true end
+        if r == true then return t[1], lastOut or 0 end
+        if r == false then lastOut = t[1] end
     end
-    return measured and 99 or nil
+    if lastOut then return 99, lastOut end
+    return nil
+end
+
+-- mot parlant, couleur (r, g, b) selon la distance maxi
+local function RangeWord(d)
+    if d <= 5 then return "Au contact", 0.33, 1, 0.33 end
+    if d <= 10 then return "Tout pres", 0.66, 1, 0.27 end
+    if d <= 20 then return "Proche", 1, 1, 0.27 end
+    if d <= 30 then return "Distance de sort", 1, 0.8, 0.2 end
+    if d <= 40 then return "Limite de portee", 1, 0.6, 0.2 end
+    return "Trop loin", 1, 0.33, 0.33
 end
 
 local rangeFrame = CreateFrame("Frame", "ChillQuestRange", UIParent)
-rangeFrame:SetSize(230, 44)
+rangeFrame:SetSize(230, 58)
 rangeFrame:SetFrameStrata("MEDIUM")
 rangeFrame:SetClampedToScreen(true)
 rangeFrame:SetMovable(true)
@@ -1198,7 +1214,10 @@ rangeFrame.name:SetWidth(220)
 rangeFrame.name:SetWordWrap(false)
 rangeFrame.state = rangeFrame:CreateFontString(nil, "OVERLAY")
 rangeFrame.state:SetFont(STANDARD_TEXT_FONT, 15, "OUTLINE")
-rangeFrame.state:SetPoint("BOTTOM", 0, 6)
+rangeFrame.state:SetPoint("TOP", 0, -22)
+rangeFrame.trend = rangeFrame:CreateFontString(nil, "OVERLAY")
+rangeFrame.trend:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+rangeFrame.trend:SetPoint("BOTTOM", 0, 5)
 rangeFrame:Hide()
 rangeFrame:SetScript("OnDragStart", function(self)
     if not DB.clock.locked then self:StartMoving() end
@@ -1209,27 +1228,32 @@ rangeFrame:SetScript("OnDragStop", function(self)
 end)
 
 local rangeAcc = 0
+local rangeLastD, rangeLastName, rangeTrend
 local function UpdateRange()
     if not (DB and DB.range and DB.range.shown) then rangeFrame:Hide() return end
     local ok, show = pcall(function()
         return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
     end)
-    if not (ok and show == true) then rangeFrame:Hide() return end
+    if not (ok and show == true) then rangeFrame:Hide() rangeLastD, rangeTrend = nil, nil return end
     local okn, nm = pcall(UnitName, "target")
-    rangeFrame.name:SetText(okn and type(nm) == "string" and nm or "Cible")
-    local d = MeasureRange("target")
+    nm = okn and type(nm) == "string" and nm or "Cible"
+    rangeFrame.name:SetText(nm)
+    if nm ~= rangeLastName then rangeLastName, rangeLastD, rangeTrend = nm, nil, nil end
+    local d, from = MeasureRange("target")
     if d == nil then
         rangeFrame.state:SetText("Distance inconnue")
         rangeFrame.state:SetTextColor(0.7, 0.7, 0.7)
-    elseif d <= 10 then
-        rangeFrame.state:SetText("A portee (" .. d .. " m)")
-        rangeFrame.state:SetTextColor(0.3, 1, 0.3)
-    elseif d <= 40 then
-        rangeFrame.state:SetText("Sorts seulement (" .. d .. " m)")
-        rangeFrame.state:SetTextColor(1, 0.82, 0.2)
+        rangeFrame.trend:SetText("")
     else
-        rangeFrame.state:SetText("Trop loin (> 40 m)")
-        rangeFrame.state:SetTextColor(1, 0.3, 0.3)
+        local word, r, g, b = RangeWord(d)
+        rangeFrame.state:SetTextColor(r, g, b)
+        -- la distance exacte n'existe pas pour un ennemi : on donne la fourchette mesuree
+        local span = d == 99 and string.format("plus de %d m", from)
+            or (from > 0 and string.format("entre %d et %d m", from, d) or string.format("moins de %d m", d))
+        rangeFrame.state:SetText(word)
+        if rangeLastD and d ~= rangeLastD then rangeTrend = d < rangeLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r" end
+        rangeLastD = d
+        rangeFrame.trend:SetText("|cffdddddd" .. span .. "|r  " .. (rangeTrend or ""))
     end
     rangeFrame:Show()
 end
