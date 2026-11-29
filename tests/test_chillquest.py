@@ -770,7 +770,7 @@ class PorteeEnnemi(Base):
 
     def estime(self):
         import re
-        m = re.search(r"~(\d+) m", self.jeu.eval("ChillQuestRange.state:GetText()") or "")
+        m = re.search(r"env\. (\d+) m", self.jeu.eval("ChillQuestRange.state:GetText()") or "")
         return int(m.group(1)) if m else None
 
     def test_estimation_d_un_ennemi_immobile_en_marchant(self):

@@ -1511,7 +1511,7 @@ local function UpdateRange()
         local word, r, g, b = RangeWord(estimated)
         rangeFrame.state:SetTextColor(r, g, b)
         RangeBorder(r, g, b)
-        rangeFrame.state:SetText(string.format("~%d m - %s", math.floor(estimated + 0.5), word))
+        rangeFrame.state:SetText(string.format("env. %d m - %s", math.floor(estimated + 0.5), word))
         if rangeLastD and math.abs(estimated - rangeLastD) >= 2 then
             rangeTrend = estimated < rangeLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r"
         end

@@ -24,7 +24,7 @@ CE QUE FAIT L'ADDON
   l'ennemi ciblé (fourchette de distance en mètres, mot parlant « Au contact », « Distance de
   sort », « Trop loin »..., et plus près / plus loin ; le jeu ne donne pas la distance exacte
   d'un ennemi : sur un ennemi immobile, ChillQuest l'estime en recoupant ce que vous mesurez
-  en marchant, affichée avec « ~ »).
+  en vous déplaçant, cible gardée, affichée avec « env. »).
 - Commandes : tapez /chill aide dans le jeu.
 
 
