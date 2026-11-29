@@ -688,36 +688,6 @@ class PorteeEnnemi(Base):
         self.cible(8)
         self.assertIn("entre 5 et 10 m", self.lignes())
 
-    def test_estimation_rapide_sur_client_vanilla(self):
-        """Retour du 29/11 : il fallait s'eloigner et revenir plusieurs fois. Maintenant : une approche
-        en ligne droite puis quelques pas de cote suffisent (paliers de WoW Forever : 10/11/20/28/30/35 m)."""
-        self.mage_vanilla()
-        self.marche("""
-            SIM.enemy = { name = "Grand Broche-tripes", dist = 99, pos = { 0, 0 } }
-            for x = 45, 14, -1 do pas(x, 12) end       -- approche en ligne droite
-        """)
-        self.assertIsNone(self.estime())                # en ligne droite : de quel cote ? on ne devine pas
-        self.marche("for y = 11, 5, -1 do pas(14, y) end")   # 7 pas de cote
-        e = self.estime()
-        self.assertIsNotNone(e, self.lignes())
-        vrai = (14 ** 2 + 5 ** 2) ** 0.5                # 14,9 m
-        self.assertAlmostEqual(e, vrai, delta=2)
-        self.sans_erreur()
-
-    def test_estimation_vanilla_en_tournant_autour(self):
-        """On tourne autour de l'ennemi a 25-35 m : l'estimation arrive sans s'en approcher."""
-        self.mage_vanilla()
-        self.marche("""
-            SIM.enemy = { name = "Grand Broche-tripes", dist = 99, pos = { 0, 0 } }
-            for a = 0, 60, 3 do
-                local r = 31 - a / 10                    -- spirale lente de 31 a 25 m
-                pas(r * math.cos(math.rad(a)), r * math.sin(math.rad(a)))
-            end
-        """)
-        e = self.estime()
-        self.assertIsNotNone(e, self.lignes())
-        self.assertAlmostEqual(e, 25, delta=2.5)
-
     def test_nouveau_sort_appris_pris_en_compte(self):
         self.mage_vanilla()
         self.cible(38)
@@ -803,58 +773,18 @@ class PorteeEnnemi(Base):
         m = re.search(r"env\. (\d+) m", self.jeu.eval("ChillQuestRange.state:GetText()") or "")
         return int(m.group(1)) if m else None
 
-    def test_estimation_d_un_ennemi_immobile_en_marchant(self):
-        """L'ennemi est en (0,0). On marche en courbe : les passages de palier recoupent sa position."""
-        self.jeu.connexion()
-        self.marche("""
-            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } }
-            for x = 40, 12, -1 do pas(x, 12) end       -- on s'approche en ligne droite
-            for y = 11, -12, -1 do pas(12, y) end      -- puis on tourne : le recoupement devient possible
-        """)
-        # position finale (12, -12) : l'ennemi est a 16,97 m
-        e = self.estime()
-        self.assertIsNotNone(e, self.jeu.eval("ChillQuestRange.state:GetText()"))
-        self.assertAlmostEqual(e, 17, delta=2)
-        self.assertIn("estime", self.jeu.eval("ChillQuestRange.trend:GetText()"))
-        self.sans_erreur()
-
-    def test_pas_d_estimation_en_ligne_droite(self):
-        """En ligne droite, l'ennemi peut etre de chaque cote du chemin : on ne devine pas."""
-        self.jeu.connexion()
-        self.marche("""
-            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 12 } }
-            for x = 40, 5, -1 do pas(x, 0) end
-        """)
-        self.assertIsNone(self.estime())
-        self.assertIn("entre", self.jeu.eval("ChillQuestRange.trend:GetText()"))
-
-    def test_ennemi_qui_bouge_estimation_abandonnee(self):
+    def test_pas_d_estimation_affichee(self):
+        """Retour du 29/11 : l'estimation en marchant etait trop lente en jeu, elle a ete retiree.
+        Le cadre ne montre que la fourchette mesuree, meme en tournant autour d'un ennemi immobile."""
         self.jeu.connexion()
         self.marche("""
             SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } }
             for x = 40, 12, -1 do pas(x, 12) end
             for y = 11, -12, -1 do pas(12, y) end
         """)
-        self.assertIsNotNone(self.estime())
-        self.marche("""
-            SIM.enemy.pos = { 60, 40 }                 -- l'ennemi s'enfuit, le joueur ne bouge pas
-            for i = 1, 6 do SIM.move_player(12, -12) SIM.onupdate(0.3) end
-        """)
-        e = self.estime()
-        vrai = ((12 - 60) ** 2 + (-12 - 40) ** 2) ** 0.5       # ~71 m : il est tres loin maintenant
-        self.assertTrue(e is None or abs(e - vrai) > 10)       # surtout pas "~17 m"
-        self.sans_erreur()
-
-    def test_estimation_remise_a_zero_si_on_change_de_cible(self):
-        self.jeu.connexion()
-        self.marche("""
-            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } }
-            for x = 40, 12, -1 do pas(x, 12) end
-            for y = 11, -12, -1 do pas(12, y) end
-            SIM.enemy = { name = "Autre gnoll", dist = 20, pos = { 12, 8 } }
-            pas(12, -12)
-        """)
         self.assertIsNone(self.estime())
+        self.assertIn("entre 15 et 20 m", self.jeu.eval("ChillQuestRange.trend:GetText()"))
+        self.sans_erreur()
 
     def test_position_secrete_ou_absente_retombe_sur_la_fourchette(self):
         self.jeu.connexion()

@@ -1321,147 +1321,6 @@ local function ExactDistance(unit)
     return nil
 end
 
--- ---- estimation de la position d'un ennemi IMMOBILE --------------------------------------------------
--- Le jeu ne donne pas la position d'un ennemi, mais donne la notre (UnitPosition("player")) et dit quand
--- l'ennemi passe d'un palier de portee a l'autre. A chaque passage, on sait que l'ennemi est exactement a R m
--- de l'endroit ou l'on se trouve : un cercle. Avec 3 cercles pris en marchant (pas en ligne droite), les
--- cercles se recoupent a l'endroit de l'ennemi. Faux si l'ennemi bouge : on le detecte et on abandonne.
-local est = { circles = {}, name = nil, pos = nil, prevD = nil, prevFrom = nil }
-
-local function PlayerXY()                 -- UnitPosition renvoie (y, x) ; on rend (x, y)
-    if not UnitPosition then return nil end
-    local ok, py, px = pcall(UnitPosition, "player")
-    if ok and type(px) == "number" and type(py) == "number" then return px, py end
-end
-
-local function CircleIntersections(c1, c2)
-    local dx, dy = c2.x - c1.x, c2.y - c1.y
-    local d = math.sqrt(dx * dx + dy * dy)
-    if d < 0.5 then return {} end
-    local a = (c1.r * c1.r - c2.r * c2.r + d * d) / (2 * d)
-    local h2 = c1.r * c1.r - a * a
-    local h = h2 > 0 and math.sqrt(h2) or 0
-    local mx, my = c1.x + a * dx / d, c1.y + a * dy / d
-    return { { x = mx + h * dy / d, y = my - h * dx / d }, { x = mx - h * dy / d, y = my + h * dx / d } }
-end
-
-local function CirclesResidual(p, circles)
-    local s = 0
-    for _, c in ipairs(circles) do
-        local e = math.sqrt((p.x - c.x) ^ 2 + (p.y - c.y) ^ 2) - c.r
-        s = s + e * e
-    end
-    return math.sqrt(s / #circles)
-end
-
-local function RefinePoint(p, circles)       -- quelques pas de Gauss-Newton : affine la position
-    for _ = 1, 10 do
-        local a11, a12, a22, b1, b2 = 0, 0, 0, 0, 0
-        for _, c in ipairs(circles) do
-            local dx, dy = p.x - c.x, p.y - c.y
-            local d = math.sqrt(dx * dx + dy * dy)
-            if d < 1e-6 then d = 1e-6 end
-            local ux, uy, r = dx / d, dy / d, d - c.r
-            a11, a12, a22 = a11 + ux * ux, a12 + ux * uy, a22 + uy * uy
-            b1, b2 = b1 + ux * r, b2 + uy * r
-        end
-        local det = a11 * a22 - a12 * a12
-        if math.abs(det) < 1e-6 then break end
-        p = { x = p.x - (a22 * b1 - a12 * b2) / det, y = p.y - (-a12 * b1 + a11 * b2) / det }
-    end
-    return p
-end
-
--- nombre de mesures (fourchettes prises en marchant) qu'un point contredit, avec une marge de tolerance
-local function Violations(p, samples)
-    local n = 0
-    for _, s in ipairs(samples) do
-        local dist = math.sqrt((p.x - s.x) ^ 2 + (p.y - s.y) ^ 2)
-        if dist < s.from - 2 or (s.d ~= 99 and dist > s.d + 2) then n = n + 1 end
-    end
-    return n
-end
-
--- position estimee de l'ennemi, ou nil s'il n'y a pas assez d'informations / pas de solution fiable.
--- 2 passages de palier suffisent : les 2 positions possibles (de chaque cote du chemin) sont departagees
--- par toutes les fourchettes mesurees en marchant.
-local function EstimateTarget(circles, samples)
-    if #circles < 2 then return nil end
-    local bi, bj, bd = nil, nil, -1                             -- les 2 cercles les plus eloignes l'un de l'autre
-    for i = 1, #circles do
-        for j = i + 1, #circles do
-            local d = math.sqrt((circles[i].x - circles[j].x) ^ 2 + (circles[i].y - circles[j].y) ^ 2)
-            if d > bd then bd, bi, bj = d, i, j end
-        end
-    end
-    if bd < 3 then return nil end                               -- on n'a pas assez bouge
-    local cands = {}
-    for _, p in ipairs(CircleIntersections(circles[bi], circles[bj])) do
-        if #circles >= 3 then p = RefinePoint(p, circles) end
-        table.insert(cands, { p = p, res = CirclesResidual(p, circles), bad = Violations(p, samples or {}) })
-    end
-    table.sort(cands, function(a, b)
-        if a.bad ~= b.bad then return a.bad < b.bad end
-        return a.res < b.res
-    end)
-    local first, second = cands[1], cands[2]
-    if not first or first.res > 3.5 or first.bad > 1 then return nil end
-    -- les deux solutions se valent encore (rien ne permet de choisir le cote) : on attend
-    if second and second.bad <= first.bad and (second.res - first.res) < 1 and
-       math.sqrt((second.p.x - first.p.x) ^ 2 + (second.p.y - first.p.y) ^ 2) > 4 then
-        return nil
-    end
-    return first.p, first.res
-end
-
--- appelee a chaque mesure par paliers : enregistre les passages de palier et renvoie la distance estimee
-local function TrackTarget(name, d, from)
-    if est.name ~= name then
-        est.circles, est.samples, est.pos, est.name, est.prevD, est.prevFrom = {}, {}, nil, name, nil, nil
-    end
-    est.samples = est.samples or {}
-    local px, py = PlayerXY()
-    if not px or not d then est.prevD, est.prevFrom = nil, nil return nil end
-    local now = GetTime and GetTime() or 0
-    if est.prevD and d ~= est.prevD then
-        local lo, hi = d, est.prevD                              -- bracket le plus bas / le plus haut
-        local loFrom, hiFrom = from, est.prevFrom
-        if d > est.prevD then lo, hi, loFrom, hiFrom = est.prevD, d, est.prevFrom, from end
-        if hiFrom == lo then                                     -- paliers voisins : le passage est a "lo" metres
-            -- le passage a eu lieu entre la mesure precedente et celle-ci : on prend le milieu
-            local cx, cy = px, py
-            if est.prevX then cx, cy = (px + est.prevX) / 2, (py + est.prevY) / 2 end
-            table.insert(est.circles, { x = cx, y = cy, r = lo, t = now })
-            while #est.circles > 10 do table.remove(est.circles, 1) end
-        end
-    end
-    -- chaque fourchette mesuree en marchant (tous les 1 m) aide a choisir le bon cote du chemin
-    local last = est.samples[#est.samples]
-    if not last or (px - last.x) ^ 2 + (py - last.y) ^ 2 >= 1 or last.d ~= d then
-        table.insert(est.samples, { x = px, y = py, d = d, from = from or 0, t = now })
-        while #est.samples > 80 do table.remove(est.samples, 1) end
-    end
-    est.prevD, est.prevFrom, est.prevX, est.prevY = d, from, px, py
-    for i = #est.circles, 1, -1 do                               -- cercles trop vieux : l'ennemi a pu bouger
-        if now - est.circles[i].t > 90 then table.remove(est.circles, i) end
-    end
-    for i = #est.samples, 1, -1 do
-        if now - est.samples[i].t > 90 then table.remove(est.samples, i) end
-    end
-    local p = EstimateTarget(est.circles, est.samples)
-    if not p then est.pos = nil return nil end
-    local dist = math.sqrt((p.x - px) ^ 2 + (p.y - py) ^ 2)
-    -- l'estimation doit rester coherente avec la mesure par paliers : sinon l'ennemi a bouge
-    local upper = d == 99 and 1e9 or d
-    if dist > upper + 3 or dist < (from or 0) - 3 then
-        local lastC = est.circles[#est.circles]
-        est.circles, est.samples, est.pos = { lastC }, {}, nil     -- l'ennemi a bouge : on repart de zero
-        return nil
-    end
-    est.pos = p
-    return dist
-end
-
 -- mot parlant, couleur (r, g, b) selon la distance maxi
 local function RangeWord(d)
     if d <= 5 then return "Au contact", 0.33, 1, 0.33 end
@@ -1526,7 +1385,6 @@ local function UpdateRange()
     if not (ok and show == true) then
         rangeFrame:Hide()
         rangeLastD, rangeTrend = nil, nil
-        est.circles, est.samples, est.name, est.pos, est.prevD, est.prevX = {}, {}, nil, nil, nil, nil
         return
     end
     local okn, nm = pcall(UnitName, "target")
@@ -1535,21 +1393,7 @@ local function UpdateRange()
     if nm ~= rangeLastName then rangeLastName, rangeLastD, rangeTrend = nm, nil, nil end
     local exact = ExactDistance("target")
     local d, from = MeasureRange("target")
-    local estimated = not exact and TrackTarget(nm, d, from) or nil
-    if estimated then
-        -- ennemi immobile : position retrouvee en recoupant les passages de palier pendant que tu marches
-        local word, r, g, b = RangeWord(estimated)
-        rangeFrame.state:SetTextColor(r, g, b)
-        RangeBorder(r, g, b)
-        rangeFrame.state:SetText(string.format("env. %d m - %s", math.floor(estimated + 0.5), word))
-        if rangeLastD and math.abs(estimated - rangeLastD) >= 2 then
-            rangeTrend = estimated < rangeLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r"
-        end
-        if not rangeLastD or math.abs(estimated - rangeLastD) >= 2 then rangeLastD = estimated end
-        rangeFrame.trend:SetText("|cffdddddd" .. (d == 99 and ("plus de " .. from .. " m") or
-            (from > 0 and ("entre " .. from .. " et " .. d .. " m") or ("moins de " .. d .. " m")))
-            .. "|r  |cff88ccffestime|r  " .. (rangeTrend or ""))
-    elseif exact then
+    if exact then
         -- distance exacte au metre pres
         local word, r, g, b = RangeWord(exact)
         rangeFrame.state:SetTextColor(r, g, b)
@@ -1586,7 +1430,7 @@ rangeFrame:SetScript("OnUpdate", nil)
 local rangeDriver = CreateFrame("Frame")
 rangeDriver:SetScript("OnUpdate", function(_, el)
     rangeAcc = rangeAcc + el
-    if rangeAcc < 0.1 then return end        -- 10 mesures par seconde : passages de palier plus precis
+    if rangeAcc < 0.2 then return end
     rangeAcc = 0
     safe("portee", UpdateRange)
 end)
