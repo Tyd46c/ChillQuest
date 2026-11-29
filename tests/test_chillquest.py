@@ -322,6 +322,18 @@ class Sorts(Base):
         self.assertNotIn("Coup de tonnerre", out)         # les sorts deja appris sont seulement comptes
         self.sans_erreur()
 
+    def test_fiche_du_personnage_dans_la_sauvegarde(self):
+        """Le niveau et la classe sont ecrits dans la sauvegarde (connexion, montee de niveau, visite au maitre)."""
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("ChillQuestDB.chars['Testeur-'].class"), "WARRIOR")
+        lvl0 = self.jeu.eval("ChillQuestDB.chars['Testeur-'].lvl")
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", lvl0 + 1)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.chars['Testeur-'].lvl"), lvl0 + 1)
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.assertIsNotNone(self.jeu.eval("ChillQuestDB.trainer['Testeur-'].lvl"))
+        self.sans_erreur()
+
     def test_catalogue_regroupe_par_niveau(self):
         """Une ligne par niveau, pas une ligne par sort ; les niveaux lointains sont resumes."""
         self.jeu.connexion()

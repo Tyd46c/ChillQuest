@@ -1132,6 +1132,14 @@ local function MergeClassCatalog(list)
     end
 end
 
+-- fiche du personnage (niveau, classe) gardee dans la sauvegarde : utile pour comprendre un souci a distance
+local function RememberChar(level)
+    if not DB then return end
+    DB.chars = DB.chars or {}
+    local _, token = UnitClass("player")
+    DB.chars[CharKey()] = { lvl = level or UnitLevel("player") or 0, class = token or "?", t = time() }
+end
+
 -- menage des donnees enregistrees par les versions precedentes : recettes de metier (niveau 0) melangees
 -- aux sorts de classe, et numeros d'icone pris pour des rangs
 local function CleanTrainerData()
@@ -1196,7 +1204,8 @@ local function ScanTrainer(announce)
     -- liste vide pendant que la fenetre est ouverte = plus rien a apprendre : on l'enregistre, sinon des sorts
     -- deja appris resteraient affiches sur le bouton
     DB.trainer = DB.trainer or {}
-    DB.trainer[CharKey()] = { t = time(), list = list }
+    DB.trainer[CharKey()] = { t = time(), list = list, lvl = UnitLevel("player") or 0 }
+    RememberChar()
     MergeClassCatalog(list)
     return announce
 end
@@ -1961,6 +1970,7 @@ handlers.PLAYER_LOGIN = function()
     DB = ChillQuestDB
     merge(DB, defaults)
     safe("menage sorts", CleanTrainerData)
+    safe("fiche perso", RememberChar)
     BuildLootPatterns()
     S.startMoney = GetMoney()
     S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))
@@ -2064,8 +2074,9 @@ handlers.PLAYER_XP_UPDATE = function()
     S.lastXP, S.lastMax = x, m
 end
 
-handlers.PLAYER_LEVEL_UP = function()
+handlers.PLAYER_LEVEL_UP = function(newLevel)
     S.levels = S.levels + 1
+    safe("fiche perso", RememberChar, tonumber(newLevel))
     S.lastXP, S.lastMax = 0, math.max(1, UnitXPMax("player"))
     if DB then
         C_Timer.After(2, RequestPlayed)
