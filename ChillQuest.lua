@@ -17,7 +17,8 @@ local defaults = {
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
     recipes = { shown = true, size = 12, alpha = 0.8 },
     nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)
-    nextLevels = 3,     -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)   -- panneau "ou trouver les composants" dans la fenetre des metiers
+    corpse = true,      -- mort : la fleche TomTom guide vers le corps (false = desactive)
+    nextLevels = 3,    -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)   -- panneau "ou trouver les composants" dans la fenetre des metiers
     remind = true,
     chains = true,
     sound  = true,
@@ -571,6 +572,61 @@ local function SyncWaypoint()
     if mapID and (mapID ~= wp.mapID or x ~= wp.x or y ~= wp.y) then
         local id, title = wp.questID, C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(wp.questID) or "?"
         SetWaypoint({ id = id, title = title })
+    end
+end
+
+------------------------------------------------------------------ mort : la fleche TomTom guide vers le corps
+-- Fantome = la fleche prend le corps a la place de la quete ; vivant = on remet la quete.
+local corpseWp        -- { uid, m, x, y } : notre point vers le corps
+local corpseQuest     -- quete dont le parcours a ete remplace (a remettre au retour a la vie)
+
+local function CorpsePos()
+    if not (C_DeathInfo and C_DeathInfo.GetCorpseMapPosition and C_Map and C_Map.GetBestMapForUnit) then return end
+    local map, guard = C_Map.GetBestMapForUnit("player"), 0
+    while map and map ~= 0 and guard < 8 do          -- le corps peut etre sur la carte parente
+        guard = guard + 1
+        local ok, pos = pcall(C_DeathInfo.GetCorpseMapPosition, map)
+        if ok and pos then
+            local x, y = pos.x, pos.y
+            if not x and pos.GetXY then x, y = pos:GetXY() end
+            if x and y then return map, x, y end
+        end
+        local mi = C_Map.GetMapInfo(map)
+        map = mi and mi.parentMapID
+    end
+end
+
+local function DropCorpseWaypoint()
+    local c = corpseWp
+    corpseWp = nil
+    if c and c.uid and TomTomOK() and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, c.uid) end
+end
+
+-- appelee a chaque evenement de mort/vie et toutes les 5 s : pose, deplace ou retire le point du corps
+local function SyncCorpse()
+    if not DB or DB.corpse == false then return end
+    if not TomTomOK() then return end
+    if UnitIsGhost and UnitIsGhost("player") then
+        local m, x, y = CorpsePos()
+        if not m then return end                      -- corps pas encore connu (esprit pas libere)
+        if corpseWp and corpseWp.m == m and corpseWp.x == x and corpseWp.y == y then return end
+        local first = corpseWp == nil
+        if first then corpseQuest = wp.questID or lastTarget end
+        DropCorpseWaypoint()
+        local uid = TomTom:AddWaypoint(m, x, y, { title = "Ton corps", from = "ChillQuest", persistent = false, crazy = true })
+        if not uid then return end
+        corpseWp = { uid = uid, m = m, x = x, y = y }
+        if first then
+            Print("|cffffd100Fleche TomTom vers ton corps.|r |cff999999La quete reviendra quand tu seras ressuscite.|r")
+        end
+    elseif corpseWp then                              -- ressuscite : on retire le corps, on remet la quete
+        DropCorpseWaypoint()
+        local id = corpseQuest
+        corpseQuest = nil
+        if id and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(id) then
+            local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id) or "?"
+            SetWaypoint({ id = id, title = title })
+        end
     end
 end
 
@@ -2101,7 +2157,9 @@ handlers.PLAYER_LOGIN = function()
     HookReading()
     RequestPlayed()
     C_Timer.NewTicker(3, function() if DB then safe("prochaine", RefreshNext) end end)
-    C_Timer.NewTicker(5, function() safe("sortsbtn", RefreshSortsBtn) safe("barresbtn", RefreshBarsBtn) end)
+    C_Timer.NewTicker(5, function()
+        safe("sortsbtn", RefreshSortsBtn) safe("barresbtn", RefreshBarsBtn) safe("corps", SyncCorpse)
+    end)
     safe("sortsbtn", RefreshSortsBtn)
     C_Timer.After(8, function() safe("barresbtn", RefreshBarsBtn) end)
     C_Timer.After(7, function()      -- panneau des composants verrouille : il revient apres /reload ou connexion
@@ -2174,6 +2232,12 @@ handlers.SUPER_TRACKING_CHANGED = function()
     local ok = SetWaypoint({ id = id, title = title })
     if ok then Print("Parcours TomTom vers : |cffffd100" .. title .. "|r") end
 end
+
+-- mort, liberation de l'esprit, retour a la vie : le corps n'est connu qu'un instant apres la liberation
+local function CheckCorpseSoon() C_Timer.After(1, function() safe("corps", SyncCorpse) end) end
+handlers.PLAYER_DEAD = CheckCorpseSoon
+handlers.PLAYER_ALIVE = CheckCorpseSoon            -- aussi envoye en devenant fantome
+handlers.PLAYER_UNGHOST = CheckCorpseSoon
 
 handlers.QUEST_TURNED_IN = function(_, xp)
     S.quests = S.quests + 1

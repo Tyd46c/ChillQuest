@@ -598,6 +598,63 @@ def monde_recettes(jeu, avec_questie=True):
         """)
 
 
+class Mort(Base):
+    def titres(self):
+        return self.jeu.eval("(function() local t = {} for _, w in ipairs(SIM.waypoints) do table.insert(t, tostring(w.title)) end "
+                             "return table.concat(t, '|') end)()")
+
+    def test_fleche_vers_le_corps_puis_retour_a_la_quete(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.quests = { { header = "Elwynn" }, { id = 2, title = "Le moulin", ready = false } }
+            SIM.questPoints[2] = { 1429, 0.30, 0.30 }
+            ChillQuestDB.auto = true
+        """)
+        self.jeu.sim.fire("SUPER_TRACKING_CHANGED")           # la quete suivie recoit sa fleche
+        self.jeu.run("SIM.superTracked = 2")
+        self.jeu.sim.fire("SUPER_TRACKING_CHANGED")
+        self.assertEqual(self.jeu.eval("SIM.last_waypoint().title"), "Le moulin")
+        # mort, esprit libere : le corps est connu
+        self.jeu.run("SIM.ghost = true SIM.corpse = { 1429, 0.55, 0.45 }")
+        self.jeu.sim.fire("PLAYER_ALIVE")
+        self.jeu.sim.advance(2)
+        self.assertEqual(self.jeu.eval("SIM.last_waypoint().title"), "Ton corps")
+        self.assertEqual(self.jeu.eval("SIM.last_waypoint().x"), 0.55)
+        self.assertIn("Fleche TomTom vers ton corps", self.jeu.sortie())
+        # ressuscite : le corps est retire, la quete revient
+        self.jeu.run("SIM.ghost = false SIM.corpse = nil")
+        self.jeu.sim.fire("PLAYER_UNGHOST")
+        self.jeu.sim.advance(2)
+        self.assertEqual(self.jeu.eval("SIM.last_waypoint().title"), "Le moulin")
+        self.assertGreaterEqual(self.jeu.eval("#SIM.removed_waypoints"), 1)
+        self.sans_erreur()
+
+    def test_corps_inconnu_tant_que_l_esprit_n_est_pas_libere(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.ghost = true SIM.corpse = nil")
+        self.jeu.sim.fire("PLAYER_DEAD")
+        self.jeu.sim.advance(2)
+        self.assertNotIn("Ton corps", self.titres())
+        self.jeu.run("SIM.corpse = { 1429, 0.2, 0.7 }")           # l'esprit est libere
+        self.jeu.sim.advance(6)                                   # la verification toutes les 5 s le trouve
+        self.assertEqual(self.jeu.eval("SIM.last_waypoint().title"), "Ton corps")
+
+    def test_pas_de_doublon_et_pas_d_erreur_sans_tomtom(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.ghost = true SIM.corpse = { 1429, 0.5, 0.5 }")
+        self.jeu.sim.advance(12)
+        self.assertEqual(self.titres().count("Ton corps"), 1)     # le corps ne bouge pas : un seul point
+        self.jeu.sim.no_tomtom()
+        self.jeu.sim.advance(6)
+        self.sans_erreur()
+
+    def test_option_corps_desactivee(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.corpse = false SIM.ghost = true SIM.corpse = { 1429, 0.5, 0.5 }")
+        self.jeu.sim.advance(6)
+        self.assertNotIn("Ton corps", self.titres())
+
+
 class Recettes(Base):
     def panneau(self, jeu=None):
         """Texte complet du panneau (None s'il n'est pas affiche)."""

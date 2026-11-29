@@ -295,7 +295,18 @@ TomTom = {
         table.insert(SIM.waypoints, { map = m, x = x, y = y, title = opts and opts.title })
         return #SIM.waypoints
     end,
-    RemoveWaypoint = function(self, uid) end,
+    RemoveWaypoint = function(self, uid) table.insert(SIM.removed_waypoints, uid) end,
+}
+SIM.removed_waypoints = {}
+-- mort : SIM.ghost = vrai quand le joueur est fantome ; SIM.corpse = { carte, x, y } ou nil (esprit pas libere)
+SIM.ghost, SIM.corpse = false, nil
+UnitIsGhost = function() return SIM.ghost end
+C_DeathInfo = {
+    GetCorpseMapPosition = function(map)
+        if SIM.corpse and SIM.corpse[1] == map then
+            return { x = SIM.corpse[2], y = SIM.corpse[3] }
+        end
+    end,
 }
 function SIM.no_tomtom() TomTom = nil end
 function SIM.last_waypoint() return SIM.waypoints[#SIM.waypoints] end
@@ -334,6 +345,11 @@ C_QuestLog.IsComplete = C_QuestLog.ReadyForTurnIn
 C_QuestLog.GetLogIndexForQuestID = function(id) local _, i = questById(id) return i end
 C_QuestLog.GetTitleForQuestID = function(id) local q = questById(id) return q and q.title end
 C_QuestLog.GetQuestsOnMap = function() return {} end
+SIM.questPoints = {}     -- [questID] = { map, x, y } : lieu de la quete pour le parcours
+C_QuestLog.GetNextWaypoint = function(id)
+    local p = SIM.questPoints[id]
+    if p then return p[1], p[2], p[3] end
+end
 C_QuestLog.GetDistanceSqToQuest = function() return nil end
 C_QuestLog.GetQuestObjectives = function(id)
     local q = questById(id)
