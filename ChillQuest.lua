@@ -1187,6 +1187,23 @@ local function MeasureRange(unit)
     return nil
 end
 
+-- distance exacte en m si le client donne la position de la cible (UnitPosition : normalement reserve aux
+-- membres du groupe ; on essaie quand meme, tout est protege car les valeurs peuvent etre "secretes")
+local function ExactDistance(unit)
+    if not UnitPosition then return nil end
+    local ok, d = pcall(function()
+        local py, px, _, pi = UnitPosition("player")
+        local ty, tx, _, ti = UnitPosition(unit)
+        if type(px) ~= "number" or type(py) ~= "number" or type(tx) ~= "number" or type(ty) ~= "number" then
+            return nil
+        end
+        if pi ~= nil and ti ~= nil and pi ~= ti then return nil end
+        return math.sqrt((px - tx) ^ 2 + (py - ty) ^ 2)
+    end)
+    if ok and type(d) == "number" then return d end
+    return nil
+end
+
 -- mot parlant, couleur (r, g, b) selon la distance maxi
 local function RangeWord(d)
     if d <= 5 then return "Au contact", 0.33, 1, 0.33 end
@@ -1239,8 +1256,19 @@ local function UpdateRange()
     nm = okn and type(nm) == "string" and nm or "Cible"
     rangeFrame.name:SetText(nm)
     if nm ~= rangeLastName then rangeLastName, rangeLastD, rangeTrend = nm, nil, nil end
+    local exact = ExactDistance("target")
     local d, from = MeasureRange("target")
-    if d == nil then
+    if exact then
+        -- distance exacte au metre pres
+        local word, r, g, b = RangeWord(exact)
+        rangeFrame.state:SetTextColor(r, g, b)
+        rangeFrame.state:SetText(string.format("%d m - %s", math.floor(exact + 0.5), word))
+        if rangeLastD and math.abs(exact - rangeLastD) >= 2 then
+            rangeTrend = exact < rangeLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r"
+        end
+        if not rangeLastD or math.abs(exact - rangeLastD) >= 2 then rangeLastD = exact end
+        rangeFrame.trend:SetText("|cffdddddddistance exacte|r  " .. (rangeTrend or ""))
+    elseif d == nil then
         rangeFrame.state:SetText("Distance inconnue")
         rangeFrame.state:SetTextColor(0.7, 0.7, 0.7)
         rangeFrame.trend:SetText("")
@@ -1269,6 +1297,28 @@ end)
 local function ApplyRange()
     ApplyPos(rangeFrame, DB.range)
     UpdateRange()
+end
+
+-- /chill portee : ce que le client repond pour la cible (pour savoir si la distance exacte est possible)
+local function PrintRangeDebug()
+    if not (UnitExists and UnitExists("target")) then
+        Print("Cible un ennemi, puis retape |cffffd100/chill portee|r.")
+        return
+    end
+    local function show(v)
+        local ok, s = pcall(function() return type(v) == "number" and string.format("%.1f", v) or tostring(v) end)
+        return ok and s or "(valeur secrete)"
+    end
+    local pOk, py, px, _, pi = pcall(UnitPosition or function() end, "player")
+    local tOk, ty, tx, _, ti = pcall(UnitPosition or function() end, "target")
+    Print("UnitPosition joueur : " .. show(px) .. ", " .. show(py) .. " (instance " .. show(pi) .. ")")
+    Print("UnitPosition cible  : " .. show(tx) .. ", " .. show(ty) .. " (instance " .. show(ti) .. ")")
+    local ex = ExactDistance("target")
+    Print("Distance exacte : " .. (ex and string.format("|cff55ff55%d m|r (le client la donne)", math.floor(ex + 0.5))
+        or "|cffff9955indisponible|r (le client ne donne pas la position d'un ennemi)"))
+    local d, from = MeasureRange("target")
+    Print("Fourchette par objets : " .. (d and (d == 99 and ("plus de " .. from .. " m")
+        or ("entre " .. (from or 0) .. " et " .. d .. " m")) or "inconnue"))
 end
 
 ------------------------------------------------------------------ sorts a apprendre chez le maitre
@@ -2466,6 +2516,7 @@ local function Help()
     Print("  |cffffd100rendre|r  - quetes terminees a rendre")
     Print("  |cffffd100sorts|r  - sorts a apprendre chez ton maitre (d'apres ta derniere visite)")
     Print("  |cffffd100sorts tous|r  - tous les sorts de ta classe vus chez les maitres, par niveau")
+    Print("  |cffffd100portee|r  - (ennemi cible) ce que le jeu repond pour sa distance")
     Print("  |cffffd100sorts prochains|r  - prochains sorts et ce qu'ils couteront (aussi : bouton sablier)")
     Print("  |cffffd100/chill|r (sans rien) ou |cffffd100options|r - fenetre d'options graphique")
     Print("  |cffffd100chaines|r - etapes de chaines de tes quetes")
@@ -2614,6 +2665,8 @@ SlashCmdList["CHILLQUEST"] = function(msg)
         Help()
     elseif cmd == "bilan" then
         PrintSummary(arg)
+    elseif cmd == "portee" then
+        PrintRangeDebug()
     elseif cmd == "rendre" then
         PrintReady()
     elseif cmd == "sorts" or cmd == "sort" or cmd == "maitre" then

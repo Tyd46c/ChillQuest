@@ -653,6 +653,42 @@ class PorteeEnnemi(Base):
         self.assertIn("Distance inconnue", self.lignes())
         self.sans_erreur()
 
+    def test_distance_exacte_quand_le_client_donne_la_position(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.unitPos = { player = { 0, 0 }, target = { 30, 40 } }")      # 3-4-5 : 50 m pile
+        self.cible(10)
+        t = self.lignes()
+        self.assertIn("50 m - Trop loin", t)
+        self.assertIn("distance exacte", t)
+        self.jeu.run("SIM.unitPos.target = { 3, 4 }")                                  # 5 m
+        self.jeu.sim.onupdate(0.3)
+        self.assertIn("5 m - Au contact", self.lignes())
+        self.assertIn("plus pres", self.lignes())
+        self.sans_erreur()
+
+    def test_position_secrete_ou_absente_retombe_sur_la_fourchette(self):
+        self.jeu.connexion()
+        self.jeu.run("UnitPosition = function() error('valeur secrete') end")
+        self.cible(22)
+        self.assertIn("entre 20 et 25 m", self.lignes())
+        self.sans_erreur()
+
+    def test_commande_portee_explique_ce_que_le_client_donne(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill portee")
+        self.assertIn("Cible un ennemi", self.jeu.sortie())
+        self.jeu.sim.clear_output()
+        self.cible(22)
+        self.jeu.cmd("/chill portee")
+        out = self.jeu.sortie()
+        self.assertIn("indisponible", out)
+        self.assertIn("entre 20 et 25 m", out)
+        self.jeu.sim.clear_output()
+        self.jeu.run("SIM.unitPos = { player = { 0, 0 }, target = { 6, 8 } }")
+        self.jeu.cmd("/chill portee")
+        self.assertIn("10 m", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_cible_perdue_cache_le_cadre(self):
         self.jeu.connexion()
         self.cible(10)

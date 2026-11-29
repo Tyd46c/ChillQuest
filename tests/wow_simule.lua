@@ -536,6 +536,13 @@ function SIM.onupdate(el)
     end
 end
 
+-- UnitPosition : par defaut le client ne donne pas la position d'un ennemi (SIM.unitPos vide)
+SIM.unitPos = {}             -- [unite] = { x, y } en m, si le client la donnait
+UnitPosition = function(u)
+    local p = SIM.unitPos[u]
+    if p then return p[2], p[1], 0, 1 end
+end
+
 -- ennemi cible a une distance donnee : IsItemInRange repond "a portee" si l'objet porte assez loin
 SIM.enemy = nil              -- { name = , dist = metres } ou nil (pas de cible)
 SIM.rangeItems = { [37727] = 5, [34368] = 8, [32321] = 10, [33069] = 15, [10645] = 20, [24268] = 25,
