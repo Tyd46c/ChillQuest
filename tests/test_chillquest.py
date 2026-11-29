@@ -638,6 +638,17 @@ class PorteeEnnemi(Base):
         self.assertIn("Trop loin", t)
         self.assertIn("plus de 80 m", t)
 
+    def test_paliers_lointains_non_mesurables(self):
+        """Capture du 29/11 : le client ne mesure pas au-dela de 30 m. Un ennemi a 35 m n'est pas 'Trop loin'."""
+        self.jeu.connexion()
+        self.jeu.run("SIM.rangeItems = { [37727] = 5, [34368] = 8, [32321] = 10, [33069] = 15, [10645] = 20, "
+                     "[24268] = 25, [835] = 30 }")
+        self.cible(35)
+        t = self.lignes()
+        self.assertIn("plus de 30 m", t)
+        self.assertIn("Loin", t)
+        self.assertNotIn("Trop loin", t)
+
     def test_tendance(self):
         self.jeu.connexion()
         self.cible(30)

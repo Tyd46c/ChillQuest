@@ -1274,6 +1274,9 @@ local function UpdateRange()
         rangeFrame.trend:SetText("")
     else
         local word, r, g, b = RangeWord(d)
+        -- au-dela du dernier palier mesurable (30 m sur certains clients) : on ne sait pas si c'est 35 ou 100 m,
+        -- donc pas de "Trop loin" tant qu'on n'a pas depasse 40 m
+        if d == 99 and from < 40 then word, r, g, b = "Loin", 1, 0.6, 0.2 end
         rangeFrame.state:SetTextColor(r, g, b)
         -- la distance exacte n'existe pas pour un ennemi : on donne la fourchette mesuree
         local span = d == 99 and string.format("plus de %d m", from)
