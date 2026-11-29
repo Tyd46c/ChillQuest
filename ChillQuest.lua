@@ -18,7 +18,8 @@ local defaults = {
     recipes = { shown = true, size = 12, alpha = 0.8 },
     nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)
     corpse = true,      -- mort : la fleche TomTom guide vers le corps (false = desactive)
-    nextLevels = 3,    -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)   -- panneau "ou trouver les composants" dans la fenetre des metiers
+    corpseUi = { point = "CENTER", x = 0, y = 120 },   -- indicateur de distance au corps (deplacable)
+    nextLevels = 3,     -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)
     remind = true,
     chains = true,
     sound  = true,
@@ -596,10 +597,83 @@ local function CorpsePos()
     end
 end
 
+-- indicateur de distance au corps : metres exacts (distance reelle sur la carte du monde), mot parlant,
+-- couleur, et tendance (tu te rapproches / tu t'eloignes). 40 m = distance de reanimation du corps.
+local CORPSE_RANGE = 40
+local corpseUi = CreateFrame("Frame", "ChillQuestCorpse", UIParent)
+corpseUi:SetSize(240, 46)
+corpseUi:SetFrameStrata("HIGH")
+corpseUi:SetClampedToScreen(true)
+corpseUi:SetMovable(true)
+corpseUi:EnableMouse(true)
+corpseUi:RegisterForDrag("LeftButton")
+corpseUi.bg = corpseUi:CreateTexture(nil, "BACKGROUND")
+corpseUi.bg:SetAllPoints()
+corpseUi.bg:SetColorTexture(0, 0, 0, 0.45)
+corpseUi.head = corpseUi:CreateFontString(nil, "OVERLAY")
+corpseUi.head:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+corpseUi.head:SetPoint("TOP", 0, -5)
+corpseUi.dist = corpseUi:CreateFontString(nil, "OVERLAY")
+corpseUi.dist:SetFont(STANDARD_TEXT_FONT, 16, "OUTLINE")
+corpseUi.dist:SetPoint("BOTTOM", 0, 6)
+corpseUi:Hide()
+local corpsePosApplied, corpseLastD, corpseTrend, corpseAnnounced
+corpseUi:SetScript("OnDragStart", function(self) if not DB.clock.locked then self:StartMoving() end end)
+corpseUi:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePos(self, DB.corpseUi) end)
+
+-- distance en m entre le joueur et un point de carte ; nil si ce n'est pas sur le meme continent/instance
+local function DistanceTo(map, x, y)
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition and C_Map.GetWorldPosFromMapPos
+            and CreateVector2D) then return nil end
+    local pm = C_Map.GetBestMapForUnit("player")
+    local pp = pm and C_Map.GetPlayerMapPosition(pm, "player")
+    if not pp then return nil end
+    local px, py = pp:GetXY()
+    if not px then return nil end
+    local ok1, c1, w1 = pcall(C_Map.GetWorldPosFromMapPos, pm, CreateVector2D(px, py))
+    local ok2, c2, w2 = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+    if not (ok1 and ok2 and w1 and w2 and c1 == c2) then return nil end
+    local dx, dy = w1.x - w2.x, w1.y - w2.y
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function CorpseVerdict(d)
+    if d <= CORPSE_RANGE then return "Ressuscitable !", "55ff55" end
+    if d <= 100 then return "Tout pres", "aaff44" end
+    if d <= 250 then return "Tu approches", "ffff44" end
+    if d <= 600 then return "Loin", "ff9933" end
+    return "Tres loin", "ff5555"
+end
+
+local function UpdateCorpseUi()
+    if not (DB and corpseWp) then corpseUi:Hide() corpseLastD, corpseTrend, corpseAnnounced = nil, nil, nil return end
+    if not corpsePosApplied then ApplyPos(corpseUi, DB.corpseUi) corpsePosApplied = true end
+    local d = DistanceTo(corpseWp.m, corpseWp.x, corpseWp.y)
+    if d then
+        local word, col = CorpseVerdict(d)
+        if corpseLastD and math.abs(d - corpseLastD) >= 3 then
+            corpseTrend = d < corpseLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r"
+        end
+        if not corpseLastD or math.abs(d - corpseLastD) >= 3 then corpseLastD = d end
+        corpseUi.head:SetText("Ton corps : |cff" .. col .. word .. "|r")
+        corpseUi.dist:SetText(string.format("|cff%s%d m|r  %s", col, math.floor(d + 0.5), corpseTrend or ""))
+        if d <= CORPSE_RANGE and not corpseAnnounced then
+            corpseAnnounced = true
+            Print("|cff55ff55Tu es a portee de ton corps : tu peux ressusciter.|r")
+            Toast("|cff55ff55Ton corps est a portee|r\n|cffffd100Tu peux ressusciter|r")
+        end
+    else
+        corpseUi.head:SetText("Ton corps")
+        corpseUi.dist:SetText("|cffaaaaaa autre zone ou donjon|r")
+    end
+    corpseUi:Show()
+end
+
 local function DropCorpseWaypoint()
     local c = corpseWp
     corpseWp = nil
     if c and c.uid and TomTomOK() and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, c.uid) end
+    UpdateCorpseUi()                    -- plus de corps : l'indicateur disparait
 end
 
 -- appelee a chaque evenement de mort/vie et toutes les 5 s : pose, deplace ou retire le point du corps
@@ -616,6 +690,7 @@ local function SyncCorpse()
         local uid = TomTom:AddWaypoint(m, x, y, { title = "Ton corps", from = "ChillQuest", persistent = false, crazy = true })
         if not uid then return end
         corpseWp = { uid = uid, m = m, x = x, y = y }
+        UpdateCorpseUi()
         if first then
             Print("|cffffd100Fleche TomTom vers ton corps.|r |cff999999La quete reviendra quand tu seras ressuscite.|r")
         end
@@ -2157,6 +2232,7 @@ handlers.PLAYER_LOGIN = function()
     HookReading()
     RequestPlayed()
     C_Timer.NewTicker(3, function() if DB then safe("prochaine", RefreshNext) end end)
+    C_Timer.NewTicker(0.5, function() safe("distance corps", UpdateCorpseUi) end)
     C_Timer.NewTicker(5, function()
         safe("sortsbtn", RefreshSortsBtn) safe("barresbtn", RefreshBarsBtn) safe("corps", SyncCorpse)
     end)

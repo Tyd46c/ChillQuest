@@ -17,7 +17,8 @@ CE QUE FAIT L'ADDON
 - Fenêtre des métiers : pour chaque composant d'une recette, ce que vous avez et où le trouver
   (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
 - Quand vous mourez : la flèche TomTom vous guide vers votre corps, puis revient à votre quête
-  une fois ressuscité.
+  une fois ressuscité. Un petit cadre (déplaçable) indique la distance en mètres, un mot
+  (« Loin », « Tout près », « Ressuscitable ! ») et si vous vous rapprochez ou vous éloignez.
 - Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de l'ennemi.
 - Commandes : tapez /chill aide dans le jeu.
 

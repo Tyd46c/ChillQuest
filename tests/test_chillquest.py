@@ -629,6 +629,57 @@ class Mort(Base):
         self.assertGreaterEqual(self.jeu.eval("#SIM.removed_waypoints"), 1)
         self.sans_erreur()
 
+    def fantome(self, cx, cy):
+        """Fantome avec le corps a (cx, cy) sur la carte ; le joueur est a (0.40, 0.60) : 1 point de x = 40 m, de y = 30 m."""
+        self.jeu.connexion()
+        self.jeu.run("SIM.ghost = true SIM.corpse = { 1429, %s, %s }" % (cx, cy))
+        self.jeu.sim.fire("PLAYER_ALIVE")
+        self.jeu.sim.advance(2)
+
+    def indicateur(self):
+        return " / ".join(t for t in (self.jeu.eval("SIM.find_text('Ton corps')") or "",))
+
+    def test_distance_exacte_et_mot_parlant(self):
+        # 0.05 d'ecart en x = 200 m, rien en y
+        self.fantome(0.45, 0.60)
+        texte, _ = self.jeu.sim.find_text("200 m")
+        self.assertIn("200 m", texte)
+        tete, cadre = self.jeu.sim.find_text("Tu approches")
+        self.assertIsNotNone(cadre)
+        self.assertTrue(self.jeu.eval("ChillQuestCorpse:IsShown()"))
+
+    def test_distance_loin_pres_et_a_portee(self):
+        self.fantome(0.60, 0.60)                              # 800 m
+        self.assertIn("800 m", self.jeu.sim.find_text("800 m")[0])
+        self.assertIn("Tres loin", self.jeu.sim.find_text("Tres loin")[0])
+        self.jeu.run("SIM.playerX = 0.595")                   # 20 m du corps
+        self.jeu.sim.advance(1)
+        self.assertIn("Ressuscitable", self.jeu.sim.find_text("Ressuscitable")[0])
+        self.assertIn("plus pres", self.jeu.sim.find_text("plus pres")[0])
+        self.assertIn("Tu es a portee de ton corps", self.jeu.sortie())
+
+    def test_tendance_plus_loin(self):
+        self.fantome(0.45, 0.60)
+        self.jeu.run("SIM.playerX = 0.38")                    # on s'eloigne
+        self.jeu.sim.advance(1)
+        self.assertIn("plus loin", self.jeu.sim.find_text("plus loin")[0])
+
+    def test_distance_inconnue_donjon_ou_autre_instance(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.noWorldPos = true SIM.ghost = true SIM.corpse = { 1429, 0.5, 0.5 }")
+        self.jeu.sim.fire("PLAYER_ALIVE")
+        self.jeu.sim.advance(2)
+        self.assertIn("autre zone", self.jeu.sim.find_text("autre zone")[0])
+        self.sans_erreur()
+
+    def test_indicateur_disparait_a_la_resurrection(self):
+        self.fantome(0.45, 0.60)
+        self.assertTrue(self.jeu.eval("ChillQuestCorpse:IsShown()"))
+        self.jeu.run("SIM.ghost = false SIM.corpse = nil")
+        self.jeu.sim.fire("PLAYER_UNGHOST")
+        self.jeu.sim.advance(2)
+        self.assertFalse(self.jeu.eval("ChillQuestCorpse:IsShown()"))
+
     def test_corps_inconnu_tant_que_l_esprit_n_est_pas_libere(self):
         self.jeu.connexion()
         self.jeu.run("SIM.ghost = true SIM.corpse = nil")

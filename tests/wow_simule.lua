@@ -284,6 +284,14 @@ C_Map.GetPlayerMapPosition = function(m)
     if m ~= SIM.playerMap or not SIM.playerX then return nil end
     return { GetXY = function() return SIM.playerX, SIM.playerY end }
 end
+-- position dans le monde (en m) : une carte = un rectangle 4000 x 3000 m ; deux cartes de continents differents = pas de distance
+CreateVector2D = function(x, y) return { x = x, y = y } end
+SIM.mapContinent = {}        -- [carte] = continent (0 par defaut)
+SIM.noWorldPos = false       -- vrai = le jeu ne sait pas situer ce point (donjon, autre instance)
+C_Map.GetWorldPosFromMapPos = function(map, v)
+    if SIM.noWorldPos then return nil end
+    return SIM.mapContinent[map] or 0, { x = v.x * 4000, y = v.y * 3000 }
+end
 SIM.userWaypoint = nil
 C_Map.SetUserWaypoint = function(p) SIM.userWaypoint = p end
 UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { map = m, x = x, y = y } end }
