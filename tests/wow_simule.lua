@@ -499,6 +499,18 @@ function SIM.icon_button(texture_part)
     end
 end
 
+-- clic (gauche par defaut, ou "RightButton") sur un bouton a icone
+function SIM.click_icon(texture_part, button)
+    for _, f in ipairs(frames) do
+        local ic = rawget(f, "icon")
+        if ic and type(ic._texture) == "string" and ic._texture:find(texture_part, 1, true) and f._scripts.OnClick then
+            f._scripts.OnClick(f, button or "LeftButton")
+            return true
+        end
+    end
+    error("bouton introuvable : " .. texture_part)
+end
+
 -- survol d'un bouton a icone : renvoie le texte de l'infobulle
 function SIM.hover_icon(texture_part)
     for _, f in ipairs(frames) do

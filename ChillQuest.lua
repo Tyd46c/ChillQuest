@@ -15,7 +15,8 @@ local defaults = {
     nextq  = { shown = true, point = "TOP", x = 0, y = -110 },
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
-    recipes = { shown = true, size = 12, alpha = 0.8 },   -- panneau "ou trouver les composants" dans la fenetre des metiers
+    recipes = { shown = true, size = 12, alpha = 0.8 },
+    nextLine = true,    -- ligne permanente "prochains sorts" sous l'horloge (clic droit sur le sablier)   -- panneau "ou trouver les composants" dans la fenetre des metiers
     remind = true,
     chains = true,
     sound  = true,
@@ -1492,17 +1493,49 @@ local function PrintNextSpells()
     end
 end
 
+-- ligne toujours visible sous les boutons : prochain lot de sorts, niveau, prix, argent qui manque
+local nextLine = clock:CreateFontString(nil, "OVERLAY")
+nextLine:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+nextLine:SetPoint("TOPLEFT", reloadBtn, "BOTTOMLEFT", 0, -23)
+nextLine:SetWidth(260)
+nextLine:SetJustifyH("LEFT")
+nextLine:Hide()
+
 local function RefreshNextBtn()
     local groups = DB and UpcomingGroups(1) or {}
-    if #groups > 0 then
-        nextBtn.txt:SetText(groups[1].l)
+    local g = groups[1]
+    if g then
+        nextBtn.txt:SetText(g.l)
         nextBtn:Show()
     else
         nextBtn:Hide()
     end
+    if g and DB.nextLine then
+        local have = GetMoney() or 0
+        local money = have >= g.cost and "|cff55ff55(tu as assez)|r"
+            or ("|cffff9900(il manque " .. CoinText(g.cost - have) .. ")|r")
+        local names = {}
+        for _, e in ipairs(g.spells) do table.insert(names, SpellLabel(e)) end
+        local list = table.concat(names, ", ")
+        if #list > 70 then list = list:sub(1, 67):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "..." end
+        nextLine:SetText(string.format("|cffffd100Niv %d|r : %d sort(s) - %s %s\n|cffbbbbbb%s|r",
+            g.l, #g.spells, CoinText(g.cost), money, list))
+        nextLine:Show()
+    else
+        nextLine:Hide()
+    end
 end
 
-nextBtn:SetScript("OnClick", function() safe("prochains sorts", PrintNextSpells) end)
+nextBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+nextBtn:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then
+        DB.nextLine = not DB.nextLine
+        safe("prochains sorts", RefreshNextBtn)
+        Print(DB.nextLine and "Ligne des prochains sorts affichee." or "Ligne des prochains sorts masquee (clic droit sur le sablier pour la remettre).")
+        return
+    end
+    safe("prochains sorts", PrintNextSpells)
+end)
 nextBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Prochains sorts a apprendre", 1, 0.82, 0)
@@ -1525,6 +1558,7 @@ nextBtn:SetScript("OnEnter", function(self)
         end
     end
     GameTooltip:AddLine("Clic : detail dans le tchat", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Clic droit : afficher/masquer la ligne sous l'horloge", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 nextBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)

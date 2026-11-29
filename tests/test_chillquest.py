@@ -367,6 +367,34 @@ class Sorts(Base):
         self.assertIn("Tu as deja de quoi payer les sorts du niveau 24", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_ligne_permanente_des_prochains_sorts(self):
+        """Ligne toujours visible sous l'horloge : niveau, nombre de sorts, prix, argent qui manque, noms ;
+        clic droit sur le sablier = masquer/afficher (retenu apres /reload)."""
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.money = 3000")
+        self.jeu.run("""
+            SIM.trainer = {
+                { name = "Boule de feu", rank = "", state = "unavailable", level = 24, cost = 4300 },
+                { name = "Contresort", rank = "", state = "unavailable", level = 24, cost = 4300 },
+                { name = "Blizzard", rank = "", state = "unavailable", level = 28, cost = 5500 },
+            }
+        """)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(6)
+        texte, cadre = self.jeu.sim.find_text("Niv 24")
+        self.assertTrue(cadre.IsShown(cadre))
+        self.assertIn("2 sort(s)", texte)
+        self.assertIn("il manque", texte)
+        self.assertIn("Boule de feu, Contresort", texte)
+        self.assertNotIn("Blizzard", texte)                 # seulement le prochain lot
+        self.jeu.sim.click_icon("PocketWatch", "RightButton")
+        self.assertFalse(cadre.IsShown(cadre))
+        jeu2 = self.jeu.recharger()
+        jeu2.connexion()
+        jeu2.sim.advance(6)
+        self.assertFalse(jeu2.eval("ChillQuestDB.nextLine"))
+        self.sans_erreur()
+
     def test_bouton_prochains_sorts_cache_sans_donnees(self):
         self.jeu.connexion()
         self.jeu.sim.advance(6)
