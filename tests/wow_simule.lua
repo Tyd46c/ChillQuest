@@ -104,6 +104,10 @@ function M:SetFont(f, size, flags) self._font = { f, size, flags } return true e
 function M:GetFont() if self._font then return unpack(self._font) end return "Fonts\\FRIZQT__.TTF", 12, "" end
 function M:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } end
 function M:SetTexture(t) self._texture = t end
+function M:SetTexCoord(...) self._texcoord = { ... } end
+function M:SetRotation(r) self._rotation = r end
+function M:EnableMouse(v) self._mouse = v and true or false end
+function M:IsMouseEnabled() return self._mouse ~= false end
 function M:GetTexture() return self._texture end
 function M:SetVertexColor(r, g, b, a) self._vcolor = { r, g, b, a } end
 function M:SetTextColor(r, g, b, a) self._tcolor = { r, g, b, a } end
@@ -309,6 +313,38 @@ TomTom = {
     RemoveWaypoint = function(self, uid) table.insert(SIM.removed_waypoints, uid) end,
 }
 SIM.removed_waypoints = {}
+-- fleche de TomTom (fonctions publiques d'un TomTom recent) : cible, direction, distance, changements de cible
+SIM.tomtom = { target = nil, dist = nil, dir = 0, applied = 0 }
+SIM.tomtomCallbacks = {}
+TomTom.RegisterCallback = function(owner, event, fn)
+    SIM.tomtomCallbacks[event] = SIM.tomtomCallbacks[event] or {}
+    SIM.tomtomCallbacks[event][owner] = fn
+end
+TomTom.GetDistanceToWaypoint = function(self, uid)
+    if uid ~= nil and uid == SIM.tomtom.target then return SIM.tomtom.dist end
+end
+TomTom.GetDirectionToWaypoint = function(self, uid)
+    if uid ~= nil and uid == SIM.tomtom.target and SIM.tomtom.dist then return SIM.tomtom.dir end
+end
+TomTom.GetSpriteRotateTexCoordsResolver = function(self, texW, texH, fw, fh, cols, rows)
+    local n = cols * rows
+    return function(angle)
+        local cell = math.floor(angle / (2 * math.pi) * n + 0.5) % n
+        local c, r = cell % cols, math.floor(cell / cols)
+        return c * fw / texW, (c + 1) * fw / texW, r * fh / texH, (r + 1) * fh / texH
+    end
+end
+TomTom.ShowHideCrazyArrow = function() SIM.tomtom.applied = SIM.tomtom.applied + 1 end
+TomTom.db = { profile = { arrow = { arrival = 15 } } }
+-- TomTom vise un point : uid, distance (m du jeu), direction (radians, 0 = nord, sens inverse des aiguilles)
+function SIM.tomtom_target(uid, dist, dir)
+    SIM.tomtom.target, SIM.tomtom.dist, SIM.tomtom.dir = uid, dist, dir or 0
+    for _, fn in pairs(SIM.tomtomCallbacks.ArrowTargetChanged or {}) do fn("ArrowTargetChanged", uid) end
+end
+-- orientation du personnage et zoom de la camera
+SIM.facing, SIM.zoom = 0, 15
+GetPlayerFacing = function() return SIM.facing end
+GetCameraZoom = function() return SIM.zoom end
 -- mort : SIM.ghost = vrai quand le joueur est fantome ; SIM.corpse = { carte, x, y } ou nil (esprit pas libere)
 SIM.ghost, SIM.corpse = false, nil
 UnitIsGhost = function() return SIM.ghost end

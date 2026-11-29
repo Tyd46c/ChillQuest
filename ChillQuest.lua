@@ -19,7 +19,8 @@ local defaults = {
     nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)
     corpse = true,      -- mort : la fleche TomTom guide vers le corps (false = desactive)
     corpseUi = { point = "CENTER", x = 0, y = 120 },
-    arrowFeet = { on = false, y = -90 },   -- fleche TomTom sous le personnage (/chill fleche)   -- indicateur de distance au corps (deplacable)
+    -- fleche au sol sous le personnage (/chill fleche) : hauteur et taille au zoom de reference
+    arrowFeet = { on = false, y = -62, size = 46, v = 2 },   -- indicateur de distance au corps (deplacable)
     nextLevels = 3,     -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)
     remind = true,
     chains = true,
@@ -542,16 +543,182 @@ local function TomTomOK()
     return TomTom ~= nil and TomTom.AddWaypoint ~= nil
 end
 
--- Fleche TomTom "sous les pieds" : un addon ne peut pas dessiner dans le monde 3D, mais le personnage est
--- toujours au centre de l'ecran (horizontalement) : on place la fleche juste en dessous de lui.
--- TomTom remet sa propre position au chargement : on repasse apres lui.
-local function ApplyArrowFeet()
-    local a = _G.TomTomCrazyArrow
-    if not (DB and DB.arrowFeet and DB.arrowFeet.on and a and a.ClearAllPoints) then return false end
-    a:ClearAllPoints()
-    a:SetPoint("CENTER", UIParent, "CENTER", 0, DB.arrowFeet.y or -90)
-    return true
+------------------------------------------------------------------ fleche au sol, sous le personnage
+-- Un addon ne peut pas dessiner dans le monde en 3D, seulement sur l'ecran. Mais le personnage est toujours
+-- au milieu de l'ecran : on dessine sous ses pieds un anneau "couche" (une ellipse : un cercle au sol vu
+-- par la camera) et, sur cet anneau, la fleche vue de dessus de TomTom, aplatie de la meme facon, du cote
+-- ou il faut aller. L'ensemble suit le zoom de la camera, et les clics passent au travers.
+-- La cible, la direction et la distance viennent des fonctions publiques de TomTom : la fleche au sol
+-- montre exactement ce que montrerait la fleche de TomTom, dont elle prend la place.
+-- (Bloc "do ... end" : ses variables restent internes. Lua 5.1 limite le fichier a 200 variables
+-- de premier niveau, et ChillQuest en est tout pres.)
+local ApplyGroundArrow, GroundZoomFactor
+do
+local GROUND_K = 0.42             -- aplatissement : la camera regarde le sol en biais
+local GROUND_DOTS = 32
+local GROUND_IMG = "Interface\\AddOns\\TomTom\\Images\\Modern\\ArrowNavTopDownColour"
+local groundTarget, groundHooked, groundResolver, groundRingR, groundArrived
+
+local ground = CreateFrame("Frame", "ChillQuestGroundArrow", UIParent)
+ground:SetSize(10, 10)
+ground:SetFrameStrata("BACKGROUND")
+ground:EnableMouse(false)
+ground:Hide()
+ground.dots = {}
+for i = 1, GROUND_DOTS do
+    ground.dots[i] = ground:CreateTexture(nil, "BACKGROUND")
 end
+ground.arrow = ground:CreateTexture(nil, "ARTWORK")
+ground.dist = ground:CreateFontString(nil, "OVERLAY")
+ground.dist:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+
+-- La fleche habituelle de TomTom ne disparait pas vraiment : on la confie a un parent invisible. TomTom
+-- continue ainsi tout son travail (arrivee, point suivant le plus proche...) sans qu'elle se voie ni
+-- capte les clics. On la lui rend telle quelle quand la fleche au sol est coupee.
+local tomtomHider = CreateFrame("Frame", nil, UIParent)
+tomtomHider:SetAlpha(0)
+
+local function SetTomTomArrowHidden(hide)
+    local a = _G.TomTomCrazyArrow
+    if not a then return end
+    if hide then
+        if a:GetParent() ~= tomtomHider then a:SetParent(tomtomHider) end
+        a:EnableMouse(false)
+    elseif a:GetParent() == tomtomHider then
+        a:SetParent(UIParent)
+        if TomTom and TomTom.ShowHideCrazyArrow then pcall(TomTom.ShowHideCrazyArrow, TomTom) end
+    end
+end
+
+-- s'abonne aux changements de cible de la fleche TomTom (une seule fois)
+local function GroundHook()
+    if groundHooked or not (TomTom and TomTom.RegisterCallback) then return end
+    groundHooked = true
+    pcall(TomTom.RegisterCallback, "ChillQuest", "ArrowTargetChanged", function(_, uid) groundTarget = uid end)
+    pcall(TomTom.RegisterCallback, "ChillQuest", "ArrowSettingsApplied", function()
+        if DB and DB.arrowFeet and DB.arrowFeet.on then SetTomTomArrowHidden(true) end
+    end)
+    local p = TomTom.private                       -- cible deja posee avant nous (points sauvegardes...)
+    if p and p.GetCrazyArrowTarget then
+        local ok, uid = pcall(p.GetCrazyArrowTarget)
+        if ok and uid then groundTarget = uid end
+    end
+    if TomTom.GetSpriteRotateTexCoordsResolver then
+        local ok, fn = pcall(TomTom.GetSpriteRotateTexCoordsResolver, TomTom, 2304, 3072, 256, 256, 9, 12)
+        if ok and type(fn) == "function" then groundResolver = fn end
+    end
+    -- TomTom recent : sa fleche vue de dessus ; sinon, la fleche de la minicarte du jeu
+    ground.arrow:SetTexture(groundResolver and GROUND_IMG or "Interface\\Minimap\\MinimapArrow")
+end
+
+local function GroundDistText(yards)
+    local m = yards * 0.9144
+    if m >= 1000 then return (string.format("%.1f km", m / 1000):gsub("%.", ",")) end
+    return string.format("%d m", math.floor(m + 0.5))
+end
+
+-- facteur de taille selon le zoom de la camera (1 = zoom du reglage) ; nil = vue a la premiere personne
+GroundZoomFactor = function()
+    local z = GetCameraZoom and tonumber(GetCameraZoom())
+    if not z then return 1 end
+    if z < 1 then return nil end
+    local f = (DB.arrowFeet.zoom or z) / z
+    if f < 0.45 then f = 0.45 elseif f > 2 then f = 2 end
+    return f
+end
+
+local function UpdateGround()
+    local af = DB and DB.arrowFeet
+    if not (af and af.on and groundTarget and TomTom and TomTom.GetDistanceToWaypoint) then
+        ground:Hide()
+        return
+    end
+    local okD, dist = pcall(TomTom.GetDistanceToWaypoint, TomTom, groundTarget)
+    local okA, dir = pcall(TomTom.GetDirectionToWaypoint, TomTom, groundTarget)
+    local facing = GetPlayerFacing and GetPlayerFacing()
+    local f = GroundZoomFactor()
+    -- autre continent, donjon (le jeu cache la position), vue a la premiere personne : rien a montrer
+    if not (okD and okA and type(dist) == "number" and type(dir) == "number" and type(facing) == "number" and f) then
+        ground:Hide()
+        return
+    end
+    local R = (af.size or 46) * f
+    ground:ClearAllPoints()
+    ground:SetPoint("CENTER", UIParent, "CENTER", 0, (af.y or -62) * f)
+
+    local arrival = 10
+    local okP, prof = pcall(function() return TomTom.db.profile.arrow.arrival end)
+    if okP and type(prof) == "number" then arrival = prof end
+    local arrived = dist <= arrival
+
+    -- l'anneau : ne bouge qu'avec le zoom ; points du fond plus petits et plus pales (profondeur) ;
+    -- vert et pulsant a l'arrivee
+    if groundRingR ~= R or arrived or groundArrived ~= arrived then
+        local pulse = arrived and (0.55 + 0.45 * math.sin(GetTime() * 6)) or 1
+        for i, t in ipairs(ground.dots) do
+            local th = (i - 1) / GROUND_DOTS * 2 * math.pi
+            local back = (math.cos(th) + 1) / 2          -- 1 = fond de l'anneau (loin), 0 = devant
+            if groundRingR ~= R then
+                local s = (2.8 - back) * f
+                t:SetSize(s * 1.5, s)
+                t:ClearAllPoints()
+                t:SetPoint("CENTER", ground, "CENTER", R * math.sin(th), R * GROUND_K * math.cos(th))
+            end
+            if arrived then
+                t:SetColorTexture(0.35, 1, 0.35, (0.95 - 0.4 * back) * pulse)
+            else
+                t:SetColorTexture(1, 0.82, 0.25, 0.65 - 0.35 * back)
+            end
+        end
+        groundRingR, groundArrived = R, arrived
+    end
+
+    if arrived then
+        ground.arrow:Hide()
+        ground.dist:SetText("|cff55ff55Arrive !|r")
+    else
+        -- angle par rapport a la ou regarde le personnage : 0 = devant (haut de l'ellipse), + = a gauche
+        local a = dir - facing
+        local W = R
+        ground.arrow:ClearAllPoints()
+        ground.arrow:SetPoint("CENTER", ground, "CENTER", -R * math.sin(a), R * GROUND_K * math.cos(a))
+        if groundResolver then
+            ground.arrow:SetSize(W, W * GROUND_K)          -- fleche vue de dessus, aplatie comme le sol
+            ground.arrow:SetTexCoord(groundResolver(a))
+        else
+            ground.arrow:SetSize(W * 0.6, W * 0.6)
+            ground.arrow:SetRotation(a)
+        end
+        ground.arrow:Show()
+        ground.dist:SetText(GroundDistText(dist))
+    end
+    ground.dist:ClearAllPoints()
+    ground.dist:SetPoint("TOP", ground, "CENTER", 0, -R * GROUND_K - 4)
+    ground:Show()
+end
+
+local groundAcc = 0
+local groundDriver = CreateFrame("Frame")
+groundDriver:SetScript("OnUpdate", function(_, el)
+    groundAcc = groundAcc + el
+    if groundAcc < 0.03 then return end
+    groundAcc = 0
+    safe("fleche au sol", UpdateGround)
+end)
+
+-- met en place (ou retire) la fleche au sol selon le reglage
+ApplyGroundArrow = function()
+    if not DB then return end
+    GroundHook()
+    if DB.arrowFeet.on and not DB.arrowFeet.zoom and GetCameraZoom then
+        local z = tonumber(GetCameraZoom())
+        if z and z >= 1 then DB.arrowFeet.zoom = z end   -- le zoom du moment sert de reference
+    end
+    SetTomTomArrowHidden(DB.arrowFeet.on)
+    groundRingR = nil
+    UpdateGround()
+end
+end -- fin du bloc de la fleche au sol
 
 -- ou envoyer le joueur : prochain point de passage (gere les changements de zone),
 -- sinon le repere de la quete sur la carte du joueur ou une carte parente
@@ -1173,12 +1340,15 @@ end
 -- Le jeu ne donne PAS la distance exacte d'un ennemi (seulement "a portee ou non" pour un objet donne) :
 -- on teste plusieurs objets de portees croissantes pour encadrer la distance. Un objet inconnu du client
 -- est simplement ignore.
+-- (Bloc "do ... end" : ses variables restent internes, voir la limite de 200 variables plus bas.)
+local PreloadRangeItems, ApplyRange, UpdateRange, PrintRangeDebug, ResetRangeTiers
+do
 local rangeTiers = { { 5, 37727 }, { 8, 34368 }, { 10, 32321 }, { 15, 33069 }, { 20, 10645 }, { 25, 24268 },
                      { 30, 835 }, { 35, 24269 }, { 40, 28767 }, { 45, 23836 }, { 60, 32825 }, { 80, 35278 } }
 
 -- Le client ne repond pour un objet que s'il l'a deja en memoire : on les demande tous au demarrage
 -- (sinon seuls quelques paliers repondent et la fourchette est grossiere, ex. "entre 20 et 30 m").
-local function PreloadRangeItems()
+PreloadRangeItems = function()
     for _, t in ipairs(rangeTiers) do
         if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, t[2]) end
         local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -1389,7 +1559,7 @@ end)
 
 local rangeAcc = 0
 local rangeLastD, rangeLastName, rangeTrend
-local function UpdateRange()
+UpdateRange = function()
     if not (DB and DB.range and DB.range.shown) then rangeFrame:Hide() return end
     local ok, show = pcall(function()
         return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
@@ -1447,13 +1617,13 @@ rangeDriver:SetScript("OnUpdate", function(_, el)
     safe("portee", UpdateRange)
 end)
 
-local function ApplyRange()
+ApplyRange = function()
     ApplyPos(rangeFrame, DB.range)
     UpdateRange()
 end
 
 -- /chill portee : ce que le client repond pour la cible (pour savoir si la distance exacte est possible)
-local function PrintRangeDebug()
+PrintRangeDebug = function()
     if not (UnitExists and UnitExists("target")) then
         Print("Cible un ennemi, puis retape |cffffd100/chill portee|r.")
         return
@@ -1495,6 +1665,8 @@ local function PrintRangeDebug()
     Print("Fourchette mesuree : " .. (d and (d == 99 and ("plus de " .. from .. " m")
         or ("entre " .. (from or 0) .. " et " .. d .. " m")) or "inconnue"))
 end
+ResetRangeTiers = function() allTiers = nil end     -- nouveaux sorts : la liste des paliers sera refaite
+end -- fin du bloc du cadre de portee
 
 ------------------------------------------------------------------ sorts a apprendre chez le maitre
 -- Le jeu ne donne la liste des sorts du maitre que fenetre ouverte : on la memorise a chaque visite
@@ -2512,12 +2684,15 @@ local handlers = {}
 handlers.PLAYER_LOGIN = function()
     ChillQuestDB = ChillQuestDB or {}
     DB = ChillQuestDB
+    -- ancien reglage de la fleche (la fleche TomTom deplacee, avant la fleche au sol) : on repart des valeurs
+    -- par defaut, en gardant seulement le choix marche/arret
+    if type(DB.arrowFeet) == "table" and DB.arrowFeet.v ~= 2 then
+        DB.arrowFeet = { on = DB.arrowFeet.on and true or false, y = -62, size = 46, v = 2 }
+    end
     merge(DB, defaults)
     safe("menage sorts", CleanTrainerData)
     safe("fiche perso", RememberChar)
-    for _, delay in ipairs({ 1, 3, 8 }) do                    -- apres que TomTom a remis sa propre position
-        C_Timer.After(delay, function() safe("fleche", ApplyArrowFeet) end)
-    end
+    C_Timer.After(1, function() safe("fleche", ApplyGroundArrow) end)
     for _, delay in ipairs({ 1, 6, 20 }) do                  -- les donnees arrivent peu a peu du serveur
         C_Timer.After(delay, function() safe("paliers", PreloadRangeItems) end)
     end
@@ -2611,7 +2786,7 @@ handlers.SUPER_TRACKING_CHANGED = function()
 end
 
 -- nouveaux sorts appris : la liste des paliers de portee sera refaite a la prochaine mesure
-handlers.SPELLS_CHANGED = function() allTiers = nil end
+handlers.SPELLS_CHANGED = function() ResetRangeTiers() end
 
 -- mort, liberation de l'esprit, retour a la vie : le corps n'est connu qu'un instant apres la liberation
 local function CheckCorpseSoon() C_Timer.After(1, function() safe("corps", SyncCorpse) end) end
@@ -2701,7 +2876,7 @@ local function Help()
     Print("  |cffffd100sorts|r  - sorts a apprendre chez ton maitre (d'apres ta derniere visite)")
     Print("  |cffffd100sorts tous|r  - tous les sorts de ta classe vus chez les maitres, par niveau")
     Print("  |cffffd100portee|r  - (ennemi cible) ce que le jeu repond pour sa distance")
-    Print("  |cffffd100fleche|r  - fleche TomTom sous ton personnage (on/off) ; |cffffd100fleche haut|r / |cffffd100bas|r pour l'ajuster")
+    Print("  |cffffd100fleche|r  - fleche au sol sous ton personnage (on/off) ; |cffffd100fleche haut|r, |cffffd100bas|r, |cffffd100plus|r, |cffffd100moins|r pour l'ajuster")
     Print("  |cffffd100sorts prochains|r  - prochains sorts et ce qu'ils couteront (aussi : bouton sablier)")
     Print("  |cffffd100/chill|r (sans rien) ou |cffffd100options|r - fenetre d'options graphique")
     Print("  |cffffd100chaines|r - etapes de chaines de tes quetes")
@@ -2853,19 +3028,29 @@ SlashCmdList["CHILLQUEST"] = function(msg)
     elseif cmd == "portee" then
         PrintRangeDebug()
     elseif cmd == "fleche" then
-        if not _G.TomTomCrazyArrow then Print("La fleche TomTom n'est pas chargee (TomTom absent ?).") return end
-        if arg == "haut" or arg == "bas" then
-            DB.arrowFeet.on = true
-            DB.arrowFeet.y = (DB.arrowFeet.y or -90) + (arg == "haut" and 10 or -10)
-        else
-            DB.arrowFeet.on = not DB.arrowFeet.on
+        if not (TomTom and TomTom.GetDirectionToWaypoint and TomTom.RegisterCallback) then
+            Print("La fleche au sol a besoin de TomTom (version recente).")
+            return
         end
-        if DB.arrowFeet.on then
-            ApplyArrowFeet()
-            Print("Fleche TomTom sous ton personnage (hauteur " .. DB.arrowFeet.y .. ")."
-                .. " |cff999999(/chill fleche haut ou bas pour l'ajuster, /chill fleche pour la rendre a TomTom)|r")
+        local af = DB.arrowFeet
+        if arg == "haut" or arg == "bas" or arg == "plus" or arg == "moins" then
+            -- reglage au zoom du moment : ce zoom devient la reference
+            local f = af.on and GroundZoomFactor() or 1
+            local z = GetCameraZoom and tonumber(GetCameraZoom())
+            af.y = math.floor((af.y or -62) * (f or 1) + 0.5) + (arg == "haut" and 6 or arg == "bas" and -6 or 0)
+            af.size = math.max(20, math.min(120, math.floor((af.size or 46) * (f or 1) + 0.5)
+                + (arg == "plus" and 6 or arg == "moins" and -6 or 0)))
+            if z and z >= 1 then af.zoom = z end
+            af.on = true
         else
-            Print("Fleche TomTom rendue a TomTom (elle reprendra sa place au prochain /reload).")
+            af.on = not af.on
+        end
+        ApplyGroundArrow()
+        if af.on then
+            Print("Fleche au sol sous ton personnage (la fleche habituelle de TomTom est masquee)."
+                .. " |cff999999Ajuster : /chill fleche haut, bas, plus, moins. Couper : /chill fleche.|r")
+        else
+            Print("Fleche au sol coupee : la fleche de TomTom est revenue a sa place.")
         end
     elseif cmd == "rendre" then
         PrintReady()

@@ -72,6 +72,22 @@ class Chargement(Base):
         self.jeu.connexion()
         self.sans_erreur()
 
+    def test_marge_de_variables_lua(self):
+        """Lua 5.1 (celui du jeu) refuse un fichier de plus de 200 variables de premier niveau : l'addon
+        entier ne se chargerait plus (arrive le 29/11 avec la fleche au sol). On garde de la marge."""
+        from lupa.lua51 import LuaRuntime
+        with open(LUA_ADDON, encoding="utf-8") as f:
+            src = f.read()
+        check = LuaRuntime().eval("function(s) return loadstring(s) ~= nil end")
+        lo, hi = 0, 300
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if check(src + "\n" + "\n".join("local _pad%d = 1" % i for i in range(mid))):
+                lo = mid
+            else:
+                hi = mid - 1
+        self.assertGreaterEqual(lo, 15, "plus que %d variables libres : ranger du code dans des blocs do ... end" % lo)
+
     def test_cadres_nommes_crees(self):
         for nom in ("ChillQuestFeed", "ChillQuestClock", "ChillQuestNext", "ChillQuestCopy",
                     "ChillQuestIdea", "ChillQuestRange", "ChillQuestOptions"):
@@ -817,44 +833,158 @@ class PorteeEnnemi(Base):
         self.assertFalse(self.jeu.eval("ChillQuestRange:IsShown()"))
 
 
-class FlecheSousLesPieds(Base):
-    def point(self, jeu=None):
+class FlecheAuSol(Base):
+    """Fleche au sol sous le personnage : anneau couche + fleche vue de dessus de TomTom, qui suit la cible
+    de la fleche TomTom (ses fonctions publiques) et le zoom de la camera."""
+
+    def preparer(self, jeu=None, cible=True):
         j = jeu or self.jeu
-        return j.eval("(function() local p, _, rp, x, y = TomTomCrazyArrow:GetPoint(1) "
-                      "return tostring(p) .. ' ' .. tostring(x) .. ' ' .. tostring(y) end)()")
+        j.run('CreateFrame("Button", "TomTomCrazyArrow", UIParent)')     # la fleche habituelle de TomTom
+        j.connexion()
+        j.sim.advance(2)
+        if cible:
+            j.run("SIM.tomtom_target('pt1', 150, 0)")                       # 150 m du jeu, droit devant (nord)
+        return j
 
-    def fleche_tomtom(self, jeu=None):
-        (jeu or self.jeu).run('local a = CreateFrame("Button", "TomTomCrazyArrow", UIParent) '
-                              'a:SetPoint("TOP", UIParent, "TOP", 300, -50)')
+    def maj(self, jeu=None):
+        (jeu or self.jeu).sim.onupdate(0.05)
 
-    def test_fleche_sous_le_personnage_et_reglage(self):
-        self.fleche_tomtom()
-        self.jeu.connexion()
+    def fleche_xy(self, jeu=None):
+        j = jeu or self.jeu
+        return j.eval("(function() local _, _, _, x, y = ChillQuestGroundArrow.arrow:GetPoint(1) return {x, y} end)()")
+
+    def xy(self, jeu=None):
+        t = self.fleche_xy(jeu)
+        return t[1], t[2]
+
+    def montree(self, jeu=None):
+        return (jeu or self.jeu).eval("ChillQuestGroundArrow:IsShown()")
+
+    def texte(self):
+        return self.jeu.eval("ChillQuestGroundArrow.dist:GetText()")
+
+    def test_fleche_droit_devant(self):
+        self.preparer()
         self.jeu.cmd("/chill fleche")
-        self.assertEqual(self.point(), "CENTER 0 -90")
+        self.maj()
+        self.assertTrue(self.montree())
+        x, y = self.xy()
+        self.assertAlmostEqual(x, 0, delta=0.01)
+        self.assertAlmostEqual(y, 46 * 0.42, delta=0.01)        # en haut de l'anneau couche (devant)
+        self.assertEqual(self.texte(), "137 m")                 # 150 m du jeu (yards) = 137 m
+        self.assertIn("ArrowNavTopDownColour", self.jeu.eval("ChillQuestGroundArrow.arrow:GetTexture()"))
         self.assertIn("sous ton personnage", self.jeu.sortie())
-        self.jeu.cmd("/chill fleche bas")
-        self.assertEqual(self.point(), "CENTER 0 -100")
-        self.jeu.cmd("/chill fleche haut")
-        self.jeu.cmd("/chill fleche haut")
-        self.assertEqual(self.point(), "CENTER 0 -80")
         self.sans_erreur()
 
-    def test_position_reprise_apres_reload_malgre_tomtom(self):
-        self.fleche_tomtom()
-        self.jeu.connexion()
+    def test_fleche_a_gauche_puis_le_personnage_tourne(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.jeu.run("SIM.tomtom.dir = math.pi / 2")             # la cible est a l'ouest, on regarde au nord
+        self.maj()
+        x, y = self.xy()
+        self.assertAlmostEqual(x, -46, delta=0.01)               # a gauche de l'anneau
+        self.assertAlmostEqual(y, 0, delta=0.01)
+        self.jeu.run("SIM.facing = math.pi / 2")                 # on se tourne vers l'ouest
+        self.maj()
+        x, y = self.xy()
+        self.assertAlmostEqual(x, 0, delta=0.01)                 # la cible est maintenant devant
+        self.assertGreater(y, 0)
+
+    def test_fleche_derriere(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.jeu.run("SIM.tomtom.dir = math.pi")
+        self.maj()
+        x, y = self.xy()
+        self.assertLess(y, 0)                                    # en bas de l'anneau (vers la camera)
+
+    def test_arrivee(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.jeu.run("SIM.tomtom.dist = 10")                     # sous la distance d'arrivee de TomTom (15)
+        self.maj()
+        self.assertTrue(self.montree())
+        self.assertFalse(self.jeu.eval("ChillQuestGroundArrow.arrow:IsShown()"))
+        self.assertIn("Arrive", self.texte())
+
+    def test_suit_le_zoom_de_la_camera(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")                            # zoom de reference : 15
+        self.jeu.run("SIM.zoom = 30")                            # on s'eloigne : tout est 2 fois plus petit
+        self.maj()
+        x, y = self.xy()
+        self.assertAlmostEqual(y, 23 * 0.42, delta=0.01)
+        cy = self.jeu.eval("(function() local _, _, _, x, y = ChillQuestGroundArrow:GetPoint(1) return y end)()")
+        self.assertAlmostEqual(cy, -31, delta=0.01)              # et plus pres du milieu de l'ecran
+
+    def test_rien_a_la_premiere_personne(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.jeu.run("SIM.zoom = 0")
+        self.maj()
+        self.assertFalse(self.montree())
+
+    def test_sans_cible_ou_autre_continent(self):
+        self.preparer(cible=False)
+        self.jeu.cmd("/chill fleche")
+        self.maj()
+        self.assertFalse(self.montree())                         # TomTom ne vise rien
+        self.jeu.run("SIM.tomtom_target('pt2', nil, 0)")         # point sur un autre continent : pas de distance
+        self.maj()
+        self.assertFalse(self.montree())
+        self.sans_erreur()
+
+    def test_fleche_tomtom_masquee_puis_rendue(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.maj()
+        self.assertTrue(self.jeu.eval("TomTomCrazyArrow:GetParent() ~= UIParent"))
+        self.assertEqual(self.jeu.eval("TomTomCrazyArrow:GetParent():GetAlpha()"), 0)
+        self.assertFalse(self.jeu.eval("TomTomCrazyArrow:IsMouseEnabled()"))   # elle ne capte pas les clics
+        self.assertFalse(self.jeu.eval("ChillQuestGroundArrow:IsMouseEnabled()"))
+        self.jeu.cmd("/chill fleche")
+        self.maj()
+        self.assertTrue(self.jeu.eval("TomTomCrazyArrow:GetParent() == UIParent"))
+        self.assertGreaterEqual(self.jeu.eval("SIM.tomtom.applied"), 1)      # TomTom remet ses reglages
+        self.assertFalse(self.montree())
+        self.assertIn("revenue a sa place", self.jeu.sortie())
+
+    def test_reglages_hauteur_et_taille(self):
+        self.preparer()
+        self.jeu.cmd("/chill fleche")
+        self.jeu.cmd("/chill fleche haut")
+        self.jeu.cmd("/chill fleche plus")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -56)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 52)
+        self.jeu.run("SIM.zoom = 30")                            # reglage fait a un autre zoom :
+        self.jeu.cmd("/chill fleche bas")                        # ce zoom devient la reference
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.zoom"), 30)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -34)     # -56 / 2 - 6
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 26)   # 52 / 2
+
+    def test_reprise_apres_reload(self):
+        self.preparer()
         self.jeu.cmd("/chill fleche")
         jeu2 = self.jeu.recharger()
-        self.fleche_tomtom(jeu2)                  # TomTom remet sa propre position au chargement
-        jeu2.connexion()
-        jeu2.sim.advance(10)
-        self.assertEqual(self.point(jeu2), "CENTER 0 -90")
+        self.preparer(jeu2)
+        self.maj(jeu2)
+        self.assertTrue(self.montree(jeu2))
+        self.assertTrue(jeu2.eval("TomTomCrazyArrow:GetParent() ~= UIParent"))
 
-    def test_desactive_par_defaut_et_sans_tomtom(self):
+    def test_ancien_reglage_converti(self):
+        jeu = Jeu(db_texte="{ arrowFeet = { on = true, y = -100 } }")
+        self.preparer(jeu)
+        self.assertEqual(jeu.eval("ChillQuestDB.arrowFeet.y"), -62)
+        self.assertTrue(jeu.eval("ChillQuestDB.arrowFeet.on"))
+        self.maj(jeu)
+        self.assertTrue(self.montree(jeu))
+
+    def test_sans_tomtom(self):
         self.jeu.connexion()
-        self.jeu.sim.advance(10)
+        self.jeu.sim.no_tomtom()
         self.jeu.cmd("/chill fleche")
-        self.assertIn("n'est pas chargee", self.jeu.sortie())
+        self.assertIn("a besoin de TomTom", self.jeu.sortie())
+        self.maj()
         self.sans_erreur()
 
 
