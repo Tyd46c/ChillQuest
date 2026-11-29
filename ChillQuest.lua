@@ -446,6 +446,42 @@ nextBtn.l3:SetWordWrap(false)
 nextBtn.l3:SetTextColor(1, 1, 1)
 
 local candidates, candIdx = {}, 1
+local DistanceFallback            -- definie plus bas (distance reelle d'une quete d'une autre zone)
+local shownQ, qLastD, qTrend, qTrendFor
+
+-- ligne 2 : zone, distance en m, mot parlant (couleur) et tendance (plus pres / plus loin)
+local function QuestLine(q)
+    local txt = q.zone or ""
+    local d = q.dist
+    if d then
+        local word, col
+        if d <= 40 then word, col = "sur place", "55ff55"
+        elseif d <= 100 then word, col = "tout pres", "aaff44"
+        elseif d <= 250 then word, col = "tu approches", "ffff44"
+        elseif d <= 600 then word, col = "loin", "ff9933"
+        else word, col = "tres loin", "ff5555" end
+        if qTrendFor ~= q.id then qLastD, qTrend, qTrendFor = nil, nil, q.id end
+        if qLastD and math.abs(d - qLastD) >= 3 then
+            qTrend = d < qLastD and "|cff55ff55plus pres|r" or "|cffff7777plus loin|r"
+        end
+        if not qLastD or math.abs(d - qLastD) >= 3 then qLastD = d end
+        txt = string.format("%s - |cff%s%d m %s|r %s", txt, col, math.floor(d + 0.5), word, qTrend or "")
+    end
+    nextBtn.l2:SetText(txt .. string.format("   (%d/%d)", candIdx, #candidates))
+end
+
+-- distance d'une quete : celle du jeu (zone courante), sinon calculee d'apres son lieu (autre zone du continent)
+local function QuestDist(q)
+    local d = C_QuestLog.GetDistanceSqToQuest and C_QuestLog.GetDistanceSqToQuest(q.id)
+    if d then return math.sqrt(d) end
+    return DistanceFallback and DistanceFallback(q) or nil
+end
+
+local function UpdateQuestDist()       -- rafraichissement rapide : seulement la ligne de distance
+    if not (DB and shownQ and nextBtn:IsShown()) then return end
+    shownQ.dist = QuestDist(shownQ)
+    QuestLine(shownQ)
+end
 
 local function RefreshNext()
     if not DB or not DB.nextq.shown then nextBtn:Hide() return end
@@ -455,6 +491,7 @@ local function RefreshNext()
         q.dist = d and math.sqrt(d) or nil
         q.key = (d or 1e12) * (q.ready and 0.5 or 1)
     end
+    shownQ = nil
     table.sort(list, function(a, b) return a.key < b.key end)
     candidates = list
     if candIdx > #candidates then candIdx = 1 end
@@ -484,8 +521,9 @@ local function RefreshNext()
         nextBtn.l1:SetText("Prochaine : " .. q.title)
         nextBtn.l1:SetTextColor(0.5, 1, 0.5)
     end
-    local dist = q.dist and string.format(" - a %d m", q.dist) or ""
-    nextBtn.l2:SetText(q.zone .. dist .. string.format("   (%d/%d)", candIdx, #candidates))
+    shownQ = q
+    q.dist = q.dist or QuestDist(q)
+    QuestLine(q)
     nextBtn:Show()
 end
 
@@ -635,6 +673,11 @@ local function DistanceTo(map, x, y)
     if not (ok1 and ok2 and w1 and w2 and c1 == c2) then return nil end
     local dx, dy = w1.x - w2.x, w1.y - w2.y
     return math.sqrt(dx * dx + dy * dy)
+end
+
+DistanceFallback = function(q)
+    local m, x, y = FindQuestLocation(q.id)
+    if m then return DistanceTo(m, x, y) end
 end
 
 local function CorpseVerdict(d)
@@ -2232,7 +2275,10 @@ handlers.PLAYER_LOGIN = function()
     HookReading()
     RequestPlayed()
     C_Timer.NewTicker(3, function() if DB then safe("prochaine", RefreshNext) end end)
-    C_Timer.NewTicker(0.5, function() safe("distance corps", UpdateCorpseUi) end)
+    C_Timer.NewTicker(0.5, function()
+        safe("distance corps", UpdateCorpseUi)
+        safe("distance quete", UpdateQuestDist)
+    end)
     C_Timer.NewTicker(5, function()
         safe("sortsbtn", RefreshSortsBtn) safe("barresbtn", RefreshBarsBtn) safe("corps", SyncCorpse)
     end)

@@ -629,6 +629,45 @@ class Mort(Base):
         self.assertGreaterEqual(self.jeu.eval("#SIM.removed_waypoints"), 1)
         self.sans_erreur()
 
+    def quete(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.quests = { { header = "Elwynn" }, { id = 2, title = "Le moulin", ready = false } }
+        """)
+        self.jeu.sim.fire("QUEST_LOG_UPDATE")
+
+    def test_quete_distance_du_jeu_mot_et_couleur(self):
+        self.quete()
+        self.jeu.run("SIM.questDistSq[2] = 300 * 300")        # 300 m : zone courante, distance fournie par le jeu
+        self.jeu.sim.advance(1)
+        texte, _ = self.jeu.sim.find_text("300 m")
+        self.assertIn("300 m loin", texte)
+        self.assertIn("ff9933", texte)                        # orange
+        self.jeu.run("SIM.questDistSq[2] = 20 * 20")
+        self.jeu.sim.advance(1)
+        texte, _ = self.jeu.sim.find_text("20 m")
+        self.assertIn("20 m sur place", texte)
+        self.assertIn("plus pres", texte)
+
+    def test_quete_distance_calculee_hors_de_la_zone(self):
+        """Quete sans distance du jeu (autre zone) : on la calcule d'apres son lieu, tant que c'est le meme continent."""
+        self.quete()
+        self.jeu.run("SIM.questPoints[2] = { 1429, 0.45, 0.60 }")       # 0.05 en x = 200 m
+        self.jeu.sim.advance(4)
+        texte, _ = self.jeu.sim.find_text("200 m")
+        self.assertIn("200 m tu approches", texte)
+        self.jeu.run("SIM.playerX = 0.38")                    # on s'eloigne : 280 m
+        self.jeu.sim.advance(1)
+        texte, _ = self.jeu.sim.find_text("280 m")
+        self.assertIn("plus loin", texte)
+        self.sans_erreur()
+
+    def test_quete_sans_distance_connue(self):
+        self.quete()
+        self.jeu.sim.advance(4)
+        self.assertIsNotNone(self.jeu.sim.find_text("Elwynn"))
+        self.sans_erreur()
+
     def fantome(self, cx, cy):
         """Fantome avec le corps a (cx, cy) sur la carte ; le joueur est a (0.40, 0.60) : 1 point de x = 40 m, de y = 30 m."""
         self.jeu.connexion()

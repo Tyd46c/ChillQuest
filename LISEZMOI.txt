@@ -6,7 +6,8 @@ Un addon de confort pour quêter tranquillement.
 CE QUE FAIT L'ADDON
 -------------------
 - Rappel des quêtes terminées à rendre quand vous quittez une zone.
-- Bouton « prochaine quête » avec l'objectif suivant, et flèche TomTom (si TomTom est installé).
+- Bouton « prochaine quête » avec l'objectif suivant, la distance en mètres (« Loin »,
+  « Tu approches », « Sur place », plus près / plus loin) et flèche TomTom (si TomTom est installé).
 - Bilan de session : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - Sorts du maître de classe : bouton « livre » quand des sorts sont à apprendre, avec le prix
   et l'argent qui manque ; catalogue de votre classe (/chill sorts tous).

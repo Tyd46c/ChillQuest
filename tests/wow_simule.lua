@@ -358,7 +358,8 @@ C_QuestLog.GetNextWaypoint = function(id)
     local p = SIM.questPoints[id]
     if p then return p[1], p[2], p[3] end
 end
-C_QuestLog.GetDistanceSqToQuest = function() return nil end
+SIM.questDistSq = {}     -- [questID] = distance au carre (comme le jeu, pour les quetes de la zone courante)
+C_QuestLog.GetDistanceSqToQuest = function(id) return SIM.questDistSq[id] end
 C_QuestLog.GetQuestObjectives = function(id)
     local q = questById(id)
     return q and q.objectives or {}
