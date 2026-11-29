@@ -334,6 +334,47 @@ class Sorts(Base):
         self.assertIsNotNone(self.jeu.eval("ChillQuestDB.trainer['Testeur-'].lvl"))
         self.sans_erreur()
 
+    def test_bouton_prochains_sorts_et_couts(self):
+        """Bouton sablier : niveau du prochain lot ; clic = sorts par niveau, totaux, argent qui manque."""
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.money = 3000")
+        self.jeu.run("""
+            SIM.trainer = {
+                { name = "Boule de feu", rank = "", state = "unavailable", level = 24, cost = 4300 },
+                { name = "Contresort", rank = "", state = "unavailable", level = 24, cost = 4300 },
+                { name = "Blizzard", rank = "", state = "unavailable", level = 28, cost = 5500 },
+            }
+        """)
+        self.ouvrir_maitre()
+        self.jeu.sim.advance(6)
+        visible, texte = self.jeu.sim.icon_button("PocketWatch")
+        self.assertTrue(visible)
+        self.assertEqual(texte, 24)
+        bulle = self.jeu.sim.hover_icon("PocketWatch")
+        self.assertIn("Niveau 24", bulle)
+        self.assertIn("Boule de feu", bulle)
+        self.assertIn("Niveau 28", bulle)
+        self.assertIn("cumule", bulle)
+        self.assertIn("Il te manque (niv 24)", bulle)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill sorts prochains")
+        out = self.jeu.sortie()
+        self.assertIn("niv 24|r : Boule de feu, Contresort", out)
+        self.assertIn("niv 28|r : Blizzard", out)
+        self.assertIn("Pour le niveau 24, il te manque", out)
+        self.jeu.run("SIM.player.money = 100000")
+        self.jeu.cmd("/chill sorts prochains")
+        self.assertIn("Tu as deja de quoi payer les sorts du niveau 24", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_bouton_prochains_sorts_cache_sans_donnees(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(6)
+        visible, _ = self.jeu.sim.icon_button("PocketWatch")
+        self.assertFalse(visible)
+        self.jeu.cmd("/chill sorts prochains")
+        self.assertIn("Aucun prochain sort connu", self.jeu.sortie())
+
     def test_catalogue_regroupe_par_niveau(self):
         """Une ligne par niveau, pas une ligne par sort ; les niveaux lointains sont resumes."""
         self.jeu.connexion()

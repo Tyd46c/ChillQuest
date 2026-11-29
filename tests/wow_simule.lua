@@ -404,6 +404,10 @@ WorldFrame = SIM.NewRegion("Frame", "WorldFrame")
 DEFAULT_CHAT_FRAME = SIM.NewRegion("ScrollingMessageFrame", "ChatFrame1")
 DEFAULT_CHAT_FRAME.AddMessage = function(self, m) table.insert(SIM.printed, m) end
 GameTooltip = SIM.NewRegion("GameTooltip", "GameTooltip")
+SIM.tooltip = {}                 -- lignes de la derniere infobulle affichee
+GameTooltip.SetOwner = function() SIM.tooltip = {} end
+GameTooltip.AddLine = function(_, t) table.insert(SIM.tooltip, tostring(t)) end
+GameTooltip.AddDoubleLine = function(_, a, b) table.insert(SIM.tooltip, tostring(a) .. " | " .. tostring(b)) end
 QuestFrame = SIM.NewRegion("Frame", "QuestFrame")
 QuestFrameDetailPanel = SIM.NewRegion("Frame", "QuestFrameDetailPanel")
 QuestDetailScrollFrame = SIM.NewRegion("ScrollFrame", "QuestDetailScrollFrame")
@@ -493,6 +497,18 @@ function SIM.icon_button(texture_part)
             return f:IsShown(), t and t._text
         end
     end
+end
+
+-- survol d'un bouton a icone : renvoie le texte de l'infobulle
+function SIM.hover_icon(texture_part)
+    for _, f in ipairs(frames) do
+        local ic = rawget(f, "icon")
+        if ic and type(ic._texture) == "string" and ic._texture:find(texture_part, 1, true) and f._scripts.OnEnter then
+            f._scripts.OnEnter(f)
+            return table.concat(SIM.tooltip, "\n")
+        end
+    end
+    error("bouton introuvable : " .. texture_part)
 end
 
 -- texte d'un cadre visible (fontstring) contenant un motif

@@ -1439,14 +1439,106 @@ local function BarIssues()
     return v.outdatedRanks or {}, v.unboundSpells or {}
 end
 
-local function LayoutRow2()   -- 2e rangee : Barres puis Sorts, sans trou quand l'un des deux est cache
-    barsBtn:ClearAllPoints()
-    barsBtn:SetPoint("TOPLEFT", reloadBtn, "BOTTOMLEFT", 0, -3)
-    sortsBtn:ClearAllPoints()
-    if barsBtn:IsShown() then
-        sortsBtn:SetPoint("LEFT", barsBtn, "RIGHT", 6, 0)
+-- bouton "sablier" : prochains sorts a apprendre (niveau du prochain lot) et leur cout, pour economiser a l'avance
+local nextBtn = MakeButton(clock, "", 48, 0.25, 0.35, 0.55)
+nextBtn:SetHeight(16)
+nextBtn.icon = nextBtn:CreateTexture(nil, "ARTWORK")
+nextBtn.icon:SetSize(13, 13)
+nextBtn.icon:SetPoint("LEFT", 3, 0)
+nextBtn.icon:SetTexture("Interface\\Icons\\INV_Misc_PocketWatch_01")
+nextBtn.txt:ClearAllPoints()
+nextBtn.txt:SetPoint("RIGHT", -4, 0)
+nextBtn:Hide()
+
+-- prochains sorts regroupes par niveau : { {l=, spells={...}, cost=}, ... }
+local function UpcomingGroups(maxGroups)
+    local groups, byL = {}, {}
+    for _, e in ipairs(UpcomingSpells()) do
+        local g = byL[e.l]
+        if not g then
+            if maxGroups and #groups >= maxGroups then break end
+            g = { l = e.l, spells = {}, cost = 0 }
+            byL[e.l] = g
+            table.insert(groups, g)
+        end
+        table.insert(g.spells, e)
+        g.cost = g.cost + (e.c or 0)
+    end
+    return groups
+end
+
+local function SpellLabel(e) return e.n .. (((e.r or "") ~= "") and (" " .. e.r) or "") end
+
+local function PrintNextSpells()
+    local groups = UpcomingGroups(5)
+    if #groups == 0 then
+        Print("Aucun prochain sort connu. |cffffd100Va voir ton maitre de classe|r pour que je lise sa liste.")
+        return
+    end
+    local have, cumul = GetMoney() or 0, 0
+    Print("|cffffd100Prochains sorts et leur cout :|r")
+    for _, g in ipairs(groups) do
+        cumul = cumul + g.cost
+        local names = {}
+        for _, e in ipairs(g.spells) do table.insert(names, SpellLabel(e)) end
+        Print(string.format("  |cffffd100niv %d|r : %s", g.l, table.concat(names, ", ")))
+        Print(string.format("     |cff999999total %s, cumule %s|r", CoinText(g.cost), CoinText(cumul)))
+    end
+    local first = groups[1].cost
+    if have >= first then
+        Print("|cff55ff55Tu as deja de quoi payer les sorts du niveau " .. groups[1].l .. ".|r")
     else
-        sortsBtn:SetPoint("TOPLEFT", reloadBtn, "BOTTOMLEFT", 0, -3)
+        Print(string.format("|cffff9900Pour le niveau %d, il te manque %s.|r", groups[1].l, CoinText(first - have)))
+    end
+end
+
+local function RefreshNextBtn()
+    local groups = DB and UpcomingGroups(1) or {}
+    if #groups > 0 then
+        nextBtn.txt:SetText(groups[1].l)
+        nextBtn:Show()
+    else
+        nextBtn:Hide()
+    end
+end
+
+nextBtn:SetScript("OnClick", function() safe("prochains sorts", PrintNextSpells) end)
+nextBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("Prochains sorts a apprendre", 1, 0.82, 0)
+    local have, cumul = GetMoney() or 0, 0
+    local groups = UpcomingGroups(3)
+    for i, g in ipairs(groups) do
+        cumul = cumul + g.cost
+        GameTooltip:AddDoubleLine("Niveau " .. g.l, CoinText(g.cost), 1, 0.82, 0, 1, 1, 1)
+        for _, e in ipairs(g.spells) do
+            GameTooltip:AddDoubleLine("   " .. SpellLabel(e), CoinText(e.c), 0.85, 0.85, 0.85, 0.7, 0.7, 0.7)
+        end
+        if i > 1 then GameTooltip:AddDoubleLine("   cumule", CoinText(cumul), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6) end
+    end
+    if groups[1] then
+        local need = groups[1].cost
+        if have >= need then
+            GameTooltip:AddLine("Tu as de quoi payer le niveau " .. groups[1].l, 0.3, 1, 0.3)
+        else
+            GameTooltip:AddDoubleLine("Il te manque (niv " .. groups[1].l .. ")", CoinText(need - have), 1, 0.6, 0, 1, 0.6, 0)
+        end
+    end
+    GameTooltip:AddLine("Clic : detail dans le tchat", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end)
+nextBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+local function LayoutRow2()   -- 2e rangee : Barres, Sorts, Prochains sorts, sans trou quand l'un est cache
+    local prev
+    for _, b in ipairs({ barsBtn, sortsBtn, nextBtn }) do
+        b:ClearAllPoints()
+        if prev then
+            b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+        else
+            b:SetPoint("TOPLEFT", reloadBtn, "BOTTOMLEFT", 0, -3)
+        end
+        if b:IsShown() then prev = b end
     end
 end
 
@@ -1459,6 +1551,7 @@ local function RefreshBarsBtn()
     else
         barsBtn:Hide()
     end
+    RefreshNextBtn()
     LayoutRow2()
 end
 
@@ -2135,6 +2228,7 @@ local function Help()
     Print("  |cffffd100rendre|r  - quetes terminees a rendre")
     Print("  |cffffd100sorts|r  - sorts a apprendre chez ton maitre (d'apres ta derniere visite)")
     Print("  |cffffd100sorts tous|r  - tous les sorts de ta classe vus chez les maitres, par niveau")
+    Print("  |cffffd100sorts prochains|r  - prochains sorts et ce qu'ils couteront (aussi : bouton sablier)")
     Print("  |cffffd100/chill|r (sans rien) ou |cffffd100options|r - fenetre d'options graphique")
     Print("  |cffffd100chaines|r - etapes de chaines de tes quetes")
     Print("  |cffffd100horloge|r - affiche/cache l'horloge   |  |cffffd100taille|r 1.5  - taille de l'horloge")
@@ -2287,6 +2381,8 @@ SlashCmdList["CHILLQUEST"] = function(msg)
     elseif cmd == "sorts" or cmd == "sort" or cmd == "maitre" then
         if arg == "tous" or arg == "tout" or arg == "classe" then
             PrintClassCatalog()
+        elseif arg == "prochains" or arg == "prochain" or arg == "cout" then
+            PrintNextSpells()
         elseif arg == "debug" then
             local rec = DB.trainer and DB.trainer[CharKey()]
             if not rec then Print("Aucune donnee de maitre memorisee.") return end
