@@ -227,8 +227,8 @@ local function AddIdea(text)
         quest = q and q.title or nil,
         v = (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or nil,
     }
-    Print(string.format(T("Idée enregistrée (%d au total). Elle arrivera toute seule dans ChillQuest Claude après un /reload ou à la déconnexion.",
-        "Idea saved (%d in total). It will reach ChillQuest Claude by itself after a /reload or when you log out."), #DB.ideas))
+    Print(string.format(T("Idée enregistrée (%d au total). Clic droit sur le bouton Idée : la liste.",
+        "Idea saved (%d in total). Right-click the Idea button: the list."), #DB.ideas))
     return true
 end
 
@@ -258,8 +258,7 @@ ideaFrame.hint = ideaFrame:CreateFontString(nil, "OVERLAY")
 ideaFrame.hint:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 ideaFrame.hint:SetPoint("BOTTOMLEFT", 14, 16)
 ideaFrame.hint:SetTextColor(0.7, 0.7, 0.7)
-SetL(ideaFrame.hint, "Entrée = enregistrer   |   Échap = annuler   (ou écris-la dans ChillQuest Claude)",
-    "Enter = save   |   Esc = cancel   (or write it in ChillQuest Claude)")
+SetL(ideaFrame.hint, "Entrée = enregistrer   |   Échap = annuler", "Enter = save   |   Esc = cancel")
 ideaFrame.edit:SetScript("OnEnterPressed", SaveIdeaFromBox)
 ideaFrame.edit:SetScript("OnEscapePressed", function() ideaFrame:Hide() end)
 
@@ -362,13 +361,15 @@ copyBtn:SetHeight(16)
 copyBtn:SetPoint("LEFT", reloadBtn, "RIGHT", 6, 0)
 copyBtn:SetScript("OnClick", function() CQ.ShowCopy("") end)
 copyBtn:SetScript("OnEnter", function(self)
-    Tip(self, T("Copier la quête pour ChillQuest Claude", "Copy the quest for ChillQuest Claude"))
-    GameTooltip:AddLine(T("Équivalent de /chill copier. Puis Ctrl+C.", "Same as /chill copy. Then Ctrl+C."), 0.6, 0.6, 0.6)
+    Tip(self, T("Copier le texte de la quête", "Copy the quest text"))
+    GameTooltip:AddLine(T("Pour le coller ailleurs (Ctrl+V). Comme /chill copier.", "To paste it elsewhere (Ctrl+V). Same as /chill copy."),
+        0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 copyBtn:SetScript("OnLeave", TipHide)
 
--- bouton « Tchat » : cache / montre le tchat de WoW (équivalent de /tc, addon ToggleChatVisibility)
+-- bouton « Tchat » : cache / montre le tchat de WoW (équivalent de /tc). Il a besoin de l'addon
+-- ToggleChatVisibility : sans lui, le bouton n'apparaît pas (vérifié à la connexion, tous les addons chargés).
 local chatBtn = MakeButton(clock, "Tchat", "Chat", 52, 0.5, 0.35, 0.7)
 chatBtn:SetHeight(16)
 chatBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
@@ -394,6 +395,7 @@ On("PLAYER_LOGIN", function()
     S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))
     ApplyClock()
     RequestPlayed()
+    chatBtn:SetShown(type(ToggleChat_Toggle) == "function")
 end)
 
 On("PLAYER_ENTERING_WORLD", function() if DB then NoteZone() end end)

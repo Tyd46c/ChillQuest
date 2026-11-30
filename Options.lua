@@ -56,8 +56,8 @@ local function Help()
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
          "|cffffd100idea|r [text] - note a suggestion (or the clock's Idea button)  |  |cffffd100ideas|r - the list  |  |cffffd100idea del|r N")
-    line("|cffffd100copier|r [question] - copie la quête (ou celle du PNJ) pour le programme ChillQuest Claude",
-         "|cffffd100copy|r [question] - copy the quest (or the NPC's) for the ChillQuest Claude program")
+    line("|cffffd100copier|r [question] - copie le texte de la quête (ou celle du PNJ), pour le coller ailleurs",
+         "|cffffd100copy|r [question] - copy the quest text (or the NPC's), to paste it elsewhere")
     line("|cffffd100auto|r - parcours TomTom pour toute quête suivie (tracker Blizzard, Questie...) on/off",
          "|cffffd100auto|r - TomTom route for any tracked quest (Blizzard tracker, Questie...) on/off")
     line("|cffffd100rappel|r - rappel des quêtes à rendre on/off   |  |cffffd100son|r - son on/off",

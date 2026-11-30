@@ -264,6 +264,41 @@ end)
 ------------------------------------------------------------------ TomTom : parcours vers la quête
 local wp = {}   -- notre point : uid, questID, mapID, x, y
 
+-- Ce que vise la flèche de TomTom en ce moment (TomTom le dit par un événement public). Sert à savoir si la
+-- flèche est toujours sur notre quête, ou si elle est partie ailleurs (autre quête, point /way...).
+local arrowUid, arrowHooked
+local function HookArrow()
+    if arrowHooked or not (TomTom and TomTom.RegisterCallback) then return end
+    arrowHooked = true
+    pcall(TomTom.RegisterCallback, "ChillQuestRoute", "ArrowTargetChanged", function(_, uid) arrowUid = uid end)
+    local p = TomTom.private                       -- cible déjà posée avant nous
+    if p and p.GetCrazyArrowTarget then
+        local ok, uid = pcall(p.GetCrazyArrowTarget)
+        if ok and uid then arrowUid = uid end
+    end
+end
+
+-- le point existe-t-il encore chez TomTom ? (il le retire seul à l'arrivée)
+local function IsValid(uid)
+    if uid == nil then return false end
+    if not TomTom.IsValidWaypoint then return true end
+    local ok, valid = pcall(TomTom.IsValidWaypoint, TomTom, uid)
+    return ok and valid == true
+end
+
+local function ReadArrival() return TomTom.db.profile.arrow.arrival end
+local function ArrivalDistance()
+    local ok, v = pcall(ReadArrival)
+    return (ok and type(v) == "number") and v or 10
+end
+
+-- La flèche de TomTom sur ce point. TomTom ne le fait de lui-même qu'à la création d'un point, et pas du tout
+-- si un point identique existait déjà : la flèche restait alors sur l'ancien, donc sur une autre quête.
+local function PointArrowAt(uid, title)
+    if arrowUid == uid then return end
+    if TomTom.SetCrazyArrow then pcall(TomTom.SetCrazyArrow, TomTom, uid, ArrivalDistance(), title) end
+end
+
 -- où envoyer le joueur : prochain point de passage (gère les changements de zone),
 -- sinon le repère de la quête sur la carte du joueur ou une carte parente
 local function FindQuestLocation(questID)
@@ -304,22 +339,43 @@ local function TryQuestie(q)
     return ok2 and res == true
 end
 
--- renvoie true (et "Questie" si c'est Questie qui a posé la flèche), ou false et la raison à afficher
+local questieArrow   -- ce que visait la flèche juste après que Questie l'a posée (pour ne pas le refaire pour rien)
+
+-- Met la flèche sur la quête q. Le point vient d'abord du jeu : le même repère que sa carte et sa flèche de
+-- quête, avec le nom de la quête. Questie ne sert que quand le jeu ne donne aucune position (il pose alors un
+-- point au nom d'un monstre ou d'un objet, qu'on prendrait pour une autre quête). Au bout du compte la flèche
+-- est sur cette quête, même si elle était partie ailleurs.
+-- Renvoie true (et "Questie" si c'est Questie qui l'a posée), ou false et la raison à afficher.
 local function SetWaypoint(q)
     if not TomTomOK() then return false, T("TomTom absent", "TomTom missing") end
-    if TryQuestie(q) then
-        RemoveWaypoint()          -- notre ancien point : Questie gère maintenant la flèche
-        lastTarget = q.id
-        return true, "Questie"
-    end
+    HookArrow()
     local mapID, x, y = FindQuestLocation(q.id)
-    if not mapID then return false, T("emplacement inconnu pour cette quête", "unknown location for this quest") end
+    if not mapID then
+        if lastTarget == q.id and not wp.uid and questieArrow ~= nil and arrowUid == questieArrow then
+            return true, "Questie"                 -- déjà posée par Questie, et la flèche y est toujours
+        end
+        if TryQuestie(q) then
+            RemoveWaypoint()          -- notre ancien point : Questie gère maintenant la flèche
+            lastTarget = q.id
+            questieArrow = arrowUid
+            return true, "Questie"
+        end
+        return false, T("emplacement inconnu pour cette quête", "unknown location for this quest")
+    end
+    questieArrow = nil
+    -- déjà posé au bon endroit, et toujours là : on ne le refait pas, on remet seulement la flèche dessus
+    if wp.uid and wp.questID == q.id and wp.mapID == mapID and wp.x == x and wp.y == y and IsValid(wp.uid) then
+        PointArrowAt(wp.uid, q.title)
+        lastTarget = q.id
+        return true
+    end
     RemoveWaypoint()
     local uid = TomTom:AddWaypoint(mapID, x, y, {
         title = q.title, from = "ChillQuest", persistent = false, crazy = true,
     })
     if not uid then return false, T("TomTom a refusé le point", "TomTom refused the waypoint") end
     wp.uid, wp.questID, wp.mapID, wp.x, wp.y = uid, q.id, mapID, x, y
+    PointArrowAt(uid, q.title)
     lastTarget = q.id
     return true
 end
@@ -328,6 +384,12 @@ end
 local function SyncWaypoint()
     if not (wp.uid and wp.questID) then return end
     if C_QuestLog.GetLogIndexForQuestID and not C_QuestLog.GetLogIndexForQuestID(wp.questID) then
+        RemoveWaypoint()
+        return
+    end
+    -- la flèche est partie ailleurs (autre quête, point /way, corps...) : on ne la reprend pas de nous-mêmes,
+    -- seul un clic le fait ; on lâche notre point
+    if arrowUid ~= nil and arrowUid ~= wp.uid then
         RemoveWaypoint()
         return
     end
@@ -496,8 +558,8 @@ copyFrame.bg:SetColorTexture(0, 0, 0, 0.9)
 copyFrame.title = copyFrame:CreateFontString(nil, "OVERLAY")
 copyFrame.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
 copyFrame.title:SetPoint("TOP", 0, -8)
-SetL(copyFrame.title, "Ctrl+C pour copier, puis regarde la fenêtre « ChillQuest Claude » (Échap = fermer)",
-    "Ctrl+C to copy, then look at the \"ChillQuest Claude\" window (Esc = close)")
+SetL(copyFrame.title, "Ctrl+C pour copier le texte de la quête (Échap = fermer)",
+    "Ctrl+C to copy the quest text (Esc = close)")
 copyFrame.edit = CreateFrame("EditBox", nil, copyFrame)
 copyFrame.edit:SetMultiLine(true)
 copyFrame.edit:SetAutoFocus(true)
@@ -518,7 +580,7 @@ end)
 copyFrame.edit:SetScript("OnKeyUp", function(_, key)
     if key == "C" and IsControlKeyDown() then
         copyFrame:Hide()
-        Print(T("Copié ! Regarde la fenêtre ChillQuest Claude.", "Copied! Look at the ChillQuest Claude window."))
+        Print(T("Copié ! Colle-le où tu veux (Ctrl+V).", "Copied! Paste it wherever you like (Ctrl+V)."))
     end
 end)
 
@@ -593,8 +655,7 @@ local function ShowCopy(question)
         local ok = pcall(CopyToClipboard, txt)
         if ok then
             Print("|cff55ff55" .. T("Quête copiée !", "Quest copied!") .. "|r "
-                .. T("La réponse arrive dans la fenêtre du traducteur (bouton ChillQuest).",
-                     "The answer will show up in the translator window (ChillQuest button)."))
+                .. T("Colle-la où tu veux (Ctrl+V).", "Paste it wherever you like (Ctrl+V)."))
             return
         end
     end
@@ -673,10 +734,12 @@ On("SUPER_TRACKING_CHANGED", function()
     if not (DB and DB.auto and C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID) then return end
     local id = C_SuperTrack.GetSuperTrackedQuestID()
     if not id or id == 0 then return end
-    if lastTarget == id then return end
     local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id) or "?"
+    local announce = lastTarget ~= id             -- le message une seule fois par quête
+    -- pas de « déjà fait » ici : si la flèche est partie ailleurs entre-temps, elle revient sur la quête suivie
+    -- (SetWaypoint ne refait rien quand tout est déjà en place)
     local ok = SetWaypoint({ id = id, title = title })
-    if ok then Print(T("Parcours TomTom vers : ", "TomTom route to: ") .. "|cffffd100" .. title .. "|r") end
+    if ok and announce then Print(T("Parcours TomTom vers : ", "TomTom route to: ") .. "|cffffd100" .. title .. "|r") end
 end)
 
 On("QUEST_TURNED_IN", RefreshSoon)

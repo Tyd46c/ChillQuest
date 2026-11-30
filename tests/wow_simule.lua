@@ -305,17 +305,42 @@ UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { map = m, x = x
 
 -- TomTom (addon facultatif) : retient les points poses ; SIM.no_tomtom() le retire
 SIM.waypoints = {}
-TomTom = {
-    AddWaypoint = function(self, m, x, y, opts)
-        table.insert(SIM.waypoints, { map = m, x = x, y = y, title = opts and opts.title })
-        return #SIM.waypoints
-    end,
-    RemoveWaypoint = function(self, uid) table.insert(SIM.removed_waypoints, uid) end,
-}
 SIM.removed_waypoints = {}
 -- fleche de TomTom (fonctions publiques d'un TomTom recent) : cible, direction, distance, changements de cible
 SIM.tomtom = { target = nil, dist = nil, dir = 0, applied = 0 }
 SIM.tomtomCallbacks = {}
+-- la fleche change de cible : distance et direction inchangees, les abonnes sont prevenus
+local function arrowTo(uid)
+    SIM.tomtom.target = uid
+    for _, fn in pairs(SIM.tomtomCallbacks.ArrowTargetChanged or {}) do fn("ArrowTargetChanged", uid) end
+end
+-- Comme le vrai TomTom : la fleche ne se met sur un point (crazy) qu'a sa CREATION ; si un point identique
+-- (meme carte, meme position, meme titre) existe deja, on rend celui-la sans toucher a la fleche, qui reste
+-- ou elle etait. Retirer le point vise vide la fleche.
+TomTom = {
+    AddWaypoint = function(self, m, x, y, opts)
+        local title = opts and opts.title
+        for i, w in ipairs(SIM.waypoints) do
+            if not w.removed and w.map == m and w.x == x and w.y == y and w.title == title then return i end
+        end
+        table.insert(SIM.waypoints, { map = m, x = x, y = y, title = title, from = opts and opts.from })
+        local uid = #SIM.waypoints
+        if opts and opts.crazy then arrowTo(uid) end
+        return uid
+    end,
+    RemoveWaypoint = function(self, uid)
+        table.insert(SIM.removed_waypoints, uid)
+        local w = SIM.waypoints[uid]
+        if w then w.removed = true end
+        if SIM.tomtom.target == uid then arrowTo(nil) end
+    end,
+    IsValidWaypoint = function(self, uid)
+        local w = SIM.waypoints[uid]
+        return w ~= nil and not w.removed
+    end,
+    SetCrazyArrow = function(self, uid, dist, title) arrowTo(uid) end,
+}
+TomTom.private = { GetCrazyArrowTarget = function() return SIM.tomtom.target end }
 TomTom.RegisterCallback = function(owner, event, fn)
     SIM.tomtomCallbacks[event] = SIM.tomtomCallbacks[event] or {}
     SIM.tomtomCallbacks[event][owner] = fn
@@ -338,8 +363,8 @@ TomTom.ShowHideCrazyArrow = function() SIM.tomtom.applied = SIM.tomtom.applied +
 TomTom.db = { profile = { arrow = { arrival = 15 } } }
 -- TomTom vise un point : uid, distance (m du jeu), direction (radians, 0 = nord, sens inverse des aiguilles)
 function SIM.tomtom_target(uid, dist, dir)
-    SIM.tomtom.target, SIM.tomtom.dist, SIM.tomtom.dir = uid, dist, dir or 0
-    for _, fn in pairs(SIM.tomtomCallbacks.ArrowTargetChanged or {}) do fn("ArrowTargetChanged", uid) end
+    SIM.tomtom.dist, SIM.tomtom.dir = dist, dir or 0
+    arrowTo(uid)
 end
 -- orientation du personnage et zoom de la camera
 SIM.facing, SIM.zoom = 0, 15

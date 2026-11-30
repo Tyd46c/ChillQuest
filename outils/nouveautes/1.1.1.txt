@@ -1,0 +1,4 @@
+**Nouveautés**
+- **Flèche de quête corrigée** : quand vous cliquez une quête (bouton « Prochaine », quête suivie), la flèche TomTom va bien sur CETTE quête, avec son nom, au même repère que la carte du jeu. Elle ne reste plus sur une autre quête, et un nouveau clic la remet dessus. Questie ne sert plus que si le jeu ne donne aucune position.
+- Les textes du jeu ne parlent plus du programme « ChillQuest Claude » (la copie de quête marche toujours, pour la coller où vous voulez).
+- Le bouton « Tchat » de l'horloge se cache si l'addon ToggleChatVisibility n'est pas installé.

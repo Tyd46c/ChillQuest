@@ -1289,7 +1289,8 @@ class Mort(Base):
         self.jeu.run("SIM.ghost = false SIM.corpse = nil")
         self.jeu.sim.fire("PLAYER_UNGHOST")
         self.jeu.sim.advance(2)
-        self.assertEqual(self.jeu.eval("SIM.last_waypoint().title"), "Le moulin")
+        # la flèche est de nouveau sur la quête (son point est réutilisé s'il est encore là)
+        self.assertEqual(self.jeu.eval("SIM.waypoints[SIM.tomtom.target].title"), "Le moulin")
         self.assertGreaterEqual(self.jeu.eval("#SIM.removed_waypoints"), 1)
         self.sans_erreur()
 
@@ -1996,6 +1997,158 @@ class Performances(Base):
         self.jeu.sim.fire("PLAYER_UNGHOST")
         self.jeu.sim.advance(2)
         self.assertEqual(minuteries(self.jeu, 0.5), 1)
+        self.sans_erreur()
+
+
+def questie(jeu):
+    """Questie installé : son tracker pose un point TomTom au NOM D'UN MONSTRE (pas au nom de la quête), en
+    retirant le sien d'avant, comme le vrai (TrackerUtils:SetTomTomTarget)."""
+    jeu.run("""
+        SIM.questieCalls = 0
+        local orig = QuestieLoader.ImportModule
+        QuestieLoader.ImportModule = function(self, name)
+            if name == "TrackerUtils" then
+                return { SetQuestTomTomTarget = function(id)
+                    SIM.questieCalls = SIM.questieCalls + 1
+                    if SIM.questieWp then TomTom:RemoveWaypoint(SIM.questieWp) end
+                    SIM.questieWp = TomTom:AddWaypoint(1429, 0.70, 0.70,
+                        { title = "Un monstre de Questie", from = "Questie", crazy = true })
+                    return true
+                end }
+            end
+            return orig(self, name)
+        end
+    """)
+
+
+class Parcours(Base):
+    """La flèche TomTom va toujours sur la quête choisie (bouton « Prochaine », suivi automatique), même quand
+    elle était partie ailleurs. Retour du 30/11 : « je clique une quête et la boussole montre le chemin d'une
+    autre quête »."""
+
+    def preparer(self, auto=False):
+        journal(self.jeu)                                     # quête 1 (à rendre) et quête 2 (en cours)
+        self.jeu.run("SIM.questPoints[1] = { 1429, 0.30, 0.30 } SIM.questPoints[2] = { 1429, 0.55, 0.45 }")
+        self.jeu.connexion()
+        if auto:
+            self.jeu.run("ChillQuestDB.auto = true")
+
+    def bouton(self, clic="LeftButton"):
+        self.jeu.run("ChillQuestNext._scripts.OnClick(ChillQuestNext, %r)" % clic)
+
+    def visee(self):
+        """« titre|origine » du point que la flèche vise en ce moment, ou None."""
+        return self.jeu.eval("(function() local w = SIM.waypoints[SIM.tomtom.target] "
+                             "return w and (w.title .. '|' .. tostring(w.from)) or nil end)()")
+
+    def test_le_repere_du_jeu_d_abord_avec_le_nom_de_la_quete(self):
+        self.preparer()
+        questie(self.jeu)
+        self.bouton()
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")
+        self.assertEqual(self.jeu.eval("SIM.questieCalls"), 0)               # Questie n'est pas consulté
+        self.assertIn("Parcours TomTom vers : |cffffd100Les loups", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_questie_seulement_quand_le_jeu_ne_donne_pas_de_position(self):
+        self.preparer()
+        questie(self.jeu)
+        self.jeu.run("SIM.questPoints[1] = nil")              # le jeu ne sait pas où est la quête
+        self.bouton()
+        self.assertEqual(self.jeu.eval("SIM.questieCalls"), 1)
+        self.assertEqual(self.visee(), "Un monstre de Questie|Questie")
+        self.assertIn("via Questie", self.jeu.sortie())
+        self.bouton()                                         # la flèche y est toujours : rien n'est refait
+        self.assertEqual(self.jeu.eval("SIM.questieCalls"), 1)
+        self.jeu.run("SIM.tomtom_target('ancien', 50, 0)")    # partie ailleurs : Questie la remet
+        self.bouton()
+        self.assertEqual(self.jeu.eval("SIM.questieCalls"), 2)
+        self.assertEqual(self.visee(), "Un monstre de Questie|Questie")
+        self.sans_erreur()
+
+    def test_reclic_remet_la_fleche_sur_la_quete(self):
+        self.preparer()
+        self.bouton()
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")
+        n = self.jeu.eval("#SIM.waypoints")
+        self.jeu.run("SIM.tomtom_target('ancien', 50, 0)")    # la flèche part vers un autre point
+        self.assertIsNone(self.visee())
+        self.bouton()
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")
+        self.assertEqual(self.jeu.eval("#SIM.waypoints"), n)  # le même point : pas de doublon
+        self.sans_erreur()
+
+    def test_point_qui_existait_deja_ne_laisse_pas_la_fleche_ailleurs(self):
+        """TomTom ne met la flèche sur un point qu'à sa création : un point identique déjà là la laissait
+        sur l'ancien. Ici un point de même nom et de même lieu existe déjà (posé par un autre addon)."""
+        self.preparer()
+        self.jeu.run("SIM.autre = TomTom:AddWaypoint(1429, 0.30, 0.30, { title = 'Les loups', from = 'Autre' })")
+        self.jeu.run("SIM.tomtom_target('ancien', 50, 0)")
+        self.bouton()
+        self.assertEqual(self.visee(), "Les loups|Autre")      # c'est le point d'avant, mais la flèche est dessus
+        self.sans_erreur()
+
+    def test_suivi_automatique_remet_la_fleche_sur_la_quete_suivie(self):
+        self.preparer(auto=True)
+        self.jeu.run("SIM.superTracked = 2")
+        self.jeu.sim.fire("SUPER_TRACKING_CHANGED")
+        self.assertEqual(self.visee(), "Le moulin|ChillQuest")
+        self.jeu.run("SIM.tomtom_target('ancien', 50, 0)")
+        self.jeu.sim.fire("SUPER_TRACKING_CHANGED")           # même quête, la flèche était partie ailleurs
+        self.assertEqual(self.visee(), "Le moulin|ChillQuest")
+        self.assertEqual(self.jeu.sortie().count("Parcours TomTom vers"), 1)     # annoncé une seule fois
+        self.jeu.run("SIM.superTracked = 1")                  # une autre quête suivie : la flèche la suit
+        self.jeu.sim.fire("SUPER_TRACKING_CHANGED")
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")
+        self.assertEqual(self.jeu.sortie().count("Parcours TomTom vers"), 2)
+        self.sans_erreur()
+
+    def test_point_retire_par_tomtom_est_refait(self):
+        """À l'arrivée, TomTom retire le point (et vide la flèche) : un clic suivant en crée un nouveau, il
+        ne remet pas la flèche sur un point qui n'existe plus."""
+        self.preparer()
+        self.bouton()
+        uid = self.jeu.eval("SIM.tomtom.target")
+        self.jeu.run("TomTom:RemoveWaypoint(%d)" % uid)
+        self.assertIsNone(self.visee())
+        self.bouton()
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")
+        self.assertNotEqual(self.jeu.eval("SIM.tomtom.target"), uid)
+        self.sans_erreur()
+
+    def test_mise_a_jour_du_journal_ne_reprend_pas_la_fleche(self):
+        self.preparer()
+        self.bouton()
+        uid = self.jeu.eval("SIM.tomtom.target")
+        self.jeu.run("SIM.tomtom_target('manuel', 80, 0)")    # le joueur a posé son propre point (/way)
+        self.jeu.run("SIM.questPoints[1] = { 1429, 0.60, 0.20 }")        # et la quête change de lieu
+        n = self.jeu.eval("#SIM.waypoints")
+        self.jeu.sim.fire("QUEST_LOG_UPDATE")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.tomtom.target"), "manuel")    # la flèche n'a pas bougé
+        self.assertEqual(self.jeu.eval("#SIM.waypoints"), n)              # rien de nouveau
+        self.assertTrue(self.jeu.eval("SIM.waypoints[%d].removed" % uid))  # notre point est lâché
+        self.sans_erreur()
+
+    def test_le_point_suit_la_quete_quand_son_lieu_change(self):
+        self.preparer()
+        self.bouton()
+        self.jeu.run("SIM.questPoints[1] = { 1429, 0.60, 0.20 }")
+        self.jeu.sim.fire("QUEST_LOG_UPDATE")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.last_waypoint().x"), 0.6)
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")            # et la flèche le suit
+        self.sans_erreur()
+
+    def test_sans_les_evenements_de_tomtom_tout_marche_quand_meme(self):
+        """Un TomTom ancien n'a pas d'événements : on ne sait plus où est la flèche, elle est remise à chaque clic."""
+        self.preparer()
+        self.jeu.run("TomTom.RegisterCallback = nil TomTom.private = nil")
+        self.bouton()
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")
+        self.jeu.run("SIM.tomtom_target('ancien', 50, 0)")
+        self.bouton()
+        self.assertEqual(self.visee(), "Les loups|ChillQuest")
         self.sans_erreur()
 
 
