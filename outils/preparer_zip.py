@@ -30,6 +30,8 @@ PUBLIEES = os.path.join(SORTIE, "versions_publiees.txt")
 FICHIERS = ["ChillQuest.toc", "ChillQuest.lua", "LISEZMOI.txt", "LICENSE.txt"]
 EXTENSIONS = {".toc", ".lua", ".txt"}
 DATE_FIXE = (2026, 1, 1, 0, 0, 0)          # dates identiques dans le zip -> empreinte reproductible
+NOUVEAUTES = os.path.join(ADDON, "outils", "nouveautes")      # <version>.txt : les nouveautes du message Discord
+LIMITE_DISCORD = 2000                       # caracteres par message sur Discord (sans Nitro)
 
 # fonctions du jeu qui envoient quelque chose hors de l'addon, ou executent du code construit a la volee
 SURVEILLEES = ["SendChatMessage", "SendAddonMessage", "C_ChatInfo.SendAddonMessage", "BNSendWhisper",
@@ -105,6 +107,42 @@ def construire(ver):
     return tmp, empreinte
 
 
+def nouveautes(ver):
+    """Ce qui change dans cette version (outils\\nouveautes\\<version>.txt, a la syntaxe de Discord), ou ''."""
+    chemin = os.path.join(NOUVEAUTES, ver + ".txt")
+    if not os.path.isfile(chemin):
+        return ""
+    with open(chemin, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def message_discord(ver, empreinte, mise_a_jour):
+    """Le texte a coller dans le post Discord, avec le zip en piece jointe."""
+    lignes = [
+        "**ChillQuest %s**" % ver,
+        "Fichier : ChillQuest-%s.zip (ci-joint)" % ver,
+        "Empreinte SHA-256 :",
+        "`%s`" % empreinte,
+        "Vérifier : `Get-FileHash \"$HOME\\Downloads\\ChillQuest-%s.zip\"` dans PowerShell, "
+        "la ligne Hash doit être identique." % ver,
+        "",
+    ]
+    nouv = nouveautes(ver)
+    if nouv:
+        lignes += [nouv, ""]
+    if mise_a_jour:
+        lignes.append("Mise à jour : jeu fermé, remplacez le dossier ChillQuest dans AddOns par celui du zip "
+                      "(vos réglages sont conservés).")
+    lignes += [
+        "Le zip ne contient que 4 fichiers texte (ChillQuest.toc, ChillQuest.lua, LISEZMOI.txt, LICENSE.txt). "
+        "Installation et sécurité : voir LISEZMOI.txt.",
+        "Code source lisible : https://github.com/Tyd46c/ChillQuest",
+        "Source officielle : ce post uniquement (messages de Frederic). Jamais par lien en message privé.",
+        "Idées et bugs : répondez dans ce post.",
+    ]
+    return "\n".join(lignes) + "\n"
+
+
 def main():
     ver = version()
     print("ChillQuest version", ver)
@@ -128,22 +166,18 @@ def main():
     print("deja publiee, identique -> OK" if ver in publiees else "pas encore publiee -> OK")
     with open(os.path.join(SORTIE, "ChillQuest-%s.sha256.txt" % ver), "w", encoding="utf-8") as f:
         f.write("%s  ChillQuest-%s.zip\n" % (empreinte, ver))
-    message = (
-        "**ChillQuest %s**\n"
-        "Fichier : ChillQuest-%s.zip (ci-joint)\n"
-        "Empreinte SHA-256 :\n`%s`\n"
-        "Verifier : `Get-FileHash \"$HOME\\Downloads\\ChillQuest-%s.zip\"` dans PowerShell, la ligne Hash doit etre identique.\n"
-        "Le zip ne contient que 4 fichiers texte (ChillQuest.toc, ChillQuest.lua, LISEZMOI.txt, LICENSE.txt). "
-        "Installation et securite : voir LISEZMOI.txt.\n"
-        "Code source lisible : https://github.com/Tyd46c/ChillQuest\n"
-        "Source officielle : ce post uniquement (messages de Frederic). Jamais par lien en message prive.\n"
-        "Idees et bugs : repondez dans ce post.\n"
-    ) % (ver, ver, empreinte, ver)
+    message = message_discord(ver, empreinte, mise_a_jour=bool(publiees))
     with open(os.path.join(SORTIE, "ChillQuest-%s.discord.txt" % ver), "w", encoding="utf-8") as f:
         f.write(message)
     print("\nZip     :", final)
     print("SHA-256 :", empreinte)
     print("Message Discord pret :", os.path.join(SORTIE, "ChillQuest-%s.discord.txt" % ver))
+    taille = len(message)
+    if taille > LIMITE_DISCORD:
+        print("*** ATTENTION : le message fait %d caracteres, Discord en accepte %d sans Nitro : raccourcir "
+              "outils\\nouveautes\\%s.txt." % (taille, LIMITE_DISCORD, ver))
+    else:
+        print("Message Discord : %d caracteres (limite %d) -> OK" % (taille, LIMITE_DISCORD))
 
 
 if __name__ == "__main__":

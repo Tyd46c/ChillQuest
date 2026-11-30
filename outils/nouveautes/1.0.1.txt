@@ -1,0 +1,5 @@
+**Nouveautés**
+- **Mort** : la flèche TomTom vous guide vers votre corps, puis revient à votre quête une fois ressuscité. Un petit cadre donne la distance en mètres (« Loin », « Tout près », « Ressuscitable ! »).
+- **Prochaine quête** : le bouton affiche la distance en mètres et si vous vous rapprochez.
+- **Ennemi ciblé** : le cadre de portée donne une fourchette en mètres (« Au contact », « Distance de sort », « Trop loin »...). Le jeu ne donne pas la distance exacte d'un ennemi : elle est mesurée avec vos sorts.
+- **Flèche au sol** (`/chill fleche`, TomTom requis) : la flèche de TomTom dessinée sous votre personnage, avec la distance. Caméra très basse ? `/chill fleche fixe` la place en boussole en bas de l'écran. Réglage par boutons.
