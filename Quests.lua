@@ -165,6 +165,7 @@ nextBtn.l3:SetTextColor(1, 1, 1)
 local candidates, candIdx = {}, 1
 local DistanceFallback            -- définie plus bas (distance réelle d'une quête d'une autre zone)
 local shownQ, qLastD, qTrend, qTrendFor
+local shownL2                     -- texte de la ligne 2 déjà affiché (réécrit seulement s'il change)
 
 -- ligne 2 : zone, distance (m en français, yd en anglais, comme le jeu), mot parlant (couleur) et
 -- tendance (plus près / plus loin)
@@ -184,8 +185,15 @@ local function QuestLine(q)
         txt = string.format(T("%s - |cff%s%d m %s|r %s", "%s - |cff%s%d yd %s|r %s"), txt, col,
             math.floor(d + 0.5), word, TrendText(qTrend))
     end
-    nextBtn.l2:SetText(txt .. string.format("   (%d/%d)", candIdx, #candidates))
+    txt = txt .. string.format("   (%d/%d)", candIdx, #candidates)
+    if txt ~= shownL2 then
+        shownL2 = txt
+        nextBtn.l2:SetText(txt)
+    end
 end
+
+-- tri des quêtes : à rendre d'abord (distance divisée par 2), puis la plus proche
+local function ByKey(a, b) return a.key < b.key end
 
 -- distance d'une quête : celle du jeu (zone courante), sinon calculée d'après son lieu (autre zone du continent)
 local function QuestDist(q)
@@ -209,14 +217,15 @@ local function RefreshNext()
         q.key = (d or 1e12) * (q.ready and 0.5 or 1)
     end
     shownQ = nil
-    table.sort(list, function(a, b) return a.key < b.key end)
+    table.sort(list, ByKey)
     candidates = list
     if candIdx > #candidates then candIdx = 1 end
     local q = candidates[candIdx]
     if not q then
         nextBtn.l1:SetText(T("Aucune quête en cours", "No active quest"))
         nextBtn.l1:SetTextColor(0.7, 0.7, 0.7)
-        nextBtn.l2:SetText(T("Va en prendre une !", "Go pick one up!"))
+        shownL2 = T("Va en prendre une !", "Go pick one up!")
+        nextBtn.l2:SetText(shownL2)
         nextBtn.l3:SetText("")
         nextBtn:Show()
         return
@@ -596,6 +605,21 @@ local function ShowCopy(question)
 end
 
 ------------------------------------------------------------------ événements
+-- Le journal envoie QUEST_LOG_UPDATE en rafales (chaque objectif, chaque butin de quête, parfois plusieurs
+-- fois par seconde) : on regroupe, le bouton et le parcours sont refaits une seule fois, 0,2 s après.
+local refreshPending = false
+local function RefreshAfterBurst()
+    refreshPending = false
+    if not DB then return end
+    safe("prochaine", RefreshNext)
+    safe("parcours", SyncWaypoint)
+end
+local function RefreshSoon()
+    if refreshPending then return end
+    refreshPending = true
+    C_Timer.After(0.2, RefreshAfterBurst)
+end
+
 On("PLAYER_LOGIN", function()
     ApplyNext()
     HookReading()
@@ -636,7 +660,7 @@ On("QUEST_ACCEPTED", function(a, b)
             end
         end)
     end
-    C_Timer.After(0.3, function() safe("prochaine", RefreshNext) end)
+    RefreshSoon()
 end)
 
 On("QUEST_DETAIL", function() ShowTodo() end)
@@ -655,19 +679,14 @@ On("SUPER_TRACKING_CHANGED", function()
     if ok then Print(T("Parcours TomTom vers : ", "TomTom route to: ") .. "|cffffd100" .. title .. "|r") end
 end)
 
-On("QUEST_TURNED_IN", function()
-    C_Timer.After(0.3, function() safe("prochaine", RefreshNext) end)
-end)
-
-On("QUEST_LOG_UPDATE", function()
-    if DB then
-        RefreshNext()
-        SyncWaypoint()
-    end
-end)
+On("QUEST_TURNED_IN", RefreshSoon)
+On("QUEST_LOG_UPDATE", function() if DB then RefreshSoon() end end)
 
 -- langue changée en jeu : le bouton est réécrit tout de suite
-CQ.OnLanguage(function() if DB then RefreshNext() end end)
+CQ.OnLanguage(function()
+    shownL2 = nil
+    if DB then RefreshNext() end
+end)
 
 ------------------------------------------------------------------ ce que les autres fichiers utilisent
 CQ.ApplyNext, CQ.RefreshNext, CQ.PrintReady, CQ.PrintChains = ApplyNext, RefreshNext, PrintReady, PrintChains

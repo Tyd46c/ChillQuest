@@ -147,6 +147,12 @@ local function ScanTrainer()
     MergeClassCatalog(list)
 end
 
+-- tri par niveau, puis par nom
+local function ByLevelName(a, b)
+    if a.l ~= b.l then return a.l < b.l end
+    return a.n < b.n
+end
+
 -- prochains sorts (niveau supérieur au niveau actuel), d'après la liste du personnage, sinon le catalogue de la classe
 local function UpcomingSpells(max)
     local lvl = UnitLevel("player") or 1
@@ -161,7 +167,7 @@ local function UpcomingSpells(max)
     for _, e in ipairs(src) do
         if (e.l or 0) > lvl and e.s ~= "used" then out[#out + 1] = e end
     end
-    table.sort(out, function(a, b) if a.l ~= b.l then return a.l < b.l end return a.n < b.n end)
+    table.sort(out, ByLevelName)
     while max and #out > max do table.remove(out) end
     return out
 end
@@ -213,7 +219,7 @@ local function PrintClassCatalog()
     for _, e in ipairs(rec and rec.list or {}) do state[SpellKey(e)] = e.s end
     local all = {}
     for _, e in pairs(cat) do all[#all + 1] = e end
-    table.sort(all, function(a, b) if a.l ~= b.l then return a.l < b.l end return a.n < b.n end)
+    table.sort(all, ByLevelName)
     local lvl = UnitLevel("player") or 1
     -- on range chaque sort dans un groupe, puis on affiche une ligne par niveau (et pas une ligne par sort)
     local now, later, unknown, learned = {}, {}, {}, 0
@@ -320,10 +326,14 @@ sortsBtn.txt:SetPoint("RIGHT", -4, 0)
 sortsBtn:Hide()
 
 local wasAffordable   -- nil = pas encore évalué (pas de « ding » à la connexion)
+local shownCount     -- nombre déjà affiché sur le bouton
 local function RefreshSortsBtn()
     local out = DB and Learnable()
     if out and #out > 0 then
-        sortsBtn.txt:SetText(#out)
+        if shownCount ~= #out then
+            shownCount = #out
+            sortsBtn.txt:SetText(#out)
+        end
         sortsBtn:Show()
         local total = 0
         for _, e in ipairs(out) do total = total + (e.c or 0) end
@@ -447,19 +457,25 @@ local function PrintNextSpells()
 end
 
 -- le bouton affiche en permanence le prochain lot : « Niv 24 - 2 po 58 pa », orange s'il manque de
--- l'argent, vert sinon (clic droit : version courte « 24 »)
+-- l'argent, vert sinon (clic droit : version courte « 24 »). Texte et largeur refaits seulement s'ils changent.
+local shownHour
 local function RefreshNextBtn()
     local groups = DB and UpcomingGroups(1) or {}
     local g = groups[1]
     if not g then hourBtn:Hide() return end
+    local txt
     if DB.nextLine then
         local color = (GetMoney() or 0) >= g.cost and "|cff55ff55" or "|cffffaa33"
-        hourBtn.txt:SetText(string.format(T("%sNiv %d|r - %s", "%sLvl %d|r - %s"), color, g.l, CoinText(g.cost)))
+        txt = string.format(T("%sNiv %d|r - %s", "%sLvl %d|r - %s"), color, g.l, CoinText(g.cost))
     else
-        hourBtn.txt:SetText(tostring(g.l))
+        txt = tostring(g.l)
     end
-    local w = tonumber(hourBtn.txt:GetStringWidth()) or 30
-    hourBtn:SetWidth(math.max(48, w + 24))
+    if txt ~= shownHour then
+        shownHour = txt
+        hourBtn.txt:SetText(txt)
+        local w = tonumber(hourBtn.txt:GetStringWidth()) or 30
+        hourBtn:SetWidth(math.max(48, w + 24))
+    end
     hourBtn:Show()
 end
 
@@ -510,9 +526,16 @@ hourBtn:SetScript("OnEnter", function(self)
 end)
 hourBtn:SetScript("OnLeave", TipHide)
 
-local function LayoutRow2()   -- 2e rangée : Barres, Sorts, Prochains sorts, sans trou quand l'un est caché
+-- 2e rangée : Barres, Sorts, Prochains sorts, sans trou quand l'un est caché ; replacée seulement quand
+-- un bouton apparaît ou disparaît (les boutons s'accrochent l'un à l'autre : leur largeur suit toute seule)
+local ROW2 = { barsBtn, sortsBtn, hourBtn }
+local row2Shown
+local function LayoutRow2()
+    local sig = (barsBtn:IsShown() and 1 or 0) + (sortsBtn:IsShown() and 2 or 0) + (hourBtn:IsShown() and 4 or 0)
+    if sig == row2Shown then return end
+    row2Shown = sig
     local prev
-    for _, b in ipairs({ barsBtn, sortsBtn, hourBtn }) do
+    for _, b in ipairs(ROW2) do
         b:ClearAllPoints()
         if prev then
             b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
@@ -523,11 +546,15 @@ local function LayoutRow2()   -- 2e rangée : Barres, Sorts, Prochains sorts, sa
     end
 end
 
+local shownBars
 local function RefreshBarsBtn()
     local old, unb = BarIssues()
     local n = old and (#old + #unb) or 0
     if n > 0 then
-        barsBtn.txt:SetText(n)
+        if shownBars ~= n then
+            shownBars = n
+            barsBtn.txt:SetText(n)
+        end
         barsBtn:Show()
     else
         barsBtn:Hide()

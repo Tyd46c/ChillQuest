@@ -572,12 +572,32 @@ function SIM.icon_button(texture_part)
     end
 end
 
--- un tour d'affichage : appelle le script OnUpdate de chaque cadre (el secondes ecoulees)
+-- un tour d'affichage : appelle le script OnUpdate de chaque cadre VISIBLE (el secondes ecoulees).
+-- Comme le jeu : un cadre cache (ou dont un parent est cache) ne recoit pas OnUpdate.
+SIM.onupdateCalls = 0
 function SIM.onupdate(el)
     for _, f in ipairs(frames) do
         local fn = f._scripts and f._scripts.OnUpdate
-        if fn then fn(f, el or 0.3) end
+        if fn and f:IsVisible() then
+            SIM.onupdateCalls = SIM.onupdateCalls + 1
+            fn(f, el or 0.3)
+        end
     end
+end
+
+-- noms des cadres qui recoivent OnUpdate en ce moment (ce qui "tourne" a chaque image)
+function SIM.active_onupdate()
+    local out = {}
+    for _, f in ipairs(frames) do
+        if f._scripts and f._scripts.OnUpdate and f:IsVisible() then out[#out + 1] = f._name or "?" end
+    end
+    return table.concat(out, ",")
+end
+
+-- le joueur cible un ennemi (ou plus rien : nil), comme dans le jeu : PLAYER_TARGET_CHANGED
+function SIM.target(enemy)
+    SIM.enemy = enemy
+    SIM.fire("PLAYER_TARGET_CHANGED")
 end
 
 -- UnitPosition : par defaut le client ne donne pas la position d'un ennemi (SIM.unitPos vide)

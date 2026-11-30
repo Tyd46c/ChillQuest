@@ -157,18 +157,25 @@ clock:SetScript("OnEnter", function(self)
 end)
 clock:SetScript("OnLeave", TipHide)
 
-local acc = 0
+-- l'horloge se remet à jour une fois par seconde (seulement quand elle est affichée : le jeu n'appelle pas
+-- OnUpdate d'un cadre caché), et ne réécrit ses textes que quand ils changent (une fois par minute)
+local acc = 1
+local shownTime, shownSub
 clock:SetScript("OnUpdate", function(self, el)
     acc = acc + el
-    if acc < 0.5 then return end
+    if acc < 1 or not DB then return end
     acc = 0
-    if DB.clock.h24 then
-        self.time:SetText(date("%H:%M"))
-    else
-        self.time:SetText((date("%I:%M %p"):gsub("^0", "")))
+    local hm = DB.clock.h24 and date("%H:%M") or (date("%I:%M %p"):gsub("^0", ""))
+    if hm ~= shownTime then
+        shownTime = hm
+        self.time:SetText(hm)
     end
     local t = PlayedNow()
-    self.sub:SetText("Session " .. FmtDur(time() - S.start) .. (t and ("   |   Total " .. FmtDur(t)) or ""))
+    local sub = "Session " .. FmtDur(time() - S.start) .. (t and ("   |   Total " .. FmtDur(t)) or "")
+    if sub ~= shownSub then
+        shownSub = sub
+        self.sub:SetText(sub)
+    end
 end)
 
 local function ApplyClock()

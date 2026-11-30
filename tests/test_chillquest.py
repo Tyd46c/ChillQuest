@@ -639,7 +639,7 @@ def monde_recettes(jeu, avec_questie=True):
 
 class PorteeEnnemi(Base):
     def cible(self, dist, nom="Gnoll Rodeur"):
-        self.jeu.run('SIM.enemy = { name = "%s", dist = %s }' % (nom, dist))
+        self.jeu.run('SIM.target({ name = "%s", dist = %s })' % (nom, dist))
         self.jeu.sim.onupdate(0.3)
 
     def lignes(self):
@@ -817,7 +817,7 @@ class PorteeEnnemi(Base):
         Le cadre ne montre que la fourchette mesuree, meme en tournant autour d'un ennemi immobile."""
         self.jeu.connexion()
         self.marche("""
-            SIM.enemy = { name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } }
+            SIM.target({ name = "Gnoll Rodeur", dist = 99, pos = { 0, 0 } })
             for x = 40, 12, -1 do pas(x, 12) end
             for y = 11, -12, -1 do pas(12, y) end
         """)
@@ -851,7 +851,7 @@ class PorteeEnnemi(Base):
     def test_cible_perdue_cache_le_cadre(self):
         self.jeu.connexion()
         self.cible(10)
-        self.jeu.run("SIM.enemy = nil")
+        self.jeu.run("SIM.target(nil)")
         self.jeu.sim.onupdate(0.3)
         self.assertFalse(self.jeu.eval("ChillQuestRange:IsShown()"))
 
@@ -1727,7 +1727,7 @@ class Langues(Base):
         jeu.cmd("/chill arrow tune")
         jeu.cmd("/chill arrow ground")
         jeu.cmd("/chill arrow up")
-        jeu.run("SIM.enemy = { name = 'Gnoll Raider', dist = 22 }")
+        jeu.run("SIM.target({ name = 'Gnoll Raider', dist = 22 })")
         jeu.sim.onupdate(0.3)
         jeu.cmd("/chill range")
         jeu.run("SIM.unitPos = { player = { 0, 0 }, target = { 6, 8 } }")
@@ -1760,7 +1760,7 @@ class Langues(Base):
         jeu.run("SIM.questDistSq[1] = 300 * 300")
         jeu.sim.advance(1)
         self.assertIn("300 yd far", jeu.sim.find_text("300 yd")[0])
-        jeu.run("SIM.enemy = { name = 'Gnoll Raider', dist = 22 }")
+        jeu.run("SIM.target({ name = 'Gnoll Raider', dist = 22 })")
         jeu.sim.onupdate(0.3)
         self.assertIn("between 20 and 25 yd", jeu.eval("ChillQuestRange.trend:GetText()"))
         jeu.run("SIM.tomtom_target('pt1', 150, 0)")
@@ -1787,7 +1787,7 @@ class Langues(Base):
         jeu.cmd("/chill fleche regler")
         jeu.sim.open_professions()
         jeu.sim.select_recipe(1234)
-        jeu.run("SIM.enemy = { name = 'Gnoll Raider', dist = 22 }")
+        jeu.run("SIM.target({ name = 'Gnoll Raider', dist = 22 })")
         jeu.sim.onupdate(0.3)
         jeu.sim.advance(12)                                     # les messages flottants de la connexion s'effacent
         jeu.sim.clear_output()
@@ -1881,6 +1881,120 @@ class Langues(Base):
                     for marque in ("|c", "|r", "|T", "\\n"):
                         self.assertEqual(fr.count(marque), en.count(marque), marque)
         self.assertGreater(total, 250, "les paires de traduction ne sont plus trouvees")
+
+
+def espionner(jeu, objet, methode):
+    """Compte les appels a objet:methode() (ex. 'ChillQuestRange.state', 'SetText') ; renvoie une fonction
+    qui donne le compte."""
+    nom = "_espion_%d" % id(objet)
+    jeu.run("""
+        local o = %s
+        local orig = o.%s
+        %s = 0
+        o.%s = function(self, ...) %s = %s + 1 return orig(self, ...) end
+    """ % (objet, methode, nom, methode, nom, nom))
+    return lambda: jeu.eval(nom)
+
+
+def minuteries(jeu, intervalle):
+    """Nombre de minuteries repetees (C_Timer.NewTicker) actives a cet intervalle."""
+    return jeu.eval("(function() local n = 0 for _, t in ipairs(SIM.timers) do "
+                    "if t.every == %s and not t.cancelled then n = n + 1 end end return n end)()" % intervalle)
+
+
+class Performances(Base):
+    """Ce qui ne sert a rien ne tourne pas : rien ne travaille a chaque image sans raison, et l'ecran
+    n'est reecrit que quand quelque chose change."""
+
+    def test_a_vide_seule_l_horloge_tourne(self):
+        """Sans cible, flèche au sol coupee, vivant : seule l'horloge (affichee) recoit OnUpdate."""
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.sim.active_onupdate(), "ChillQuestClock")
+        self.jeu.cmd("/chill horloge")                          # horloge cachee : plus rien du tout
+        self.assertEqual(self.jeu.sim.active_onupdate(), "")
+        self.sans_erreur()
+
+    def test_mesure_de_portee_seulement_avec_une_cible(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.target({ name = 'Gnoll Rodeur', dist = 22 })")
+        self.assertEqual(self.jeu.sim.active_onupdate().count(","), 1)     # horloge + mesure de portee
+        self.jeu.sim.onupdate(0.3)
+        self.assertTrue(self.jeu.eval("ChillQuestRange:IsShown()"))
+        self.jeu.run("SIM.target(nil)")
+        self.assertEqual(self.jeu.sim.active_onupdate(), "ChillQuestClock")
+        self.assertFalse(self.jeu.eval("ChillQuestRange:IsShown()"))
+        self.jeu.run("SIM.target({ name = 'Gnoll Rodeur', dist = 22 })")
+        self.jeu.cmd("/chill portee cadre")                     # cadre desactive : la mesure s'arrete
+        self.assertEqual(self.jeu.sim.active_onupdate(), "ChillQuestClock")
+        self.sans_erreur()
+
+    def test_portee_ne_reecrit_pas_un_texte_inchange(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.target({ name = 'Gnoll Rodeur', dist = 22 })")
+        self.jeu.sim.onupdate(0.3)
+        ecrit = espionner(self.jeu, "ChillQuestRange.state", "SetText")
+        for _ in range(10):
+            self.jeu.sim.onupdate(0.3)                          # l'ennemi ne bouge pas
+        self.assertEqual(ecrit(), 0)
+        self.jeu.run("SIM.enemy.dist = 4")
+        self.jeu.sim.onupdate(0.3)
+        self.assertEqual(ecrit(), 1)
+        self.assertIn("Au contact", self.jeu.eval("ChillQuestRange.state:GetText()"))
+
+    def test_fleche_au_sol_ne_tourne_que_si_elle_est_allumee(self):
+        FlecheAuSol.preparer(self, self.jeu)
+        self.assertEqual(self.jeu.sim.active_onupdate(), "ChillQuestClock")
+        self.jeu.cmd("/chill fleche")
+        self.jeu.sim.click("OK")
+        self.assertEqual(self.jeu.sim.active_onupdate().count(","), 1)     # horloge + flèche
+        self.jeu.cmd("/chill fleche")
+        self.assertEqual(self.jeu.sim.active_onupdate(), "ChillQuestClock")
+        self.sans_erreur()
+
+    def test_fleche_au_sol_immobile_ne_redessine_rien(self):
+        FlecheAuSol.preparer(self, self.jeu)
+        self.jeu.cmd("/chill fleche")
+        self.jeu.sim.click("OK")
+        self.jeu.sim.onupdate(0.05)
+        place = espionner(self.jeu, "ChillQuestGroundArrow.arrow", "SetPoint")
+        texte = espionner(self.jeu, "ChillQuestGroundArrow.dist", "SetText")
+        ancre = espionner(self.jeu, "ChillQuestGroundArrow", "SetPoint")
+        for _ in range(20):
+            self.jeu.sim.onupdate(0.05)                         # personnage immobile
+        self.assertEqual((place(), texte(), ancre()), (0, 0, 0))
+        self.jeu.run("SIM.facing = 0.5")                        # il tourne : la flèche suit
+        self.jeu.sim.onupdate(0.05)
+        self.assertEqual(place(), 1)
+        self.jeu.run("SIM.tomtom.dist = 120")                   # il avance : la distance change
+        self.jeu.sim.onupdate(0.05)
+        self.assertEqual(texte(), 1)
+        self.assertEqual(ancre(), 0)                            # le cadre, lui, n'a pas bougé
+        self.sans_erreur()
+
+    def test_rafale_du_journal_de_quetes_une_seule_relecture(self):
+        journal(self.jeu)
+        self.jeu.connexion()
+        lectures = espionner(self.jeu, "C_QuestLog", "GetNumQuestLogEntries")
+        for _ in range(30):
+            self.jeu.sim.fire("QUEST_LOG_UPDATE")              # le jeu en envoie des rafales
+        self.assertEqual(lectures(), 0)
+        self.jeu.sim.advance(0.5)
+        self.assertEqual(lectures(), 1)
+        self.assertEqual(self.jeu.sim.find_text("À rendre : ")[0], "À rendre : Les loups")
+        self.sans_erreur()
+
+    def test_distance_au_corps_suivie_seulement_pendant_la_mort(self):
+        self.jeu.connexion()
+        self.assertEqual(minuteries(self.jeu, 0.5), 1)          # la distance de la quête (bouton affiché)
+        self.jeu.run("SIM.ghost = true SIM.corpse = { 1429, 0.45, 0.60 }")
+        self.jeu.sim.fire("PLAYER_ALIVE")
+        self.jeu.sim.advance(2)
+        self.assertEqual(minuteries(self.jeu, 0.5), 2)          # + la distance au corps
+        self.jeu.run("SIM.ghost = false SIM.corpse = nil")
+        self.jeu.sim.fire("PLAYER_UNGHOST")
+        self.jeu.sim.advance(2)
+        self.assertEqual(minuteries(self.jeu, 0.5), 1)
+        self.sans_erreur()
 
 
 if __name__ == "__main__":

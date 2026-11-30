@@ -83,9 +83,22 @@ local function UpdateCorpseUi()
     corpseUi:Show()
 end
 
+-- la distance au corps est remise à jour toutes les 0,5 s, seulement tant qu'un corps est à rejoindre
+local corpseTicker
+local function TickCorpse() safe("distance corps", UpdateCorpseUi) end
+local function WatchCorpse(on)
+    if on and not corpseTicker then
+        corpseTicker = C_Timer.NewTicker(0.5, TickCorpse)
+    elseif not on and corpseTicker then
+        corpseTicker:Cancel()
+        corpseTicker = nil
+    end
+end
+
 local function DropCorpseWaypoint()
     local c = corpseWp
     corpseWp = nil
+    WatchCorpse(false)
     if c and c.uid and TomTomOK() and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, c.uid) end
     UpdateCorpseUi()                    -- plus de corps : l'indicateur disparaît
 end
@@ -106,6 +119,7 @@ local function SyncCorpse()
         if not uid then return end
         corpseWp = { uid = uid, m = m, x = x, y = y }
         UpdateCorpseUi()
+        WatchCorpse(true)
         if first then
             Print("|cffffd100" .. T("Flèche TomTom vers ton corps.", "TomTom arrow to your corpse.") .. "|r |cff999999"
                 .. T("La quête reviendra quand tu seras ressuscité.", "Your quest will come back once you are resurrected.") .. "|r")
@@ -122,8 +136,8 @@ local function SyncCorpse()
 end
 
 ------------------------------------------------------------------ événements
+-- vérification lente (le corps n'est connu qu'un moment après la libération de l'esprit) : très peu coûteuse
 On("PLAYER_LOGIN", function()
-    C_Timer.NewTicker(0.5, function() safe("distance corps", UpdateCorpseUi) end)
     C_Timer.NewTicker(5, function() safe("corps", SyncCorpse) end)
 end)
 

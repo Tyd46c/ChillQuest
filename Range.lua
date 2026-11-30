@@ -154,19 +154,29 @@ end
 
 -- distance exacte si le client donne la position de la cible (UnitPosition : normalement réservé aux
 -- membres du groupe ; on essaie quand même, tout est protégé car les valeurs peuvent être « secrètes »)
+local function ExactDistanceRaw(unit)
+    local py, px, _, pi = UnitPosition("player")
+    local ty, tx, _, ti = UnitPosition(unit)
+    if type(px) ~= "number" or type(py) ~= "number" or type(tx) ~= "number" or type(ty) ~= "number" then
+        return nil
+    end
+    if pi ~= nil and ti ~= nil and pi ~= ti then return nil end
+    return math.sqrt((px - tx) ^ 2 + (py - ty) ^ 2)
+end
+
 local function ExactDistance(unit)
     if not UnitPosition then return nil end
-    local ok, d = pcall(function()
-        local py, px, _, pi = UnitPosition("player")
-        local ty, tx, _, ti = UnitPosition(unit)
-        if type(px) ~= "number" or type(py) ~= "number" or type(tx) ~= "number" or type(ty) ~= "number" then
-            return nil
-        end
-        if pi ~= nil and ti ~= nil and pi ~= ti then return nil end
-        return math.sqrt((px - tx) ^ 2 + (py - ty) ^ 2)
-    end)
+    local ok, d = pcall(ExactDistanceRaw, unit)
     if ok and type(d) == "number" then return d end
     return nil
+end
+
+local function HasTarget()
+    return UnitExists("target") and true or false
+end
+
+local function TargetAttackable()
+    return UnitCanAttack("player", "target") and not UnitIsDead("target")
 end
 
 -- mot parlant, couleur (r, g, b) selon la distance maxi
@@ -207,7 +217,18 @@ for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGH
     t:SetColorTexture(0.5, 0.5, 0.5, 0.9)
     rangeFrame.edges[#rangeFrame.edges + 1] = t
 end
-local function RangeBorder(r, g, b)
+-- ce qui est affiché : à chaque mesure, on ne réécrit que ce qui a changé
+local drawn = {}
+local function SetText(fs, key, text)
+    if drawn[key] ~= text then
+        drawn[key] = text
+        fs:SetText(text)
+    end
+end
+local function SetColor(r, g, b)              -- couleur du verdict : texte + bordure
+    if drawn.r == r and drawn.g == g and drawn.b == b then return end
+    drawn.r, drawn.g, drawn.b = r, g, b
+    rangeFrame.state:SetTextColor(r, g, b)
     for _, t in ipairs(rangeFrame.edges) do t:SetColorTexture(r, g, b, 0.9) end
 end
 rangeFrame.name = rangeFrame:CreateFontString(nil, "OVERLAY")
@@ -230,54 +251,66 @@ rangeFrame:SetScript("OnDragStop", function(self)
     SavePos(self, DB.range)
 end)
 
+-- la mesure, 5 fois par seconde, seulement quand une cible existe (cadre caché sinon : le jeu n'appelle
+-- pas OnUpdate d'un cadre caché, le cadre de portée ne coûte donc rien sans cible)
 local rangeAcc = 0
+local rangeDriver = CreateFrame("Frame")
+rangeDriver:Hide()
+
 local rangeLastD, rangeLastName, rangeTrend
 local function UpdateRange()
-    if not (DB and DB.range and DB.range.shown) then rangeFrame:Hide() return end
-    local ok, show = pcall(function()
-        return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
-    end)
-    if not (ok and show == true) then
+    if not (DB and DB.range and DB.range.shown) then
+        rangeFrame:Hide()
+        rangeDriver:Hide()
+        return
+    end
+    local okx, exists = pcall(HasTarget)
+    if not (okx and exists) then                    -- pas de cible : plus rien à mesurer
+        rangeFrame:Hide()
+        rangeDriver:Hide()
+        rangeLastD, rangeTrend = nil, nil
+        return
+    end
+    if not rangeDriver:IsShown() then rangeDriver:Show() end
+    local ok, show = pcall(TargetAttackable)
+    if not (ok and show == true) then               -- cible amie ou morte : rien à afficher
         rangeFrame:Hide()
         rangeLastD, rangeTrend = nil, nil
         return
     end
     local okn, nm = pcall(UnitName, "target")
     nm = okn and type(nm) == "string" and nm or T("Cible", "Target")
-    rangeFrame.name:SetText(nm)
+    SetText(rangeFrame.name, "name", nm)
     if nm ~= rangeLastName then rangeLastName, rangeLastD, rangeTrend = nm, nil, nil end
     local exact = ExactDistance("target")
     local d, from = MeasureRange("target")
     if exact then
         -- distance exacte, à l'unité près
         local word, r, g, b = RangeWord(exact)
-        rangeFrame.state:SetTextColor(r, g, b)
-        RangeBorder(r, g, b)
-        rangeFrame.state:SetText(string.format(T("%d m - %s", "%d yd - %s"), math.floor(exact + 0.5), word))
+        SetColor(r, g, b)
+        SetText(rangeFrame.state, "state", string.format(T("%d m - %s", "%d yd - %s"), math.floor(exact + 0.5), word))
         if rangeLastD and math.abs(exact - rangeLastD) >= 2 then rangeTrend = exact < rangeLastD and -1 or 1 end
         if not rangeLastD or math.abs(exact - rangeLastD) >= 2 then rangeLastD = exact end
-        rangeFrame.trend:SetText("|cffdddddd" .. T("distance exacte", "exact distance") .. "|r  " .. TrendText(rangeTrend))
+        SetText(rangeFrame.trend, "trend", "|cffdddddd" .. T("distance exacte", "exact distance") .. "|r  " .. TrendText(rangeTrend))
     elseif d == nil then
-        rangeFrame.state:SetText(T("Distance inconnue", "Unknown distance"))
-        rangeFrame.state:SetTextColor(0.7, 0.7, 0.7)
-        RangeBorder(0.5, 0.5, 0.5)
-        rangeFrame.trend:SetText("")
+        SetText(rangeFrame.state, "state", T("Distance inconnue", "Unknown distance"))
+        SetColor(0.7, 0.7, 0.7)
+        SetText(rangeFrame.trend, "trend", "")
     else
         local word, r, g, b = RangeWord(d)
         -- au-delà du dernier palier mesurable (30 sur certains clients) : on ne sait pas si c'est 35 ou 100,
         -- donc pas de « Trop loin » tant qu'on n'a pas dépassé 40
         if d == 99 and from < 40 then word, r, g, b = T("Loin", "Far"), 1, 0.6, 0.2 end
-        rangeFrame.state:SetTextColor(r, g, b)
-        RangeBorder(r, g, b)
-        rangeFrame.state:SetText(word)
+        SetColor(r, g, b)
+        SetText(rangeFrame.state, "state", word)
         if rangeLastD and d ~= rangeLastD then rangeTrend = d < rangeLastD and -1 or 1 end
         rangeLastD = d
         -- la distance exacte n'existe pas pour un ennemi : on donne la fourchette mesurée
-        rangeFrame.trend:SetText("|cffdddddd" .. SpanText(d, from) .. "|r  " .. TrendText(rangeTrend))
+        SetText(rangeFrame.trend, "trend", "|cffdddddd" .. SpanText(d, from) .. "|r  " .. TrendText(rangeTrend))
     end
-    rangeFrame:Show()
+    if not rangeFrame:IsShown() then rangeFrame:Show() end
 end
-local rangeDriver = CreateFrame("Frame")
+
 rangeDriver:SetScript("OnUpdate", function(_, el)
     rangeAcc = rangeAcc + el
     if rangeAcc < 0.2 then return end
@@ -345,8 +378,14 @@ On("PLAYER_LOGIN", function()
     ApplyRange()
 end)
 
+-- nouvelle cible (ou plus de cible) : la mesure démarre ou s'arrête
+On("PLAYER_TARGET_CHANGED", function() UpdateRange() end)
+
 -- nouveaux sorts appris : la liste des paliers sera refaite à la prochaine mesure
 On("SPELLS_CHANGED", function() allTiers = nil end)
 
-CQ.OnLanguage(UpdateRange)
+CQ.OnLanguage(function()
+    drawn = {}                         -- tout sera réécrit dans la nouvelle langue
+    UpdateRange()
+end)
 CQ.ApplyRange, CQ.UpdateRange, CQ.PrintRangeDebug = ApplyRange, UpdateRange, PrintRangeDebug

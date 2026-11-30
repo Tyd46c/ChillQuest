@@ -94,6 +94,24 @@ local function GroundZoomFactor()
     return f
 end
 
+-- distance d'arrivée réglée dans TomTom (lue sans créer de fonction à chaque image)
+local function TomTomArrival()
+    local db = TomTom.db
+    local p = type(db) == "table" and db.profile
+    local a = type(p) == "table" and p.arrow
+    return type(a) == "table" and a.arrival or nil
+end
+
+-- ce qui est déjà à l'écran : à chaque image, on ne refait que ce qui a changé (rien quand on ne bouge pas)
+local anchorFixed, anchorX, anchorY          -- ancrage du cadre
+local arrowA, arrowR, arrowK                 -- angle et taille de la flèche
+local distText, distY                        -- texte de distance et sa hauteur
+
+local function ForgetDrawn()
+    anchorFixed, anchorX, anchorY, arrowA, arrowR, arrowK, distText, distY = nil, nil, nil, nil, nil, nil, nil, nil
+    groundRingR = nil
+end
+
 local function UpdateGround()
     local af = DB and DB.arrowFeet
     if not (af and af.on and TomTom and TomTom.GetDistanceToWaypoint) then
@@ -128,16 +146,17 @@ local function UpdateGround()
     end
     local R = (fixed and (af.fsize or 34) or (af.size or 46)) * f
     if not groundDragging then                         -- pendant un glisser, c'est la souris qui place le cadre
-        ground:ClearAllPoints()
-        if fixed then
-            ground:SetPoint("CENTER", UIParent, "BOTTOM", af.fx or 0, af.fy or 190)
-        else
-            ground:SetPoint("CENTER", UIParent, "CENTER", 0, (af.y or -62) * f)
+        local ax, ay
+        if fixed then ax, ay = af.fx or 0, af.fy or 190 else ax, ay = 0, (af.y or -62) * f end
+        if anchorFixed ~= fixed or anchorX ~= ax or anchorY ~= ay then
+            anchorFixed, anchorX, anchorY = fixed, ax, ay
+            ground:ClearAllPoints()
+            ground:SetPoint("CENTER", UIParent, fixed and "BOTTOM" or "CENTER", ax, ay)
         end
     end
 
     local arrival = 10
-    local okP, prof = pcall(function() return TomTom.db.profile.arrow.arrival end)
+    local okP, prof = pcall(TomTomArrival)
     if okP and type(prof) == "number" then arrival = prof end
     local arrived = (not demo) and dist <= arrival
 
@@ -165,38 +184,51 @@ local function UpdateGround()
         groundRingR, groundRingK, groundArrived = R, K, arrived
     end
 
+    local txt
     if arrived then
         ground.arrow:Hide()
-        ground.dist:SetText("|cff55ff55" .. T("Arrivé !", "Arrived!") .. "|r")
+        txt = "|cff55ff55" .. T("Arrivé !", "Arrived!") .. "|r"
     else
         -- angle par rapport à là où regarde le personnage : 0 = devant (haut de l'ellipse), + = à gauche
         local a = dir - facing
-        local W = R
-        ground.arrow:ClearAllPoints()
-        ground.arrow:SetPoint("CENTER", ground, "CENTER", -R * math.sin(a), R * K * math.cos(a))
-        if groundResolver then
-            ground.arrow:SetSize(W, W * K)          -- flèche vue de dessus, aplatie comme le sol (boussole : pas aplatie)
-            ground.arrow:SetTexCoord(groundResolver(a))
-        else
-            ground.arrow:SetSize(W * 0.6, W * 0.6)
-            ground.arrow:SetRotation(a)
+        if a ~= arrowA or R ~= arrowR or K ~= arrowK then
+            arrowA, arrowR, arrowK = a, R, K
+            local W = R
+            ground.arrow:ClearAllPoints()
+            ground.arrow:SetPoint("CENTER", ground, "CENTER", -R * math.sin(a), R * K * math.cos(a))
+            if groundResolver then
+                ground.arrow:SetSize(W, W * K)          -- flèche vue de dessus, aplatie comme le sol (boussole : pas aplatie)
+                ground.arrow:SetTexCoord(groundResolver(a))
+            else
+                ground.arrow:SetSize(W * 0.6, W * 0.6)
+                ground.arrow:SetRotation(a)
+            end
         end
-        ground.arrow:Show()
-        ground.dist:SetText(demo and ("|cffffd100" .. T("Réglage", "Tuning") .. "|r") or GroundDistText(dist))
+        if not ground.arrow:IsShown() then ground.arrow:Show() end
+        txt = demo and ("|cffffd100" .. T("Réglage", "Tuning") .. "|r") or GroundDistText(dist)
     end
-    ground.dist:ClearAllPoints()
-    ground.dist:SetPoint("TOP", ground, "CENTER", 0, -R * K - 4)
-    ground:Show()
+    if txt ~= distText then
+        distText = txt
+        ground.dist:SetText(txt)
+    end
+    if distY ~= R * K then
+        distY = R * K
+        ground.dist:ClearAllPoints()
+        ground.dist:SetPoint("TOP", ground, "CENTER", 0, -distY - 4)
+    end
+    if not ground:IsShown() then ground:Show() end
 end
 
 -- boussole, pendant le réglage : on la glisse à la souris ; sa place est gardée depuis le bas de l'écran
 ground:SetScript("OnDragStart", function(self)
     groundDragging = true
+    anchorFixed = nil                  -- le jeu déplace le cadre : il faudra le réancrer ensuite
     self:StartMoving()
 end)
 ground:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     groundDragging = false
+    anchorFixed = nil
     local cx, cy = self:GetCenter()
     local ux = UIParent:GetCenter()
     if cx and cy and ux and DB and DB.arrowFeet then
@@ -206,8 +238,11 @@ ground:SetScript("OnDragStop", function(self)
     safe("fleche au sol", UpdateGround)
 end)
 
+-- le moteur de la flèche : ~33 fois par seconde, seulement quand la flèche est allumée (caché sinon :
+-- le jeu n'appelle pas OnUpdate d'un cadre caché, la flèche éteinte ne coûte donc rien)
 local groundAcc = 0
 local groundDriver = CreateFrame("Frame")
+groundDriver:Hide()
 groundDriver:SetScript("OnUpdate", function(_, el)
     groundAcc = groundAcc + el
     if groundAcc < 0.03 then return end
@@ -219,12 +254,14 @@ end)
 local function ApplyCore()
     if not DB then return end
     GroundHook()
-    if DB.arrowFeet.on and not DB.arrowFeet.zoom and GetCameraZoom then
+    local on = DB.arrowFeet.on and TomTom ~= nil and TomTom.GetDistanceToWaypoint ~= nil
+    if on and not DB.arrowFeet.zoom and GetCameraZoom then
         local z = tonumber(GetCameraZoom())
         if z and z >= 1 then DB.arrowFeet.zoom = z end   -- le zoom du moment sert de référence
     end
     SetTomTomArrowHidden(DB.arrowFeet.on)
-    groundRingR = nil
+    groundDriver:SetShown(on and true or false)
+    ForgetDrawn()
     UpdateGround()
 end
 
@@ -337,7 +374,7 @@ RefreshTune()
 local function OpenTune()
     DB.arrowFeet.tuned = true
     groundTuning = true
-    groundRingR = nil
+    ForgetDrawn()
     RefreshTune()
     tune:Show()
     UpdateGround()
@@ -408,5 +445,8 @@ On("PLAYER_LOGIN", function()
     C_Timer.After(1, function() safe("fleche", ApplyGroundArrow) end)
 end)
 
-CQ.OnLanguage(RefreshTune)
+CQ.OnLanguage(function()
+    RefreshTune()
+    distText = nil                     -- « Arrivé ! » / « Réglage » : réécrits à la prochaine image
+end)
 CQ.GroundCommand = GroundCommand
