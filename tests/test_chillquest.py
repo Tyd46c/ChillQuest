@@ -6,27 +6,39 @@ Lancer :  "<venv>\\Scripts\\python.exe" -m unittest discover -s tests -v   (depu
 ou double-cliquer sur tests\\lancer_tests.bat
 """
 import os
+import re
 import unittest
 
 from lupa.lua51 import LuaRuntime
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 ADDON = os.path.dirname(ICI)
-LUA_ADDON = os.path.join(ADDON, "ChillQuest.lua")
 LUA_SIM = os.path.join(ICI, "wow_simule.lua")
 
 
-class Jeu:
-    """Un client WoW simule, avec ChillQuest charge."""
+def fichiers_lua():
+    """Les fichiers de l'addon, dans l'ordre de chargement de ChillQuest.toc (comme le jeu)."""
+    with open(os.path.join(ADDON, "ChillQuest.toc"), encoding="utf-8") as f:
+        noms = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    return [os.path.join(ADDON, n) for n in noms]
 
-    def __init__(self, db_texte=None):
+
+LUA_FICHIERS = fichiers_lua()
+
+
+class Jeu:
+    """Un client WoW simule, avec ChillQuest charge. langue : celle du client (frFR, enUS...)."""
+
+    def __init__(self, db_texte=None, langue="frFR"):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         with open(LUA_SIM, encoding="utf-8") as f:
             self.lua.execute(f.read())
         self.sim = self.lua.globals().SIM
+        self.langue = langue
+        self.lua.execute("GetLocale = function() return %r end" % langue)
         if db_texte is not None:            # sauvegarde d'une session precedente
             self.lua.execute("ChillQuestDB = " + db_texte)
-        self.sim.load_addon(LUA_ADDON)
+        self.sim.load_addon(self.lua.table(*LUA_FICHIERS))
 
     # --- raccourcis
     def run(self, code):
@@ -53,9 +65,9 @@ class Jeu:
         return self.lua.globals().ChillQuestDB
 
     def recharger(self):
-        """Equivalent de /reload : nouvelle session, meme ChillQuestDB."""
+        """Equivalent de /reload : nouvelle session, meme ChillQuestDB, meme client."""
         self.sim.fire("PLAYER_LOGOUT")
-        return Jeu(db_texte=self.sim.serialize(self.db()))
+        return Jeu(db_texte=self.sim.serialize(self.db()), langue=self.langue)
 
 
 class Base(unittest.TestCase):
@@ -74,19 +86,30 @@ class Chargement(Base):
 
     def test_marge_de_variables_lua(self):
         """Lua 5.1 (celui du jeu) refuse un fichier de plus de 200 variables de premier niveau : l'addon
-        entier ne se chargerait plus (arrive le 29/11 avec la fleche au sol). On garde de la marge."""
-        from lupa.lua51 import LuaRuntime
-        with open(LUA_ADDON, encoding="utf-8") as f:
-            src = f.read()
+        entier ne se chargerait plus (arrive le 29/11 avec la fleche au sol). On garde de la marge,
+        dans chaque fichier."""
         check = LuaRuntime().eval("function(s) return loadstring(s) ~= nil end")
-        lo, hi = 0, 300
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if check(src + "\n" + "\n".join("local _pad%d = 1" % i for i in range(mid))):
-                lo = mid
-            else:
-                hi = mid - 1
-        self.assertGreaterEqual(lo, 15, "plus que %d variables libres : ranger du code dans des blocs do ... end" % lo)
+        for chemin in LUA_FICHIERS:
+            with open(chemin, encoding="utf-8") as f:
+                src = f.read()
+            lo, hi = 0, 300
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if check(src + "\n" + "\n".join("local _pad%d = 1" % i for i in range(mid))):
+                    lo = mid
+                else:
+                    hi = mid - 1
+            with self.subTest(fichier=os.path.basename(chemin)):
+                self.assertGreaterEqual(lo, 40, "seulement %d variables libres : decouper le fichier" % lo)
+
+    def test_fichiers_du_toc_presents_et_sans_bom(self):
+        """Chaque fichier du .toc existe, en UTF-8 sans BOM (le jeu lit le Lua tel quel)."""
+        for chemin in LUA_FICHIERS:
+            with self.subTest(fichier=os.path.basename(chemin)):
+                with open(chemin, "rb") as f:
+                    brut = f.read()
+                self.assertFalse(brut.startswith(b"\xef\xbb\xbf"), "BOM au debut du fichier")
+                brut.decode("utf-8")
 
     def test_cadres_nommes_crees(self):
         for nom in ("ChillQuestFeed", "ChillQuestClock", "ChillQuestNext", "ChillQuestCopy",
@@ -134,7 +157,7 @@ class Quetes(Base):
         self.jeu.run('SIM.zone = "Hurlevent"')
         self.jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
         out = self.jeu.sortie()
-        self.assertIn("Tu quittes Foret d'Elwynn avec 1 quete(s) a rendre", out)
+        self.assertIn("Tu quittes Foret d'Elwynn avec 1 quête(s) à rendre", out)
         self.assertIn("Les loups", out)
         self.sans_erreur()
 
@@ -150,13 +173,13 @@ class Quetes(Base):
         journal(self.jeu)
         self.jeu.connexion()
         self.jeu.cmd("/chill rendre")
-        self.assertIn("1 quete(s) a rendre", self.jeu.sortie())
+        self.assertIn("1 quête(s) à rendre", self.jeu.sortie())
 
     def test_bouton_prochaine_quete_priorise_celle_a_rendre(self):
         journal(self.jeu)
         self.jeu.connexion()
-        texte, _ = self.jeu.sim.find_text("A rendre : ")
-        self.assertEqual(texte, "A rendre : Les loups")
+        texte, _ = self.jeu.sim.find_text("À rendre : ")
+        self.assertEqual(texte, "À rendre : Les loups")
 
     def test_objectifs_affiches_a_l_acceptation(self):
         journal(self.jeu)
@@ -177,8 +200,8 @@ class Bilan(Base):
         self.jeu.sim.fire("CHAT_MSG_LOOT", "Vous recevez le butin : |cff0070dd|Hitem:123::|h[Epee]|h|r.")
         self.jeu.cmd("/chill bilan")
         out = self.jeu.sortie()
-        self.assertIn("XP gagnee : 500 (dont quetes : 300)", out)
-        self.assertIn("Quetes rendues : 1", out)
+        self.assertIn("XP gagnée : 500 (dont quêtes : 300)", out)
+        self.assertIn("Quêtes rendues : 1", out)
         self.assertIn("Meilleur objet", out)
         self.sans_erreur()
 
@@ -187,9 +210,9 @@ class Bilan(Base):
         self.jeu.sim.fire("QUEST_TURNED_IN", 1, 300, 0)
         jeu2 = self.jeu.recharger()
         jeu2.connexion()
-        self.assertIn("Derniere session", jeu2.sortie())
+        self.assertIn("Dernière session", jeu2.sortie())
         jeu2.cmd("/chill bilan dernier")
-        self.assertIn("Quetes rendues : 1", jeu2.sortie())
+        self.assertIn("Quêtes rendues : 1", jeu2.sortie())
         self.sans_erreur(jeu2)
 
 
@@ -217,7 +240,7 @@ class Sorts(Base):
         self.ouvrir_maitre()
         self.jeu.cmd("/chill sorts")
         out = self.jeu.sortie()
-        self.assertIn("Tu as 2 sort(s) a apprendre", out)
+        self.assertIn("Tu as 2 sort(s) à apprendre", out)
         self.assertIn("Frappe heroique", out)
         self.assertNotIn("- Execution", out)        # niveau 24 : pas encore a apprendre...
         self.assertIn("niv 24 : Execution", out)    # ... mais annonce dans les prochains sorts
@@ -249,7 +272,7 @@ class Sorts(Base):
         visible, _ = self.jeu.sim.icon_button("Book_09")
         self.assertFalse(visible)
         self.jeu.cmd("/chill sorts")
-        self.assertIn("Aucun sort a apprendre", self.jeu.sortie())
+        self.assertIn("Aucun sort à apprendre", self.jeu.sortie())
 
     def test_regression_derniers_sorts_appris(self):
         """Apres avoir appris ses derniers sorts, la liste du maitre devient vide : le bouton doit disparaitre."""
@@ -272,7 +295,7 @@ class Sorts(Base):
         self.jeu.run("SIM.trainer = {}")
         self.jeu.sim.fire("TRAINER_UPDATE")
         self.jeu.cmd("/chill sorts")
-        self.assertIn("Tu as 2 sort(s) a apprendre", self.jeu.sortie())
+        self.assertIn("Tu as 2 sort(s) à apprendre", self.jeu.sortie())
 
     def test_alerte_quand_on_a_assez_d_argent(self):
         self.jeu.connexion()
@@ -308,7 +331,7 @@ class Sorts(Base):
         visible, texte = self.jeu.sim.icon_button("Book_09")
         self.assertTrue(visible)
         self.assertEqual(texte, 3)                      # Execution devient apprenable
-        self.assertIn("Tu as 3 sort(s) a apprendre", self.jeu.sortie())
+        self.assertIn("Tu as 3 sort(s) à apprendre", self.jeu.sortie())
 
     def test_sorts_deja_appris_ne_comptent_pas(self):
         self.jeu.connexion()
@@ -332,7 +355,7 @@ class Sorts(Base):
         out = self.jeu.sortie()
         self.assertIn("4 connus de ChillQuest", out)
         self.assertIn("1 appris", out)
-        self.assertIn("2 a apprendre", out)
+        self.assertIn("2 à apprendre", out)
         self.assertIn("1 plus tard", out)
         self.assertIn("niv 24|r : Execution Rang 1", out)
         self.assertNotIn("Coup de tonnerre", out)         # les sorts deja appris sont seulement comptes
@@ -370,7 +393,7 @@ class Sorts(Base):
         self.assertIn("Niveau 24", bulle)
         self.assertIn("Boule de feu", bulle)
         self.assertIn("Niveau 28", bulle)
-        self.assertIn("cumule", bulle)
+        self.assertIn("cumulé", bulle)
         self.assertIn("Il te manque (niv 24)", bulle)
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill sorts prochains")
@@ -380,7 +403,7 @@ class Sorts(Base):
         self.assertIn("Pour le niveau 24, il te manque", out)
         self.jeu.run("SIM.player.money = 100000")
         self.jeu.cmd("/chill sorts prochains")
-        self.assertIn("Tu as deja de quoi payer les sorts du niveau 24", self.jeu.sortie())
+        self.assertIn("Tu as déjà de quoi payer les sorts du niveau 24", self.jeu.sortie())
         self.sans_erreur()
 
     def test_sablier_affiche_niveau_et_prix(self):
@@ -433,7 +456,7 @@ class Sorts(Base):
         self.assertIn("Niveau 24", bulle)
         self.assertNotIn("Niveau 28", bulle)
         self.assertIn("Maj + clic : voir les 3 prochains niveaux", bulle)
-        self.assertNotIn("Prochains sorts et leur cout", self.jeu.sortie())   # Maj + clic n'ecrit pas le detail
+        self.assertNotIn("Prochains sorts et leur coût", self.jeu.sortie())   # Maj + clic n'ecrit pas le detail
         jeu2 = self.jeu.recharger()
         jeu2.connexion()
         self.assertEqual(jeu2.eval("ChillQuestDB.nextLevels"), 1)
@@ -501,7 +524,7 @@ class Sorts(Base):
         self.assertIn("4 connus de ChillQuest", out)
         self.assertNotIn("Bandage", out)
         self.jeu.cmd("/chill sorts")
-        self.assertIn("Tu as 2 sort(s) a apprendre", self.jeu.sortie())   # liste du maitre de classe intacte
+        self.assertIn("Tu as 2 sort(s) à apprendre", self.jeu.sortie())   # liste du maitre de classe intacte
         self.sans_erreur()
 
     def test_numero_d_icone_a_la_place_du_rang(self):
@@ -522,9 +545,9 @@ class Sorts(Base):
         self.assertIn("3 connus de ChillQuest", out)
         self.assertNotIn("132282", out)
         self.assertIn("1 appris", out)
-        self.assertIn("1 a apprendre", out)
+        self.assertIn("1 à apprendre", out)
         self.assertIn("niv 24|r : Frappe heroique", out)
-        self.assertNotIn("Pas encore verifies", out)
+        self.assertNotIn("Pas encore vérifiés", out)
         self.sans_erreur()
 
     def test_menage_des_anciennes_donnees(self):
@@ -546,7 +569,7 @@ class Sorts(Base):
         self.assertNotIn("Bandage", out)
         self.assertNotIn("132337", out)
         jeu.cmd("/chill sorts")
-        self.assertIn("Je ne connais pas encore les sorts de ton maitre", jeu.sortie())
+        self.assertIn("Je ne connais pas encore les sorts de ton maître", jeu.sortie())
         self.sans_erreur(jeu)
 
     def test_liste_retenue_apres_reload(self):
@@ -556,7 +579,7 @@ class Sorts(Base):
         jeu2 = self.jeu.recharger()
         jeu2.connexion()
         jeu2.cmd("/chill sorts")
-        self.assertIn("Tu as 2 sort(s) a apprendre", jeu2.sortie())
+        self.assertIn("Tu as 2 sort(s) à apprendre", jeu2.sortie())
 
 
 class Idees(Base):
@@ -642,9 +665,9 @@ class PorteeEnnemi(Base):
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill portee")
         out = self.jeu.sortie()
-        self.assertIn("Paliers qui repondent : 20, 30 m", out)
-        self.assertIn("sans reponse : 5, 8, 10, 11, 15, 25, 28, 35", out)
-        self.assertIn("Sorts utilises : aucun", out)
+        self.assertIn("Paliers qui répondent : 20, 30 m", out)
+        self.assertIn("sans réponse : 5, 8, 10, 11, 15, 25, 28, 35", out)
+        self.assertIn("Sorts utilisés : aucun", out)
 
     def mage_vanilla(self):
         """Comme WoW Forever : seuls 2 objets d'epoque, les interactions du jeu, et le livre de sorts d'un mage."""
@@ -686,7 +709,7 @@ class PorteeEnnemi(Base):
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill portee")
         out = self.jeu.sortie()
-        self.assertIn("Paliers qui repondent : 10, 11, 20, 28, 30, 35 m", out)
+        self.assertIn("Paliers qui répondent : 10, 11, 20, 28, 30, 35 m", out)
         self.assertIn("Boule de feu (35 m)", out)
         self.assertIn("Eclair de givre (30 m)", out)
         self.assertNotIn("Intelligence des arcanes", out)
@@ -729,7 +752,7 @@ class PorteeEnnemi(Base):
         self.assertIn("Distance de sort", t)
         self.assertIn("entre 20 et 25 m", t)
         self.cible(36)
-        self.assertIn("Limite de portee", self.lignes())
+        self.assertIn("Limite de portée", self.lignes())
         self.assertIn("entre 35 et 40 m", self.lignes())
 
     def test_trop_loin(self):
@@ -754,7 +777,7 @@ class PorteeEnnemi(Base):
         self.jeu.connexion()
         self.cible(30)
         self.cible(12)
-        self.assertIn("plus pres", self.lignes())
+        self.assertIn("plus près", self.lignes())
         self.cible(28)
         self.assertIn("plus loin", self.lignes())
 
@@ -775,7 +798,7 @@ class PorteeEnnemi(Base):
         self.jeu.run("SIM.unitPos.target = { 3, 4 }")                                  # 5 m
         self.jeu.sim.onupdate(0.3)
         self.assertIn("5 m - Au contact", self.lignes())
-        self.assertIn("plus pres", self.lignes())
+        self.assertIn("plus près", self.lignes())
         self.sans_erreur()
 
     def marche(self, code):
@@ -905,7 +928,7 @@ class FlecheAuSol(Base):
         self.maj()
         self.assertTrue(self.montree())
         self.assertFalse(self.jeu.eval("ChillQuestGroundArrow.arrow:IsShown()"))
-        self.assertIn("Arrive", self.texte())
+        self.assertIn("Arrivé", self.texte())
 
     def test_suit_le_zoom_de_la_camera(self):
         self.preparer()
@@ -948,7 +971,7 @@ class FlecheAuSol(Base):
         self.assertTrue(self.jeu.eval("TomTomCrazyArrow:GetParent() == UIParent"))
         self.assertGreaterEqual(self.jeu.eval("SIM.tomtom.applied"), 1)      # TomTom remet ses reglages
         self.assertFalse(self.montree())
-        self.assertIn("revenue a sa place", self.jeu.sortie())
+        self.assertIn("revenue à sa place", self.jeu.sortie())
 
     def test_reglages_hauteur_et_taille(self):
         self.preparer()
@@ -991,7 +1014,7 @@ class FlecheAuSol(Base):
         self.maj()
         cy = self.jeu.eval("(function() local _, _, _, x, y = ChillQuestGroundArrow:GetPoint(1) return y end)()")
         self.assertEqual(cy, -66)                                # la fleche a bouge tout de suite
-        clic("Par defaut")
+        clic("Par défaut")
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -62)
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 46)
         clic("OK")
@@ -1004,7 +1027,7 @@ class FlecheAuSol(Base):
         self.jeu.cmd("/chill fleche regler")
         self.maj()
         self.assertTrue(self.montree())
-        self.assertIn("Reglage", self.texte())
+        self.assertIn("Réglage", self.texte())
         x, y = self.xy()
         self.assertAlmostEqual(x, 0, delta=0.01)
         self.assertGreater(y, 0)
@@ -1015,10 +1038,10 @@ class FlecheAuSol(Base):
     def test_options_fleche_au_sol(self):
         self.preparer()
         self.jeu.cmd("/chill options")
-        self.jeu.sim.click("Fleche au sol / boussole fixe")
+        self.jeu.sim.click("Flèche au sol / boussole fixe")
         self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
         self.jeu.sim.click("OK")
-        self.jeu.sim.click("Regler la fleche (sol / boussole)")
+        self.jeu.sim.click("Régler la flèche (sol / boussole)")
         self.assertTrue(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
         self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
         self.sans_erreur()
@@ -1056,7 +1079,7 @@ class FlecheAuSol(Base):
         self.assertTrue(self.jeu.eval("TomTomCrazyArrow:GetParent() ~= UIParent"))    # celle de TomTom reste cachee
         self.jeu.run("SIM.tomtom.dist = 10")                     # arrivee
         self.maj()
-        self.assertIn("Arrive", self.texte())
+        self.assertIn("Arrivé", self.texte())
         self.assertFalse(self.jeu.eval("ChillQuestGroundArrow.arrow:IsShown()"))
         self.sans_erreur()
 
@@ -1093,11 +1116,11 @@ class FlecheAuSol(Base):
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
         self.jeu.cmd("/chill fleche")                            # coupee
         self.assertFalse(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
-        self.assertIn("revenue a sa place", self.jeu.sortie())
+        self.assertIn("revenue à sa place", self.jeu.sortie())
         self.jeu.cmd("/chill fleche")                            # rallumee : dans le dernier mode
         self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
-        self.assertIn("Boussole fixe en bas de l'ecran", self.jeu.sortie())
+        self.assertIn("Boussole fixe en bas de l'écran", self.jeu.sortie())
         self.jeu.cmd("/chill fleche sol")
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "sol")
         self.maj()
@@ -1130,13 +1153,13 @@ class FlecheAuSol(Base):
         self.assertEqual(self.ancre(), ("CENTER", "BOTTOM", 0, 178, True))      # elle a bouge tout de suite
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -58)        # le reglage au sol n'a pas bouge
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.size"), 46)
-        clic("Par defaut")                                       # remet seulement le mode en cours
+        clic("Par défaut")                                       # remet seulement le mode en cours
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fy"), 190)
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.fsize"), 34)
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.y"), -58)
         clic("Au sol")
         self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "sol")
-        self.assertEqual(self.jeu.eval("ChillQuestGroundTune.title:GetText()"), "Fleche au sol")
+        self.assertEqual(self.jeu.eval("ChillQuestGroundTune.title:GetText()"), "Flèche au sol")
         self.assertGreater(vert("btnSol"), vert("btnFixe"))
         self.maj()
         self.assertEqual(self.ancre()[:4], ("CENTER", "CENTER", 0, -58))         # son reglage est retrouve
@@ -1261,7 +1284,7 @@ class Mort(Base):
         self.jeu.sim.advance(2)
         self.assertEqual(self.jeu.eval("SIM.last_waypoint().title"), "Ton corps")
         self.assertEqual(self.jeu.eval("SIM.last_waypoint().x"), 0.55)
-        self.assertIn("Fleche TomTom vers ton corps", self.jeu.sortie())
+        self.assertIn("Flèche TomTom vers ton corps", self.jeu.sortie())
         # ressuscite : le corps est retire, la quete revient
         self.jeu.run("SIM.ghost = false SIM.corpse = nil")
         self.jeu.sim.fire("PLAYER_UNGHOST")
@@ -1288,7 +1311,7 @@ class Mort(Base):
         self.jeu.sim.advance(1)
         texte, _ = self.jeu.sim.find_text("20 m")
         self.assertIn("20 m sur place", texte)
-        self.assertIn("plus pres", texte)
+        self.assertIn("plus près", texte)
 
     def test_quete_distance_calculee_hors_de_la_zone(self):
         """Quete sans distance du jeu (autre zone) : on la calcule d'apres son lieu, tant que c'est le meme continent."""
@@ -1331,12 +1354,12 @@ class Mort(Base):
     def test_distance_loin_pres_et_a_portee(self):
         self.fantome(0.60, 0.60)                              # 800 m
         self.assertIn("800 m", self.jeu.sim.find_text("800 m")[0])
-        self.assertIn("Tres loin", self.jeu.sim.find_text("Tres loin")[0])
+        self.assertIn("Très loin", self.jeu.sim.find_text("Très loin")[0])
         self.jeu.run("SIM.playerX = 0.595")                   # 20 m du corps
         self.jeu.sim.advance(1)
         self.assertIn("Ressuscitable", self.jeu.sim.find_text("Ressuscitable")[0])
-        self.assertIn("plus pres", self.jeu.sim.find_text("plus pres")[0])
-        self.assertIn("Tu es a portee de ton corps", self.jeu.sortie())
+        self.assertIn("plus près", self.jeu.sim.find_text("plus près")[0])
+        self.assertIn("Tu es à portée de ton corps", self.jeu.sortie())
 
     def test_tendance_plus_loin(self):
         self.fantome(0.45, 0.60)
@@ -1463,7 +1486,7 @@ class Recettes(Base):
         self.jeu.connexion()
         self.choisir()
         self.jeu.sim.click("Gnoll")
-        self.assertEqual(self.point(), (1436, 0.425, 0.717, "Gnoll (entree du donjon)"))
+        self.assertEqual(self.point(), (1436, 0.425, 0.717, "Gnoll (entrée du donjon)"))
 
     def test_clic_objet_du_monde(self):
         monde_recettes(self.jeu)
@@ -1568,6 +1591,296 @@ class Horloge(Base):
         self.jeu.cmd("/chill reset")
         self.assertEqual(self.jeu.db().clock.x, 0)
         self.sans_erreur()
+
+
+def monde_anglais(jeu):
+    """Un monde dont les donnees du jeu (zones, quetes, sorts, objets, PNJ) sont en anglais, pour verifier
+    que les textes de ChillQuest lui-meme sont bien traduits."""
+    jeu.run("""
+        SIM.zone = "Elwynn Forest"
+        SIM.mapNames = { [1429] = "Elwynn Forest", [1453] = "Stormwind", [1411] = "Durotar", [1436] = "Westfall" }
+        UnitClass = function() return "Warrior", "WARRIOR", 1 end
+        GetTitleText = function() return "A test quest" end
+        GetQuestText = function() return "Help the village." end
+        GetObjectiveText = function() return "Kill 5 wolves." end
+        GetQuestLogQuestText = function(i) return "Description", "Kill 5 wolves." end
+        LOOT_ITEM_SELF = "You receive loot: %s."
+        LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+        LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
+        LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %sx%d."
+        SIM.quests = {
+            { header = "Elwynn Forest" },
+            { id = 1, title = "The wolves", ready = true },
+            { id = 2, title = "The mill", ready = false,
+              objectives = { { text = "Grain bags: 2/5", finished = false } } },
+        }
+        SIM.questPoints[2] = { 1429, 0.45, 0.60 }
+        SIM.trainer = {
+            { name = "Heroic Strike", rank = "Rank 4", state = "available", level = 20, cost = 1000 },
+            { name = "Charge", rank = "Rank 2", state = "available", level = 18, cost = 2000 },
+            { name = "Thunder Clap", rank = "Rank 1", state = "used", level = 6, cost = 100 },
+            { name = "Execute", rank = "Rank 1", state = "unavailable", level = 24, cost = 5000 },
+            { name = "Cleave", rank = "Rank 1", state = "unavailable", level = 28, cost = 6000 },
+        }
+        SIM.items[2589] = { name = "Linen Cloth" }
+        SIM.items[999] = { name = "Secret Powder" }
+        SIM.bags[2589] = 1
+        SIM.areas = { [12] = "Elwynn Forest", [1519] = "Stormwind" }
+        SIM.recipes[1234] = { reagentSlotSchematics = {
+            { reagents = { { itemID = 2589 } }, quantityRequired = 4, reagentType = 1 },
+            { reagents = { { itemID = 999 } }, quantityRequired = 1, reagentType = 1 },
+        } }
+        local itemDb = { [2589] = { vendors = { 1 }, npcDrops = { 10, 11, 12, 13 }, objectDrops = { 50 } } }
+        local npcDb = {
+            [1] = { name = "Weaver Doe", zoneID = 12, friendlyToFaction = "A", spawns = { [12] = { { 42, 61 } } } },
+            [10] = { name = "Gnoll", zoneID = 12, spawns = { [1581] = { { -1, -1 } } } },
+            [11] = { name = "Kobold", zoneID = 12 }, [12] = { name = "Murloc", zoneID = 12 },
+            [13] = { name = "Bandit", zoneID = 12 },
+        }
+        local objDb = { [50] = { name = "Old Chest", zoneID = 12, spawns = { [12] = { { 10, 90 } } } } }
+        SIM.dungeons[1581] = { { 40, 42.5, 71.7 } }
+        LibQuestieDB = {
+            Item = { Get = function(id, f) return itemDb[id] and itemDb[id][f] end },
+            Npc = { Get = function(id, f) return npcDb[id] and npcDb[id][f] end },
+            Object = { Get = function(id, f) return objDb[id] and objDb[id][f] end },
+        }
+        CreateFrame("Button", "TomTomCrazyArrow", UIParent)
+    """)
+
+
+# indices de francais : lettres accentuees et petits mots courants (les noms de commandes francaises aussi)
+FRANCAIS = re.compile(r"[éèêëàâçùûîïôÉÈÊÀÂÇÙÛÎÔ]|\b(?:tu|ton|tes|les|des|une|avec|pour|dans|sur|quete|quetes|maitre|"
+                      r"niv|fleche|boussole|reglage|horloge|prochaine|aucun|aucune|sorts|chaine|portee|rendre|"
+                      r"idee|idees|copier|langue|vers|corps|fenetre)\b", re.I)
+# ce qui est volontairement en francais en mode anglais : l'astuce pour repasser en francais, et la ligne
+# « Langue / Language » des options (lisible quelle que soit la langue en cours)
+EXCEPTIONS = ("en français : |cffffd100/chill langue fr|r", "en français : /chill langue fr", "Langue / Language")
+
+
+def francais(texte):
+    for e in EXCEPTIONS:
+        texte = texte.replace(e, "")
+    return sorted({ligne.strip() for ligne in texte.split("\n") if FRANCAIS.search(ligne)})
+
+
+def textes_visibles(jeu):
+    """Tout ce qui est ecrit a l'ecran : messages, cadres visibles, et l'infobulle de chaque cadre survole."""
+    return jeu.eval("""(function()
+        local out = {}
+        for _, m in ipairs(SIM.printed) do out[#out + 1] = m end
+        for _, f in ipairs(SIM.frames) do
+            if type(f._text) == "string" and f._text ~= "" and f:IsVisible() then out[#out + 1] = f._text end
+        end
+        for _, f in ipairs(SIM.frames) do
+            local enter = f._scripts and f._scripts.OnEnter
+            if enter and f:IsVisible() then
+                SIM.tooltip = {}
+                if pcall(enter, f) then
+                    for _, l in ipairs(SIM.tooltip) do out[#out + 1] = l end
+                end
+            end
+        end
+        return table.concat(out, "\\n")
+    end)()""")
+
+
+class Langues(Base):
+    """ChillQuest parle francais ou anglais : langue du jeu par defaut, ou choix du joueur (/chill langue)."""
+
+    def tout_jouer_en_anglais(self, jeu):
+        """Toutes les fonctions de l'addon, commandes en anglais."""
+        jeu.connexion()
+        jeu.sim.fire("TRAINER_SHOW")
+        jeu.sim.advance(6)
+        jeu.sim.fire("QUEST_ACCEPTED", 2)
+        jeu.run('SIM.zone = "Stormwind"')
+        jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
+        jeu.run('SIM.zone = "Elwynn Forest"')
+        jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
+        jeu.sim.fire("CHAT_MSG_LOOT", "You receive loot: |cff0070dd|Hitem:2589::|h[Linen Cloth]|h|r.")
+        jeu.sim.fire("QUEST_TURNED_IN", 1, 300, 0)
+        jeu.sim.advance(2)
+        for c in ("/chill help", "/chill summary", "/chill summary last", "/chill turnin", "/chill spells",
+                  "/chill spells all", "/chill spells next", "/chill spells debug", "/chill chains", "/chill clock",
+                  "/chill clock", "/chill size 1.5", "/chill size 9", "/chill 12h", "/chill 24h", "/chill recipes",
+                  "/chill recipes", "/chill recipes reset", "/chill next", "/chill next", "/chill reading",
+                  "/chill reading", "/chill reading 1.4", "/chill reading 5", "/chill quest", "/chill idea A test idea",
+                  "/chill ideas", "/chill idea del 1", "/chill idea del 9", "/chill copy what now?", "/chill range",
+                  "/chill range frame", "/chill range frame", "/chill auto", "/chill auto", "/chill reminder",
+                  "/chill reminder", "/chill sound", "/chill sound", "/chill lock", "/chill lock", "/chill reset",
+                  "/chill language xx", "/chill unknown"):
+            with self.subTest(commande=c):
+                jeu.cmd(c)
+                jeu.sim.advance(1)
+        # métiers, flèche au sol, portée de l'ennemi, mort
+        jeu.sim.open_professions()
+        jeu.sim.select_recipe(1234)
+        for b in ("Weaver Doe", "Gnoll", "Old Chest", "Lock", "Reset", "|cffff5555X|r"):
+            jeu.sim.click(b)
+        jeu.sim.select_recipe(1234)
+        jeu.run("SIM.tomtom_target('pt1', 150, 0)")
+        jeu.cmd("/chill arrow")
+        for b in ("Up", "Down", "Bigger", "Smaller", "Default", "Compass", "Ground"):
+            jeu.sim.click(b)
+        jeu.sim.onupdate(0.05)
+        jeu.cmd("/chill arrow fixed")
+        jeu.cmd("/chill arrow tune")
+        jeu.cmd("/chill arrow ground")
+        jeu.cmd("/chill arrow up")
+        jeu.run("SIM.enemy = { name = 'Gnoll Raider', dist = 22 }")
+        jeu.sim.onupdate(0.3)
+        jeu.cmd("/chill range")
+        jeu.run("SIM.unitPos = { player = { 0, 0 }, target = { 6, 8 } }")
+        jeu.sim.onupdate(0.3)
+        jeu.cmd("/chill range")
+        jeu.run("SIM.ghost = true SIM.corpse = { 1429, 0.45, 0.60 }")
+        jeu.sim.fire("PLAYER_ALIVE")
+        jeu.sim.advance(2)
+        jeu.cmd("/chill options")
+        jeu.cmd("/chill idea")
+
+    def test_client_anglais_tout_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        monde_anglais(jeu)
+        self.tout_jouer_en_anglais(jeu)
+        textes = textes_visibles(jeu)
+        self.assertEqual(francais(textes), [], "du francais en mode anglais")
+        self.assertIn("Turn in: The wolves", textes)
+        self.assertIn("Leaving Elwynn Forest with 1 quest(s) to turn in", textes)
+        self.assertIn("You have 2 spell(s) to learn from your trainer", textes)
+        self.assertIn("Ground arrow under your character", textes)
+        self.assertIsNone(jeu.db().lang)                       # nouvelle installation : suit la langue du jeu
+        self.sans_erreur(jeu)
+
+    def test_unites_en_anglais_yards(self):
+        """En anglais, les distances sont en yards (yd), comme dans le jeu anglais."""
+        jeu = Jeu(langue="enUS")
+        monde_anglais(jeu)
+        jeu.connexion()
+        jeu.run("SIM.questDistSq[1] = 300 * 300")
+        jeu.sim.advance(1)
+        self.assertIn("300 yd far", jeu.sim.find_text("300 yd")[0])
+        jeu.run("SIM.enemy = { name = 'Gnoll Raider', dist = 22 }")
+        jeu.sim.onupdate(0.3)
+        self.assertIn("between 20 and 25 yd", jeu.eval("ChillQuestRange.trend:GetText()"))
+        jeu.run("SIM.tomtom_target('pt1', 150, 0)")
+        jeu.cmd("/chill arrow")
+        jeu.sim.click("OK")
+        jeu.sim.onupdate(0.05)
+        self.assertEqual(jeu.eval("ChillQuestGroundArrow.dist:GetText()"), "150 yd")
+        jeu.run("SIM.ghost = true SIM.corpse = { 1429, 0.45, 0.60 }")
+        jeu.sim.fire("PLAYER_ALIVE")
+        jeu.sim.advance(2)
+        self.assertIn("200 yd", jeu.sim.find_text("200 yd")[0])
+        self.sans_erreur(jeu)
+
+    def test_bascule_en_anglais_en_jeu_puis_retour(self):
+        """Client francais : /chill langue en reecrit tout de suite tout ce qui est affiche, et le choix
+        survit au /reload ; /chill language auto revient a la langue du jeu."""
+        jeu = Jeu()
+        monde_anglais(jeu)
+        jeu.connexion()
+        jeu.sim.fire("TRAINER_SHOW")
+        jeu.sim.advance(6)
+        jeu.cmd("/chill options")
+        self.assertIsNotNone(jeu.sim.find_text("Horloge affichée"))
+        jeu.cmd("/chill fleche regler")
+        jeu.sim.open_professions()
+        jeu.sim.select_recipe(1234)
+        jeu.run("SIM.enemy = { name = 'Gnoll Raider', dist = 22 }")
+        jeu.sim.onupdate(0.3)
+        jeu.sim.advance(12)                                     # les messages flottants de la connexion s'effacent
+        jeu.sim.clear_output()
+        jeu.cmd("/chill langue en")
+        jeu.sim.onupdate(0.05)
+        self.assertEqual(jeu.db().lang, "en")
+        self.assertIn("Language: English.", jeu.sortie())
+        self.assertEqual(francais(textes_visibles(jeu)), [], "texte reste en francais apres /chill langue en")
+        self.assertIsNotNone(jeu.sim.find_text("Show the clock"))
+        self.assertEqual(jeu.eval("ChillQuestGroundTune.title:GetText()"), "Ground arrow")
+        jeu2 = jeu.recharger()
+        jeu2.connexion()
+        jeu2.cmd("/chill aide")                                 # les commandes francaises marchent toujours
+        self.assertIn("commands (/chill or /cq):", jeu2.sortie())
+        jeu2.cmd("/chill language auto")
+        self.assertIsNone(jeu2.db().lang)
+        jeu2.cmd("/chill help")
+        self.assertIn("commandes (/chill ou /cq) :", jeu2.sortie())
+        self.sans_erreur(jeu)
+        self.sans_erreur(jeu2)
+
+    def test_ancienne_sauvegarde_reste_en_francais(self):
+        """Un joueur qui avait ChillQuest avant la version bilingue (tout en francais) garde le francais,
+        meme avec un client anglais. Une nouvelle installation suit la langue du jeu."""
+        jeu = Jeu(db_texte="{ clock = { shown = true, h24 = false } }", langue="enUS")
+        jeu.connexion()
+        self.assertEqual(jeu.db().lang, "fr")
+        self.assertEqual(jeu.db().dataVersion, 2)
+        self.assertFalse(jeu.db().clock.h24)                    # ses reglages sont gardes
+        jeu.cmd("/chill help")
+        self.assertIn("commandes (/chill ou /cq) :", jeu.sortie())
+        self.assertIsNotNone(jeu.sim.find_text("Idée"))         # libelles poses en anglais au chargement, refaits
+        neuf = Jeu(langue="enUS")
+        neuf.connexion()
+        jeu2 = neuf.recharger()                                 # sauvegarde de cette version : pas de conversion
+        jeu2.connexion()
+        self.assertIsNone(jeu2.db().lang)
+        jeu2.cmd("/chill help")
+        self.assertIn("commands (/chill or /cq):", jeu2.sortie())
+        self.sans_erreur(jeu)
+        self.sans_erreur(jeu2)
+
+    def test_bouton_langue_des_options(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Langue / Language")
+        self.assertEqual(self.jeu.db().lang, "en")
+        self.assertIsNotNone(self.jeu.sim.find_text("Sounds"))
+        self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100English|r"))
+        self.jeu.sim.click("Langue / Language")
+        self.assertEqual(self.jeu.db().lang, "fr")
+        self.assertIsNotNone(self.jeu.sim.find_text("Sons"))
+        self.sans_erreur()
+
+    def test_commandes_dans_les_deux_langues_avec_ou_sans_accents(self):
+        FlecheAuSol.preparer(self, self.jeu)
+        self.jeu.cmd("/chill arrow fixed")                     # anglais, client francais
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "fixe")
+        self.jeu.sim.click("OK")
+        self.jeu.cmd("/chill FLÈCHE Sol")                      # majuscules et accents
+        self.assertEqual(self.jeu.eval("ChillQuestDB.arrowFeet.mode"), "sol")
+        self.jeu.cmd("/chill Idée Une idée À garder")          # le texte de l'idee garde ses accents et majuscules
+        self.assertEqual(self.jeu.db().ideas[1].text, "Une idée À garder")
+        self.jeu.cmd("/chill idea del 1")
+        self.assertIsNone(self.jeu.db().ideas[1])
+        self.jeu.run("SIM.enemy = nil SIM.npc = nil")
+        self.jeu.cmd("/chill portée")                          # sans cible : le conseil, pas d'erreur
+        self.assertIn("Cible un ennemi", self.jeu.sortie())
+        self.jeu.cmd("/chill portee cadre")
+        self.assertFalse(self.jeu.db().range.shown)
+        self.sans_erreur()
+
+    def test_paires_de_traduction_coherentes(self):
+        """Dans chaque T("français", "English"), les deux textes ont les memes trous (%d, %s...) dans le
+        meme ordre, les memes couleurs (|c...|r), icones (|T) et retours a la ligne : sinon le jeu
+        afficherait une erreur ou un texte casse dans une des deux langues."""
+        litteral = r'"((?:[^"\\]|\\.)*)"'
+        paire = re.compile(r"(?:\bT\(|\bSetL\([^,()]+,|\bMakeButton\([^,()]+,|\bTuneButton\(|\bAddToggle\([^,()]+,"
+                           r"|\bAddStepper\([^,()]+,|\bAddRow\([^,()]+,|\bline\()\s*" + litteral + r"\s*,\s*" + litteral
+                           + r"\s*[,)]")
+        trous = re.compile(r"%[-+ #0-9.]*[sdfxXgcq%]")
+        total = 0
+        for chemin in LUA_FICHIERS:
+            with open(chemin, encoding="utf-8") as f:
+                src = f.read()
+            for fr, en in paire.findall(src):
+                total += 1
+                with self.subTest(fichier=os.path.basename(chemin), texte=fr):
+                    self.assertNotEqual(en.strip(), "", "traduction anglaise vide")
+                    self.assertEqual(trous.findall(fr), trous.findall(en))
+                    for marque in ("|c", "|r", "|T", "\\n"):
+                        self.assertEqual(fr.count(marque), en.count(marque), marque)
+        self.assertGreater(total, 250, "les paires de traduction ne sont plus trouvees")
 
 
 if __name__ == "__main__":

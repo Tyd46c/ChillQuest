@@ -27,8 +27,18 @@ ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SORTIE = os.path.join(os.path.expanduser("~"), "Documents", "ChillQuest Claude", "distribution")
 # versions reellement publiees sur Discord ("1.0.0 <empreinte>" par ligne) : celles-la ne changent plus jamais
 PUBLIEES = os.path.join(SORTIE, "versions_publiees.txt")
-FICHIERS = ["ChillQuest.toc", "ChillQuest.lua", "LISEZMOI.txt", "LICENSE.txt"]
+NOTICES = ["LISEZMOI.txt", "README.txt", "LICENSE.txt"]     # notice francaise, notice anglaise, licence
 EXTENSIONS = {".toc", ".lua", ".txt"}
+
+
+def fichiers_toc():
+    """Les fichiers que le jeu charge, dans l'ordre de ChillQuest.toc."""
+    with open(os.path.join(ADDON, "ChillQuest.toc"), encoding="utf-8") as f:
+        return [l.strip() for l in f if l.strip() and not l.startswith("#")]
+
+
+# le zip : le .toc, tous les fichiers qu'il charge, les notices
+FICHIERS = ["ChillQuest.toc"] + fichiers_toc() + NOTICES
 DATE_FIXE = (2026, 1, 1, 0, 0, 0)          # dates identiques dans le zip -> empreinte reproductible
 NOUVEAUTES = os.path.join(ADDON, "outils", "nouveautes")      # <version>.txt : les nouveautes du message Discord
 LIMITE_DISCORD = 2000                       # caracteres par message sur Discord (sans Nitro)
@@ -69,21 +79,24 @@ def etape_contenu():
     for nom in FICHIERS:
         if os.path.splitext(nom)[1].lower() not in EXTENSIONS:
             stop("type de fichier interdit dans le zip : " + nom)
+        if "/" in nom or "\\" in nom:
+            stop("sous-dossier interdit (tout est a plat dans ChillQuest) : " + nom)
         if not os.path.isfile(os.path.join(ADDON, nom)):
             stop("fichier manquant : " + nom)
-    # le .toc ne doit charger que des fichiers presents dans le zip
-    with open(os.path.join(ADDON, "ChillQuest.toc"), encoding="utf-8") as f:
-        charges = [l.strip() for l in f if l.strip() and not l.startswith("#")]
-    for c in charges:
-        if c not in FICHIERS:
-            stop("le .toc charge un fichier absent du zip : " + c)
-    print(", ".join(FICHIERS), "-> OK")
+    # un .lua du dossier oublie dans le .toc ne serait ni charge par le jeu, ni teste, ni dans le zip
+    oublies = sorted(n for n in os.listdir(ADDON) if n.lower().endswith(".lua") and n not in FICHIERS)
+    if oublies:
+        stop("fichier .lua absent de ChillQuest.toc : " + ", ".join(oublies))
+    print("%d fichiers texte (%s) -> OK" % (len(FICHIERS), ", ".join(FICHIERS)))
 
 
 def etape_code():
     print("3. code ...", end=" ", flush=True)
-    with open(os.path.join(ADDON, "ChillQuest.lua"), encoding="utf-8") as f:
-        src = f.read()
+    src = ""
+    for nom in FICHIERS:
+        if nom.endswith(".lua"):
+            with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
+                src += f.read() + "\n"
     trouves = sorted({m for m in SURVEILLEES if re.search(r"(?<![\w.])" + re.escape(m) + r"\b", src)})
     interdits = [t for t in trouves if t not in ENVOIS_AUTORISES]
     if interdits:
@@ -134,8 +147,9 @@ def message_discord(ver, empreinte, mise_a_jour):
         lignes.append("Mise à jour : jeu fermé, remplacez le dossier ChillQuest dans AddOns par celui du zip "
                       "(vos réglages sont conservés).")
     lignes += [
-        "Le zip ne contient que 4 fichiers texte (ChillQuest.toc, ChillQuest.lua, LISEZMOI.txt, LICENSE.txt). "
-        "Installation et sécurité : voir LISEZMOI.txt.",
+        "Le zip ne contient que des fichiers texte (%d : .toc, .lua, .txt). "
+        "Installation et sécurité : voir LISEZMOI.txt." % len(FICHIERS),
+        "In English: README.txt in the zip, and /chill language en in game.",
         "Code source lisible : https://github.com/Tyd46c/ChillQuest",
         "Source officielle : ce post uniquement (messages de Frederic). Jamais par lien en message privé.",
         "Idées et bugs : répondez dans ce post.",

@@ -1,35 +1,64 @@
 # ChillQuest
 
-Addon de confort pour quêter tranquillement sur **WoW Forever** (en français).
+Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français et en anglais**.
+*English below.*
 
 ## Fonctions
 
-- **Quêtes** : rappel des quêtes à rendre quand on quitte une zone, bouton « prochaine quête » avec l'objectif suivant, flèche TomTom.
+- **Quêtes** : rappel des quêtes à rendre quand on quitte une zone, bouton « prochaine quête » avec l'objectif suivant et la distance, flèche TomTom.
 - **Bilan de session** : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - **Sorts du maître de classe** : bouton « livre » quand des sorts sont à apprendre (prix, argent manquant), catalogue de la classe (`/chill sorts tous`), bouton « sablier » avec le niveau et le prix du prochain lot de sorts (orange s'il manque de l'argent, vert sinon).
 - **Métiers** : pour chaque composant d'une recette, ce que vous avez et où le trouver (vendeurs, monstres, objets du monde) ; un clic pose une flèche TomTom vers le plus proche. Panneau verrouillable, taille du texte et opacité réglables.
 - **Flèche TomTom au sol** (`/chill fleche`) : la flèche de TomTom dessinée sous le personnage, avec la distance, ou en « boussole fixe » en bas de l'écran (`/chill fleche fixe`) pour jouer avec la caméra basse. Réglage par boutons. Nécessite TomTom.
+- **Mort** : la flèche TomTom guide vers le corps, puis revient à la quête.
 - Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de l'ennemi.
+- **Deux langues** : l'addon suit la langue du jeu ; `/chill langue fr` ou `/chill langue en` pour choisir. Les commandes marchent dans les deux langues, avec ou sans accents.
 
 Commandes : `/chill aide` dans le jeu. Addons conseillés (facultatifs) : **Questie** (base des composants et positions) et **TomTom** (flèches).
 
 ## Installation
 
-Copier le dossier `ChillQuest` du zip dans `World of Warcraft\_forever_\Interface\AddOns\`.
+Copier le dossier `ChillQuest` du zip dans `World of Warcraft\_forever_\Interface\AddOns\` (jeu fermé).
 Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
+
+## Le code
+
+Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.toc) :
+
+| Fichier | Rôle |
+|---|---|
+| [ChillQuest.lua](ChillQuest.lua) | cœur : langue (`T("français", "English")`), réglages, messages, événements, connexion |
+| [Quests.lua](Quests.lua) | quêtes à rendre, chaînes, bouton « prochaine quête », parcours TomTom, mode lecture, copie |
+| [Session.lua](Session.lua) | bilan de session, horloge et temps de jeu, idées, boutons sous l'horloge |
+| [Corpse.lua](Corpse.lua) | mort : flèche vers le corps et distance |
+| [GroundArrow.lua](GroundArrow.lua) | flèche TomTom au sol / boussole fixe |
+| [Range.lua](Range.lua) | cadre de portée de l'ennemi ciblé |
+| [Trainer.lua](Trainer.lua) | sorts du maître de classe (livre, sablier, barres) |
+| [Recipes.lua](Recipes.lua) | origine des composants (fenêtre des métiers) |
+| [Options.lua](Options.lua) | fenêtre d'options, aide, commandes `/chill` |
 
 ## Sécurité
 
-- Le zip distribué ne contient **que des fichiers texte** : `ChillQuest.toc`, `ChillQuest.lua`, `LISEZMOI.txt`, `LICENSE.txt`. Aucun programme.
+- Le zip distribué ne contient **que des fichiers texte** : `ChillQuest.toc`, les fichiers `.lua` ci-dessus, `LISEZMOI.txt`, `README.txt`, `LICENSE.txt`. Aucun programme.
 - L'addon **n'envoie rien** : aucun message, ni tchat, ni courrier. Il enregistre uniquement vos réglages et ce qu'il a vu en jeu, sur votre ordinateur (`WTF\...\SavedVariables\ChillQuest.lua`).
 - Chaque version publiée est accompagnée de son empreinte **SHA-256** pour vérifier le zip (`Get-FileHash` dans PowerShell).
-- Le code est lisible ici même : [ChillQuest.lua](ChillQuest.lua).
 - Le zip est fabriqué par [outils/preparer_zip.py](outils/preparer_zip.py), qui refuse de le produire si un test échoue, si un fichier autre que du texte s'y glisse ou si le code contient une fonction d'envoi.
 
 ## Pour les curieux : les tests
 
-`tests/` contient un simulateur de l'API du jeu et une suite de tests qui joue chaque fonction hors du jeu (Python + [lupa](https://pypi.org/project/lupa/), Lua 5.1 comme le client). Ces fichiers ne sont pas chargés par WoW et ne sont pas dans le zip.
+`tests/` contient un simulateur de l'API du jeu et une suite de tests qui joue chaque fonction hors du jeu, dans les deux langues (Python + [lupa](https://pypi.org/project/lupa/), Lua 5.1 comme le client). Ces fichiers ne sont pas chargés par WoW et ne sont pas dans le zip.
 
 ## Licence
 
 [MIT](LICENSE.txt) — © 2026 Tyd46c (Frederic)
+
+---
+
+## English
+
+A comfort addon for relaxed questing on **WoW Forever**, in **English and French**: turn-in reminders, a "next quest" button with distance, session summary, class trainer spells (what to learn, what it costs, next batch), reagent sources in the professions window, a TomTom arrow drawn on the ground (or as a fixed compass), a corpse arrow when you die, quest reading mode, a big clock and an enemy range frame.
+
+- The addon follows the game's language; `/chill language en` or `/chill language fr` to choose. Commands work in both languages.
+- Commands: `/chill help` in game. Optional addons: **Questie** and **TomTom**.
+- Install: copy the `ChillQuest` folder from the zip into `World of Warcraft\_forever_\Interface\AddOns\` with the game closed. Details in [README.txt](README.txt).
+- The zip only contains text files and the addon sends nothing anywhere.

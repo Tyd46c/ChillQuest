@@ -1,7 +1,8 @@
 ChillQuest - addon pour WoW Forever
 ===================================
 
-Un addon de confort pour quêter tranquillement.
+Un addon de confort pour quêter tranquillement. En français et en anglais.
+(English: see README.txt)
 
 CE QUE FAIT L'ADDON
 -------------------
@@ -38,14 +39,28 @@ CE QUE FAIT L'ADDON
 - Commandes : tapez /chill aide dans le jeu.
 
 
+LANGUE
+------
+ChillQuest parle français ou anglais. Il prend la langue du jeu (jeu en français : français,
+sinon anglais). Pour choisir : /chill langue fr ou /chill langue en, ou la ligne
+« Langue / Language » des options (/chill). /chill langue auto : revenir à la langue du jeu.
+Si vous aviez déjà ChillQuest (versions 1.0), il reste en français.
+Les commandes marchent dans les deux langues, avec ou sans accents :
+/chill flèche, /chill fleche et /chill arrow font la même chose.
+
+
 INSTALLATION
 ------------
 1. Fermez le jeu.
 2. Ouvrez le dossier de WoW Forever :  World of Warcraft\_forever_\Interface\AddOns
 3. Copiez-y le dossier « ChillQuest » du zip. Vous devez obtenir :
       ...\Interface\AddOns\ChillQuest\ChillQuest.toc
-      ...\Interface\AddOns\ChillQuest\ChillQuest.lua
+      ...\Interface\AddOns\ChillQuest\ChillQuest.lua   (et les autres fichiers .lua à côté)
 4. Lancez le jeu. Dans le jeu : /chill  ouvre les options.
+
+Mise à jour : jeu fermé, remplacez tout le dossier ChillQuest par celui du zip. Vos réglages
+sont gardés (ils ne sont pas dans ce dossier). Le jeu doit être fermé, pas seulement /reload :
+il ne voit les nouveaux fichiers qu'au démarrage.
 
 Addons conseillés (facultatifs) :
 - Questie : donne la base « où trouver les composants » et les positions.
@@ -55,7 +70,8 @@ Addons conseillés (facultatifs) :
 SÉCURITÉ
 --------
 Le zip officiel ne contient QUE des fichiers texte :
-      ChillQuest.toc   ChillQuest.lua   LISEZMOI.txt   LICENSE.txt
+      ChillQuest.toc   les fichiers .lua (ChillQuest, Quests, Session, Corpse, GroundArrow,
+      Range, Trainer, Recipes, Options)   LISEZMOI.txt   README.txt   LICENSE.txt
 Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un
 « installateur », ce n'est PAS la version officielle : supprimez-le sans l'ouvrir.
 
@@ -65,7 +81,7 @@ ordinateur, aller sur Internet, lancer un programme, voir votre mot de passe ou 
 
 Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
       World of Warcraft\_forever_\WTF\Account\<votre compte>\SavedVariables\ChillQuest.lua
-- vos réglages (horloge, boutons, positions, taille du texte...) ;
+- vos réglages (horloge, boutons, positions, taille du texte, langue...) ;
 - le nom, le niveau et la classe de vos personnages (pour les sorts à venir) ;
 - le bilan de la dernière session ;
 - les sorts vus chez vos maîtres de classe et le catalogue de votre classe ;
@@ -77,7 +93,8 @@ Ce que ChillQuest envoie : RIEN. Il n'envoie aucun message à personne, ni dans 
 ni par courrier, ni ailleurs. (Si une future version ajoute un échange avec la guilde,
 cette notice le dira clairement, avec ce qui est échangé.)
 
-Le code est lisible par tous : ouvrez ChillQuest.lua avec le Bloc-notes,
+Le code est lisible par tous : ouvrez les fichiers .lua avec le Bloc-notes
+(ChillQuest.lua, le cœur de l'addon, liste ce que fait chaque fichier),
 ou sur GitHub, avec l'historique de chaque modification :
       https://github.com/Tyd46c/ChillQuest
 Rien n'est caché ni compressé.
@@ -98,7 +115,7 @@ qui change si un seul caractère du zip est modifié.
 Pour calculer l'empreinte de votre zip :
 1. Clic droit sur le menu Démarrer > Terminal (ou PowerShell).
 2. Tapez (en adaptant le chemin et la version) :
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.0.0.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.1.0.zip"
 3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
    Identique : c'est bien la version officielle. Différente : ne l'installez pas.
 

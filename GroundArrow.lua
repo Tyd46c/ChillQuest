@@ -1,0 +1,412 @@
+-- ChillQuest - flèche TomTom au sol, sous le personnage (/chill fleche), ou boussole fixe.
+-- Un addon ne peut pas dessiner dans le monde en 3D, seulement sur l'écran. Mais le personnage est toujours
+-- au milieu de l'écran : on dessine sous ses pieds un anneau « couché » (une ellipse : un cercle au sol vu
+-- par la caméra) et, sur cet anneau, la flèche vue de dessus de TomTom, aplatie de la même façon, du côté
+-- où il faut aller. L'ensemble suit le zoom de la caméra, et les clics passent au travers.
+-- La cible, la direction et la distance viennent des fonctions publiques de TomTom : la flèche au sol
+-- montre exactement ce que montrerait la flèche de TomTom, dont elle prend la place.
+-- Le jeu ne dit pas où est le personnage à l'écran quand la caméra s'incline : l'anneau colle aux pieds
+-- à l'angle habituel seulement. Deuxième mode, « fixe » : la même flèche en vraie boussole (un cercle) à une
+-- place fixe de l'écran, au-dessus des barres d'action ; elle ne dépend ni du zoom ni de l'angle.
+local ADDON, CQ = ...
+local T, SetL, Print, safe, On = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+local GROUND_K = 0.42             -- aplatissement : la caméra regarde le sol en biais
+local GROUND_DOTS = 32
+local GROUND_IMG = "Interface\\AddOns\\TomTom\\Images\\Modern\\ArrowNavTopDownColour"
+local groundTarget, groundHooked, groundResolver, groundRingR, groundRingK, groundArrived
+local groundTuning = false        -- panneau de réglage ouvert : la flèche se montre même sans destination
+local groundDragging = false      -- la boussole est glissée à la souris : on ne la replace pas
+local groundMouse = false         -- la boussole capte la souris (seulement pendant le réglage, en mode fixe)
+
+local ground = CreateFrame("Frame", "ChillQuestGroundArrow", UIParent)
+ground:SetSize(10, 10)
+ground:SetFrameStrata("BACKGROUND")
+ground:EnableMouse(false)
+ground:SetMovable(true)
+ground:SetClampedToScreen(true)
+ground:RegisterForDrag("LeftButton")
+ground:Hide()
+ground.dots = {}
+for i = 1, GROUND_DOTS do
+    ground.dots[i] = ground:CreateTexture(nil, "BACKGROUND")
+end
+ground.arrow = ground:CreateTexture(nil, "ARTWORK")
+ground.dist = ground:CreateFontString(nil, "OVERLAY")
+ground.dist:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+
+-- La flèche habituelle de TomTom ne disparaît pas vraiment : on la confie à un parent invisible. TomTom
+-- continue ainsi tout son travail (arrivée, point suivant le plus proche...) sans qu'elle se voie ni
+-- capte les clics. On la lui rend telle quelle quand la flèche au sol est coupée.
+local tomtomHider = CreateFrame("Frame", nil, UIParent)
+tomtomHider:SetAlpha(0)
+
+local function SetTomTomArrowHidden(hide)
+    local a = _G.TomTomCrazyArrow
+    if not a then return end
+    if hide then
+        if a:GetParent() ~= tomtomHider then a:SetParent(tomtomHider) end
+        a:EnableMouse(false)
+    elseif a:GetParent() == tomtomHider then
+        a:SetParent(UIParent)
+        if TomTom and TomTom.ShowHideCrazyArrow then pcall(TomTom.ShowHideCrazyArrow, TomTom) end
+    end
+end
+
+-- s'abonne aux changements de cible de la flèche TomTom (une seule fois)
+local function GroundHook()
+    if groundHooked or not (TomTom and TomTom.RegisterCallback) then return end
+    groundHooked = true
+    pcall(TomTom.RegisterCallback, "ChillQuest", "ArrowTargetChanged", function(_, uid) groundTarget = uid end)
+    pcall(TomTom.RegisterCallback, "ChillQuest", "ArrowSettingsApplied", function()
+        if DB and DB.arrowFeet and DB.arrowFeet.on then SetTomTomArrowHidden(true) end
+    end)
+    local p = TomTom.private                       -- cible déjà posée avant nous (points sauvegardés...)
+    if p and p.GetCrazyArrowTarget then
+        local ok, uid = pcall(p.GetCrazyArrowTarget)
+        if ok and uid then groundTarget = uid end
+    end
+    if TomTom.GetSpriteRotateTexCoordsResolver then
+        local ok, fn = pcall(TomTom.GetSpriteRotateTexCoordsResolver, TomTom, 2304, 3072, 256, 256, 9, 12)
+        if ok and type(fn) == "function" then groundResolver = fn end
+    end
+    -- TomTom récent : sa flèche vue de dessus ; sinon, la flèche de la minicarte du jeu
+    ground.arrow:SetTexture(groundResolver and GROUND_IMG or "Interface\\Minimap\\MinimapArrow")
+end
+
+-- distance sous la flèche : en mètres (convertis) en français, en yards (unité du jeu) en anglais
+local function GroundDistText(yards)
+    if CQ.Lang() == "en" then return string.format("%d yd", math.floor(yards + 0.5)) end
+    local m = yards * 0.9144
+    if m >= 1000 then return (string.format("%.1f km", m / 1000):gsub("%.", ",")) end
+    return string.format("%d m", math.floor(m + 0.5))
+end
+
+-- facteur de taille selon le zoom de la caméra (1 = zoom du réglage) ; nil = vue à la première personne
+local function GroundZoomFactor()
+    local z = GetCameraZoom and tonumber(GetCameraZoom())
+    if not z then return 1 end
+    if z < 1 then return nil end
+    local f = (DB.arrowFeet.zoom or z) / z
+    if f < 0.45 then f = 0.45 elseif f > 2 then f = 2 end
+    return f
+end
+
+local function UpdateGround()
+    local af = DB and DB.arrowFeet
+    if not (af and af.on and TomTom and TomTom.GetDistanceToWaypoint) then
+        ground:Hide()
+        return
+    end
+    local dist, dir
+    local facing = GetPlayerFacing and GetPlayerFacing()
+    if groundTarget and type(facing) == "number" then
+        local okD, d = pcall(TomTom.GetDistanceToWaypoint, TomTom, groundTarget)
+        local okA, a = pcall(TomTom.GetDirectionToWaypoint, TomTom, groundTarget)
+        if okD and okA and type(d) == "number" and type(a) == "number" then dist, dir = d, a end
+    end
+    -- pendant le réglage, sans destination : la flèche se montre quand même, droit devant
+    local demo = (not dist) and groundTuning
+    if demo then dir, facing = 0, 0 end
+    -- mode « fixe » (boussole) : un vrai cercle à une place fixe de l'écran, sans zoom ;
+    -- mode « sol » : l'ellipse sous les pieds, qui suit le zoom de la caméra
+    local fixed = af.mode == "fixe"
+    local f = fixed and 1 or GroundZoomFactor()
+    local K = fixed and 1 or GROUND_K
+    -- pas de destination, autre continent, donjon (le jeu cache la position), vue à la première personne (sol)
+    if not ((dist or demo) and f) then
+        ground:Hide()
+        return
+    end
+    -- la boussole ne capte la souris que pendant le réglage (pour la glisser) : sinon les clics passent au travers
+    local wantMouse = (groundTuning and fixed) and true or false
+    if wantMouse ~= groundMouse then
+        groundMouse = wantMouse
+        ground:EnableMouse(wantMouse)
+    end
+    local R = (fixed and (af.fsize or 34) or (af.size or 46)) * f
+    if not groundDragging then                         -- pendant un glisser, c'est la souris qui place le cadre
+        ground:ClearAllPoints()
+        if fixed then
+            ground:SetPoint("CENTER", UIParent, "BOTTOM", af.fx or 0, af.fy or 190)
+        else
+            ground:SetPoint("CENTER", UIParent, "CENTER", 0, (af.y or -62) * f)
+        end
+    end
+
+    local arrival = 10
+    local okP, prof = pcall(function() return TomTom.db.profile.arrow.arrival end)
+    if okP and type(prof) == "number" then arrival = prof end
+    local arrived = (not demo) and dist <= arrival
+
+    -- l'anneau : ne bouge qu'avec le zoom (ou le mode) ; au sol, points du fond plus petits et plus pâles
+    -- (profondeur) ; vert et pulsant à l'arrivée
+    if groundRingR ~= R or groundRingK ~= K or arrived or groundArrived ~= arrived then
+        local pulse = arrived and (0.55 + 0.45 * math.sin(GetTime() * 6)) or 1
+        local moved = groundRingR ~= R or groundRingK ~= K
+        for i, t in ipairs(ground.dots) do
+            local th = (i - 1) / GROUND_DOTS * 2 * math.pi
+            local back = fixed and 0 or (math.cos(th) + 1) / 2   -- 1 = fond de l'anneau (loin), 0 = devant
+            if moved then
+                local s = (2.8 - back) * f
+                if fixed then t:SetSize(s * 1.2, s * 1.2) else t:SetSize(s * 1.5, s) end
+                t:ClearAllPoints()
+                t:SetPoint("CENTER", ground, "CENTER", R * math.sin(th), R * K * math.cos(th))
+            end
+            if arrived then
+                t:SetColorTexture(0.35, 1, 0.35, (0.95 - 0.4 * back) * pulse)
+            else
+                t:SetColorTexture(1, 0.82, 0.25, fixed and 0.8 or (0.65 - 0.35 * back))
+            end
+        end
+        if moved then ground:SetSize(2 * R + 16, 2 * R * K + 16) end     -- zone saisissable pour glisser la boussole
+        groundRingR, groundRingK, groundArrived = R, K, arrived
+    end
+
+    if arrived then
+        ground.arrow:Hide()
+        ground.dist:SetText("|cff55ff55" .. T("Arrivé !", "Arrived!") .. "|r")
+    else
+        -- angle par rapport à là où regarde le personnage : 0 = devant (haut de l'ellipse), + = à gauche
+        local a = dir - facing
+        local W = R
+        ground.arrow:ClearAllPoints()
+        ground.arrow:SetPoint("CENTER", ground, "CENTER", -R * math.sin(a), R * K * math.cos(a))
+        if groundResolver then
+            ground.arrow:SetSize(W, W * K)          -- flèche vue de dessus, aplatie comme le sol (boussole : pas aplatie)
+            ground.arrow:SetTexCoord(groundResolver(a))
+        else
+            ground.arrow:SetSize(W * 0.6, W * 0.6)
+            ground.arrow:SetRotation(a)
+        end
+        ground.arrow:Show()
+        ground.dist:SetText(demo and ("|cffffd100" .. T("Réglage", "Tuning") .. "|r") or GroundDistText(dist))
+    end
+    ground.dist:ClearAllPoints()
+    ground.dist:SetPoint("TOP", ground, "CENTER", 0, -R * K - 4)
+    ground:Show()
+end
+
+-- boussole, pendant le réglage : on la glisse à la souris ; sa place est gardée depuis le bas de l'écran
+ground:SetScript("OnDragStart", function(self)
+    groundDragging = true
+    self:StartMoving()
+end)
+ground:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    groundDragging = false
+    local cx, cy = self:GetCenter()
+    local ux = UIParent:GetCenter()
+    if cx and cy and ux and DB and DB.arrowFeet then
+        DB.arrowFeet.fx = math.floor(cx - ux + 0.5)
+        DB.arrowFeet.fy = math.floor(cy + 0.5)
+    end
+    safe("fleche au sol", UpdateGround)
+end)
+
+local groundAcc = 0
+local groundDriver = CreateFrame("Frame")
+groundDriver:SetScript("OnUpdate", function(_, el)
+    groundAcc = groundAcc + el
+    if groundAcc < 0.03 then return end
+    groundAcc = 0
+    safe("fleche au sol", UpdateGround)
+end)
+
+-- met en place (ou retire) la flèche au sol selon le réglage
+local function ApplyCore()
+    if not DB then return end
+    GroundHook()
+    if DB.arrowFeet.on and not DB.arrowFeet.zoom and GetCameraZoom then
+        local z = tonumber(GetCameraZoom())
+        if z and z >= 1 then DB.arrowFeet.zoom = z end   -- le zoom du moment sert de référence
+    end
+    SetTomTomArrowHidden(DB.arrowFeet.on)
+    groundRingR = nil
+    UpdateGround()
+end
+
+------------------------------------------------------------------ réglage par boutons
+-- Un petit panneau à côté de la flèche. Au sol : chaque clic prend le zoom du moment comme référence (on
+-- règle à son zoom habituel). Boussole fixe : hauteur et taille ne dépendent pas du zoom ; on peut aussi
+-- la glisser à la souris.
+local STEP = 4                    -- pas des boutons (pixels)
+local STEP_FIXED_Y = 12           -- boussole : pas plus grand pour la monter / descendre (elle part du bas)
+
+-- vy, vs : -1, 0 ou 1 (hauteur, taille) ; reset : valeurs par défaut du mode en cours
+local function TuneGround(vy, vs, reset)
+    local af = DB.arrowFeet
+    local d = CQ.defaults.arrowFeet
+    if af.mode == "fixe" then
+        if reset then
+            af.fx, af.fy, af.fsize = d.fx, d.fy, d.fsize
+        else
+            af.fy = math.max(0, math.min(2000, (af.fy or d.fy) + vy * STEP_FIXED_Y))
+            af.fsize = math.max(16, math.min(90, (af.fsize or d.fsize) + vs * STEP))
+        end
+    else
+        local f = af.on and GroundZoomFactor() or 1
+        if reset then
+            af.y, af.size = d.y, d.size
+        else
+            af.y = math.floor((af.y or -62) * f + 0.5) + vy * STEP
+            af.size = math.max(20, math.min(120, math.floor((af.size or 46) * f + 0.5) + vs * STEP))
+        end
+        local z = GetCameraZoom and tonumber(GetCameraZoom())
+        if z and z >= 1 then af.zoom = z end
+    end
+    af.on = true
+    ApplyCore()
+end
+
+local tune = CreateFrame("Frame", "ChillQuestGroundTune", UIParent)
+tune:SetSize(190, 156)
+tune:SetPoint("CENTER", UIParent, "CENTER", 210, -40)      -- à droite du personnage
+tune:SetFrameStrata("HIGH")
+tune:SetClampedToScreen(true)
+tune:SetMovable(true)
+tune:EnableMouse(true)
+tune:RegisterForDrag("LeftButton")
+tune:SetScript("OnDragStart", function(self) self:StartMoving() end)
+tune:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+tune:SetScript("OnHide", function()
+    groundTuning = false
+    if groundDragging then ground:StopMovingOrSizing() groundDragging = false end
+end)
+tune.bg = tune:CreateTexture(nil, "BACKGROUND")
+tune.bg:SetAllPoints()
+tune.bg:SetColorTexture(0, 0, 0, 0.85)
+tune.title = tune:CreateFontString(nil, "OVERLAY")
+tune.title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+tune.title:SetPoint("TOP", 0, -6)
+tune.title:SetTextColor(1, 0.82, 0)
+tune.hint = tune:CreateFontString(nil, "OVERLAY")
+tune.hint:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+tune.hint:SetPoint("TOP", 0, -21)
+tune.hint:SetWidth(176)                                     -- le texte passe à la ligne dans le panneau
+tune.hint:SetJustifyH("CENTER")
+tune.hint:SetTextColor(0.75, 0.75, 0.75)
+tune:Hide()
+table.insert(UISpecialFrames, "ChillQuestGroundTune")      -- Échap ferme le panneau
+
+local function TuneButton(fr, en, x, y, r, g, b, fn)
+    local btn = CreateFrame("Button", nil, tune)
+    btn:SetSize(84, 20)
+    btn:SetPoint("TOPLEFT", x, y)
+    btn.bg = btn:CreateTexture(nil, "BACKGROUND")
+    btn.bg:SetAllPoints()
+    btn.bg:SetColorTexture(r, g, b, 0.9)
+    btn.txt = btn:CreateFontString(nil, "OVERLAY")
+    btn.txt:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    btn.txt:SetPoint("CENTER")
+    SetL(btn.txt, fr, en)
+    btn:SetScript("OnClick", function() safe("reglage fleche", fn) end)
+    return btn
+end
+
+-- le mode en cours (sol / boussole) : titre, conseil, et celui des deux boutons de mode qui est actif
+local function RefreshTune()
+    local fixed = DB and DB.arrowFeet and DB.arrowFeet.mode == "fixe"
+    tune.title:SetText(fixed and T("Boussole fixe", "Fixed compass") or T("Flèche au sol", "Ground arrow"))
+    tune.hint:SetText(fixed and T("Glisse la boussole au-dessus de tes barres d'action", "Drag the compass above your action bars")
+                             or T("Cale l'anneau sur tes pieds, à ton zoom habituel", "Fit the ring around your feet, at your usual zoom"))
+    -- le mode actif en vert
+    tune.btnSol.bg:SetColorTexture(fixed and 0.2 or 0.18, fixed and 0.2 or 0.49, fixed and 0.24 or 0.29, 0.9)
+    tune.btnFixe.bg:SetColorTexture(fixed and 0.18 or 0.2, fixed and 0.49 or 0.2, fixed and 0.29 or 0.24, 0.9)
+end
+
+local function SetGroundMode(mode)
+    local af = DB.arrowFeet
+    af.mode, af.on = mode, true
+    ApplyCore()
+    RefreshTune()
+end
+
+tune.btnSol = TuneButton("Au sol", "Ground", 8, -50, 0.2, 0.2, 0.24, function() SetGroundMode("sol") end)
+tune.btnFixe = TuneButton("Boussole", "Compass", 98, -50, 0.2, 0.2, 0.24, function() SetGroundMode("fixe") end)
+TuneButton("Monter", "Up", 8, -76, 0.2, 0.2, 0.24, function() TuneGround(1, 0) end)
+TuneButton("Descendre", "Down", 98, -76, 0.2, 0.2, 0.24, function() TuneGround(-1, 0) end)
+TuneButton("Plus grand", "Bigger", 8, -100, 0.2, 0.2, 0.24, function() TuneGround(0, 1) end)
+TuneButton("Plus petit", "Smaller", 98, -100, 0.2, 0.2, 0.24, function() TuneGround(0, -1) end)
+TuneButton("Par défaut", "Default", 8, -130, 0.27, 0.27, 0.3, function() TuneGround(0, 0, true) end)
+TuneButton("OK", "OK", 98, -130, 0.18, 0.49, 0.29, function() tune:Hide() end)
+RefreshTune()
+
+local function OpenTune()
+    DB.arrowFeet.tuned = true
+    groundTuning = true
+    groundRingR = nil
+    RefreshTune()
+    tune:Show()
+    UpdateGround()
+end
+
+-- mots de /chill fleche (sans accents, en minuscules), en français et en anglais
+local ARG_TUNE = { regler = true, reglage = true, reglages = true, tune = true, settings = true, setup = true }
+local ARG_FIXED = { fixe = true, boussole = true, fixed = true, compass = true }
+local ARG_GROUND = { sol = true, ground = true, feet = true }
+local ARG_MOVE = { haut = { 1, 0 }, up = { 1, 0 }, bas = { -1, 0 }, down = { -1, 0 },
+                   plus = { 0, 1 }, bigger = { 0, 1 }, larger = { 0, 1 }, moins = { 0, -1 }, smaller = { 0, -1 } }
+
+-- tout ce que font /chill fleche et les boutons des options
+local function GroundCommand(arg)
+    if not (TomTom and TomTom.GetDirectionToWaypoint and TomTom.RegisterCallback) then
+        Print(T("La flèche au sol a besoin de TomTom (version récente).", "The ground arrow needs TomTom (recent version)."))
+        return
+    end
+    local af = DB.arrowFeet
+    local move = ARG_MOVE[arg]
+    if move then
+        TuneGround(move[1], move[2])
+        return
+    end
+    if ARG_TUNE[arg] then
+        if not af.on then af.on = true ApplyCore() end
+        OpenTune()
+        return
+    end
+    if ARG_FIXED[arg] or ARG_GROUND[arg] then          -- change de mode (et allume la flèche)
+        SetGroundMode(ARG_GROUND[arg] and "sol" or "fixe")
+        if af.mode == "fixe" then
+            Print(T("Boussole fixe : la même flèche, en bas de l'écran, quel que soit l'angle de la caméra.",
+                    "Fixed compass: the same arrow, at the bottom of the screen, whatever the camera angle.")
+                .. " |cff999999" .. T("Pour la placer : /chill fleche regler. Retour au sol : /chill fleche sol.",
+                    "To place it: /chill arrow tune. Back to the ground: /chill arrow ground.") .. "|r")
+        else
+            Print(T("Flèche au sol sous ton personnage.", "Ground arrow under your character.")
+                .. " |cff999999" .. T("Pour la boussole en bas de l'écran : /chill fleche fixe.",
+                    "For the compass at the bottom of the screen: /chill arrow fixed.") .. "|r")
+        end
+        if not af.tuned then OpenTune() end              -- première fois : on ouvre le réglage
+        return
+    end
+    af.on = not af.on
+    ApplyCore()
+    if af.on then
+        local what = af.mode == "fixe" and T("Boussole fixe en bas de l'écran", "Fixed compass at the bottom of the screen")
+            or T("Flèche au sol sous ton personnage", "Ground arrow under your character")
+        Print(what .. T(" (la flèche habituelle de TomTom est masquée).", " (TomTom's usual arrow is hidden).")
+            .. " |cff999999" .. T("Réglage : bouton dans /chill (options) ou /chill fleche regler.",
+                "Settings: button in /chill (options) or /chill arrow tune.") .. "|r")
+        if not af.tuned then OpenTune() end              -- première fois : on ouvre le réglage
+    else
+        tune:Hide()
+        Print(T("Flèche coupée : la flèche de TomTom est revenue à sa place.", "Arrow off: TomTom's arrow is back in its place."))
+    end
+end
+
+-- au chargement : applique le réglage ; flèche active mais jamais réglée (ancien réglage converti) ->
+-- on propose le panneau de réglage, une seule fois
+local function ApplyGroundArrow()
+    ApplyCore()
+    if DB and DB.arrowFeet.on and not DB.arrowFeet.tuned and TomTom and TomTom.RegisterCallback then OpenTune() end
+end
+
+On("PLAYER_LOGIN", function()
+    C_Timer.After(1, function() safe("fleche", ApplyGroundArrow) end)
+end)
+
+CQ.OnLanguage(RefreshTune)
+CQ.GroundCommand = GroundCommand

@@ -500,21 +500,27 @@ function SIM.select_recipe(rid)
 end
 
 ------------------------------------------------------------------ chargement de l'addon
-function SIM.load_addon(path)
-    local chunk, err = loadfile(path)
-    if not chunk then error(err) end
-    chunk("ChillQuest", {})
+-- comme le jeu : chaque fichier de ChillQuest.toc, dans l'ordre, recoit le nom de l'addon et la MEME table
+function SIM.load_addon(paths)
+    if type(paths) == "string" then paths = { paths } end
+    local ns = {}
+    for i = 1, #paths do
+        local chunk, err = loadfile(paths[i])
+        if not chunk then error(err) end
+        chunk("ChillQuest", ns)
+    end
+    SIM.ns = ns
 end
 
 -- texte de tous les messages affiches par l'addon (tchat + bande flottante)
 function SIM.output()
     return table.concat(SIM.printed, "\n")
 end
--- erreurs interceptees par safe() de l'addon
+-- erreurs interceptees par safe() de l'addon (message en francais ou en anglais)
 function SIM.errors()
     local out = {}
     for _, m in ipairs(SIM.printed) do
-        if m:find("erreur (", 1, true) then table.insert(out, m) end
+        if m:find("erreur (", 1, true) or m:find("error (", 1, true) then table.insert(out, m) end
     end
     return table.concat(out, "\n")
 end

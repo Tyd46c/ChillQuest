@@ -1,0 +1,491 @@
+-- ChillQuest - origine des composants (fenêtre des métiers).
+-- Quand une recette est sélectionnée, un panneau (à gauche de la fenêtre des métiers) liste ses composants :
+-- combien tu en as, et OÙ les trouver (vendeurs, monstres, objets du monde). Les données viennent de la base
+-- de l'addon QuestieDB (si elle est installée) + des vendeurs que tu as visités toi-même (DB.vendorsSeen).
+local ADDON, CQ = ...
+local T, SetL, Print, safe, On = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On
+local TipHide, TomTomOK, PlayerPos = CQ.TipHide, CQ.TomTomOK, CQ.PlayerPos
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+local function QDB(kind, id, field)
+    local lib = _G.LibQuestieDB
+    local ent = lib and lib[kind]
+    if not (ent and ent.Get) then return nil end
+    local ok, v = pcall(ent.Get, id, field)
+    if ok then return v end
+    return nil
+end
+
+local function AreaName(id)
+    if type(id) ~= "number" or id == 0 then return nil end
+    local ok, n = pcall(function() return C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(id) end)
+    if ok and type(n) == "string" and n ~= "" then return n end
+    return nil
+end
+
+local function NpcFriendly(id)       -- écarte les vendeurs de la faction adverse
+    local f = QDB("Npc", id, "friendlyToFaction")
+    if type(f) ~= "string" then return true end
+    local grp = UnitFactionGroup and UnitFactionGroup("player")
+    local letter = (grp == "Horde" and "H") or (grp == "Alliance" and "A") or nil
+    return (not letter) or f:find(letter, 1, true) ~= nil
+end
+
+-- sources (PNJ ou objets du monde) d'un objet : { {kind, id, name, zone, here}, ... }, ceux de ta zone d'abord
+local function CollectSources(ids, kind, factionFilter)
+    local items, seen = {}, {}
+    if type(ids) ~= "table" then return items end
+    local zoneNow = (GetZoneText and GetZoneText()) or ""
+    for _, id in pairs(ids) do
+        if type(id) == "number" and (not factionFilter or NpcFriendly(id)) then
+            local name = QDB(kind, id, "name")
+            if type(name) == "string" and name ~= "" then
+                local zone = AreaName(QDB(kind, id, "zoneID"))
+                local key = name .. "|" .. (zone or "")
+                if not seen[key] then
+                    seen[key] = true
+                    items[#items + 1] = { kind = kind, id = id, name = name, zone = zone, here = (zone ~= nil and zone == zoneNow) }
+                end
+            end
+        end
+    end
+    table.sort(items, function(a, b)
+        if a.here ~= b.here then return a.here end
+        return a.name < b.name
+    end)
+    return items
+end
+
+local LINK = "|cff9fd5ff"     -- couleur des lignes cliquables (point TomTom)
+
+-- lignes d'origine d'un objet : { {text=, target=} } ; target = source cliquable
+local function SourceRows(itemID)
+    local rows = {}
+    local function add(label, items, max)
+        for i = 1, math.min(#items, max) do
+            local e = items[i]
+            local lead = (i == 1) and label or "      "
+            rows[#rows + 1] = { text = lead .. LINK .. e.name .. (e.zone and (" (" .. e.zone .. ")") or "") .. "|r", target = e }
+        end
+        if #items > max then
+            rows[#rows + 1] = { text = "|cff999999      " .. string.format(T("+%d autres", "+%d more"), #items - max) .. "|r" }
+        end
+    end
+    local vend = CollectSources(QDB("Item", itemID, "vendors"), "Npc", true)
+    add("|cff55ff55" .. T("Vendeur :", "Vendor:") .. "|r ", vend, 3)
+    local seenV = DB and DB.vendorsSeen and DB.vendorsSeen[itemID]
+    if seenV and seenV.n then
+        local dup = false
+        for _, e in ipairs(vend) do if e.name == seenV.n then dup = true end end
+        if not dup then
+            local where = seenV.n .. ((seenV.z and seenV.z ~= "") and (" (" .. seenV.z .. ")") or "")
+            local t = (seenV.m and seenV.x and seenV.y) and { name = seenV.n, map = seenV.m, x = seenV.x, y = seenV.y } or nil
+            rows[#rows + 1] = { text = "|cff55ff55" .. T("Vu chez un vendeur :", "Seen at a vendor:") .. "|r "
+                .. (t and (LINK .. where .. "|r") or where), target = t }
+        end
+    end
+    local drops = CollectSources(QDB("Item", itemID, "npcDrops"), "Npc", false)
+    add("|cffffd100" .. T("Butin", "Drop") .. (#drops > 3 and string.format(T(" (%d monstres)", " (%d monsters)"), #drops) or "")
+        .. T(" :", ":") .. "|r ", drops, 3)
+    add("|cffffd100" .. T("Dans :", "In:") .. "|r ", CollectSources(QDB("Item", itemID, "objectDrops"), "Object", false), 2)
+    if #rows == 0 then
+        local hasDb = _G.LibQuestieDB ~= nil
+        rows[#rows + 1] = { text = "|cff999999" .. (hasDb and T("Origine inconnue (métier, quête ou récompense).",
+                "Unknown source (profession, quest or reward).")
+            or T("Base QuestieDB absente : visite un vendeur pour que je m'en souvienne.",
+                "QuestieDB database missing: visit a vendor so I remember it.")) .. "|r" }
+    end
+    return rows
+end
+
+------------------------------------------------------------------ point TomTom vers une source
+local function QuestieZoneDB()
+    if not (QuestieLoader and QuestieLoader.ImportModule) then return nil end
+    local ok, Z = pcall(QuestieLoader.ImportModule, QuestieLoader, "ZoneDB")
+    if ok and type(Z) == "table" then return Z end
+end
+
+local function AreaToMap(areaId)            -- zone de la base Questie -> numéro de carte (TomTom)
+    local Z = QuestieZoneDB()
+    if Z and Z.GetUiMapIdByAreaId then
+        local ok, m = pcall(Z.GetUiMapIdByAreaId, Z, areaId)
+        if ok and type(m) == "number" and m > 0 then return m end
+    end
+end
+
+-- toutes les positions d'une source : { {carte, x, y} } avec x, y entre 0 et 1 ; en donjon : son entrée
+local function SourcePoints(t)
+    if t.map then return { { t.map, t.x, t.y } } end
+    local pts = {}
+    local spawns = QDB(t.kind, t.id, "spawns")
+    if type(spawns) ~= "table" then return pts end
+    for area, list in pairs(spawns) do
+        if type(list) == "table" then
+            for _, c in ipairs(list) do
+                if type(c) == "table" and c[1] and c[2] then
+                    if c[1] == -1 or c[2] == -1 then
+                        local Z = QuestieZoneDB()
+                        local ok, ent = false, nil
+                        if Z and Z.GetDungeonLocation then ok, ent = pcall(Z.GetDungeonLocation, Z, area) end
+                        if ok and type(ent) == "table" then
+                            for _, e in ipairs(ent) do
+                                local m = type(e) == "table" and AreaToMap(e[1])
+                                if m then pts[#pts + 1] = { m, e[2] / 100, e[3] / 100, dungeon = true } end
+                            end
+                        end
+                    else
+                        local m = AreaToMap(area)
+                        if m then pts[#pts + 1] = { m, c[1] / 100, c[2] / 100 } end
+                    end
+                end
+            end
+        end
+    end
+    return pts
+end
+
+local function BestPoint(pts)              -- le plus proche sur ta carte, sinon le premier
+    local pm, px, py = PlayerPos()
+    local best, bd
+    for _, p in ipairs(pts) do
+        local d = 10
+        if pm and p[1] == pm then d = (px and ((p[2] - px) ^ 2 + (p[3] - py) ^ 2)) or 0.5 end
+        if not bd or d < bd then best, bd = p, d end
+    end
+    return best
+end
+
+local compWp      -- dernier point TomTom posé depuis le panneau des composants
+
+local function PointToSource(t)
+    local p = BestPoint(SourcePoints(t))
+    if not p then
+        Print(string.format(T("Position inconnue pour %s (pas de coordonnées dans la base).",
+            "Unknown position for %s (no coordinates in the database)."), t.name))
+        return
+    end
+    local title = t.name .. (p.dungeon and T(" (entrée du donjon)", " (dungeon entrance)") or "")
+    local mi = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(p[1])
+    local mapName = (mi and mi.name) or string.format(T("carte %d", "map %d"), p[1])
+    if TomTomOK() then
+        if compWp and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, compWp) end
+        compWp = TomTom:AddWaypoint(p[1], p[2], p[3], { title = title, from = "ChillQuest", persistent = false, crazy = true })
+    elseif C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(p[1], p[2], p[3]))
+        if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+    end
+    Print(string.format(T("Point vers |cffffd100%s|r : %s %.1f %.1f", "Waypoint to |cffffd100%s|r: %s %.1f %.1f"),
+        title, mapName, p[2] * 100, p[3] * 100))
+end
+
+local function ItemHave(id)
+    local ok, n = pcall(function()
+        if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id, true, false, true) end
+        return GetItemCount(id, true)
+    end)
+    return (ok and tonumber(n)) or 0
+end
+
+------------------------------------------------------------------ le panneau
+local recipeOwner, recipePanel, recipeSelected = {}, nil, nil
+local recipeRetry = false
+local rowPool = {}
+
+-- lignes du panneau pour une recette : { {text=, target=} }
+local function BuildRecipeRows(recipeID)
+    local ok, schem = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
+    if not ok or type(schem) ~= "table" or not schem.reagentSlotSchematics then return nil end
+    local basic = (Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic) or 1
+    local rows, pending = {}, false
+    for _, slot in ipairs(schem.reagentSlotSchematics) do
+        local r = slot.reagents and slot.reagents[1]
+        local id = r and r.itemID
+        if id and (slot.reagentType == nil or slot.reagentType == basic) then
+            local need = slot.quantityRequired or 1
+            local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+            if not name then
+                pending = true
+                if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+                name = QDB("Item", id, "name") or string.format(T("objet %d", "item %d"), id)
+            end
+            local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)
+            local have = ItemHave(id)
+            local state = (have >= need) and ("|cff55ff55" .. have .. "/" .. need .. "|r")
+                or ("|cffff5555" .. have .. "/" .. need .. string.format(T(" (il manque %d)", " (%d missing)"), need - have) .. "|r")
+            if #rows > 0 then rows[#rows + 1] = { text = " ", gap = true } end
+            rows[#rows + 1] = { text = (icon and ("|T" .. icon .. ":14|t ") or "") .. "|cffffffff" .. name .. "|r  " .. state }
+            for _, row in ipairs(SourceRows(id)) do
+                row.text = "   " .. row.text
+                rows[#rows + 1] = row
+            end
+        end
+    end
+    if #rows == 0 then return nil end
+    return rows, pending
+end
+
+local function GetRow(i)
+    local b = rowPool[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, recipePanel)
+    b.txt = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.txt:SetPoint("TOPLEFT")
+    b.txt:SetJustifyH("LEFT")
+    b.txt:SetWordWrap(true)
+    b:SetScript("OnClick", function(self)
+        if self.target then safe("tomtom", PointToSource, self.target) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not self.target then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.target.name, 1, 1, 1)
+        GameTooltip:AddLine(TomTomOK() and T("Clic : flèche TomTom vers le plus proche", "Click: TomTom arrow to the nearest one")
+            or T("Clic : point sur la carte", "Click: map waypoint"), 0.6, 0.8, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", TipHide)
+    rowPool[i] = b
+    return b
+end
+
+-- emplacement : position choisie par glisser-déposer, sinon à gauche de la fenêtre des métiers s'il y a la
+-- place, sinon à droite (après le panneau de CallipsoUsedIn s'il est installé)
+local function PlaceRecipePanel()
+    recipePanel:ClearAllPoints()
+    local pos = DB and DB.recipes and DB.recipes.pos
+    if pos and pos[1] then
+        recipePanel:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+        return
+    end
+    if DB and DB.recipes and DB.recipes.locked then
+        recipePanel:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -120)
+        return
+    end
+    local left = tonumber(ProfessionsFrame:GetLeft()) or 0
+    if left >= 370 then
+        recipePanel:SetPoint("TOPRIGHT", ProfessionsFrame, "TOPLEFT", -2, -24)
+    else
+        local dx = 2
+        local okc, loaded = pcall(function() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("CallipsoUsedIn") end)
+        if okc and loaded then dx = 276 end
+        recipePanel:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", dx, -24)
+    end
+end
+
+-- verrouillé : le panneau quitte la fenêtre des métiers (reste affiché même fenêtre fermée) et ne bouge plus
+local function ApplyRecipeLock()
+    if not recipePanel then return end
+    local locked = DB and DB.recipes and DB.recipes.locked
+    if locked then
+        recipePanel:SetParent(UIParent)
+        recipePanel:SetMovable(false)
+        recipePanel:RegisterForDrag()
+    else
+        if ProfessionsFrame then recipePanel:SetParent(ProfessionsFrame) end
+        recipePanel:SetMovable(true)
+        recipePanel:RegisterForDrag("LeftButton")
+    end
+    if recipePanel.lockBtn then
+        recipePanel.lockBtn.txt:SetText(locked and ("|cff55ff55" .. T("Verrouillé", "Locked") .. "|r")
+            or ("|cffaaaaaa" .. T("Verrouiller", "Lock") .. "|r"))
+    end
+end
+
+-- taille du texte (boutons A- / A+ du panneau) : la largeur du panneau suit
+local function ApplyRecipeFont()
+    if not recipePanel then return end
+    local size = tonumber(DB and DB.recipes and DB.recipes.size) or 12
+    size = math.max(9, math.min(24, size))
+    local w = math.floor(380 * size / 12)
+    recipePanel:SetWidth(w)
+    recipePanel.textSize, recipePanel.textWidth = size, w - 20
+    local alpha = tonumber(DB and DB.recipes and DB.recipes.alpha) or 0.8
+    alpha = math.max(0.1, math.min(1, alpha))
+    if recipePanel.bg then recipePanel.bg:SetColorTexture(0, 0, 0, alpha) end
+end
+
+-- petit bouton texte du haut du panneau
+local function PanelButton(w, x, y, font, justify)
+    local b = CreateFrame("Button", nil, recipePanel)
+    b:SetSize(w, 16)
+    b:SetPoint("TOPRIGHT", x, y)
+    b.txt = b:CreateFontString(nil, "OVERLAY", font)
+    b.txt:SetAllPoints()
+    if justify then b.txt:SetJustifyH(justify) end
+    return b
+end
+
+local RenderRecipePanel
+
+local function BuildRecipePanel()
+    recipePanel = CreateFrame("Frame", "ChillQuestRecipes", ProfessionsFrame)
+    recipePanel:SetWidth(360)
+    recipePanel:SetFrameStrata("HIGH")
+    recipePanel:SetClampedToScreen(true)
+    recipePanel:EnableMouse(true)
+    recipePanel:SetMovable(true)
+    recipePanel:RegisterForDrag("LeftButton")
+    recipePanel:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    recipePanel:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local l, t = self:GetLeft(), self:GetTop()
+        if l and t and DB and DB.recipes then DB.recipes.pos = { "TOPLEFT", "BOTTOMLEFT", l, t } end
+    end)
+    local bg = recipePanel:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.8)
+    recipePanel.bg = bg
+    local title = recipePanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    title:SetPoint("TOPLEFT", 10, -24)
+    SetL(title, "|cffffd100Composants : où les trouver|r", "|cffffd100Reagents: where to find them|r")
+    -- croix : ferme le panneau (et le déverrouille) ; il reviendra à la prochaine recette choisie
+    local xb = PanelButton(16, -6, -6, "GameFontNormal")
+    xb.txt:SetText("|cffff5555X|r")
+    xb:SetScript("OnClick", function()
+        if DB and DB.recipes then DB.recipes.locked = false end
+        ApplyRecipeLock()
+        recipePanel:Hide()
+    end)
+    -- replacer : position par défaut
+    local rb = PanelButton(54, -26, -6, "GameFontHighlightSmall", "RIGHT")
+    SetL(rb.txt, "|cffaaaaaaReplacer|r", "|cffaaaaaaReset|r")
+    rb:SetScript("OnClick", function()
+        if DB and DB.recipes then DB.recipes.pos = nil end
+        PlaceRecipePanel()
+    end)
+    local lb = PanelButton(74, -84, -6, "GameFontHighlightSmall", "RIGHT")
+    lb:SetScript("OnClick", function()
+        if not (DB and DB.recipes) then return end
+        DB.recipes.locked = not DB.recipes.locked
+        if DB.recipes.locked and not DB.recipes.pos then      -- on fige l'endroit où il est maintenant
+            local l, t = recipePanel:GetLeft(), recipePanel:GetTop()
+            if l and t then DB.recipes.pos = { "TOPLEFT", "BOTTOMLEFT", l, t } end
+        end
+        ApplyRecipeLock()
+        PlaceRecipePanel()
+    end)
+    recipePanel.lockBtn = lb
+    -- 2e ligne : opacité du fond (Fond - / Fond +)
+    local lab = recipePanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lab:SetPoint("TOPRIGHT", -52, -24)
+    SetL(lab, "Fond", "Opacity")
+    for _, d in ipairs({ { "+", 0.1, -8 }, { "-", -0.1, -30 } }) do
+        local ob = PanelButton(18, d[3], -22, "GameFontNormal")
+        ob.txt:SetText(d[1])
+        ob:SetScript("OnClick", function()
+            if not (DB and DB.recipes) then return end
+            local cur = tonumber(DB.recipes.alpha) or 0.8
+            DB.recipes.alpha = math.floor(math.max(0.1, math.min(1, cur + d[2])) * 10 + 0.5) / 10
+            RenderRecipePanel()
+        end)
+    end
+    -- A- / A+ : taille du texte
+    for _, d in ipairs({ { "A+", 1, -160 }, { "A-", -1, -178 } }) do
+        local sb = PanelButton(18, d[3], -6, "GameFontNormalSmall")
+        sb.txt:SetText(d[1])
+        sb:SetScript("OnClick", function()
+            if not (DB and DB.recipes) then return end
+            local cur = tonumber(DB.recipes.size) or 12
+            DB.recipes.size = math.max(9, math.min(24, cur + d[2]))
+            RenderRecipePanel()
+        end)
+    end
+end
+
+RenderRecipePanel = function()
+    local locked = DB and DB.recipes and DB.recipes.locked
+    if not (DB and DB.recipes and DB.recipes.shown) or not recipeSelected or (not locked and not ProfessionsFrame) then
+        if recipePanel then recipePanel:Hide() end
+        return
+    end
+    if not recipePanel then BuildRecipePanel() end
+    local rows, pending = BuildRecipeRows(recipeSelected)
+    if not rows then recipePanel:Hide() return end
+    ApplyRecipeLock()
+    ApplyRecipeFont()
+    PlaceRecipePanel()
+    -- une ligne par élément ; les vendeurs, monstres et objets sont cliquables (point TomTom)
+    local size, width = recipePanel.textSize or 12, recipePanel.textWidth or 360
+    local y, all = -40, { T("Composants : où les trouver", "Reagents: where to find them") }
+    for i, r in ipairs(rows) do
+        local b = GetRow(i)
+        b.target = r.target
+        b:EnableMouse(r.target ~= nil)       -- les autres lignes laissent glisser le panneau
+        b.txt:SetFont(STANDARD_TEXT_FONT, size, "")
+        b.txt:SetWidth(width)
+        b.txt:SetText(r.text)
+        local h = r.gap and math.floor(size / 2) or b.txt:GetStringHeight()
+        b:SetSize(width, h)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 10, y)
+        b:Show()
+        y = y - h - 1
+        all[#all + 1] = r.text
+    end
+    for i = #rows + 1, #rowPool do rowPool[i]:Hide() end
+    recipePanel.fullText = table.concat(all, "\n")      -- texte complet (tests)
+    recipePanel:SetHeight(-y + 8)
+    recipePanel:Show()
+    if pending and not recipeRetry then      -- noms d'objets pas encore chargés : on relit un peu plus tard
+        recipeRetry = true
+        C_Timer.After(0.7, function() recipeRetry = false safe("recettes", RenderRecipePanel) end)
+    end
+end
+
+------------------------------------------------------------------ vendeurs visités
+local function LearnVendor()
+    if not DB or not GetMerchantNumItems or not GetMerchantItemLink then return end
+    local npc = UnitName("npc") or UnitName("target")
+    if type(npc) ~= "string" or npc == "" then return end
+    DB.vendorsSeen = DB.vendorsSeen or {}
+    local zone, count = GetZoneText() or "", 0
+    local m, x, y = PlayerPos()                  -- où tu es = où est le vendeur (pour le point TomTom)
+    for _ in pairs(DB.vendorsSeen) do count = count + 1 end
+    for i = 1, GetMerchantNumItems() do
+        local link = GetMerchantItemLink(i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if id then
+            local old = DB.vendorsSeen[id]
+            if old and old.n == npc and not old.m and x then      -- ancienne entrée sans position : on complète
+                old.m, old.x, old.y = m, x, y
+            elseif not old and count < 4000 then
+                DB.vendorsSeen[id] = { n = npc, z = zone, m = x and m or nil, x = x, y = y }
+                count = count + 1
+            end
+        end
+    end
+end
+
+------------------------------------------------------------------ événements
+pcall(function()
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected", function(_, recipeInfo)
+            safe("recettes", function()
+                if not recipeInfo or not recipeInfo.recipeID then return end
+                recipeSelected = recipeInfo.recipeID
+                if DB and DB.recipes then DB.recipes.last = recipeSelected end
+                RenderRecipePanel()
+            end)
+        end, recipeOwner)
+    end
+end)
+
+On("PLAYER_LOGIN", function()
+    C_Timer.After(7, function()      -- panneau des composants verrouillé : il revient après /reload ou connexion
+        if DB.recipes and DB.recipes.locked and DB.recipes.last then
+            recipeSelected = DB.recipes.last
+            safe("recettes", RenderRecipePanel)
+        end
+    end)
+end)
+
+-- vendeur ouvert : on retient ce qu'il vend (origine des composants)
+On("MERCHANT_SHOW", function() safe("vendeur", LearnVendor) end)
+-- sacs modifiés : le panneau des composants se remet à jour
+On("BAG_UPDATE_DELAYED", function()
+    if recipePanel and recipePanel:IsShown() then safe("recettes", RenderRecipePanel) end
+end)
+
+CQ.OnLanguage(function() if recipePanel and recipePanel:IsShown() then RenderRecipePanel() end end)
+CQ.RenderRecipePanel = function() RenderRecipePanel() end

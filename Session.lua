@@ -1,0 +1,395 @@
+-- ChillQuest - la session : bilan (XP, quêtes rendues, argent, zones, meilleur objet), horloge et temps
+-- de jeu, boîte à idées, boutons sous l'horloge (Idée, /reload, Copier, Tchat).
+local ADDON, CQ = ...
+local T, SetL, Print, safe, FmtDur, On = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.FmtDur, CQ.On
+local Tip, TipHide, SavePos, ApplyPos, MakeButton = CQ.Tip, CQ.TipHide, CQ.SavePos, CQ.ApplyPos, CQ.MakeButton
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+------------------------------------------------------------------ bilan de session
+local S = {
+    start = time(), xp = 0, questXP = 0, levels = 0, quests = 0,
+    zones = {}, zoneList = {}, best = nil, bestQ = -1, startMoney = 0,
+    lastXP = 0, lastMax = 1,
+}
+
+local function NoteZone()
+    local z = GetRealZoneText and GetRealZoneText() or ""
+    if z ~= "" and not S.zones[z] then
+        S.zones[z] = true
+        S.zoneList[#S.zoneList + 1] = z
+    end
+end
+
+local function Money(c)
+    local sign = c < 0 and "-" or "+"
+    c = math.abs(c)
+    if GetCoinTextureString then
+        return sign .. GetCoinTextureString(c)
+    end
+    return string.format(T("%s%d po %d pa %d pc", "%s%dg %ds %dc"), sign, c / 10000, (c % 10000) / 100, c % 100)
+end
+
+local function SummaryLines(s, dur, money)
+    local lines = {}
+    lines[#lines + 1] = T("Durée : ", "Duration: ") .. FmtDur(dur)
+    local perH = dur > 60 and math.floor(s.xp / (dur / 3600)) or 0
+    lines[#lines + 1] = string.format(T("XP gagnée : %d (dont quêtes : %d)%s", "XP gained: %d (from quests: %d)%s"),
+        s.xp, s.questXP, perH > 0 and string.format(" ~ %d/h", perH) or "")
+    lines[#lines + 1] = T("Niveaux gagnés : ", "Levels gained: ") .. s.levels
+    lines[#lines + 1] = T("Quêtes rendues : ", "Quests turned in: ") .. s.quests
+    lines[#lines + 1] = T("Argent : ", "Money: ") .. Money(money or 0)
+    if s.zoneList and #s.zoneList > 0 then
+        lines[#lines + 1] = T("Zones visitées : ", "Zones visited: ") .. table.concat(s.zoneList, ", ")
+    end
+    if s.best then lines[#lines + 1] = T("Meilleur objet : ", "Best item: ") .. s.best end
+    return lines
+end
+
+-- last = true : la session précédente (enregistrée à la déconnexion)
+local function PrintSummary(last)
+    if last then
+        local l = DB.last
+        if not l then Print(T("Pas encore de session précédente enregistrée.", "No previous session saved yet.")) return end
+        Print(string.format(T("Dernière session (%s) :", "Last session (%s):"), date(T("%d/%m %H:%M", "%b %d %H:%M"), l.t)))
+        for _, ln in ipairs(SummaryLines(l, l.dur, l.money)) do Print("  " .. ln) end
+        return
+    end
+    Print(T("Bilan de la session en cours :", "Current session summary:"))
+    local dur = time() - S.start
+    for _, ln in ipairs(SummaryLines(S, dur, GetMoney() - S.startMoney)) do Print("  " .. ln) end
+end
+
+-- butin : les messages du jeu (dans sa langue) servent de modèles pour reconnaître nos objets
+local lootPatterns = {}
+local function BuildLootPatterns()
+    for _, g in ipairs({ LOOT_ITEM_SELF, LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_PUSHED_SELF_MULTIPLE }) do
+        if g then
+            local p = g:gsub("([%^%$%(%)%.%[%]%*%+%-%?%%])", "%%%1")
+            p = p:gsub("%%%%s", "(.+)"):gsub("%%%%d", "%%d+")
+            lootPatterns[#lootPatterns + 1] = "^" .. p .. "$"
+        end
+    end
+end
+
+local function OnLoot(msg)
+    for _, p in ipairs(lootPatterns) do
+        local link = msg:match(p)
+        if link then
+            link = link:match("(|c.-|h|r)") or link
+            local q = select(3, GetItemInfo(link)) or 0
+            if q > S.bestQ then S.bestQ, S.best = q, link end
+            return
+        end
+    end
+end
+
+------------------------------------------------------------------ temps de jeu + horloge
+local played = { total = nil, level = nil, at = nil }
+
+-- demande le temps de jeu au serveur sans l'afficher dans le tchat
+local function RequestPlayed()
+    if not RequestTimePlayed then return end
+    local frames = {}
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        local f = _G["ChatFrame" .. i]
+        if f and f.IsEventRegistered and f:IsEventRegistered("TIME_PLAYED_MSG") then
+            f:UnregisterEvent("TIME_PLAYED_MSG")
+            frames[#frames + 1] = f
+        end
+    end
+    RequestTimePlayed()
+    C_Timer.After(3, function()
+        for _, f in ipairs(frames) do f:RegisterEvent("TIME_PLAYED_MSG") end
+    end)
+end
+
+local function PlayedNow()
+    if not played.total then return nil, nil end
+    local e = GetTime() - played.at
+    return played.total + e, played.level + e
+end
+
+local clock = CreateFrame("Frame", "ChillQuestClock", UIParent)
+clock:SetSize(230, 64)
+clock:SetFrameStrata("MEDIUM")
+clock:SetClampedToScreen(true)
+clock:SetMovable(true)
+clock:EnableMouse(true)
+clock:RegisterForDrag("LeftButton")
+clock.bg = clock:CreateTexture(nil, "BACKGROUND")
+clock.bg:SetAllPoints()
+clock.bg:SetColorTexture(0, 0, 0, 0.35)
+clock.time = clock:CreateFontString(nil, "OVERLAY")
+clock.time:SetFont(STANDARD_TEXT_FONT, 32, "OUTLINE")
+clock.time:SetPoint("TOP", 0, -6)
+clock.sub = clock:CreateFontString(nil, "OVERLAY")
+clock.sub:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+clock.sub:SetPoint("BOTTOM", 0, 6)
+clock.sub:SetTextColor(0.85, 0.85, 0.85)
+
+clock:SetScript("OnDragStart", function(self)
+    if not DB.clock.locked then self:StartMoving() end
+end)
+clock:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    SavePos(self, DB.clock)
+end)
+clock:SetScript("OnMouseUp", function(_, btn)
+    if btn == "RightButton" then
+        DB.clock.h24 = not DB.clock.h24
+    end
+end)
+clock:SetScript("OnEnter", function(self)
+    Tip(self, T("ChillQuest - Horloge", "ChillQuest - Clock"))
+    local sh, sm = GetGameTime()
+    GameTooltip:AddDoubleLine(T("Heure du royaume", "Realm time"), string.format("%02d:%02d", sh, sm), 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Session", FmtDur(time() - S.start), 1, 1, 1, 1, 1, 1)
+    local t, l = PlayedNow()
+    if t then
+        GameTooltip:AddDoubleLine(T("Temps de jeu total", "Total time played"), FmtDur(t), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine(T("Temps de jeu ce niveau", "Time played this level"), FmtDur(l), 1, 1, 1, 1, 1, 1)
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(T("Clic droit : 12h / 24h", "Right-click: 12h / 24h"), 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(T("Glisser : déplacer (/chill verrou)", "Drag: move (/chill lock)"), 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end)
+clock:SetScript("OnLeave", TipHide)
+
+local acc = 0
+clock:SetScript("OnUpdate", function(self, el)
+    acc = acc + el
+    if acc < 0.5 then return end
+    acc = 0
+    if DB.clock.h24 then
+        self.time:SetText(date("%H:%M"))
+    else
+        self.time:SetText((date("%I:%M %p"):gsub("^0", "")))
+    end
+    local t = PlayedNow()
+    self.sub:SetText("Session " .. FmtDur(time() - S.start) .. (t and ("   |   Total " .. FmtDur(t)) or ""))
+end)
+
+local function ApplyClock()
+    ApplyPos(clock, DB.clock)
+    clock:SetScale(DB.clock.scale or 1)
+    clock:SetShown(DB.clock.shown)
+end
+
+------------------------------------------------------------------ boîte à idées
+-- Tes idées / suggestions sont gardées dans la sauvegarde de l'addon (DB.ideas). Elles sont écrites
+-- sur le disque au /reload ou à la déconnexion : on peut ensuite les relire dans
+-- WTF\Account\<compte>\SavedVariables\ChillQuest.lua
+local ideaFrame = CreateFrame("Frame", "ChillQuestIdea", UIParent)
+ideaFrame:SetSize(440, 120)
+ideaFrame:SetPoint("CENTER", 0, 120)
+ideaFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+ideaFrame:EnableMouse(true)
+ideaFrame.bg = ideaFrame:CreateTexture(nil, "BACKGROUND")
+ideaFrame.bg:SetAllPoints()
+ideaFrame.bg:SetColorTexture(0, 0, 0, 0.9)
+ideaFrame.title = ideaFrame:CreateFontString(nil, "OVERLAY")
+ideaFrame.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+ideaFrame.title:SetPoint("TOP", 0, -8)
+ideaFrame.title:SetTextColor(1, 0.82, 0)
+SetL(ideaFrame.title, "Une suggestion ou une nouvelle idée pour ChillQuest ?", "A suggestion or a new idea for ChillQuest?")
+ideaFrame.editBg = ideaFrame:CreateTexture(nil, "ARTWORK")
+ideaFrame.editBg:SetPoint("TOPLEFT", 12, -30)
+ideaFrame.editBg:SetPoint("TOPRIGHT", -12, -30)
+ideaFrame.editBg:SetHeight(26)
+ideaFrame.editBg:SetColorTexture(0.15, 0.15, 0.18, 1)
+ideaFrame.edit = CreateFrame("EditBox", nil, ideaFrame)
+ideaFrame.edit:SetAutoFocus(true)
+ideaFrame.edit:SetMaxLetters(400)
+ideaFrame.edit:SetFont(STANDARD_TEXT_FONT, 13, "")
+ideaFrame.edit:SetPoint("TOPLEFT", 18, -33)
+ideaFrame.edit:SetPoint("TOPRIGHT", -18, -33)
+ideaFrame.edit:SetHeight(20)
+ideaFrame.edit:SetTextColor(1, 1, 1)
+ideaFrame:Hide()
+
+local function AddIdea(text)
+    text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" then return false end
+    DB.ideas = DB.ideas or {}
+    local z = GetRealZoneText and GetRealZoneText() or ""
+    local q = CQ.CurrentQuest and CQ.CurrentQuest()
+    DB.ideas[#DB.ideas + 1] = {
+        t = time(), text = text, zone = z,
+        quest = q and q.title or nil,
+        v = (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or nil,
+    }
+    Print(string.format(T("Idée enregistrée (%d au total). Elle arrivera toute seule dans ChillQuest Claude après un /reload ou à la déconnexion.",
+        "Idea saved (%d in total). It will reach ChillQuest Claude by itself after a /reload or when you log out."), #DB.ideas))
+    return true
+end
+
+local function DeleteIdea(n)
+    if DB.ideas and DB.ideas[n] then
+        table.remove(DB.ideas, n)
+        Print(string.format(T("Idée %d supprimée.", "Idea %d deleted."), n))
+    else
+        Print(string.format(T("Pas d'idée numéro %d.", "No idea number %d."), n))
+    end
+end
+
+local function SaveIdeaFromBox()
+    if AddIdea(ideaFrame.edit:GetText()) then
+        ideaFrame.edit:SetText("")
+        ideaFrame:Hide()
+    end
+end
+
+ideaFrame.save = MakeButton(ideaFrame, "Enregistrer", "Save", 110, 0.18, 0.49, 0.29)
+ideaFrame.save:SetPoint("BOTTOMRIGHT", -12, 12)
+ideaFrame.save:SetScript("OnClick", SaveIdeaFromBox)
+ideaFrame.cancel = MakeButton(ideaFrame, "Annuler", "Cancel", 90, 0.27, 0.27, 0.3)
+ideaFrame.cancel:SetPoint("RIGHT", ideaFrame.save, "LEFT", -8, 0)
+ideaFrame.cancel:SetScript("OnClick", function() ideaFrame:Hide() end)
+ideaFrame.hint = ideaFrame:CreateFontString(nil, "OVERLAY")
+ideaFrame.hint:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+ideaFrame.hint:SetPoint("BOTTOMLEFT", 14, 16)
+ideaFrame.hint:SetTextColor(0.7, 0.7, 0.7)
+SetL(ideaFrame.hint, "Entrée = enregistrer   |   Échap = annuler   (ou écris-la dans ChillQuest Claude)",
+    "Enter = save   |   Esc = cancel   (or write it in ChillQuest Claude)")
+ideaFrame.edit:SetScript("OnEnterPressed", SaveIdeaFromBox)
+ideaFrame.edit:SetScript("OnEscapePressed", function() ideaFrame:Hide() end)
+
+local function ToggleIdeaBox()
+    if ideaFrame:IsShown() then
+        ideaFrame:Hide()
+    else
+        ideaFrame:Show()
+        ideaFrame.edit:SetFocus()
+    end
+end
+
+local function PrintIdeas()
+    local list = DB.ideas or {}
+    if #list == 0 then
+        Print(T("Aucune idée enregistrée. Clique sur le bouton Idée de l'horloge ou tape /chill idee ton texte.",
+                "No idea saved yet. Click the clock's Idea button or type /chill idea your text."))
+        return
+    end
+    Print(string.format(T("%d idée(s) :", "%d idea(s):"), #list))
+    for i, it in ipairs(list) do
+        Print(string.format("  %d. %s |cff999999(%s%s)|r", i, it.text, date(T("%d/%m", "%b %d"), it.t or 0),
+            it.zone and it.zone ~= "" and (", " .. it.zone) or ""))
+    end
+end
+
+------------------------------------------------------------------ boutons sous l'horloge
+-- bouton « Idée » accroché au coin de l'horloge (il se cache avec elle)
+local ideaBtn = MakeButton(clock, "Idée", "Idea", 40, 0.23, 0.44, 0.83)
+ideaBtn:SetHeight(16)
+ideaBtn:SetPoint("TOPRIGHT", clock, "BOTTOMRIGHT", 0, -3)
+ideaBtn:SetScript("OnClick", ToggleIdeaBox)
+ideaBtn:SetScript("OnEnter", function(self)
+    Tip(self, T("Une idée, une suggestion ?", "An idea, a suggestion?"))
+    local n = DB and DB.ideas and #DB.ideas or 0
+    GameTooltip:AddLine(string.format(T("%d idée(s) enregistrée(s)", "%d idea(s) saved"), n), 1, 1, 1)
+    GameTooltip:AddLine(T("Clic : écrire une idée   |   /chill idees : la liste", "Click: write an idea   |   /chill ideas: the list"), 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end)
+ideaBtn:SetScript("OnLeave", TipHide)
+
+-- bouton « /reload » au coin gauche, sous l'horloge (équivalent de taper /reload)
+local reloadBtn = MakeButton(clock, "/reload", "/reload", 52, 0.7, 0.3, 0.2)
+reloadBtn:SetHeight(16)
+reloadBtn:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 0, -3)
+reloadBtn:SetScript("OnClick", function()
+    if InCombatLockdown and InCombatLockdown() then
+        Print("|cffff5555" .. T("Impossible de recharger en combat.", "Cannot reload during combat.") .. "|r")
+        return
+    end
+    safe("reload", ReloadUI)
+end)
+reloadBtn:SetScript("OnEnter", function(self)
+    Tip(self, T("Recharger l'interface (/reload)", "Reload the interface (/reload)"))
+    GameTooltip:AddLine(T("Sauvegarde aussi tes idées sur le disque.", "Also saves your ideas to disk."), 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end)
+reloadBtn:SetScript("OnLeave", TipHide)
+
+-- bouton « Copier » à droite du bouton /reload (équivalent de /chill copier)
+local copyBtn = MakeButton(clock, "Copier", "Copy", 52, 0.23, 0.44, 0.83)
+copyBtn:SetHeight(16)
+copyBtn:SetPoint("LEFT", reloadBtn, "RIGHT", 6, 0)
+copyBtn:SetScript("OnClick", function() CQ.ShowCopy("") end)
+copyBtn:SetScript("OnEnter", function(self)
+    Tip(self, T("Copier la quête pour ChillQuest Claude", "Copy the quest for ChillQuest Claude"))
+    GameTooltip:AddLine(T("Équivalent de /chill copier. Puis Ctrl+C.", "Same as /chill copy. Then Ctrl+C."), 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end)
+copyBtn:SetScript("OnLeave", TipHide)
+
+-- bouton « Tchat » : cache / montre le tchat de WoW (équivalent de /tc, addon ToggleChatVisibility)
+local chatBtn = MakeButton(clock, "Tchat", "Chat", 52, 0.5, 0.35, 0.7)
+chatBtn:SetHeight(16)
+chatBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
+chatBtn:SetScript("OnClick", function()
+    if type(ToggleChat_Toggle) == "function" then
+        safe("tchat", ToggleChat_Toggle)
+    else
+        Print("|cffff5555" .. T("L'addon ToggleChatVisibility n'est pas chargé", "The ToggleChatVisibility addon is not loaded")
+            .. "|r " .. T("(redémarre le jeu).", "(restart the game)."))
+    end
+end)
+chatBtn:SetScript("OnEnter", function(self)
+    Tip(self, T("Cacher / montrer le tchat de WoW", "Hide / show the WoW chat"))
+    GameTooltip:AddLine(T("Équivalent de /tc", "Same as /tc"), 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end)
+chatBtn:SetScript("OnLeave", TipHide)
+
+------------------------------------------------------------------ événements
+On("PLAYER_LOGIN", function()
+    BuildLootPatterns()
+    S.startMoney = GetMoney()
+    S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))
+    ApplyClock()
+    RequestPlayed()
+end)
+
+On("PLAYER_ENTERING_WORLD", function() if DB then NoteZone() end end)
+On("ZONE_CHANGED_NEW_AREA", function()
+    if DB and GetRealZoneText and GetRealZoneText() ~= "" then NoteZone() end
+end)
+
+On("QUEST_TURNED_IN", function(_, xp)
+    S.quests = S.quests + 1
+    S.questXP = S.questXP + (xp or 0)
+end)
+
+On("PLAYER_XP_UPDATE", function()
+    local x, m = UnitXP("player"), math.max(1, UnitXPMax("player"))
+    local gain = (x >= S.lastXP) and (x - S.lastXP) or ((S.lastMax - S.lastXP) + x)
+    if gain > 0 and gain < 1e9 then S.xp = S.xp + gain end
+    S.lastXP, S.lastMax = x, m
+end)
+
+On("PLAYER_LEVEL_UP", function()
+    S.levels = S.levels + 1
+    S.lastXP, S.lastMax = 0, math.max(1, UnitXPMax("player"))
+    if DB then C_Timer.After(2, RequestPlayed) end
+end)
+
+On("CHAT_MSG_LOOT", function(msg) if msg then safe("butin", OnLoot, msg) end end)
+
+On("TIME_PLAYED_MSG", function(total, level)
+    played.total, played.level, played.at = total, level, GetTime()
+end)
+
+On("PLAYER_LOGOUT", function()
+    if not DB then return end
+    DB.last = {
+        t = time(), dur = time() - S.start, xp = S.xp, questXP = S.questXP,
+        levels = S.levels, quests = S.quests, money = GetMoney() - S.startMoney,
+        zoneList = S.zoneList, best = S.best,
+    }
+end)
+
+------------------------------------------------------------------ ce que les autres fichiers utilisent
+CQ.clock, CQ.reloadBtn, CQ.ApplyClock, CQ.PrintSummary = clock, reloadBtn, ApplyClock, PrintSummary
+CQ.AddIdea, CQ.DeleteIdea, CQ.ToggleIdeaBox, CQ.PrintIdeas = AddIdea, DeleteIdea, ToggleIdeaBox, PrintIdeas

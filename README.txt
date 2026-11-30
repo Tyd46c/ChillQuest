@@ -1,0 +1,129 @@
+ChillQuest - addon for WoW Forever
+==================================
+
+A comfort addon for relaxed questing. In English and French.
+(Français : voir LISEZMOI.txt)
+
+WHAT THE ADDON DOES
+-------------------
+- Reminds you of completed quests to turn in when you leave a zone.
+- "Next quest" button with the next objective, the distance in yards ("Far", "Getting close",
+  "Right here", closer / farther) and a TomTom arrow (if TomTom is installed).
+- Session summary: XP, quests turned in, money, zones visited, best item.
+- Class trainer spells: a "book" button when spells can be learned, with the price and the
+  money you are missing; catalog of your class (/chill spells all).
+- "Hourglass" button: level and price of the next batch of spells, orange if you are short of
+  money, green otherwise. Hover: the spells and their price. Right-click: short version.
+  Shift-click: tooltip with 1 or 3 levels.
+  (Visit your class trainer once so that ChillQuest knows the spells.)
+- Professions window: for each reagent of a recipe, how many you have and where to find it
+  (vendors, monsters, world objects). A click sets a TomTom arrow to the nearest one.
+- /chill arrow: an arrow "on the ground" under your character, instead of the TomTom arrow:
+  a flat ring around your feet and the arrow seen from above, on the side to go to, with the
+  distance. It follows the camera zoom and does not block clicks. To fit it around your feet:
+  "Arrow settings" button in the options (/chill), with Up, Down, Bigger, Smaller buttons.
+  /chill arrow again to get the usual TomTom arrow back. (Requires TomTom.)
+  The game does not tell where your character is on screen when the camera tilts: the ring
+  only fits your feet at your usual angle. If you play with a very low camera, use the
+  "fixed compass" ("Compass" button in the settings, or /chill arrow fixed): the same arrow,
+  in a circle, at the bottom of the screen above the action bars, right whatever the angle or
+  the zoom. While tuning, drag it with the mouse. /chill arrow ground to go back to the ground.
+- When you die: the TomTom arrow guides you to your corpse, then goes back to your quest once
+  you are resurrected. A small (movable) frame shows the distance in yards, a word ("Far",
+  "Very close", "Can resurrect!") and whether you are getting closer or farther.
+- Quest reading mode, big clock and time played, range frame for the targeted enemy (distance
+  range in yards, a word like "Melee range", "Spell range", "Too far"..., and closer / farther;
+  the game does not give an enemy's exact distance: the range is measured with your spells and
+  the game's interaction distances).
+- Commands: type /chill help in game.
+
+
+LANGUAGE
+--------
+ChillQuest speaks English or French. It uses the game's language (French game: French,
+otherwise English). To choose: /chill language en or /chill language fr, or the
+"Langue / Language" line of the options (/chill). /chill language auto: back to the game's
+language. Commands work in both languages: /chill arrow and /chill fleche do the same thing.
+
+
+INSTALLATION
+------------
+1. Close the game.
+2. Open the WoW Forever folder:  World of Warcraft\_forever_\Interface\AddOns
+3. Copy the "ChillQuest" folder from the zip into it. You should get:
+      ...\Interface\AddOns\ChillQuest\ChillQuest.toc
+      ...\Interface\AddOns\ChillQuest\ChillQuest.lua   (and the other .lua files next to it)
+4. Start the game. In game: /chill  opens the options.
+
+Updating: with the game closed, replace the whole ChillQuest folder with the one from the zip.
+Your settings are kept (they are not in this folder). The game must be closed, not just
+/reload: it only sees new files when it starts.
+
+Recommended addons (optional):
+- Questie: provides the "where to find reagents" database and positions.
+- TomTom: shows the direction arrows.
+
+
+SECURITY
+--------
+The official zip contains ONLY text files:
+      ChillQuest.toc   the .lua files (ChillQuest, Quests, Session, Corpse, GroundArrow,
+      Range, Trainer, Recipes, Options)   LISEZMOI.txt   README.txt   LICENSE.txt
+No program. If you find an .exe, .bat, .cmd, .ps1, .dll, .vbs, .js file or an "installer",
+it is NOT the official version: delete it without opening it.
+
+What a WoW addon can do: only what the game allows, inside the game.
+What it can NOT do (forbidden by Blizzard): read or write files on your computer, go on the
+Internet, start a program, see your password or your account.
+
+What ChillQuest saves, only on YOUR computer, in the file
+      World of Warcraft\_forever_\WTF\Account\<your account>\SavedVariables\ChillQuest.lua
+- your settings (clock, buttons, positions, text size, language...);
+- the name, level and class of your characters (for upcoming spells);
+- the summary of your last session;
+- the spells seen at your class trainers and your class catalog;
+- the items seen at vendors, with where the vendor was;
+- the ideas you write with /chill idea.
+To erase everything: delete this file while the game is closed.
+
+What ChillQuest sends: NOTHING. It sends no message to anyone, not in chat, not by mail,
+nowhere else. (If a future version adds an exchange with the guild, this notice will say so
+clearly, with what is exchanged.)
+
+Anyone can read the code: open the .lua files with Notepad (ChillQuest.lua, the core of
+the addon, lists what each file does), or on GitHub, with the history of every change:
+      https://github.com/Tyd46c/ChillQuest
+Nothing is hidden or compressed.
+
+
+OFFICIAL SOURCE
+---------------
+ChillQuest is ONLY downloaded from the "ChillQuest" post of the "Addon" forum channel of
+the guild's Discord (Forever Hybris), in a message from its author, Frederic.
+Never download it anywhere else, nor from a link received in a private message,
+even from a guild member.
+
+
+CHECK THAT YOUR ZIP IS THE RIGHT ONE
+------------------------------------
+Each version is published with its "fingerprint" (SHA-256): a unique code that changes if a
+single character of the zip is modified.
+To compute the fingerprint of your zip:
+1. Right-click the Start menu > Terminal (or PowerShell).
+2. Type (adapting the path and the version):
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.1.0.zip"
+3. Compare the "Hash" line with the fingerprint published on Discord.
+   Same: it is the official version. Different: do not install it.
+
+
+LICENSE
+-------
+MIT license (see LICENSE.txt) - (c) 2026 Tyd46c (Frederic).
+
+
+IDEAS AND BUGS
+--------------
+As a reply to the "ChillQuest" post of the "Addon" channel on Discord.
+(/chill idea keeps your ideas for yourself only: copy them into the post to share them.)
+For a bug, say what you were doing
+and copy the error message shown by ChillQuest in the chat.
