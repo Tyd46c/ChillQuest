@@ -105,8 +105,10 @@ Nothing is hidden or compressed.
 
 OFFICIAL SOURCE
 ---------------
-ChillQuest is ONLY downloaded from the "ChillQuest" post of the "Addon" forum channel of
-the guild's Discord (Forever Hybris), in a message from its author, Frederic.
+ChillQuest is ONLY downloaded from two places:
+- the "ChillQuest" post of the "Addon" forum channel of the guild's Discord (Forever Hybris),
+  in a message from its author, Frederic;
+- the "ChillQuest" page on CurseForge (game: Forever), whose link is given in that same post.
 Never download it anywhere else, nor from a link received in a private message,
 even from a guild member.
 

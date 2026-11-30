@@ -109,8 +109,10 @@ Rien n'est caché ni compressé.
 
 SOURCE OFFICIELLE
 -----------------
-ChillQuest se télécharge UNIQUEMENT depuis le post « ChillQuest » du salon forum « Addon »
-du Discord de la guilde (Forever Hybris), dans un message de son auteur, Frederic.
+ChillQuest se télécharge UNIQUEMENT depuis deux endroits :
+- le post « ChillQuest » du salon forum « Addon » du Discord de la guilde (Forever Hybris),
+  dans un message de son auteur, Frederic ;
+- la page « ChillQuest » de CurseForge (jeu Forever), dont le lien est donné dans ce même post.
 Ne le téléchargez jamais ailleurs, ni depuis un lien reçu en message privé,
 même d'un membre de la guilde.
 
