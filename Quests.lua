@@ -650,14 +650,11 @@ local function ShowCopy(question)
         return
     end
     copyOrig = txt
-    -- copie automatique dans le presse-papiers si le jeu le permet (plus besoin de Ctrl+C)
+    -- copie automatique dans le presse-papiers si le jeu le permet. Le jeu ne dit pas si la copie a vraiment
+    -- réussi (pcall réussit même quand rien n'arrive dans le presse-papiers) : la boîte de secours s'ouvre
+    -- donc TOUJOURS, texte déjà sélectionné, pour que Ctrl+C marche dans tous les cas.
     if type(CopyToClipboard) == "function" then
-        local ok = pcall(CopyToClipboard, txt)
-        if ok then
-            Print("|cff55ff55" .. T("Quête copiée !", "Quest copied!") .. "|r "
-                .. T("Colle-la où tu veux (Ctrl+V).", "Paste it wherever you like (Ctrl+V)."))
-            return
-        end
+        pcall(CopyToClipboard, txt)
     end
     copyFrame.edit:SetText(txt)
     copyFrame:Show()
