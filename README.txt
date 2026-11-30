@@ -35,15 +35,22 @@ WHAT THE ADDON DOES
   range in yards, a word like "Melee range", "Spell range", "Too far"..., and closer / farther;
   the game does not give an enemy's exact distance: the range is measured with your spells and
   the game's interaction distances).
-- Commands: type /chill help in game.
+- Everything can be done with the mouse, without typing commands:
+    gear at the top right of the clock, or the ChillQuest minimap button: the options.
+    In the options: all settings, plus buttons for the session summary, quests to turn in,
+    spells, chains, your ideas and the help.
+    "EN" at the top left of the clock (or right-click on the minimap button): switch language.
+    Right-click on the "Idea" button: the list of your ideas.
+- Commands still work: type /chill help in game.
 
 
 LANGUAGE
 --------
 ChillQuest speaks English or French. It uses the game's language (French game: French,
-otherwise English). To choose: /chill language en or /chill language fr, or the
-"Langue / Language" line of the options (/chill). /chill language auto: back to the game's
-language. Commands work in both languages: /chill arrow and /chill fleche do the same thing.
+otherwise English). To switch: click "EN" / "FR" at the top left of the clock, or the
+"Langue / Language" line of the options, or /chill language en and /chill language fr.
+/chill language auto: back to the game's language.
+Commands work in both languages: /chill arrow and /chill fleche do the same thing.
 
 
 INSTALLATION
@@ -53,7 +60,7 @@ INSTALLATION
 3. Copy the "ChillQuest" folder from the zip into it. You should get:
       ...\Interface\AddOns\ChillQuest\ChillQuest.toc
       ...\Interface\AddOns\ChillQuest\ChillQuest.lua   (and the other .lua files next to it)
-4. Start the game. In game: /chill  opens the options.
+4. Start the game. In game, the clock's gear (or /chill) opens the options.
 
 Updating: with the game closed, replace the whole ChillQuest folder with the one from the zip.
 Your settings are kept (they are not in this folder). The game must be closed, not just

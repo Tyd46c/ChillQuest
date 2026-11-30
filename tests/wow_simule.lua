@@ -468,6 +468,11 @@ C_TradeSkillUI.GetRecipeSchematic = function(rid) return SIM.recipes[rid] end
 UIParent = SIM.NewRegion("Frame", "UIParent")
 UIParent._w, UIParent._h, UIParent._left, UIParent._top = 1920, 1080, 0, 1080     -- l'ecran : 1920 x 1080, coin bas gauche = 0,0
 WorldFrame = SIM.NewRegion("Frame", "WorldFrame")
+-- minicarte ronde de 140 x 140 en haut a droite (centre en 1830, 990) ; position de la souris
+Minimap = SIM.NewRegion("Frame", "Minimap", UIParent)
+Minimap._w, Minimap._h, Minimap._left, Minimap._top = 140, 140, 1760, 1060
+SIM.cursor = { 0, 0 }
+GetCursorPosition = function() return SIM.cursor[1], SIM.cursor[2] end
 DEFAULT_CHAT_FRAME = SIM.NewRegion("ScrollingMessageFrame", "ChatFrame1")
 DEFAULT_CHAT_FRAME.AddMessage = function(self, m) table.insert(SIM.printed, m) end
 GameTooltip = SIM.NewRegion("GameTooltip", "GameTooltip")

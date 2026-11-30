@@ -1,5 +1,6 @@
 **Nouveautés**
-- **Français / English** : ChillQuest parle français ou anglais. Il suit la langue du jeu ; `/chill langue en` ou `/chill langue fr` pour choisir (aussi dans les options). Si vous l'aviez déjà, il reste en français.
-- **Accents** : tous les textes ont retrouvé leurs accents. Les commandes marchent avec ou sans accents, en français ou en anglais (`/chill flèche` = `/chill fleche` = `/chill arrow`).
-- **Plus léger** : rien ne tourne pour rien. La flèche au sol et le cadre de portée ne travaillent que quand ils servent, les rafales du journal de quêtes sont regroupées, l'écran n'est réécrit que quand quelque chose change.
-- L'addon est maintenant rangé en plusieurs fichiers (un par fonction) : à la mise à jour, remplacez bien **tout** le dossier.
+- **Français / English** : ChillQuest parle français ou anglais. Il suit la langue du jeu ; un clic sur « FR » en haut à gauche de l'horloge pour changer. Si vous l'aviez déjà, il reste en français.
+- **Tout à la souris** : roue dentée de l'horloge ou bouton de la minicarte = les options, avec tous les réglages et des boutons pour le bilan, les quêtes à rendre, les sorts, les idées, l'aide. Plus besoin de taper de commande.
+- **Accents** : tous les textes ont retrouvé leurs accents. Les commandes marchent avec ou sans accents, en français ou en anglais.
+- **Plus léger** : rien ne tourne pour rien (flèche au sol et portée seulement quand elles servent, journal de quêtes relu une fois par rafale, écran réécrit seulement quand il change).
+- L'addon est maintenant rangé en plusieurs fichiers : à la mise à jour, remplacez bien **tout** le dossier.

@@ -1652,9 +1652,10 @@ def monde_anglais(jeu):
 FRANCAIS = re.compile(r"[éèêëàâçùûîïôÉÈÊÀÂÇÙÛÎÔ]|\b(?:tu|ton|tes|les|des|une|avec|pour|dans|sur|quete|quetes|maitre|"
                       r"niv|fleche|boussole|reglage|horloge|prochaine|aucun|aucune|sorts|chaine|portee|rendre|"
                       r"idee|idees|copier|langue|vers|corps|fenetre)\b", re.I)
-# ce qui est volontairement en francais en mode anglais : l'astuce pour repasser en francais, et la ligne
-# « Langue / Language » des options (lisible quelle que soit la langue en cours)
-EXCEPTIONS = ("en français : |cffffd100/chill langue fr|r", "en français : /chill langue fr", "Langue / Language")
+# ce qui est volontairement en francais en mode anglais : l'astuce pour repasser en francais, la ligne
+# « Langue / Language » des options et l'infobulle des boutons de langue (lisibles quelle que soit la langue)
+EXCEPTIONS = ("en français : |cffffd100/chill langue fr|r", "en français : /chill langue fr", "Langue / Language",
+              "switch to French (français)")
 
 
 def francais(texte):
@@ -1865,9 +1866,10 @@ class Langues(Base):
         meme ordre, les memes couleurs (|c...|r), icones (|T) et retours a la ligne : sinon le jeu
         afficherait une erreur ou un texte casse dans une des deux langues."""
         litteral = r'"((?:[^"\\]|\\.)*)"'
-        paire = re.compile(r"(?:\bT\(|\bSetL\([^,()]+,|\bMakeButton\([^,()]+,|\bTuneButton\(|\bAddToggle\([^,()]+,"
-                           r"|\bAddStepper\([^,()]+,|\bAddRow\([^,()]+,|\bline\()\s*" + litteral + r"\s*,\s*" + litteral
-                           + r"\s*[,)]")
+        # T("fr", "en"), line(...), TuneButton(...) ; ou SetL, MakeButton, AddToggle... avec d'abord des arguments
+        # qui ne sont pas du texte (cadre, colonne, position)
+        paire = re.compile(r"(?:\b(?:T|line|TuneButton)\(|\b(?:SetL|MakeButton|AddToggle|AddStepper|AddRow|AddAction|Section)"
+                           r"\((?:[^,()\"]+,\s*)+)\s*" + litteral + r"\s*,\s*" + litteral + r"\s*[,)]")
         trous = re.compile(r"%[-+ #0-9.]*[sdfxXgcq%]")
         total = 0
         for chemin in LUA_FICHIERS:
@@ -1994,6 +1996,126 @@ class Performances(Base):
         self.jeu.sim.fire("PLAYER_UNGHOST")
         self.jeu.sim.advance(2)
         self.assertEqual(minuteries(self.jeu, 0.5), 1)
+        self.sans_erreur()
+
+
+class Boutons(Base):
+    """Tout se fait à la souris : plus besoin de taper une commande."""
+
+    def clic_libelle(self, libelle, bouton="LeftButton"):
+        """Clic (gauche ou droit) sur le bouton dont le libellé est exactement celui-ci."""
+        self.jeu.run("""
+            for _, f in ipairs(SIM.frames) do
+                local t = rawget(f, "txt")
+                if t and t._text == %r and f._scripts.OnClick then f._scripts.OnClick(f, %r) return end
+            end
+            error("bouton introuvable : " .. %r)
+        """ % (libelle, bouton, libelle))
+
+    def test_roue_dentee_de_l_horloge_ouvre_les_options(self):
+        self.jeu.connexion()
+        self.jeu.sim.click_icon("Gear_01")
+        self.assertTrue(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.assertIn("Options de ChillQuest", self.jeu.sim.hover_icon("Gear_01"))
+        self.jeu.sim.click_icon("Gear_01")
+        self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.sans_erreur()
+
+    def test_fr_en_de_l_horloge_change_la_langue(self):
+        self.jeu.connexion()
+        self.jeu.sim.click("FR")
+        self.assertEqual(self.jeu.db().lang, "en")
+        self.assertIsNotNone(self.jeu.sim.find_text("Idea"))      # tout est passé en anglais
+        self.jeu.sim.click("EN")
+        self.assertEqual(self.jeu.db().lang, "fr")
+        self.assertIsNotNone(self.jeu.sim.find_text("Idée"))
+        self.sans_erreur()
+
+    def test_bouton_de_la_minicarte(self):
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("ChillQuestMinimapButton:IsShown()"))
+        self.jeu.run("ChillQuestMinimapButton._scripts.OnClick(ChillQuestMinimapButton, 'LeftButton')")
+        self.assertTrue(self.jeu.eval("ChillQuestOptions:IsShown()"))       # clic : les options
+        self.jeu.run("ChillQuestMinimapButton._scripts.OnClick(ChillQuestMinimapButton, 'RightButton')")
+        self.assertEqual(self.jeu.db().lang, "en")                          # clic droit : l'autre langue
+        # glisser : la souris à gauche de la minicarte (centre en 1830, 990) -> le bouton y va (180 degrés)
+        self.jeu.run("SIM.cursor = { 1730, 990 }")
+        self.jeu.run("ChillQuestMinimapButton._scripts.OnDragStart(ChillQuestMinimapButton)")
+        self.jeu.sim.onupdate(0.05)
+        self.jeu.run("ChillQuestMinimapButton._scripts.OnDragStop(ChillQuestMinimapButton)")
+        self.assertEqual(self.jeu.db().minimap.angle, 180)
+        x, y = self.jeu.eval("(function() local _, _, _, x, y = ChillQuestMinimapButton:GetPoint(1) return {x, y} end)()").values()
+        self.assertAlmostEqual(x, -80, delta=0.01)
+        self.assertAlmostEqual(y, 0, delta=0.01)
+        self.assertEqual(self.jeu.sim.active_onupdate(), "ChillQuestClock")  # il ne travaille plus une fois posé
+        jeu2 = self.jeu.recharger()
+        jeu2.connexion()
+        self.assertEqual(jeu2.db().minimap.angle, 180)
+        self.sans_erreur()
+        self.sans_erreur(jeu2)
+
+    def test_options_tout_ce_qui_s_affiche_dans_le_tchat(self):
+        journal(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.click_icon("Gear_01")
+        attendus = [
+            ("Bilan de la session", "Bilan de la session en cours"),
+            ("Dernière session", "Pas encore de session précédente"),
+            ("Quêtes à rendre", "1 quête(s) à rendre"),
+            ("Sorts à apprendre", "Je ne connais pas encore les sorts de ton maître"),
+            ("Prochains sorts", "Aucun prochain sort connu"),
+            ("Tous les sorts de la classe", "Catalogue vide"),
+            ("Chaînes de quêtes", "Aucune chaîne détectée"),
+            ("Mes idées", "Aucune idée enregistrée"),
+            ("Aide (commandes)", "commandes (/chill ou /cq) :"),
+        ]
+        for libelle, texte in attendus:
+            with self.subTest(bouton=libelle):
+                self.jeu.sim.clear_output()
+                self.clic_libelle(libelle)
+                self.assertIn(texte, self.jeu.sortie())
+        self.assertTrue(self.jeu.eval("ChillQuestOptions:IsShown()"))       # la fenêtre reste ouverte
+        self.sans_erreur()
+
+    def test_nouveaux_reglages_des_options(self):
+        self.jeu.connexion()
+        self.jeu.sim.click_icon("Gear_01")
+        self.jeu.sim.click("Panneau des composants (métiers)")
+        self.assertFalse(self.jeu.db().recipes.shown)
+        self.jeu.sim.click("Flèche vers le corps à la mort")
+        self.assertFalse(self.jeu.db().corpse)
+        self.jeu.sim.click("Bouton de la minicarte")
+        self.assertFalse(self.jeu.db().minimap.shown)
+        self.assertFalse(self.jeu.eval("ChillQuestMinimapButton:IsShown()"))
+        jeu2 = self.jeu.recharger()                              # cachés pour de bon
+        jeu2.connexion()
+        self.assertFalse(jeu2.eval("ChillQuestMinimapButton ~= nil and ChillQuestMinimapButton:IsShown()"))
+        self.sans_erreur()
+        self.sans_erreur(jeu2)
+
+    def test_positions_par_defaut_remet_tous_les_cadres(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            ChillQuestDB.clock.x, ChillQuestDB.nextq.x, ChillQuestDB.range.x, ChillQuestDB.corpseUi.x = 11, 22, 33, 44
+            ChillQuestDB.recipes.pos = { "TOPLEFT", "BOTTOMLEFT", 10, 10 }
+        """)
+        self.jeu.sim.click_icon("Gear_01")
+        self.jeu.sim.click("Positions par défaut")
+        db = self.jeu.db()
+        self.assertEqual((db.clock.x, db.nextq.x, db.range.x, db.corpseUi.x), (0, 0, 0, 0))
+        self.assertIsNone(db.recipes.pos)
+        self.assertIn("Positions remises par défaut", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_clic_droit_sur_idee_donne_la_liste(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill idee Une première idée")
+        self.jeu.sim.clear_output()
+        self.clic_libelle("Idée", "RightButton")
+        self.assertIn("Une première idée", self.jeu.sortie())
+        self.assertFalse(self.jeu.eval("ChillQuestIdea:IsShown()"))       # le clic droit n'ouvre pas la boîte
+        self.clic_libelle("Idée")
+        self.assertTrue(self.jeu.eval("ChillQuestIdea:IsShown()"))
         self.sans_erreur()
 
 

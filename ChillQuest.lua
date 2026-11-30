@@ -63,6 +63,7 @@ local defaults = {
     chains = true,
     sound  = true,
     auto   = false,     -- parcours TomTom automatique dès qu'une quête est suivie (n'importe où)
+    minimap = { shown = true, angle = 200 },     -- bouton de la minicarte (angle en degrés autour d'elle)
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 

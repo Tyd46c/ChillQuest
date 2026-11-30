@@ -36,14 +36,21 @@ CE QUE FAIT L'ADDON
   l'ennemi ciblé (fourchette de distance en mètres, mot parlant « Au contact », « Distance de
   sort », « Trop loin »..., et plus près / plus loin ; le jeu ne donne pas la distance exacte
   d'un ennemi : la fourchette est mesurée avec vos sorts et les distances d'interaction du jeu).
-- Commandes : tapez /chill aide dans le jeu.
+- Tout se fait à la souris, sans taper de commande :
+    roue dentée en haut à droite de l'horloge, ou bouton ChillQuest de la minicarte : les options.
+    Dans les options : tous les réglages, et des boutons pour le bilan de session, les quêtes
+    à rendre, les sorts, les chaînes, vos idées et l'aide.
+    « FR » en haut à gauche de l'horloge (ou clic droit sur le bouton de la minicarte) : changer
+    de langue. Clic droit sur le bouton « Idée » : la liste de vos idées.
+- Les commandes marchent toujours : tapez /chill aide dans le jeu.
 
 
 LANGUE
 ------
 ChillQuest parle français ou anglais. Il prend la langue du jeu (jeu en français : français,
-sinon anglais). Pour choisir : /chill langue fr ou /chill langue en, ou la ligne
-« Langue / Language » des options (/chill). /chill langue auto : revenir à la langue du jeu.
+sinon anglais). Pour changer : un clic sur « FR » / « EN » en haut à gauche de l'horloge, ou la
+ligne « Langue / Language » des options, ou /chill langue fr et /chill langue en.
+/chill langue auto : revenir à la langue du jeu.
 Si vous aviez déjà ChillQuest (versions 1.0), il reste en français.
 Les commandes marchent dans les deux langues, avec ou sans accents :
 /chill flèche, /chill fleche et /chill arrow font la même chose.
@@ -56,7 +63,7 @@ INSTALLATION
 3. Copiez-y le dossier « ChillQuest » du zip. Vous devez obtenir :
       ...\Interface\AddOns\ChillQuest\ChillQuest.toc
       ...\Interface\AddOns\ChillQuest\ChillQuest.lua   (et les autres fichiers .lua à côté)
-4. Lancez le jeu. Dans le jeu : /chill  ouvre les options.
+4. Lancez le jeu. Dans le jeu, la roue dentée de l'horloge (ou /chill) ouvre les options.
 
 Mise à jour : jeu fermé, remplacez tout le dossier ChillQuest par celui du zip. Vos réglages
 sont gardés (ils ne sont pas dans ce dossier). Le jeu doit être fermé, pas seulement /reload :

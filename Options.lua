@@ -23,6 +23,8 @@ end
 ------------------------------------------------------------------ aide
 local function Help()
     local function line(fr, en) Print("  " .. T(fr, en)) end
+    Print(T("Tout se fait aussi à la souris : roue dentée de l'horloge ou bouton de la minicarte (fenêtre d'options).",
+            "Everything can also be done with the mouse: the clock's gear or the minimap button (options window)."))
     Print(T("commandes (/chill ou /cq) :", "commands (/chill or /cq):"))
     line("|cffffd100bilan|r [dernier]  - bilan de la session (en cours ou précédente)",
          "|cffffd100summary|r [last]  - session summary (current or previous)")
@@ -70,9 +72,27 @@ local function OnOff(v)
     return v and ("|cff55ff55" .. T("activé", "on") .. "|r") or ("|cffff5555" .. T("désactivé", "off") .. "|r")
 end
 
+-- remet à leur place d'origine tous les cadres déplaçables (horloge, prochaine quête, portée, corps,
+-- panneau des composants)
+local function ResetPositions()
+    local d = CQ.defaults
+    for _, k in ipairs({ "clock", "nextq", "range", "corpseUi" }) do
+        DB[k].point, DB[k].x, DB[k].y = d[k].point, d[k].x, d[k].y
+    end
+    DB.recipes.pos = nil
+    CQ.ApplyClock()
+    CQ.ApplyNext()
+    CQ.ApplyRange()
+    CQ.ApplyCorpsePos()
+    safe("recettes", CQ.RenderRecipePanel)
+    Print(T("Positions remises par défaut.", "Positions reset to default."))
+end
+
 ------------------------------------------------------------------ fenêtre d'options (/chill)
+-- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
+-- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(320, 508)
+optFrame:SetSize(628, 472)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -92,15 +112,27 @@ optFrame.title:SetText("ChillQuest - Options")
 optFrame:Hide()
 table.insert(UISpecialFrames, "ChillQuestOptions") -- Échap ferme la fenêtre
 
+local COL = { 12, 320 }       -- bord gauche des deux colonnes
+local ROW_W = 296             -- largeur d'une ligne de réglage
+
 local optRows = {}
 local function RefreshOptions()
     for _, r in ipairs(optRows) do r.refresh() end
 end
 
+-- titre de rubrique (jaune)
+local function Section(x, y, fr, en)
+    local fs = optFrame:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    fs:SetTextColor(1, 0.82, 0)
+    fs:SetPoint("TOPLEFT", x + 2, y)
+    SetL(fs, fr, en)
+end
+
 -- ligne cliquable : libellé à gauche, état à droite
-local function AddRow(y, fr, en, state, click)
-    local b = MakeButton(optFrame, fr, en, 296, 0.2, 0.2, 0.24)
-    b:SetPoint("TOP", 0, y)
+local function AddRow(col, y, fr, en, state, click)
+    local b = MakeButton(optFrame, fr, en, ROW_W, 0.2, 0.2, 0.24)
+    b:SetPoint("TOPLEFT", COL[col], y)
     b.txt:ClearAllPoints()
     b.txt:SetPoint("LEFT", 8, 0)
     b.state = b:CreateFontString(nil, "OVERLAY")
@@ -112,19 +144,28 @@ local function AddRow(y, fr, en, state, click)
     return b
 end
 
-local function AddToggle(y, fr, en, get, set)
-    return AddRow(y, fr, en,
+local function AddToggle(col, y, fr, en, get, set)
+    return AddRow(col, y, fr, en,
         function() return get() and ("|cff55ff55" .. T("OUI", "YES") .. "|r") or ("|cffff5555" .. T("NON", "NO") .. "|r") end,
         function() set(not get()) end)
 end
 
-local function AddStepper(y, fr, en, get, set, step, lo, hi)
+-- bouton d'action : le résultat s'affiche dans le tchat (comme la commande correspondante)
+local function AddAction(x, y, w, fr, en, fn, r, g, b)
+    local btn = MakeButton(optFrame, fr, en, w, r or 0.23, g or 0.44, b or 0.83)
+    btn:SetPoint("TOPLEFT", x, y)
+    btn:SetScript("OnClick", function() safe("options", fn) end)
+    return btn
+end
+
+local function AddStepper(col, y, fr, en, get, set, step, lo, hi)
+    local x = COL[col]
     local fs = optFrame:CreateFontString(nil, "OVERLAY")
     fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-    fs:SetPoint("TOPLEFT", 14, y - 5)
+    fs:SetPoint("TOPLEFT", x + 2, y - 5)
     SetL(fs, fr, en)
     local plus = MakeButton(optFrame, "+", "+", 30, 0.2, 0.2, 0.24)
-    plus:SetPoint("TOPRIGHT", -12, y)
+    plus:SetPoint("TOPLEFT", x + ROW_W - 30, y)
     local val = optFrame:CreateFontString(nil, "OVERLAY")
     val:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
     val:SetPoint("RIGHT", plus, "LEFT", -6, 0)
@@ -154,65 +195,89 @@ local function SwitchLanguage(choice)
     end
 end
 
+local ApplyMinimapButton      -- (plus bas : le bouton de la minicarte)
+
 local function BuildOptions()
     if optFrame.built then return end
     optFrame.built = true
-    local y = -36
-    AddToggle(y, "Horloge affichée", "Show the clock", function() return DB.clock.shown end,
+    -- colonne de gauche : ce qui est affiché
+    local y = -34
+    Section(COL[1], y, "Affichage", "Display")
+    y = y - 20
+    AddToggle(1, y, "Horloge affichée", "Show the clock", function() return DB.clock.shown end,
         function(v) DB.clock.shown = v; CQ.ApplyClock() end)
     y = y - 26
-    AddToggle(y, "Heure au format 24h", "24-hour time", function() return DB.clock.h24 end, function(v) DB.clock.h24 = v end)
+    AddToggle(1, y, "Heure au format 24h", "24-hour time", function() return DB.clock.h24 end, function(v) DB.clock.h24 = v end)
     y = y - 26
-    AddToggle(y, "Déplacement verrouillé", "Frames locked", function() return DB.clock.locked end, function(v) DB.clock.locked = v end)
+    AddToggle(1, y, "Déplacement verrouillé", "Frames locked", function() return DB.clock.locked end,
+        function(v) DB.clock.locked = v end)
     y = y - 26
-    AddStepper(y, "Taille de l'horloge", "Clock size", function() return DB.clock.scale end,
+    AddStepper(1, y, "Taille de l'horloge", "Clock size", function() return DB.clock.scale end,
         function(v) DB.clock.scale = v; CQ.ApplyClock() end, 0.25, 0.5, 3)
     y = y - 30
-    AddToggle(y, "Bouton prochaine quête", "Next quest button", function() return DB.nextq.shown end,
+    AddToggle(1, y, "Bouton prochaine quête", "Next quest button", function() return DB.nextq.shown end,
         function(v) DB.nextq.shown = v; CQ.ApplyNext() end)
     y = y - 26
-    AddToggle(y, "Cadre portée de l'ennemi", "Enemy range frame", function() return DB.range.shown end,
+    AddToggle(1, y, "Cadre portée de l'ennemi", "Enemy range frame", function() return DB.range.shown end,
         function(v) DB.range.shown = v; CQ.UpdateRange() end)
     y = y - 26
-    AddToggle(y, "Parcours TomTom auto", "Automatic TomTom route", function() return DB.auto end, function(v) DB.auto = v end)
+    AddToggle(1, y, "Panneau des composants (métiers)", "Reagent panel (professions)", function() return DB.recipes.shown end,
+        function(v) DB.recipes.shown = v; safe("recettes", CQ.RenderRecipePanel) end)
     y = y - 26
-    AddToggle(y, "Flèche au sol / boussole fixe", "Ground arrow / fixed compass", function() return DB.arrowFeet.on end,
-        function(v) if v ~= DB.arrowFeet.on then CQ.GroundCommand("") end end)
+    AddToggle(1, y, "Bouton de la minicarte", "Minimap button", function() return DB.minimap.shown end,
+        function(v) DB.minimap.shown = v; ApplyMinimapButton() end)
     y = y - 26
-    local tuneBtn = MakeButton(optFrame, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)", 296, 0.23, 0.44, 0.83)
-    tuneBtn:SetPoint("TOP", 0, y)
-    tuneBtn:SetScript("OnClick", function() optFrame:Hide(); CQ.GroundCommand("regler") end)
-    y = y - 28
-    AddToggle(y, "Mode lecture des quêtes", "Quest reading mode", function() return DB.read.enabled end,
-        function(v) DB.read.enabled = v end)
+    AddToggle(1, y, "Sons", "Sounds", function() return DB.sound end, function(v) DB.sound = v end)
     y = y - 26
-    AddStepper(y, "Taille du texte de quête", "Quest text size", function() return DB.read.scale end,
-        function(v) DB.read.scale = v end, 0.1, 1, 2)
-    y = y - 30
-    AddToggle(y, "Rappel des quêtes à rendre", "Turn-in reminder", function() return DB.remind end, function(v) DB.remind = v end)
-    y = y - 26
-    AddToggle(y, "Étapes de chaînes de quêtes", "Quest chain steps", function() return DB.chains end, function(v) DB.chains = v end)
-    y = y - 26
-    AddToggle(y, "Sons", "Sounds", function() return DB.sound end, function(v) DB.sound = v end)
-    y = y - 26
-    AddRow(y, "Langue / Language", "Langue / Language",
+    AddRow(1, y, "Langue / Language", "Langue / Language",
         function() return "|cffffd100" .. T("Français", "English") .. "|r" end,
         function() SwitchLanguage(CQ.Lang() == "fr" and "en" or "fr") end)
-    y = y - 34
-    local reset = MakeButton(optFrame, "Positions par défaut", "Default positions", 150, 0.27, 0.27, 0.3)
-    reset:SetPoint("TOPLEFT", 12, y)
-    reset:SetScript("OnClick", function()
-        local d = CQ.defaults
-        DB.clock.point, DB.clock.x, DB.clock.y = d.clock.point, d.clock.x, d.clock.y
-        DB.nextq.point, DB.nextq.x, DB.nextq.y = d.nextq.point, d.nextq.x, d.nextq.y
-        CQ.ApplyClock(); CQ.ApplyNext()
-    end)
-    local idea = MakeButton(optFrame, "Écrire une idée", "Write an idea", 130, 0.23, 0.44, 0.83)
-    idea:SetPoint("TOPRIGHT", -12, y)
-    idea:SetScript("OnClick", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
-    local close = MakeButton(optFrame, "Fermer", "Close", 100, 0.18, 0.49, 0.29)
-    close:SetPoint("BOTTOM", 0, 12)
-    close:SetScript("OnClick", function() optFrame:Hide() end)
+
+    -- colonne de droite : les quêtes et les flèches
+    y = -34
+    Section(COL[2], y, "Quêtes et flèches", "Quests and arrows")
+    y = y - 20
+    AddToggle(2, y, "Rappel des quêtes à rendre", "Turn-in reminder", function() return DB.remind end, function(v) DB.remind = v end)
+    y = y - 26
+    AddToggle(2, y, "Étapes de chaînes de quêtes", "Quest chain steps", function() return DB.chains end, function(v) DB.chains = v end)
+    y = y - 26
+    AddToggle(2, y, "Mode lecture des quêtes", "Quest reading mode", function() return DB.read.enabled end,
+        function(v) DB.read.enabled = v end)
+    y = y - 26
+    AddStepper(2, y, "Taille du texte de quête", "Quest text size", function() return DB.read.scale end,
+        function(v) DB.read.scale = v end, 0.1, 1, 2)
+    y = y - 30
+    AddToggle(2, y, "Parcours TomTom auto", "Automatic TomTom route", function() return DB.auto end, function(v) DB.auto = v end)
+    y = y - 26
+    AddToggle(2, y, "Flèche vers le corps à la mort", "Corpse arrow when you die", function() return DB.corpse ~= false end,
+        function(v) DB.corpse = v end)
+    y = y - 26
+    AddToggle(2, y, "Flèche au sol / boussole fixe", "Ground arrow / fixed compass", function() return DB.arrowFeet.on end,
+        function(v) if v ~= DB.arrowFeet.on then CQ.GroundCommand("") end end)
+    y = y - 26
+    AddAction(COL[2], y, ROW_W, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
+        function() optFrame:Hide(); CQ.GroundCommand("regler") end)
+
+    -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
+    local W, X = 196, { 12, 216, 420 }
+    y = -326
+    Section(COL[1], y, "Dans le tchat (un clic) :", "In the chat (one click):")
+    y = y - 20
+    AddAction(X[1], y, W, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end)
+    AddAction(X[2], y, W, "Dernière session", "Last session", function() CQ.PrintSummary(true) end)
+    AddAction(X[3], y, W, "Quêtes à rendre", "Quests to turn in", function() CQ.PrintReady() end)
+    y = y - 26
+    AddAction(X[1], y, W, "Sorts à apprendre", "Spells to learn", function() CQ.PrintLearnable(false, false) end)
+    AddAction(X[2], y, W, "Prochains sorts", "Next spells", function() CQ.PrintNextSpells() end)
+    AddAction(X[3], y, W, "Tous les sorts de la classe", "All class spells", function() CQ.PrintClassCatalog() end)
+    y = y - 26
+    AddAction(X[1], y, W, "Chaînes de quêtes", "Quest chains", function() CQ.PrintChains() end)
+    AddAction(X[2], y, W, "Mes idées", "My ideas", function() CQ.PrintIdeas() end)
+    AddAction(X[3], y, W, "Aide (commandes)", "Help (commands)", Help)
+    y = y - 38
+    AddAction(X[1], y, W, "Positions par défaut", "Default positions", ResetPositions, 0.27, 0.27, 0.3)
+    AddAction(X[2], y, W, "Écrire une idée", "Write an idea", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
+    AddAction(X[3], y, W, "Fermer", "Close", function() optFrame:Hide() end, 0.18, 0.49, 0.29)
 end
 
 local function ToggleOptions()
@@ -223,6 +288,78 @@ local function ToggleOptions()
 end
 
 CQ.OnLanguage(RefreshOptions)
+
+------------------------------------------------------------------ bouton de la minicarte
+-- Toujours à portée de souris, même l'horloge cachée : clic = options, clic droit = l'autre langue,
+-- glisser = le déplacer autour de la minicarte (l'angle est gardé). Se cache dans les options.
+local mini
+
+local function PlaceMini()
+    local a = math.rad(DB.minimap.angle or 200)
+    local r = (tonumber(Minimap:GetWidth()) or 140) / 2 + 10
+    mini:ClearAllPoints()
+    mini:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
+end
+
+-- pendant un glisser : l'angle suit la souris (seul moment où ce bouton travaille à chaque image)
+local function FollowCursor()
+    local mx, my = Minimap:GetCenter()
+    local cx, cy = GetCursorPosition()
+    local s = Minimap:GetEffectiveScale() or 1
+    if not (mx and my and cx and cy) then return end
+    DB.minimap.angle = math.floor(math.deg(math.atan2(cy / s - my, cx / s - mx)) + 0.5) % 360
+    PlaceMini()
+end
+
+local function OtherLanguage() SwitchLanguage(CQ.Lang() == "fr" and "en" or "fr") end
+
+local function BuildMinimapButton()
+    mini = CreateFrame("Button", "ChillQuestMinimapButton", Minimap)
+    mini:SetSize(31, 31)
+    mini:SetFrameStrata("MEDIUM")
+    mini:SetFrameLevel(8)
+    mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    mini:RegisterForDrag("LeftButton")
+    mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    mini.bg = mini:CreateTexture(nil, "BACKGROUND")
+    mini.bg:SetSize(20, 20)
+    mini.bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    mini.bg:SetPoint("TOPLEFT", 7, -5)
+    mini.icon = mini:CreateTexture(nil, "ARTWORK")
+    mini.icon:SetSize(17, 17)
+    mini.icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+    mini.icon:SetPoint("TOPLEFT", 7, -6)
+    mini.border = mini:CreateTexture(nil, "OVERLAY")
+    mini.border:SetSize(53, 53)
+    mini.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    mini.border:SetPoint("TOPLEFT")
+    mini:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then OtherLanguage() else ToggleOptions() end
+    end)
+    mini:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", FollowCursor) end)
+    mini:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+        safe("minicarte", FollowCursor)
+    end)
+    mini:SetScript("OnEnter", function(self)
+        CQ.Tip(self, "ChillQuest", 0.4, 0.8, 1, "ANCHOR_LEFT")
+        GameTooltip:AddLine(T("Clic : options", "Click: options"), 1, 1, 1)
+        GameTooltip:AddLine(T("Clic droit : passer en anglais (English)", "Right-click: switch to French (français)"), 1, 1, 1)
+        GameTooltip:AddLine(T("Glisser : déplacer autour de la minicarte", "Drag: move around the minimap"), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    mini:SetScript("OnLeave", CQ.TipHide)
+end
+
+ApplyMinimapButton = function()
+    if not (Minimap and DB) then return end
+    if not mini then
+        if not DB.minimap.shown then return end      -- jamais demandé : pas besoin de le créer
+        BuildMinimapButton()
+    end
+    PlaceMini()
+    mini:SetShown(DB.minimap.shown and true or false)
+end
 
 ------------------------------------------------------------------ commandes
 -- commands[mot] = function(arg, msg) ; arg : la suite, en minuscules sans accents ; msg : le texte tapé
@@ -341,16 +478,7 @@ Cmd("verrou lock", function()
     Print(T("Déplacement ", "Moving ") .. (DB.clock.locked and ("|cffff5555" .. T("verrouillé", "locked") .. "|r")
         or ("|cff55ff55" .. T("possible", "allowed") .. "|r")))
 end)
-Cmd("reset", function()
-    local d = CQ.defaults
-    DB.clock.point, DB.clock.x, DB.clock.y = d.clock.point, d.clock.x, d.clock.y
-    DB.nextq.point, DB.nextq.x, DB.nextq.y = d.nextq.point, d.nextq.x, d.nextq.y
-    DB.range.point, DB.range.x, DB.range.y = d.range.point, d.range.x, d.range.y
-    CQ.ApplyClock()
-    CQ.ApplyNext()
-    CQ.ApplyRange()
-    Print(T("Positions remises par défaut.", "Positions reset to default."))
-end)
+Cmd("reset", ResetPositions)
 Cmd("langue lang language langage", function(arg)
     if arg == "fr" or arg == "francais" or arg == "french" then
         SwitchLanguage("fr")
@@ -377,6 +505,7 @@ end
 
 ------------------------------------------------------------------ accueil à la connexion
 On("PLAYER_LOGIN", function()
+    safe("minicarte", ApplyMinimapButton)
     C_Timer.After(6, function()
         if DB.last then
             Print(string.format(T("Dernière session : %s, %d niveau(x), %d quête(s) rendue(s). |cffffd100/chill bilan dernier|r pour le détail.",
@@ -391,3 +520,6 @@ On("PLAYER_LOGIN", function()
         safe("sorts", CQ.PrintLearnable, true, false)
     end)
 end)
+
+-- pour les boutons de l'horloge (Session.lua) : roue dentée = options, FR/EN = l'autre langue
+CQ.ToggleOptions, CQ.OtherLanguage = ToggleOptions, OtherLanguage

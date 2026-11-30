@@ -148,3 +148,9 @@ On("PLAYER_ALIVE", CheckCorpseSoon)            -- aussi envoyé en devenant fant
 On("PLAYER_UNGHOST", CheckCorpseSoon)
 
 CQ.OnLanguage(UpdateCorpseUi)
+-- positions par défaut (options) : le cadre reprend tout de suite sa place
+CQ.ApplyCorpsePos = function()
+    if not DB then return end
+    ApplyPos(corpseUi, DB.corpseUi)
+    corpsePosApplied = true
+end

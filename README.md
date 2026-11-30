@@ -12,9 +12,10 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 - **Flèche TomTom au sol** (`/chill fleche`) : la flèche de TomTom dessinée sous le personnage, avec la distance, ou en « boussole fixe » en bas de l'écran (`/chill fleche fixe`) pour jouer avec la caméra basse. Réglage par boutons. Nécessite TomTom.
 - **Mort** : la flèche TomTom guide vers le corps, puis revient à la quête.
 - Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de l'ennemi.
-- **Deux langues** : l'addon suit la langue du jeu ; `/chill langue fr` ou `/chill langue en` pour choisir. Les commandes marchent dans les deux langues, avec ou sans accents.
+- **Deux langues** : l'addon suit la langue du jeu ; un clic sur « FR / EN » de l'horloge (ou `/chill langue`) pour changer. Les commandes marchent dans les deux langues, avec ou sans accents.
+- **Tout à la souris** : roue dentée de l'horloge ou bouton de la minicarte pour les options (tous les réglages + bilan, quêtes à rendre, sorts, idées, aide en un clic).
 
-Commandes : `/chill aide` dans le jeu. Addons conseillés (facultatifs) : **Questie** (base des composants et positions) et **TomTom** (flèches).
+Commandes (facultatives) : `/chill aide` dans le jeu. Addons conseillés (facultatifs) : **Questie** (base des composants et positions) et **TomTom** (flèches).
 
 ## Installation
 
@@ -58,7 +59,8 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 
 A comfort addon for relaxed questing on **WoW Forever**, in **English and French**: turn-in reminders, a "next quest" button with distance, session summary, class trainer spells (what to learn, what it costs, next batch), reagent sources in the professions window, a TomTom arrow drawn on the ground (or as a fixed compass), a corpse arrow when you die, quest reading mode, a big clock and an enemy range frame.
 
-- The addon follows the game's language; `/chill language en` or `/chill language fr` to choose. Commands work in both languages.
-- Commands: `/chill help` in game. Optional addons: **Questie** and **TomTom**.
+- The addon follows the game's language; click "EN / FR" on the clock (or `/chill language`) to switch. Commands work in both languages.
+- Everything is reachable with the mouse: the clock's gear or the minimap button opens the options (all settings, plus one-click summary, quests to turn in, spells, ideas, help).
+- Commands (optional): `/chill help` in game. Optional addons: **Questie** and **TomTom**.
 - Install: copy the `ChillQuest` folder from the zip into `World of Warcraft\_forever_\Interface\AddOns\` with the game closed. Details in [README.txt](README.txt).
 - The zip only contains text files and the addon sends nothing anywhere.
