@@ -1,0 +1,3 @@
+**Nouveautés**
+- **Infobulle du sablier plus claire** : elle dit maintenant « Prochains sorts (pas encore disponibles) », indique en haut ce que vous pouvez apprendre tout de suite (« Maintenant : 2 sort(s) à apprendre » ou « rien à apprendre »), et précise dans combien de niveaux arrive chaque lot (« Niveau 28 (dans 2 niveaux) »).
+- « Tu as de quoi payer le niveau 28 » devient « Tu auras de quoi payer au niveau 28 », pour ne plus laisser croire que les sorts sont déjà disponibles.

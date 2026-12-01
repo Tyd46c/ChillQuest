@@ -498,12 +498,22 @@ hourBtn:SetScript("OnClick", function(self, button)
     safe("prochains sorts", PrintNextSpells)
 end)
 hourBtn:SetScript("OnEnter", function(self)
-    Tip(self, T("Prochains sorts à apprendre", "Next spells to learn"), 1, 0.82, 0)
+    Tip(self, T("Prochains sorts (pas encore disponibles)", "Next spells (not available yet)"), 1, 0.82, 0)
+    -- ce qu'on peut apprendre tout de suite, d'après la dernière visite chez le maître
+    local nowList = Learnable()
+    if nowList and #nowList > 0 then
+        GameTooltip:AddLine(string.format(T("Maintenant : %d sort(s) à apprendre (bouton livre)", "Now: %d spell(s) to learn (book button)"), #nowList), 0.3, 1, 0.3)
+    else
+        GameTooltip:AddLine(T("Maintenant : rien à apprendre", "Now: nothing to learn"), 0.7, 0.7, 0.7)
+    end
+    local myLvl = UnitLevel("player") or 1
     local have, cumul = GetMoney() or 0, 0
     local groups = UpcomingGroups(DB.nextLevels == 1 and 1 or 3)
     for i, g in ipairs(groups) do
         cumul = cumul + g.cost
-        GameTooltip:AddDoubleLine(string.format(T("Niveau %d", "Level %d"), g.l), CoinText(g.cost), 1, 0.82, 0, 1, 1, 1)
+        local dl = g.l - myLvl
+        GameTooltip:AddDoubleLine(string.format(dl > 1 and T("Niveau %d (dans %d niveaux)", "Level %d (in %d levels)") or T("Niveau %d (au prochain niveau)", "Level %d (next level)"), g.l, dl),
+            CoinText(g.cost), 1, 0.82, 0, 1, 1, 1)
         for _, e in ipairs(g.spells) do
             GameTooltip:AddDoubleLine("   " .. SpellLabel(e), CoinText(e.c), 0.85, 0.85, 0.85, 0.7, 0.7, 0.7)
         end
@@ -512,7 +522,7 @@ hourBtn:SetScript("OnEnter", function(self)
     if groups[1] then
         local need = groups[1].cost
         if have >= need then
-            GameTooltip:AddLine(string.format(T("Tu as de quoi payer le niveau %d", "You can pay for level %d"), groups[1].l), 0.3, 1, 0.3)
+            GameTooltip:AddLine(string.format(T("Tu auras de quoi payer au niveau %d", "You will be able to pay at level %d"), groups[1].l), 0.3, 1, 0.3)
         else
             GameTooltip:AddDoubleLine(string.format(T("Il te manque (niv %d)", "You are missing (lvl %d)"), groups[1].l),
                 CoinText(need - have), 1, 0.6, 0, 1, 0.6, 0)

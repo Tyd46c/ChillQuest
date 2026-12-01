@@ -3,7 +3,7 @@
 ## Notes: Comfort for relaxed questing: quests to turn in, chains, session summary, next quest, reading mode, clock and time played. French and English.
 ## Notes-frFR: Confort pour quêter tranquillement : quêtes à rendre, chaînes, bilan de session, prochaine quête, mode lecture, horloge et temps de jeu. Français et anglais.
 ## Author: Tyd46c (Frederic)
-## Version: 1.1.1
+## Version: 1.1.2
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 ## OptionalDeps: TomTom
 ## SavedVariables: ChillQuestDB
