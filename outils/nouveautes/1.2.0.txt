@@ -1,8 +1,6 @@
 **Nouveautés**
-- **Mobs de quête en évidence** : les monstres utiles à une de vos quêtes ont un cadre doré sur leur plaque de nom, avec ce qu'il reste à faire à côté (« 3/8 », ou « Patte de gnoll 2/8 » pour un objet à ramasser sur eux). Le cadre s'éteint quand l'objectif est rempli, et s'estompe si un autre joueur a déjà frappé le monstre.
-- Une ligne « Quête : » dans l'infobulle de ces monstres (sauf si Questie l'écrit déjà).
-- Plaques de Blizzard ou Plater. Avec Questie, aussi les monstres qui lâchent un objet de quête.
-- `/chill mobs` pour couper, `/chill mobs liste` pour voir ce que ChillQuest cherche ; deux lignes dans les options.
+- **Mobs de quête en évidence** : cadre doré sur la plaque de nom des monstres utiles à une de vos quêtes, avec ce qu'il reste à faire (« 3/8 », ou « Patte de gnoll 2/8 » pour un objet à ramasser sur eux). Il s'éteint quand l'objectif est rempli, et s'estompe si un autre joueur a déjà frappé le monstre.
+- Une ligne « Quête : » dans leur infobulle (sauf si Questie l'écrit déjà). Plaques de Blizzard ou Plater ; avec Questie, aussi les monstres qui lâchent un objet de quête. `/chill mobs` pour couper, `/chill mobs liste` : ce que ChillQuest cherche.
 - **Guide de talents** : à chaque niveau, le prochain point à placer, et ce talent encadré en vert dans la fenêtre des talents (vous cliquez, l'addon ne place rien). `/chill talents` pour la suite.
-- Trois builds de montée en niveau par classe, repris des guides Icy Veins avec le nom de leur auteur. Sans choix de votre part, le guide suit celui qui colle le mieux à vos talents ; `/chill talents liste` pour en choisir un.
-- `/chill talents export` : votre arbre à copier.
+- Trois builds de montée en niveau par classe, repris des guides Icy Veins avec le nom de leur auteur. Sans choix de votre part, le guide suit le plus proche de vos talents ; `/chill talents liste` pour choisir.
+- **Votre propre build** : préparez-le sur le calculateur de talents Icy Veins, copiez l'adresse de la page, puis `/chill talents importer` (ou le bouton « Importer mon build » des options) et collez-la.

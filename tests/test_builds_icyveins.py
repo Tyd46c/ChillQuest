@@ -91,6 +91,16 @@ class OutilBuildsIcyVeins(unittest.TestCase):
         self.assertEqual((lua.eval("B[1].c"), lua.eval("B[1].k"), lua.eval("B[1].n")), ("MAGE", "iv-test", 4))
         self.assertEqual((lua.eval("B[1].last[1]"), lua.eval("B[1].last[2]")), (300, 3))
 
+    def test_table_des_liens_en_lua(self):
+        """La table de lecture des liens : chaque caractère -> { sort, rang max }, pour les 9 classes."""
+        bloc = outil.bloc_lua([], {}, "2-b", {c: ACTUEL for c in outil.CLASSES})
+        lua = LuaRuntime()
+        lua.execute("L = {} function IcyVeinsLinks(c, t) L[c] = t end")
+        lua.execute(bloc)
+        self.assertEqual((lua.eval('L.MAGE["0"][1]'), lua.eval('L.MAGE["0"][2]')), (100, 2))
+        self.assertEqual(lua.eval('L.DRUID["b"][1]'), 300)            # caractère du dernier patch
+        self.assertIsNone(lua.eval('L.MAGE["a"]'))
+
     def test_remplacer_bloc_garde_le_reste(self):
         bloc1 = outil.DEBUT + "\nA\n" + outil.FIN
         bloc2 = outil.DEBUT + "\nB\n" + outil.FIN

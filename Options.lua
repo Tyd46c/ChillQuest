@@ -57,11 +57,13 @@ local function Help()
          "|cffffd100mobs|r - highlight quest mobs on/off  |  |cffffd100mobs list|r - what I look for"
          .. "  |  |cffffd100mobs tooltip|r - tooltip line on/off")
     line("|cffffd100talents|r - guide de talents : prochain point à placer  |  |cffffd100talents liste|r, "
-         .. "|cffffd100talents choisir|r N - les builds de ta classe  |  |cffffd100talents export|r - ton arbre, à copier"
-         .. "  |  |cffffd100talents off|r / |cffffd100on|r",
+         .. "|cffffd100talents choisir|r N - les builds de ta classe  |  |cffffd100talents off|r / |cffffd100on|r",
          "|cffffd100talents|r - talent guide: next point to place  |  |cffffd100talents list|r, "
-         .. "|cffffd100talents choose|r N - your class builds  |  |cffffd100talents export|r - your tree, to copy"
-         .. "  |  |cffffd100talents off|r / |cffffd100on|r")
+         .. "|cffffd100talents choose|r N - your class builds  |  |cffffd100talents off|r / |cffffd100on|r")
+    line("|cffffd100talents importer|r [lien] [nom] - ton propre build (lien du calculateur Icy Veins)  |  "
+         .. "|cffffd100talents suppr|r N  |  |cffffd100talents export|r - ton arbre, à copier",
+         "|cffffd100talents import|r [link] [name] - your own build (Icy Veins calculator link)  |  "
+         .. "|cffffd100talents del|r N  |  |cffffd100talents export|r - your tree, to copy")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -296,7 +298,7 @@ local function BuildOptions()
     y = y - 26
     AddAction(X[1], y, W, "Prochain talent", "Next talent", function() CQ.PrintTalents() end)
     AddAction(X[2], y, W, "Changer de build", "Switch build", function() CQ.CycleBuild() end)
-    AddAction(X[3], y, W, "Exporter mon arbre", "Export my tree", function() optFrame:Hide(); CQ.ExportTalents() end)
+    AddAction(X[3], y, W, "Importer mon build", "Import my build", function() optFrame:Hide(); CQ.ImportBuildBox() end)
     y = y - 38
     AddAction(X[1], y, W, "Positions par défaut", "Default positions", ResetPositions, 0.27, 0.27, 0.3)
     AddAction(X[2], y, W, "Écrire une idée", "Write an idea", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
@@ -471,7 +473,7 @@ Cmd("lecture reading read", function(arg)
 end)
 Cmd("quete quoi quest what", function() CQ.PrintQuestDetails() end)
 Cmd("mobs mob monstres", function(arg) CQ.MobsCommand(arg) end)
-Cmd("talents talent guide", function(arg) CQ.TalentsCommand(arg) end)
+Cmd("talents talent guide", function(arg, msg) CQ.TalentsCommand(arg, Rest(msg)) end)   -- un lien garde sa casse
 Cmd("idee idea", function(_, msg)
     local txt = Rest(msg)
     local n = Fold(txt):match("^suppr%s+(%d+)$") or Fold(txt):match("^del%s+(%d+)$")

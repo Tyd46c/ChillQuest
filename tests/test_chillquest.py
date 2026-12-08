@@ -134,6 +134,7 @@ class Chargement(Base):
                   "/chill verrou", "/chill verrou", "/chill mobs", "/chill mobs", "/chill mobs liste",
                   "/chill mobs infobulle", "/chill mobs infobulle", "/chill talents", "/chill talents liste",
                   "/chill talents export", "/chill talents choisir 1", "/chill talents off", "/chill talents on",
+                  "/chill talents importer", "/chill talents importer n'importe quoi", "/chill talents suppr 1",
                   "/chill", "/chill options", "/cq aide"):
             with self.subTest(commande=c):
                 self.jeu.cmd(c)
@@ -2687,8 +2688,8 @@ class GuideDeTalents(Base):
         self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "feu")
         self.jeu.sim.click("Changer de build")
         self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "givre")
-        self.jeu.sim.click("Exporter mon arbre")
-        self.assertTrue(self.jeu.eval("ChillQuestCopy:IsShown()"))
+        self.jeu.sim.click("Importer mon build")
+        self.assertTrue(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
         self.sans_erreur()
 
     def test_fenetre_des_talents_encadre_le_prochain(self):
@@ -2753,6 +2754,118 @@ class GuideDeTalents(Base):
         self.jeu.connexion()
         self.jeu.cmd("/chill talents liste")
         self.assertIn("1. Givre (test) |cff55ff55(suivi : le plus proche de tes talents)|r", self.jeu.sortie())
+        self.sans_erreur()
+
+
+LIEN_GIVRE = "https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-AABBB~70888-0650090c"
+
+
+def liens_mage(jeu):
+    """Table de lecture des liens pour le petit arbre de arbre_mage (à la place de la vraie)."""
+    jeu.run('SIM.ns.ICYVEINS_LINKS.MAGE = { A = { 11071, 2 }, B = { 11070, 5 }, C = { 11189, 2 }, k = { 11069, 5 } }')
+
+
+class ImportDeBuild(Base):
+    def test_lien_complet_importe_et_suivi(self):
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer %s Mon givre" % LIEN_GIVRE)     # majuscules du lien gardées
+        out = self.jeu.sortie()
+        self.assertIn("Build importé et suivi : |cffffd100Mon givre|r (5 points).", out)
+        self.assertIn("Guide de talents : |cffffd100Mon givre|r", out)
+        self.assertIn("Prochain : |cffffd100Morsure du givre|r 1/2", out)
+        perso = self.jeu.db().talents.custom.MAGE[1]
+        self.assertEqual((perso.key, perso.name, perso.link), ("perso1", "Mon givre", "AABBB"))
+        self.assertEqual([(s[1], s[2]) for s in perso.steps.values()], [(11071, 2), (11070, 3)])
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "perso1")
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents liste")
+        self.assertIn("3. Mon givre |cff999999(importé)|r |cff55ff55(choisi)|r", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_fenetre_d_import_et_rechargement(self):
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer")
+        self.assertTrue(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
+        self.jeu.run('local e = ChillQuestTalentImport.link e:SetText("#tc-kkk~70755-d1899b7d") '
+                     'e:GetScript("OnEnterPressed")(e)')
+        self.assertFalse(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
+        self.assertIn("Build importé et suivi : |cffffd100Mon build 1|r (3 points).", self.jeu.sortie())
+        jeu2 = self.jeu.recharger()
+        arbre_mage(jeu2)
+        jeu2.connexion()
+        jeu2.cmd("/chill talents")
+        self.assertIn("Guide de talents : |cffffd100Mon build 1|r", jeu2.sortie())
+        self.assertIn("Prochain : |cffffd100Boule de feu améliorée|r 1/5", jeu2.sortie())
+        self.sans_erreur(jeu2)
+
+    def test_liens_refuses(self):
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        for lien, raison in (("#tc-AAZ~1-a", "le caractère « Z » ne correspond à aucun talent"),
+                             ("#tc-AAA~1-a", "un talent dépasse son rang maximum (2)"),
+                             ("https://www.icy-veins.com/wow-forever/mage-talent-calculator", "ce n'est pas un lien"),
+                             ("#tc-" + "k" * 5 + "B" * 5 + "A" * 2 + "C" * 2 + "~1-a", None)):
+            with self.subTest(lien=lien):
+                self.jeu.sim.clear_output()
+                self.jeu.cmd("/chill talents importer " + lien)
+                if raison:
+                    self.assertIn("Import impossible : |r" + raison, self.jeu.sortie())
+                else:
+                    self.assertIn("Build importé", self.jeu.sortie())
+        self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 1)       # seul le bon lien est gardé
+        # dans la fenêtre : une erreur la laisse ouverte, avec le lien, pour le corriger
+        self.jeu.cmd("/chill talents importer")
+        self.jeu.run('local e = ChillQuestTalentImport.link e:SetText("#tc-AAAAAA") e:GetScript("OnEnterPressed")(e)')
+        self.assertTrue(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestTalentImport.link:GetText()"), "#tc-AAAAAA")
+        self.sans_erreur()
+
+    def test_lien_d_une_autre_classe(self):
+        """Un mage importe un build de guerrier : gardé pour ses guerriers, pas dans la liste du mage."""
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer https://www.icy-veins.com/wow-forever/warrior-talent-calculator#tc-222~1-a")
+        self.assertIn("importé : |cffffd100Mon build 1|r (3 points). Tes personnages de cette classe", self.jeu.sortie())
+        self.assertEqual(len(self.jeu.db().talents.custom.WARRIOR), 1)
+        self.assertIsNone(self.jeu.db().talents.custom.MAGE)
+        self.assertIsNone(self.jeu.db().talents.choice["Testeur-"])       # le mage garde son guide
+        self.sans_erreur()
+
+    def test_supprimer_un_build_importe(self):
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer " + LIEN_GIVRE)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents suppr 1")                            # un build de l'addon : refusé
+        self.assertIn("Seuls tes builds importés peuvent être supprimés", self.jeu.sortie())
+        self.jeu.cmd("/chill talents suppr 3")
+        self.assertIn("Build supprimé : |cffffd100Mon build 1|r", self.jeu.sortie())
+        self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 0)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents")                                    # le choix disparu : retour au plus proche
+        self.assertIn("Guide de talents : |cffffd100Givre (test)|r", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_le_lien_d_un_guide_redonne_son_build(self):
+        """Avec la vraie table : le lien du guide Givre d'Icy Veins redonne exactement le build Givre de Builds.lua."""
+        self.jeu.run('UnitClass = function() return "Mage", "MAGE", 8 end')
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer https://www.icy-veins.com/wow-forever/mage-talent-calculator"
+                     "#tc-CCBBBEEEBBJDDDDMMMDLPPONNNHHHIRCQQQQQKKGGIIA3330044~70888-0650090c")
+        self.assertIn("(51 points)", self.jeu.sortie())
+        same = self.jeu.eval("""(function()
+            local a, b = SIM.ns.BUILDS.MAGE[1].steps, ChillQuestDB.talents.custom.MAGE[1].steps
+            if SIM.ns.BUILDS.MAGE[1].key ~= "iv-frost" or #a ~= #b then return false end
+            for i = 1, #a do if a[i][1] ~= b[i][1] or a[i][2] ~= b[i][2] then return false end end
+            return true
+        end)()""")
+        self.assertTrue(same)
         self.sans_erreur()
 
 

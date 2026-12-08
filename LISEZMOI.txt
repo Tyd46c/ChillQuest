@@ -34,6 +34,11 @@ CE QUE FAIT L'ADDON
   les suivants ; /chill talents liste et /chill talents choisir N : choisir un build ;
   /chill talents off pour couper. Les noms des talents s'affichent dans la langue de votre
   jeu. /chill talents export : votre arbre de talents à copier (Ctrl+C).
+  Votre propre build : préparez-le sur icy-veins.com/wow-forever/talent-calculator en
+  plaçant les points dans l'ordre des niveaux, copiez l'adresse de la page, puis
+  /chill talents importer (ou « Importer mon build » dans les options) et collez-la
+  (Ctrl+V). Le build est gardé pour tous vos personnages de cette classe ;
+  /chill talents suppr N pour l'effacer.
 - Fenêtre des métiers : pour chaque composant d'une recette, ce que vous avez et où le trouver
   (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
 - /chill fleche : une flèche « au sol » sous votre personnage, à la place de la flèche TomTom :
@@ -113,7 +118,7 @@ Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
 - le bilan de la dernière session ;
 - les sorts vus chez vos maîtres de classe et le catalogue de votre classe ;
 - les objets vus chez les vendeurs, avec l'endroit où était le vendeur ;
-- le build de talents choisi pour chaque personnage ;
+- le build de talents choisi pour chaque personnage, et les builds que vous avez importés ;
 - les idées que vous notez avec /chill idee.
 Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 

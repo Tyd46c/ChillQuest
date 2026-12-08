@@ -13,6 +13,11 @@ Pour chaque build :
      l'arbre du dernier patch (points deja places dans la branche, talent requis).
 Le moindre probleme arrete tout : Builds.lua n'est pas modifie.
 
+Le bloc contient aussi, pour chaque classe, la table qui permet a l'addon de lire un lien du calculateur
+(/chill talents importer : le build personnel d'un joueur). Les caracteres des liens n'ont jamais change
+de talent d'une version des donnees a l'autre (verifie sur les 22 versions au 08/12/2026) : la table du
+dernier patch lit aussi les liens plus anciens.
+
 Dans Builds.lua, seul le bloc entre les deux lignes reperes (DEBUT, FIN) est remplace : le reste du
 fichier (tes propres builds, avant ou apres le bloc) ne bouge pas.
 
@@ -147,7 +152,18 @@ def lua_build(b, etapes):
     return texte
 
 
-def bloc_lua(builds, etapes_par_build, version):
+def lua_liens(classe, donnees):
+    """La table de lecture des liens du calculateur pour une classe : caractere -> { sort, rang max }."""
+    cases = ['["%s"] = { %d, %d },' % (t["urlId"], t["ranks"][0]["id"], t["maxRank"])
+             for t in sorted(talents(donnees), key=lambda t: (t["arbre"], t["urlId"]))]
+    texte = ['IcyVeinsLinks("%s", {' % classe]
+    for i in range(0, len(cases), 5):
+        texte.append("    " + " ".join(cases[i:i + 5]))
+    texte.append("})")
+    return texte
+
+
+def bloc_lua(builds, etapes_par_build, version, liens=None):
     texte = [DEBUT,
              "-- Données de talents Icy Veins %s. Noms des talents en anglais (ceux du jeu s'affichent" % version,
              "-- dans la langue du joueur). Pour mettre à jour : outils\\builds_icyveins.txt puis l'outil."]
@@ -157,6 +173,12 @@ def bloc_lua(builds, etapes_par_build, version):
             classe = b["classe"]
             texte += ["", "-" * 66 + " %s (%s)" % (NOMS_CLASSES[classe], classe)]
         texte += lua_build(b, etapes_par_build[b["cle"], b["classe"]])
+    if liens:
+        texte += ["", "-" * 66 + " liens du calculateur",
+                  "-- Pour lire un lien du calculateur de talents Icy Veins (/chill talents importer) : chaque",
+                  "-- caractère après « #tc- » est un point ; ici, caractère -> { numéro du sort, rang max }."]
+        for c in CLASSES:
+            texte += lua_liens(c, liens[c])
     texte += ["", FIN]
     return "\n".join(texte)
 
@@ -193,9 +215,14 @@ def main():
         branches = verifier(b, points)
         etapes[b["cle"], b["classe"]] = lignes(points)
         print("  %-8s %-18s %-12s %s" % (b["classe"], b["cle"], b["auteur"], "/".join(map(str, branches))))
+    liens = {c: telecharger("%s/%s/%s.json" % (DONNEES, derniere, s)) for c, s in CLASSES.items()}
+    for c, d in liens.items():
+        codes = [t["urlId"] for t in talents(d)]
+        if len(codes) != len(set(codes)) or any(len(x) != 1 or not x.isalnum() for x in codes):
+            raise Erreur("%s : caracteres de lien en double ou inattendus" % c)
     with open(BUILDS, encoding="utf-8") as f:
         ancien_fichier = f.read()
-    nouveau = remplacer_bloc(ancien_fichier, bloc_lua(builds, etapes, derniere))
+    nouveau = remplacer_bloc(ancien_fichier, bloc_lua(builds, etapes, derniere, liens))
     if nouveau == ancien_fichier:
         print("Builds.lua est deja a jour (%d builds, donnees %s)." % (len(builds), derniere))
         return

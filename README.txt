@@ -32,6 +32,10 @@ WHAT THE ADDON DOES
   /chill talents: the next point and the following ones; /chill talents list and
   /chill talents choose N: pick a build; /chill talents off to turn it off. Talent names are
   shown in your game's language. /chill talents export: your talent tree to copy (Ctrl+C).
+  Your own build: plan it on icy-veins.com/wow-forever/talent-calculator, placing the points
+  in level order, copy the page address, then /chill talents import (or "Import my build"
+  in the options) and paste it (Ctrl+V). The build is kept for all your characters of that
+  class; /chill talents del N to delete it.
 - Professions window: for each reagent of a recipe, how many you have and where to find it
   (vendors, monsters, world objects). A click sets a TomTom arrow to the nearest one.
 - /chill arrow: an arrow "on the ground" under your character, instead of the TomTom arrow:
@@ -108,7 +112,7 @@ What ChillQuest saves, only on YOUR computer, in the file
 - the summary of your last session;
 - the spells seen at your class trainers and your class catalog;
 - the items seen at vendors, with where the vendor was;
-- the talent build chosen for each character;
+- the talent build chosen for each character, and the builds you imported;
 - the ideas you write with /chill idea.
 To erase everything: delete this file while the game is closed.
 

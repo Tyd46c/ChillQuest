@@ -36,9 +36,24 @@ local function Expand(steps)
     return points
 end
 
+-- Les builds de la classe : ceux de Builds.lua, puis ceux que le joueur a importés (own = son entrée dans
+-- DB.talents.custom). Les points dépliés sont gardés à part, jamais dans les données enregistrées.
+local ownBuilds = setmetatable({}, { __mode = "k" })
 local function ClassBuilds()
-    local list = CQ.BUILDS and CQ.BUILDS[ClassToken() or ""]
-    return type(list) == "table" and list or {}
+    local class = ClassToken() or ""
+    local list = {}
+    local base = CQ.BUILDS and CQ.BUILDS[class]
+    for _, b in ipairs(type(base) == "table" and base or {}) do list[#list + 1] = b end
+    local own = DB.talents.custom and DB.talents.custom[class]
+    for _, c in ipairs(type(own) == "table" and own or {}) do
+        local w = ownBuilds[c]
+        if not w then
+            w = { key = c.key, fr = c.name, en = c.name, steps = c.steps, own = c }
+            ownBuilds[c] = w
+        end
+        list[#list + 1] = w
+    end
+    return list
 end
 
 -- points du personnage que ce build prévoit aussi
@@ -218,8 +233,8 @@ end
 
 local function NoBuild()
     Print(T("Pas encore de build pour ta classe dans ChillQuest.", "No build for your class in ChillQuest yet.")
-        .. " |cff999999" .. T("(/chill talents export : ton arbre, à envoyer à l'auteur)",
-            "(/chill talents export: your tree, to send to the author)") .. "|r")
+        .. " |cff999999" .. T("(/chill talents importer : ton propre build, lien du calculateur Icy Veins)",
+            "(/chill talents import: your own build, Icy Veins calculator link)") .. "|r")
 end
 
 local function PrintGuide()
@@ -254,8 +269,12 @@ local function PrintBuilds()
     local mark = chosen and T("(choisi)", "(chosen)") or T("(suivi : le plus proche de tes talents)", "(followed: closest to your talents)")
     Print(T("Builds de ta classe (/chill talents choisir N) :", "Builds for your class (/chill talents choose N):"))
     for i, b in ipairs(list) do
-        Print(string.format("  %d. %s%s", i, BuildName(b), b == cur and (" |cff55ff55" .. mark .. "|r") or ""))
+        Print(string.format("  %d. %s%s%s", i, BuildName(b),
+            b.own and (" |cff999999" .. T("(importé)", "(imported)") .. "|r") or "",
+            b == cur and (" |cff55ff55" .. mark .. "|r") or ""))
     end
+    Print("  |cff999999" .. T("/chill talents importer : ton propre build (lien du calculateur Icy Veins)",
+        "/chill talents import: your own build (Icy Veins calculator link)") .. "|r")
 end
 
 ------------------------------------------------------------------ fenêtre des talents : cadre vert
@@ -450,6 +469,179 @@ local function Export()
     CQ.ShowText(txt, "Ctrl+C pour copier ton arbre de talents (Échap = fermer)", "Ctrl+C to copy your talent tree (Esc = close)")
 end
 
+------------------------------------------------------------------ build personnel : un lien Icy Veins
+-- Le calculateur de talents Icy Veins (icy-veins.com/wow-forever/talent-calculator) garde l'ordre des
+-- clics dans son lien : « .../mage-talent-calculator#tc-CCBBB...~version », un caractère par point.
+-- Builds.lua donne, pour chaque classe, le talent de chaque caractère (CQ.ICYVEINS_LINKS).
+local SLUGS = { warrior = "WARRIOR", paladin = "PALADIN", hunter = "HUNTER", rogue = "ROGUE", priest = "PRIEST",
+                shaman = "SHAMAN", mage = "MAGE", warlock = "WARLOCK", druid = "DRUID" }
+local MAX_POINTS = 51
+
+local function ClassName(class)
+    return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class
+end
+
+-- le texte collé -> classe, lignes du build, nombre de points ; ou nil, message d'erreur
+local function ParseLink(text)
+    text = (text or ""):gsub("%s", "")
+    if text == "" then return nil, T("colle d'abord le lien.", "paste the link first.") end
+    local slug = text:match("wow%-forever/(%a+)%-talent%-calculator")
+    local class = slug and SLUGS[slug:lower()]
+    if slug and not class then
+        return nil, string.format(T("classe « %s » inconnue dans ce lien.", "unknown class \"%s\" in this link."), slug)
+    end
+    class = class or ClassToken()
+    local code = text:match("#tc%-(%w+)") or text:match("^tc%-(%w+)") or text:match("^(%w+)~") or text:match("^(%w+)$")
+    if not code then
+        return nil, T("ce n'est pas un lien du calculateur de talents Icy Veins (il contient « #tc- »).",
+            "this is not an Icy Veins talent calculator link (it contains \"#tc-\").")
+    end
+    local tbl = CQ.ICYVEINS_LINKS and class and CQ.ICYVEINS_LINKS[class]
+    if type(tbl) ~= "table" then return nil, T("classe inconnue.", "unknown class.") end
+    local steps, rank, n = {}, {}, 0
+    for c in code:gmatch(".") do
+        local t = tbl[c]
+        if not t then
+            return nil, string.format(T("le caractère « %s » ne correspond à aucun talent : lien d'une autre classe ou talent retiré du jeu.",
+                "character \"%s\" matches no talent: link of another class, or talent removed from the game."), c)
+        end
+        rank[c] = (rank[c] or 0) + 1
+        if rank[c] > t[2] then
+            return nil, string.format(T("un talent dépasse son rang maximum (%d).", "a talent goes past its max rank (%d)."), t[2])
+        end
+        local last = steps[#steps]
+        if last and last[1] == t[1] then last[2] = rank[c] else steps[#steps + 1] = { t[1], rank[c] } end
+        n = n + 1
+    end
+    if n > MAX_POINTS then
+        return nil, string.format(T("%d points : il n'y en a que %d (niveaux 10 à 60).", "%d points: there are only %d (levels 10 to 60)."),
+            n, MAX_POINTS)
+    end
+    return class, steps, n, code
+end
+
+local function ImportLink(text, name)
+    local class, steps, n, code = ParseLink(text)
+    if not class then
+        Print("|cffff5555" .. T("Import impossible : ", "Can't import: ") .. "|r" .. steps)
+        return false
+    end
+    local custom = DB.talents.custom
+    custom[class] = custom[class] or {}
+    local list = custom[class]
+    local id = tonumber(DB.talents.nextId) or 1
+    DB.talents.nextId = id + 1
+    name = (name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then name = string.format(T("Mon build %d", "My build %d"), #list + 1) end
+    local entry = { key = "perso" .. id, name = name, steps = steps, link = code, at = time and time() or 0 }
+    list[#list + 1] = entry
+    if class == ClassToken() then
+        DB.talents.choice[CharKey()] = entry.key       -- importé pour le suivre : choisi tout de suite
+        lastAnnounce = nil
+        Print(string.format(T("Build importé et suivi : %s (%d points).", "Build imported and followed: %s (%d points)."),
+            "|cffffd100" .. name .. "|r", n))
+        safe("talents", RefreshGlow)
+        PrintGuide()
+    else
+        Print(string.format(T("Build de %s importé : %s (%d points). Tes personnages de cette classe le trouveront dans /chill talents liste.",
+            "%s build imported: %s (%d points). Your characters of that class will find it in /chill talents list."),
+            ClassName(class), "|cffffd100" .. name .. "|r", n))
+    end
+    return true
+end
+
+-- /chill talents supprimer N : seulement un build importé
+local function DeleteBuild(n)
+    local b = ClassBuilds()[n]
+    if not (b and b.own) then
+        Print(T("Seuls tes builds importés peuvent être supprimés (/chill talents liste : ils portent la mention « importé »).",
+            "Only your imported builds can be deleted (/chill talents list: they are marked \"imported\")."))
+        return
+    end
+    local list = DB.talents.custom[ClassToken() or ""] or {}
+    for i, c in ipairs(list) do
+        if c == b.own then table.remove(list, i) break end
+    end
+    lastAnnounce = nil
+    Print(T("Build supprimé : ", "Build deleted: ") .. "|cffffd100" .. BuildName(b) .. "|r")
+    safe("talents", RefreshGlow)
+end
+
+-- la fenêtre d'import : le lien (Ctrl+V), un nom facultatif
+local box = CreateFrame("Frame", "ChillQuestTalentImport", UIParent)
+box:SetSize(540, 176)
+box:SetPoint("CENTER", 0, 120)
+box:SetFrameStrata("FULLSCREEN_DIALOG")
+box:EnableMouse(true)
+box.bg = box:CreateTexture(nil, "BACKGROUND")
+box.bg:SetAllPoints()
+box.bg:SetColorTexture(0, 0, 0, 0.9)
+local function Label(text_fr, text_en, y, size, r, g, b)
+    local fs = box:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    fs:SetPoint("TOPLEFT", 14, y)
+    fs:SetPoint("TOPRIGHT", -14, y)
+    fs:SetJustifyH("LEFT")
+    fs:SetTextColor(r, g, b)
+    CQ.SetL(fs, text_fr, text_en)
+    return fs
+end
+box.title = Label("Importer ton build : colle le lien du calculateur de talents Icy Veins (Ctrl+V)",
+    "Import your build: paste the Icy Veins talent calculator link (Ctrl+V)", -10, 13, 1, 0.82, 0)
+box.help = Label("icy-veins.com/wow-forever/talent-calculator : place tes points dans l'ordre des niveaux, puis copie l'adresse de la page.",
+    "icy-veins.com/wow-forever/talent-calculator: place your points in level order, then copy the page address.", -28, 11, 0.7, 0.7, 0.7)
+local function Field(y, letters)
+    local bg = box:CreateTexture(nil, "ARTWORK")
+    bg:SetPoint("TOPLEFT", 12, y)
+    bg:SetPoint("TOPRIGHT", -12, y)
+    bg:SetHeight(24)
+    bg:SetColorTexture(0.15, 0.15, 0.18, 1)
+    local e = CreateFrame("EditBox", nil, box)
+    e:SetAutoFocus(false)
+    e:SetMaxLetters(letters)
+    e:SetFont(STANDARD_TEXT_FONT, 12, "")
+    e:SetPoint("TOPLEFT", 18, y - 3)
+    e:SetPoint("TOPRIGHT", -18, y - 3)
+    e:SetHeight(18)
+    e:SetTextColor(1, 1, 1)
+    return e
+end
+box.link = Field(-56, 500)
+box.nameLabel = Label("Nom du build (facultatif) :", "Build name (optional):", -88, 11, 0.85, 0.85, 0.85)
+box.name = Field(-102, 40)
+box:Hide()
+
+local function ImportFromBox()
+    if ImportLink(box.link:GetText(), box.name:GetText()) then
+        box.link:SetText("")
+        box.name:SetText("")
+        box:Hide()
+    end
+end
+
+local function ShowImportBox()
+    box:Show()
+    box.link:SetFocus()
+end
+
+box.ok = CQ.MakeButton(box, "Importer", "Import", 110, 0.18, 0.49, 0.29)
+box.ok:SetPoint("BOTTOMRIGHT", -12, 12)
+box.ok:SetScript("OnClick", ImportFromBox)
+box.cancel = CQ.MakeButton(box, "Annuler", "Cancel", 90, 0.27, 0.27, 0.3)
+box.cancel:SetPoint("RIGHT", box.ok, "LEFT", -8, 0)
+box.cancel:SetScript("OnClick", function() box:Hide() end)
+box.hint = box:CreateFontString(nil, "OVERLAY")
+box.hint:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+box.hint:SetPoint("BOTTOMLEFT", 14, 16)
+box.hint:SetTextColor(0.7, 0.7, 0.7)
+CQ.SetL(box.hint, "Entrée = importer   |   Tab = champ suivant   |   Échap = annuler",
+    "Enter = import   |   Tab = next field   |   Esc = cancel")
+for _, e in ipairs({ box.link, box.name }) do
+    e:SetScript("OnEnterPressed", ImportFromBox)
+    e:SetScript("OnEscapePressed", function() box:Hide() end)
+    e:SetScript("OnTabPressed", function(self) (self == box.link and box.name or box.link):SetFocus() end)
+end
+
 ------------------------------------------------------------------ commande /chill talents
 local function OnOff(v)
     return v and ("|cff55ff55" .. T("activé", "on") .. "|r") or ("|cffff5555" .. T("désactivé", "off") .. "|r")
@@ -475,11 +667,17 @@ local function CycleBuild()
     Choose(idx % #list + 1)
 end
 
--- arg : en minuscules sans accents (Options.lua)
-local function TalentsCommand(arg)
+-- arg : en minuscules sans accents (Options.lua) ; raw : le même texte tel que tapé (le lien garde sa casse)
+local function TalentsCommand(arg, raw)
     local word, rest = (arg or ""):match("^(%S*)%s*(.-)$")
     if word == "export" or word == "exporter" or word == "arbre" or word == "tree" then
         Export()
+    elseif word == "importer" or word == "import" or word == "coller" or word == "paste" then
+        local link, name = (raw or ""):match("^%S+%s*(%S*)%s*(.-)%s*$")
+        if link and link ~= "" then ImportLink(link, name) else ShowImportBox() end
+    elseif word == "supprimer" or word == "suppr" or word == "effacer" or word == "delete" or word == "del" or word == "remove" then
+        local n = tonumber(rest)
+        if n then DeleteBuild(n) else PrintBuilds() end
     elseif word == "liste" or word == "list" or word == "builds" then
         PrintBuilds()
     elseif word == "choisir" or word == "choix" or word == "choose" or word == "build" then
@@ -495,4 +693,5 @@ local function TalentsCommand(arg)
 end
 
 CQ.TalentsCommand, CQ.PrintTalents, CQ.ExportTalents, CQ.CycleBuild = TalentsCommand, PrintGuide, Export, CycleBuild
+CQ.ImportBuildBox = ShowImportBox
 CQ.RefreshTalentGlow = function() safe("talents", RefreshGlow) end
