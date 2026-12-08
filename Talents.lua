@@ -284,7 +284,7 @@ end
 
 ------------------------------------------------------------------ fenêtre des talents : cadre vert
 -- Notre propre cadre (enfant de l'écran, pas de la fenêtre de Blizzard), simplement posé sur le bouton.
-local glow = CreateFrame("Frame", "ChillQuestTalentGlow", UIParent)
+local glow = CreateFrame("Frame", "ChillQuestGuideGlow", UIParent)
 glow:SetFrameStrata("FULLSCREEN_DIALOG")
 for i, s in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
     local e = glow:CreateTexture(nil, "OVERLAY")
@@ -313,15 +313,19 @@ end)
 
 -- fenêtres de talents connues : celle de Blizzard, ou celle de WoW Forever (un grand cadre au nom en « Talent »)
 local roots = {}
-local RefreshGlow
+local RefreshGlow, PlaceImportButton
 
 local function AddRoot(f)
     if type(f) ~= "table" or roots[f] then return end
     roots[f] = true
     pcall(f.HookScript, f, "OnShow", function()
         C_Timer.After(0.1, function() safe("talents", RefreshGlow) end)
+        safe("talents", PlaceImportButton, f, true)
     end)
-    pcall(f.HookScript, f, "OnHide", HideGlow)
+    pcall(f.HookScript, f, "OnHide", function()
+        HideGlow()
+        safe("talents", PlaceImportButton, f, false)
+    end)
 end
 
 local function FindRoots()
@@ -383,6 +387,7 @@ RefreshGlow = function()
         if ok and vis then root = f break end
     end
     if not root then HideGlow() return end
+    safe("talents", PlaceImportButton, root, true)     -- aussi pour une fenêtre déjà ouverte quand on l'a trouvée
     local tree = ReadTree()
     local b = tree and CurrentBuild(tree)
     local i, p, t
@@ -538,7 +543,7 @@ local function Compress(order)
     return steps
 end
 
--- le texte collé -> classe, lignes du build, nombre de points ; ou nil, message d'erreur
+-- le texte collé -> classe, lignes du build, nombre de points, code, points par branche ; ou nil, message d'erreur
 local function ParseLink(text)
     text = (text or ""):gsub("%s", "")
     if text == "" then return nil, T("colle d'abord le lien.", "paste the link first.") end
@@ -555,7 +560,7 @@ local function ParseLink(text)
     end
     local tbl = CQ.ICYVEINS_LINKS and class and CQ.ICYVEINS_LINKS[class]
     if type(tbl) ~= "table" then return nil, T("classe inconnue.", "unknown class.") end
-    local order, rank = {}, {}
+    local order, rank, perTree = {}, {}, { 0, 0, 0 }
     for c in code:gmatch(".") do
         local t = tbl[c]
         if not t then
@@ -567,42 +572,87 @@ local function ParseLink(text)
             return nil, string.format(T("un talent dépasse son rang maximum (%d).", "a talent goes past its max rank (%d)."), t[2])
         end
         order[#order + 1] = t[1]
+        if perTree[t[3]] then perTree[t[3]] = perTree[t[3]] + 1 end
     end
     if #order > MAX_POINTS then
         return nil, string.format(T("%d points : il n'y en a que %d (niveaux 10 à 60).", "%d points: there are only %d (levels 10 to 60)."),
             #order, MAX_POINTS)
     end
-    return class, Compress(order), #order, code
+    return class, Compress(order), #order, code, perTree
 end
 
-local function ImportLink(text, name)
-    local class, steps, n, code = ParseLink(text)
-    if not class then
-        Print("|cffff5555" .. T("Import impossible : ", "Can't import: ") .. "|r" .. steps)
-        return false
-    end
-    local custom = DB.talents.custom
-    custom[class] = custom[class] or {}
-    local list = custom[class]
-    local id = tonumber(DB.talents.nextId) or 1
-    DB.talents.nextId = id + 1
-    name = (name or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then name = string.format(T("Mon build %d", "My build %d"), #list + 1) end
-    local entry = { key = "perso" .. id, name = name, steps = steps, link = code, at = time and time() or 0 }
-    list[#list + 1] = entry
-    if class == ClassToken() then
-        DB.talents.choice[CharKey()] = entry.key       -- importé pour le suivre : choisi tout de suite
-        lastAnnounce = nil
-        Print(string.format(T("Build importé et suivi : %s (%d points).", "Build imported and followed: %s (%d points)."),
-            "|cffffd100" .. name .. "|r", n))
-        safe("talents", RefreshGlow)
-        PrintGuide()
-    else
-        Print(string.format(T("Build de %s importé : %s (%d points). Tes personnages de cette classe le trouveront dans /chill talents liste.",
-            "%s build imported: %s (%d points). Your characters of that class will find it in /chill talents list."),
-            ClassName(class), "|cffffd100" .. name .. "|r", n))
+-- les mêmes points dans le même ordre
+local function SameSteps(a, b)
+    local pa, pb = Expand(a), Expand(b)
+    if #pa ~= #pb then return false end
+    for i = 1, #pa do
+        if pa[i].spell ~= pb[i].spell then return false end
     end
     return true
+end
+
+-- un nom pas encore pris dans la liste : « Mon build 0/3/0 », sinon « Mon build 0/3/0 (2) », ...
+local function FreeName(list, name)
+    local taken = {}
+    for _, c in ipairs(list) do taken[c.name or ""] = true end
+    local n, i = name, 1
+    while taken[n] and i < 99 do
+        i = i + 1
+        n = name .. " (" .. i .. ")"
+    end
+    return n
+end
+
+-- Un lien -> un build de la classe du lien, suivi tout de suite si c'est celle du personnage. Sans nom, il
+-- s'appelle d'après ses points par branche (« Mon build 0/21/30 »). Un build déjà là (de Builds.lua ou déjà
+-- importé) est repris tel quel, sans copie. Renvoie true, ou false et la raison (affichée par l'appelant).
+local function ImportLink(text, name)
+    local class, steps, n, code, perTree = ParseLink(text)
+    if not class then return false, steps end
+    name = (name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local list = DB.talents.custom[class] or {}
+    local key, label
+    local base = CQ.BUILDS and CQ.BUILDS[class]
+    for _, b in ipairs(type(base) == "table" and base or {}) do
+        if not key and SameSteps(b.steps, steps) then key, label = b.key, BuildName(b) end
+    end
+    for _, c in ipairs(list) do
+        if not key and SameSteps(c.steps, steps) then
+            if name ~= "" then c.name, ownBuilds[c] = name, nil end
+            key, label = c.key, c.name
+        end
+    end
+    local new = not key
+    if new then
+        local id = tonumber(DB.talents.nextId) or 1
+        DB.talents.nextId = id + 1
+        if name == "" then name = string.format(T("Mon build %s", "My build %s"), table.concat(perTree, "/")) end
+        local entry = { key = "perso" .. id, name = FreeName(list, name), steps = steps, link = code, at = time and time() or 0 }
+        list[#list + 1] = entry
+        DB.talents.custom[class] = list
+        key, label = entry.key, entry.name
+    end
+    label = "|cffffd100" .. label .. "|r"
+    if class == ClassToken() then
+        DB.talents.choice[CharKey()] = key             -- importé pour le suivre : choisi tout de suite
+        lastAnnounce = nil
+        Print(new and string.format(T("Build importé et suivi : %s (%d points).", "Build imported and followed: %s (%d points)."), label, n)
+            or (T("Ce build est déjà là, il est suivi : ", "This build is already there, now followed: ") .. label))
+        safe("talents", RefreshGlow)
+        PrintGuide()
+    elseif new then
+        Print(string.format(T("Build de %s importé : %s (%d points). Tes personnages de cette classe le trouveront dans /chill talents liste.",
+            "%s build imported: %s (%d points). Your characters of that class will find it in /chill talents list."),
+            ClassName(class), label, n))
+    else
+        Print(string.format(T("Ce build de %s est déjà là : %s.", "This %s build is already there: %s."), ClassName(class), label))
+    end
+    return true
+end
+
+local function ImportCommand(link, name)
+    local ok, why = ImportLink(link, name)
+    if not ok then Print("|cffff5555" .. T("Import impossible : ", "Can't import: ") .. "|r" .. why) end
 end
 
 -- /chill talents supprimer N : seulement un build importé
@@ -714,59 +764,66 @@ local function SaveTree(name)
     return true
 end
 
--- la fenêtre d'import : le lien (Ctrl+V), un nom facultatif
-local box = CreateFrame("Frame", "ChillQuestTalentImport", UIParent)
-box:SetSize(540, 176)
+-- La fenêtre d'import : un seul champ ; le lien s'importe dès qu'il est collé (Ctrl+V). Son nom ne contient
+-- pas « Talent » : AllClassPlan prend toute fenêtre ainsi nommée pour celle des talents, et y écrit.
+local box = CreateFrame("Frame", "ChillQuestBuildImport", UIParent)
+box:SetSize(540, 156)              -- textes posés l'un sous l'autre : un titre ou une aide sur deux lignes ne déborde pas
 box:SetPoint("CENTER", 0, 120)
 box:SetFrameStrata("FULLSCREEN_DIALOG")
 box:EnableMouse(true)
 box.bg = box:CreateTexture(nil, "BACKGROUND")
 box.bg:SetAllPoints()
 box.bg:SetColorTexture(0, 0, 0, 0.9)
-local function Label(text_fr, text_en, y, size, r, g, b)
+-- un texte sur toute la largeur, sous « under » (ou en haut de la fenêtre)
+local function Label(text_fr, text_en, under, gap, size, r, g, b)
     local fs = box:CreateFontString(nil, "OVERLAY")
     fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
-    fs:SetPoint("TOPLEFT", 14, y)
-    fs:SetPoint("TOPRIGHT", -14, y)
+    if under then
+        fs:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -gap)
+        fs:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -gap)
+    else
+        fs:SetPoint("TOPLEFT", 14, -gap)
+        fs:SetPoint("TOPRIGHT", -14, -gap)
+    end
     fs:SetJustifyH("LEFT")
     fs:SetTextColor(r, g, b)
     CQ.SetL(fs, text_fr, text_en)
     return fs
 end
-box.title = Label("Importer ton build : colle le lien du calculateur de talents Icy Veins (Ctrl+V)",
-    "Import your build: paste the Icy Veins talent calculator link (Ctrl+V)", -10, 13, 1, 0.82, 0)
-box.help = Label("icy-veins.com/wow-forever/talent-calculator : place tes points dans l'ordre des niveaux, puis copie l'adresse de la page.",
-    "icy-veins.com/wow-forever/talent-calculator: place your points in level order, then copy the page address.", -28, 11, 0.7, 0.7, 0.7)
-local function Field(y, letters)
-    local bg = box:CreateTexture(nil, "ARTWORK")
-    bg:SetPoint("TOPLEFT", 12, y)
-    bg:SetPoint("TOPRIGHT", -12, y)
-    bg:SetHeight(24)
-    bg:SetColorTexture(0.15, 0.15, 0.18, 1)
-    local e = CreateFrame("EditBox", nil, box)
-    e:SetAutoFocus(false)
-    e:SetMaxLetters(letters)
-    e:SetFont(STANDARD_TEXT_FONT, 12, "")
-    e:SetPoint("TOPLEFT", 18, y - 3)
-    e:SetPoint("TOPRIGHT", -18, y - 3)
-    e:SetHeight(18)
-    e:SetTextColor(1, 1, 1)
-    return e
-end
-box.link = Field(-56, 500)
-box.nameLabel = Label("Nom du build (facultatif) :", "Build name (optional):", -88, 11, 0.85, 0.85, 0.85)
-box.name = Field(-102, 40)
+box.title = Label("Importer un build : colle ici un lien Icy Veins (Ctrl+V)",
+    "Import a build: paste an Icy Veins link here (Ctrl+V)", nil, 10, 13, 1, 0.82, 0)
+box.help = Label("Sur icy-veins.com/wow-forever/talent-calculator : place tes points dans l'ordre des niveaux, "
+    .. "copie l'adresse de la page. Collée ici, le build est importé et suivi.",
+    "On icy-veins.com/wow-forever/talent-calculator: place your points in level order, copy the page address. "
+    .. "Pasted here, the build is imported and followed.",
+    box.title, 6, 11, 0.7, 0.7, 0.7)
+local fieldBg = box:CreateTexture(nil, "ARTWORK")
+fieldBg:SetPoint("TOPLEFT", box.help, "BOTTOMLEFT", -2, -8)
+fieldBg:SetPoint("TOPRIGHT", box.help, "BOTTOMRIGHT", 2, -8)
+fieldBg:SetHeight(24)
+fieldBg:SetColorTexture(0.15, 0.15, 0.18, 1)
+box.link = CreateFrame("EditBox", nil, box)
+box.link:SetAutoFocus(false)
+box.link:SetMaxLetters(500)
+box.link:SetFont(STANDARD_TEXT_FONT, 12, "")
+box.link:SetPoint("TOPLEFT", fieldBg, "TOPLEFT", 6, -3)
+box.link:SetPoint("BOTTOMRIGHT", fieldBg, "BOTTOMRIGHT", -6, 3)
+box.link:SetTextColor(1, 1, 1)
+box.status = Label("", "", fieldBg, 6, 11, 1, 0.33, 0.33)       -- la raison d'un refus, en rouge
 box:Hide()
 
 local function ImportFromBox()
-    if ImportLink(box.link:GetText(), box.name:GetText()) then
+    local ok, why = ImportLink(box.link:GetText())
+    if ok then
         box.link:SetText("")
-        box.name:SetText("")
         box:Hide()
+    else
+        box.status:SetText(T("Import impossible : ", "Can't import: ") .. why)
     end
 end
 
 local function ShowImportBox()
+    box.status:SetText("")
     box:Show()
     box.link:SetFocus()
 end
@@ -777,16 +834,51 @@ box.ok:SetScript("OnClick", ImportFromBox)
 box.cancel = CQ.MakeButton(box, "Annuler", "Cancel", 90, 0.27, 0.27, 0.3)
 box.cancel:SetPoint("RIGHT", box.ok, "LEFT", -8, 0)
 box.cancel:SetScript("OnClick", function() box:Hide() end)
-box.hint = box:CreateFontString(nil, "OVERLAY")
-box.hint:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
-box.hint:SetPoint("BOTTOMLEFT", 14, 16)
-box.hint:SetTextColor(0.7, 0.7, 0.7)
-CQ.SetL(box.hint, "Entrée = importer   |   Tab = champ suivant   |   Échap = annuler",
-    "Enter = import   |   Tab = next field   |   Esc = cancel")
-for _, e in ipairs({ box.link, box.name }) do
-    e:SetScript("OnEnterPressed", ImportFromBox)
-    e:SetScript("OnEscapePressed", function() box:Hide() end)
-    e:SetScript("OnTabPressed", function(self) (self == box.link and box.name or box.link):SetFocus() end)
+-- « Mon arbre actuel » : l'arbre de ce personnage, enregistré comme build (comme « Enregistrer mon arbre »)
+box.tree = CQ.MakeButton(box, "Mon arbre actuel", "My current tree", 140, 0.23, 0.44, 0.83)
+box.tree:SetPoint("BOTTOMLEFT", 12, 12)
+box.tree:SetScript("OnEnter", function(self)
+    CQ.Tip(self, T("Mon arbre actuel", "My current tree"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("L'arbre de ce personnage devient un build pour guider tes autres personnages de la classe.",
+        "This character's tree becomes a build to guide your other characters of the class."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+box.tree:SetScript("OnLeave", CQ.TipHide)
+box.tree:SetScript("OnClick", function()
+    if SaveTree() then
+        box.link:SetText("")
+        box:Hide()
+    end
+end)
+box.link:SetScript("OnEnterPressed", ImportFromBox)
+box.link:SetScript("OnEscapePressed", function() box:Hide() end)
+-- un lien complet (« #tc-...~version ») vient d'être collé : importé sans attendre ni Entrée ni clic
+box.link:SetScript("OnTextChanged", function(self, userInput)
+    box.status:SetText("")
+    if userInput and (self:GetText() or ""):find("#tc%-%w+~%d+%-%x") then ImportFromBox() end
+end)
+
+-- Le bouton « Importer un build », dans le coin en bas à droite de la fenêtre des talents tant qu'elle est
+-- ouverte. Celle de WoW Forever couvre presque tout l'écran : au-dessus d'elle, il n'y a pas la place ; en
+-- bas à gauche, AllClassPlan écrit son prochain talent. Même plan que le cadre vert, sinon la fenêtre le
+-- cacherait.
+local winBtn = CQ.MakeButton(UIParent, "Importer un build", "Import a build", 140, 0.18, 0.49, 0.29)
+box.windowButton = winBtn
+winBtn:SetFrameStrata("FULLSCREEN_DIALOG")
+winBtn:SetClampedToScreen(true)
+winBtn:SetScript("OnClick", ShowImportBox)
+winBtn:Hide()
+
+PlaceImportButton = function(root, shown)
+    if shown and DB and DB.talents.on then
+        winBtn.root = root
+        winBtn:ClearAllPoints()
+        winBtn:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -16, 10)
+        winBtn:Show()
+    elseif winBtn.root == root then
+        winBtn:Hide()
+        winBtn.root = nil
+    end
 end
 
 ------------------------------------------------------------------ commande /chill talents
@@ -821,7 +913,9 @@ local function TalentsCommand(arg, raw)
         Export()
     elseif word == "importer" or word == "import" or word == "coller" or word == "paste" then
         local link, name = (raw or ""):match("^%S+%s*(%S*)%s*(.-)%s*$")
-        if link and link ~= "" then ImportLink(link, name) else ShowImportBox() end
+        if link and link ~= "" then ImportCommand(link, name) else ShowImportBox() end
+    elseif (raw or ""):find("#tc%-") then                   -- « /chill talents <lien> » : importé aussi
+        ImportCommand(raw:match("^%s*(%S+)%s*(.-)%s*$"))
     elseif word == "enregistrer" or word == "sauver" or word == "sauvegarder" or word == "garder" or word == "save" then
         SaveTree((raw or ""):match("^%S+%s*(.-)%s*$"))
     elseif word == "supprimer" or word == "suppr" or word == "effacer" or word == "delete" or word == "del" or word == "remove" then
@@ -835,6 +929,7 @@ local function TalentsCommand(arg, raw)
     elseif word == "off" or word == "non" or word == "on" or word == "oui" then
         DB.talents.on = (word == "on" or word == "oui")
         safe("talents", RefreshGlow)
+        if not DB.talents.on then winBtn:Hide() end
         Print(T("Guide de talents ", "Talent guide ") .. OnOff(DB.talents.on))
     else
         PrintGuide()

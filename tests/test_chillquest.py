@@ -2418,6 +2418,32 @@ class MobsDeQuete(Base):
         self.assertEqual(self.marque("nameplate1")[2], 1)
         self.sans_erreur()
 
+    def animation(self, unite):
+        """(texture du grand « ! », cadre qui pulse ?, « ! » qui flotte ?)"""
+        return tuple(self.jeu.eval('{ SIM.plate_anim("%s") }' % unite).values())
+
+    def test_grand_point_d_exclamation_et_cadre_qui_pulse(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.assertEqual(self.animation("nameplate1"), ("Interface\\GossipFrame\\AvailableQuestIcon", True, True))
+        # objectif rempli : cadre éteint, animations arrêtées
+        self.journal_change('local o = SIM.quests[2].objectives[1] o.text = "Loup des bois tué : 8/8" '
+                            'o.numFulfilled = 8 o.finished = true')
+        self.assertFalse(self.marque("nameplate1")[0])
+        self.assertEqual(self.animation("nameplate1")[1:], (False, False))
+        self.sans_erreur()
+
+    def test_mob_frappe_par_un_autre_ne_bouge_pas(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299, frappe=True)
+        self.assertEqual(self.animation("nameplate1")[1:], (False, False))   # estompé et immobile
+        self.jeu.run("SIM.units.nameplate1.tapped = false")
+        self.jeu.sim.fire("UNIT_FLAGS", "nameplate1")
+        self.assertEqual(self.animation("nameplate1")[1:], (True, True))     # il compte de nouveau : il bouge
+        self.sans_erreur()
+
     def test_desactivable_par_commande_et_options(self):
         journal_mobs(self.jeu)
         self.jeu.connexion()
@@ -2689,8 +2715,8 @@ class GuideDeTalents(Base):
         self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "feu")
         self.jeu.sim.click("Changer de build")
         self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "givre")
-        self.jeu.sim.click("Importer mon build")
-        self.assertTrue(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
+        self.jeu.sim.click("Importer un build")
+        self.assertTrue(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
         self.sans_erreur()
 
     def test_fenetre_des_talents_encadre_le_prochain(self):
@@ -2734,7 +2760,7 @@ class GuideDeTalents(Base):
         self.jeu.sim.open_talents()
         self.jeu.sim.advance(1)
         self.jeu.sim.close_talents()
-        self.assertNotIn("ChillQuestTalentGlow", self.jeu.sim.active_onupdate())
+        self.assertNotIn("ChillQuestGuideGlow", self.jeu.sim.active_onupdate())
 
     def test_sans_choix_suit_le_build_le_plus_proche(self):
         """Un mage qui a déjà mis des points en Feu suit le build Feu sans rien choisir."""
@@ -2762,8 +2788,14 @@ LIEN_GIVRE = "https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-AA
 
 
 def liens_mage(jeu):
-    """Table de lecture des liens pour le petit arbre de arbre_mage (à la place de la vraie)."""
-    jeu.run('SIM.ns.ICYVEINS_LINKS.MAGE = { A = { 11071, 2 }, B = { 11070, 5 }, C = { 11189, 2 }, k = { 11069, 5 } }')
+    """Table de lecture des liens pour le petit arbre de arbre_mage (à la place de la vraie) : sort, rang max, branche."""
+    jeu.run('SIM.ns.ICYVEINS_LINKS.MAGE = { A = { 11071, 2, 3 }, B = { 11070, 5, 3 }, C = { 11189, 2, 3 }, k = { 11069, 5, 2 } }')
+
+
+def coller(jeu, texte):
+    """Ctrl+V dans le champ de la fenêtre d'import : le texte, puis OnTextChanged venu du joueur."""
+    assert '"' not in texte and "\\" not in texte
+    jeu.run('local e = ChillQuestBuildImport.link e:SetText("%s") e:GetScript("OnTextChanged")(e, true)' % texte)
 
 
 class ImportDeBuild(Base):
@@ -2785,23 +2817,114 @@ class ImportDeBuild(Base):
         self.assertIn("3. Mon givre |cff999999(importé)|r |cff55ff55(choisi)|r", self.jeu.sortie())
         self.sans_erreur()
 
-    def test_fenetre_d_import_et_rechargement(self):
+    def test_coller_le_lien_suffit(self):
+        """Fenêtre d'import : le lien collé est importé tout seul (pas d'Entrée, pas de nom à donner)."""
         arbre_mage(self.jeu)
         liens_mage(self.jeu)
         self.jeu.connexion()
         self.jeu.cmd("/chill talents importer")
-        self.assertTrue(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
-        self.jeu.run('local e = ChillQuestTalentImport.link e:SetText("#tc-kkk~70755-d1899b7d") '
-                     'e:GetScript("OnEnterPressed")(e)')
-        self.assertFalse(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
-        self.assertIn("Build importé et suivi : |cffffd100Mon build 1|r (3 points).", self.jeu.sortie())
+        self.assertTrue(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        coller(self.jeu, "#tc-kk")                                       # pas encore un lien complet : on attend
+        self.assertTrue(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        self.assertIsNone(self.jeu.db().talents.custom.MAGE)
+        coller(self.jeu, "https://www.icy-veins.com/wow-forever/mage-talent-calculator#tc-kkk~70755-d1899b7d")
+        self.assertFalse(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestBuildImport.link:GetText()"), "")
+        self.assertIn("Build importé et suivi : |cffffd100Mon build 0/3/0|r (3 points).", self.jeu.sortie())
         jeu2 = self.jeu.recharger()
         arbre_mage(jeu2)
         jeu2.connexion()
         jeu2.cmd("/chill talents")
-        self.assertIn("Guide de talents : |cffffd100Mon build 1|r", jeu2.sortie())
+        self.assertIn("Guide de talents : |cffffd100Mon build 0/3/0|r", jeu2.sortie())
         self.assertIn("Prochain : |cffffd100Boule de feu améliorée|r 1/5", jeu2.sortie())
         self.sans_erreur(jeu2)
+
+    def test_entree_pour_un_code_sans_version(self):
+        """Le code seul (sans « ~version ») n'est pas importé en le collant, mais avec Entrée."""
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer")
+        coller(self.jeu, "AABBB")
+        self.assertTrue(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        self.jeu.run('local e = ChillQuestBuildImport.link e:GetScript("OnEnterPressed")(e)')
+        self.assertFalse(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        self.assertIn("Build importé et suivi : |cffffd100Mon build 0/0/5|r (5 points).", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_lien_tape_apres_chill(self):
+        """« /chill <lien> » et « /chill talents <lien> » importent aussi."""
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill " + LIEN_GIVRE)
+        self.assertIn("Build importé et suivi : |cffffd100Mon build 0/0/5|r (5 points).", self.jeu.sortie())
+        self.jeu.cmd("/chill talents #tc-kkk~1-a")
+        self.assertIn("Build importé et suivi : |cffffd100Mon build 0/3/0|r (3 points).", self.jeu.sortie())
+        self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 2)
+        self.sans_erreur()
+
+    def test_pas_de_doublon(self):
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer " + LIEN_GIVRE)
+        self.jeu.cmd("/chill talents choisir 1")
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents importer " + LIEN_GIVRE.replace("~70888-0650090c", "~71309-de92effd"))
+        self.assertIn("Ce build est déjà là, il est suivi : |cffffd100Mon build 0/0/5|r", self.jeu.sortie())
+        self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 1)
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "perso1")
+        # mêmes points par branche, autre ordre : un autre build, au nom distinct
+        self.jeu.cmd("/chill talents importer #tc-BBBAA~1-a")
+        self.assertIn("Build importé et suivi : |cffffd100Mon build 0/0/5 (2)|r", self.jeu.sortie())
+        # exactement un build de l'addon : il est choisi, sans copie
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents importer #tc-AABBBBBC~1-a")
+        self.assertIn("Ce build est déjà là, il est suivi : |cffffd100Givre (test)|r", self.jeu.sortie())
+        self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 2)
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "givre")
+        self.sans_erreur()
+
+    def test_aucun_cadre_nomme_talent(self):
+        """AllClassPlan prend toute fenêtre dont le nom contient « Talent » pour celle des talents, et y écrit
+        son prochain talent (vu en jeu : dans la fenêtre d'import). Nos cadres nommés évitent donc ce mot."""
+        self.jeu.connexion()
+        noms = self.jeu.eval("""(function()
+            local t = {}
+            for k, v in pairs(_G) do
+                if type(k) == "string" and k:find("^ChillQuest") and k:find("Talent") and type(v) == "table" then
+                    t[#t + 1] = k
+                end
+            end
+            return table.concat(t, ", ")
+        end)()""")
+        self.assertEqual(noms, "")
+
+    def test_bouton_sur_la_fenetre_des_talents(self):
+        arbre_mage(self.jeu)
+        liens_mage(self.jeu)
+        self.jeu.connexion()
+        bouton = "ChillQuestBuildImport.windowButton"
+        self.assertFalse(self.jeu.eval(bouton + ":IsShown()"))
+        self.jeu.sim.open_talents()
+        self.assertTrue(self.jeu.eval(bouton + ":IsShown()"))
+        self.assertEqual(self.jeu.eval(bouton + ".txt:GetText()"), "Importer un build")
+        # en bas à droite de la fenêtre (en bas à gauche, AllClassPlan écrit son prochain talent)
+        self.assertEqual(self.jeu.eval("(function() local p, r, rp = %s:GetPoint(1) "
+                                       "return r == PlayerSpellsFrame and p .. ' ' .. rp end)()" % bouton),
+                         "BOTTOMRIGHT BOTTOMRIGHT")
+        self.jeu.run('%s:GetScript("OnClick")(%s)' % (bouton, bouton))
+        self.assertTrue(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        coller(self.jeu, LIEN_GIVRE)
+        self.assertFalse(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "perso1")
+        self.jeu.sim.close_talents()
+        self.assertFalse(self.jeu.eval(bouton + ":IsShown()"))
+        self.jeu.cmd("/chill talents off")                                # guide coupé : pas de bouton
+        self.jeu.sim.open_talents()
+        self.assertFalse(self.jeu.eval(bouton + ":IsShown()"))
+        self.sans_erreur()
 
     def test_liens_refuses(self):
         arbre_mage(self.jeu)
@@ -2819,11 +2942,17 @@ class ImportDeBuild(Base):
                 else:
                     self.assertIn("Build importé", self.jeu.sortie())
         self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 1)       # seul le bon lien est gardé
-        # dans la fenêtre : une erreur la laisse ouverte, avec le lien, pour le corriger
+        # dans la fenêtre : une erreur la laisse ouverte, avec le lien et la raison en rouge, pour le corriger
         self.jeu.cmd("/chill talents importer")
-        self.jeu.run('local e = ChillQuestTalentImport.link e:SetText("#tc-AAAAAA") e:GetScript("OnEnterPressed")(e)')
-        self.assertTrue(self.jeu.eval("ChillQuestTalentImport:IsShown()"))
-        self.assertEqual(self.jeu.eval("ChillQuestTalentImport.link:GetText()"), "#tc-AAAAAA")
+        self.jeu.sim.clear_output()
+        coller(self.jeu, "#tc-AAAAAA~1-a")
+        self.assertTrue(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestBuildImport.link:GetText()"), "#tc-AAAAAA~1-a")
+        self.assertEqual(self.jeu.eval("ChillQuestBuildImport.status:GetText()"),
+                         "Import impossible : un talent dépasse son rang maximum (2).")
+        self.assertNotIn("Import impossible", self.jeu.sortie())          # dans la fenêtre, pas dans le tchat
+        coller(self.jeu, "#tc-AA")                                        # le joueur corrige : la raison s'efface
+        self.assertEqual(self.jeu.eval("ChillQuestBuildImport.status:GetText()"), "")
         self.sans_erreur()
 
     def test_lien_d_une_autre_classe(self):
@@ -2831,7 +2960,7 @@ class ImportDeBuild(Base):
         arbre_mage(self.jeu)
         self.jeu.connexion()
         self.jeu.cmd("/chill talents importer https://www.icy-veins.com/wow-forever/warrior-talent-calculator#tc-222~1-a")
-        self.assertIn("importé : |cffffd100Mon build 1|r (3 points). Tes personnages de cette classe", self.jeu.sortie())
+        self.assertIn("importé : |cffffd100Mon build 3/0/0|r (3 points). Tes personnages de cette classe", self.jeu.sortie())
         self.assertEqual(len(self.jeu.db().talents.custom.WARRIOR), 1)
         self.assertIsNone(self.jeu.db().talents.custom.MAGE)
         self.assertIsNone(self.jeu.db().talents.choice["Testeur-"])       # le mage garde son guide
@@ -2846,7 +2975,7 @@ class ImportDeBuild(Base):
         self.jeu.cmd("/chill talents suppr 1")                            # un build de l'addon : refusé
         self.assertIn("Seuls tes builds importés ou enregistrés peuvent être supprimés", self.jeu.sortie())
         self.jeu.cmd("/chill talents suppr 3")
-        self.assertIn("Build supprimé : |cffffd100Mon build 1|r", self.jeu.sortie())
+        self.assertIn("Build supprimé : |cffffd100Mon build 0/0/5|r", self.jeu.sortie())
         self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 0)
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill talents")                                    # le choix disparu : retour au plus proche
@@ -2854,19 +2983,21 @@ class ImportDeBuild(Base):
         self.sans_erreur()
 
     def test_le_lien_d_un_guide_redonne_son_build(self):
-        """Avec la vraie table : le lien du guide Givre d'Icy Veins redonne exactement le build Givre de Builds.lua."""
+        """Avec la vraie table : le lien du guide Givre d'Icy Veins redonne exactement le build Givre de Builds.lua,
+        qui est donc choisi au lieu d'être copié."""
         self.jeu.run('UnitClass = function() return "Mage", "MAGE", 8 end')
         self.jeu.connexion()
         self.jeu.cmd("/chill talents importer https://www.icy-veins.com/wow-forever/mage-talent-calculator"
                      "#tc-CCBBBEEEBBJDDDDMMMDLPPONNNHHHIRCQQQQQKKGGIIA3330044~70888-0650090c")
-        self.assertIn("(51 points)", self.jeu.sortie())
-        same = self.jeu.eval("""(function()
-            local a, b = SIM.ns.BUILDS.MAGE[1].steps, ChillQuestDB.talents.custom.MAGE[1].steps
-            if SIM.ns.BUILDS.MAGE[1].key ~= "iv-frost" or #a ~= #b then return false end
-            for i = 1, #a do if a[i][1] ~= b[i][1] or a[i][2] ~= b[i][2] then return false end end
-            return true
-        end)()""")
-        self.assertTrue(same)
+        self.assertIn("Ce build est déjà là, il est suivi : |cffffd100Givre - Icy Veins (Teloril)|r", self.jeu.sortie())
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "iv-frost")
+        self.assertIsNone(self.jeu.db().talents.custom.MAGE)
+        # une variante (le dernier point ailleurs) : un nouveau build, nommé d'après ses points par branche
+        self.jeu.cmd("/chill talents importer #tc-CCBBBEEEBBJDDDDMMMDLPPONNNHHHIRCQQQQQKKGGIIA333004~70888-0650090c")
+        self.assertIn("Build importé et suivi : |cffffd100Mon build ", self.jeu.sortie())
+        nom = self.jeu.db().talents.custom.MAGE[1].name
+        self.assertRegex(nom, r"^Mon build \d+/\d+/\d+$")
+        self.assertEqual(sum(int(x) for x in nom.split(" ")[2].split("/")), 50)
         self.sans_erreur()
 
 
@@ -3005,6 +3136,18 @@ class EnregistrerMonArbre(Base):
         self.assertIn("Arbre de Testeur", self.jeu.sortie())
         self.jeu.sim.click("Exporter mon arbre")
         self.assertTrue(self.jeu.eval("ChillQuestCopy:IsShown()"))
+        self.sans_erreur()
+
+    def test_bouton_mon_arbre_actuel_de_la_fenetre_d_import(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talents[4].rank = 1")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents importer")
+        self.jeu.run("local b = ChillQuestBuildImport.tree b:GetScript('OnEnter')(b) b:GetScript('OnLeave')(b)")  # infobulle
+        self.jeu.sim.click("Mon arbre actuel")
+        self.assertIn("Arbre enregistré : |cffffd100Arbre de Testeur|r (1 points", self.jeu.sortie())
+        self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 1)
+        self.assertFalse(self.jeu.eval("ChillQuestBuildImport:IsShown()"))
         self.sans_erreur()
 
 

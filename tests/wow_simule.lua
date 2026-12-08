@@ -136,7 +136,16 @@ function M:SetOwner() SIM.tooltip = {} end
 function M:CreateFontString(name, layer, tmpl) return SIM.NewRegion("FontString", name, self) end
 function M:CreateTexture(name, layer) return SIM.NewRegion("Texture", name, self) end
 function M:CreateAnimationGroup() return SIM.NewRegion("AnimationGroup", nil, self) end
-function M:CreateAnimation() return SIM.NewRegion("Animation", nil, self) end
+function M:CreateAnimation(kind)
+    local a = SIM.NewRegion("Animation", nil, self)
+    a._kind = kind
+    return a
+end
+-- groupe d'animations : en cours ou non (le jeu les joue lui-meme, ici on note seulement l'etat)
+function M:Play() self._playing = true end
+function M:Stop() self._playing = false end
+function M:IsPlaying() return self._playing == true end
+function M:SetLooping(l) self._looping = l end
 
 -- methode connue -> la vraie ; autre methode (Majuscule) -> sans effet ; champ inconnu -> nil (comme le jeu)
 local Meta = { __index = function(t, k)
@@ -645,7 +654,7 @@ end
 function SIM.close_talents() PlayerSpellsFrame:Hide() end
 -- cadre vert de ChillQuest : visible ?, numero du nœud du bouton encadre, texte
 function SIM.talent_glow()
-    local g = ChillQuestTalentGlow
+    local g = ChillQuestGuideGlow
     local p = g._points and g._points[1]
     local btn = p and p[2]
     return g:IsShown() == true, btn and btn.nodeID, g.text._text
@@ -783,6 +792,15 @@ function SIM.plate_mark(unit, plate)
         end
     end
     return false
+end
+-- le grand « ! » au-dessus de la tete et les animations : texture du « ! », cadre qui pulse ?, « ! » qui flotte ?
+function SIM.plate_anim(unit)
+    local plate = SIM.plates[unit]
+    for _, f in ipairs(frames) do
+        if f._parent == plate and rawget(f, "edges") then
+            return f.icon._texture, f.pulse:IsPlaying(), f.bob:IsPlaying()
+        end
+    end
 end
 
 -- le joueur cible un ennemi (ou plus rien : nil), comme dans le jeu : PLAYER_TARGET_CHANGED

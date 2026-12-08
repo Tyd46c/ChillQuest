@@ -1,7 +1,8 @@
 -- ChillQuest - mobs de quête : les monstres utiles à une quête en cours sont mis en évidence sur leur
--- plaque de nom (cadre doré, point d'exclamation, et ce qu'il reste à faire : « 3/8 », ou
--- « Patte de gnoll 2/8 » pour un objet à ramasser sur eux), avec une ligne dans l'infobulle si Questie
--- ne l'écrit pas déjà. Le cadre s'éteint dès que l'objectif est rempli.
+-- plaque de nom (cadre doré qui pulse, grand point d'exclamation au-dessus de la tête, et ce qu'il reste
+-- à faire : « 3/8 », ou « Patte de gnoll 2/8 » pour un objet à ramasser sur eux), avec une ligne dans
+-- l'infobulle si Questie ne l'écrit pas déjà. Le cadre s'éteint dès que l'objectif est rempli. Il ne se
+-- voit que si les plaques de nom des ennemis sont affichées (touche V).
 --
 -- Comment on les reconnaît :
 --   * toujours : par leur NOM, lu dans les objectifs « à tuer » du journal de quêtes. Ça marche dans
@@ -186,31 +187,62 @@ end
 local decos = {}       -- [plaque] = notre cadre (créé une fois par plaque, les plaques sont recyclées)
 local units = {}       -- [unité] = plaque, pour les plaques visibles
 
+-- une animation en boucle aller-retour (« BOUNCE ») : le cadre qui pulse, l'icône qui flotte
+local function Loop(region, kind, setup)
+    local ag = region:CreateAnimationGroup()
+    ag:SetLooping("BOUNCE")
+    local a = ag:CreateAnimation(kind)
+    a:SetDuration(0.6)
+    a:SetSmoothing("IN_OUT")
+    setup(a)
+    return ag
+end
+
 local function Deco(plate)
     local d = decos[plate]
     if d then return d end
     d = CreateFrame("Frame", nil, plate)
+    -- le cadre doré, dans son propre cadre pour pulser seul (le texte et l'icône restent nets)
+    d.border = CreateFrame("Frame", nil, d)
+    d.border:SetAllPoints()
     d.edges = {}
     local sides = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }
     for i, s in ipairs(sides) do
-        local t = d:CreateTexture(nil, "OVERLAY")
+        local t = d.border:CreateTexture(nil, "OVERLAY")
         t:SetColorTexture(1, 0.82, 0, 0.95)
         t:SetPoint(s[1])
         t:SetPoint(s[2])
-        if i <= 2 then t:SetHeight(2) else t:SetWidth(2) end
+        if i <= 2 then t:SetHeight(3) else t:SetWidth(3) end
         d.edges[i] = t
     end
+    d.pulse = Loop(d.border, "Alpha", function(a)
+        if a.SetFromAlpha then a:SetFromAlpha(1) a:SetToAlpha(0.2) else a:SetChange(-0.8) end
+    end)
+    -- un grand « ! » doré au-dessus de la tête (au-dessus du nom), qui flotte : visible de loin
     d.icon = d:CreateTexture(nil, "OVERLAY")
     d.icon:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
-    d.icon:SetSize(16, 16)
-    d.icon:SetPoint("RIGHT", d, "LEFT", -1, 0)
+    d.icon:SetSize(30, 30)
+    d.icon:SetPoint("BOTTOM", d, "TOP", 0, 14)
+    d.bob = Loop(d.icon, "Translation", function(a) a:SetOffset(0, 6) end)
     d.text = d:CreateFontString(nil, "OVERLAY")
     d.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     d.text:SetTextColor(1, 0.82, 0)
     d.text:SetPoint("LEFT", d, "RIGHT", 3, 0)
+    d:SetScript("OnHide", function(self)
+        self.pulse:Stop()
+        self.bob:Stop()
+    end)
     d:Hide()
     decos[plate] = d
     return d
+end
+
+-- en mouvement pour un monstre qui compte ; immobile pour un monstre déjà frappé par un autre joueur
+local function Animate(d, on)
+    for _, ag in ipairs({ d.pulse, d.bob }) do
+        if not on then ag:Stop()
+        elseif not ag:IsPlaying() then ag:Play() end
+    end
 end
 
 -- barre de vie VISIBLE de la plaque, sinon la plaque elle-même. Plater (unitFrame) d'abord : il cache la
@@ -241,10 +273,12 @@ local function Update(unit)
     d:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", 3, -3)
     pcall(d.SetFrameLevel, d, (a:GetFrameLevel() or 1) + 5)
     d.text:SetText(Label(entries))
-    -- monstre déjà frappé par un autre joueur : il ne comptera pas pour toi, cadre estompé
+    -- monstre déjà frappé par un autre joueur : il ne comptera pas pour toi, cadre estompé et immobile
     local okT, tapped = pcall(function() return UnitIsTapDenied and UnitIsTapDenied(unit) == true end)
-    d:SetAlpha((okT and tapped) and 0.35 or 1)
+    tapped = okT and tapped
+    d:SetAlpha(tapped and 0.35 or 1)
     d:Show()
+    Animate(d, not tapped)
 end
 
 local function PlateOf(unit)

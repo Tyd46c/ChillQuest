@@ -97,8 +97,8 @@ class OutilBuildsIcyVeins(unittest.TestCase):
         lua = LuaRuntime()
         lua.execute("L = {} function IcyVeinsLinks(c, t) L[c] = t end")
         lua.execute(bloc)
-        self.assertEqual((lua.eval('L.MAGE["0"][1]'), lua.eval('L.MAGE["0"][2]')), (100, 2))
-        self.assertEqual(lua.eval('L.DRUID["b"][1]'), 300)            # caractère du dernier patch
+        self.assertEqual((lua.eval('L.MAGE["0"][1]'), lua.eval('L.MAGE["0"][2]'), lua.eval('L.MAGE["0"][3]')), (100, 2, 1))
+        self.assertEqual((lua.eval('L.DRUID["b"][1]'), lua.eval('L.DRUID["b"][3]')), (300, 2))   # caractère du dernier patch, branche 2
         self.assertIsNone(lua.eval('L.MAGE["a"]'))
 
     def test_remplacer_bloc_garde_le_reste(self):

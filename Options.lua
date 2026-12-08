@@ -60,10 +60,10 @@ local function Help()
          .. "|cffffd100talents choisir|r N - les builds de ta classe  |  |cffffd100talents off|r / |cffffd100on|r",
          "|cffffd100talents|r - talent guide: next point to place  |  |cffffd100talents list|r, "
          .. "|cffffd100talents choose|r N - your class builds  |  |cffffd100talents off|r / |cffffd100on|r")
-    line("|cffffd100talents importer|r [lien] [nom] - ton propre build (lien du calculateur Icy Veins)  |  "
+    line("|cffffd100talents importer|r - colle un lien du calculateur Icy Veins : importé et suivi (ou |cffffd100/chill|r <lien>)  |  "
          .. "|cffffd100talents enregistrer|r [nom] - l'arbre de ce personnage, pour tes autres  |  "
          .. "|cffffd100talents suppr|r N  |  |cffffd100talents export|r - ton arbre, à copier",
-         "|cffffd100talents import|r [link] [name] - your own build (Icy Veins calculator link)  |  "
+         "|cffffd100talents import|r - paste an Icy Veins calculator link: imported and followed (or |cffffd100/chill|r <link>)  |  "
          .. "|cffffd100talents save|r [name] - this character's tree, for your others  |  "
          .. "|cffffd100talents del|r N  |  |cffffd100talents export|r - your tree, to copy")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
@@ -302,7 +302,7 @@ local function BuildOptions()
     AddAction(X[2], y, W, "Changer de build", "Switch build", function() CQ.CycleBuild() end)
     AddAction(X[3], y, W, "Liste des builds", "Build list", function() CQ.PrintTalentBuilds() end)
     y = y - 26
-    AddAction(X[1], y, W, "Importer mon build", "Import my build", function() optFrame:Hide(); CQ.ImportBuildBox() end)
+    AddAction(X[1], y, W, "Importer un build", "Import a build", function() optFrame:Hide(); CQ.ImportBuildBox() end)
     AddAction(X[2], y, W, "Enregistrer mon arbre", "Save my tree", function() CQ.SaveTalentTree() end)
     AddAction(X[3], y, W, "Exporter mon arbre", "Export my tree", function() optFrame:Hide(); CQ.ExportTalents() end)
     y = y - 38
@@ -533,7 +533,9 @@ SlashCmdList["CHILLQUEST"] = function(msg)
     msg = msg or ""
     local cmd, arg = Fold(msg):match("^%s*(%S*)%s*(.-)%s*$")
     local fn = commands[cmd or ""]
-    if fn then fn(arg or "", msg) else Help() end
+    if fn then fn(arg or "", msg)
+    elseif msg:find("#tc%-") then CQ.TalentsCommand("importer", "importer " .. msg)   -- « /chill <lien Icy Veins> »
+    else Help() end
 end
 
 ------------------------------------------------------------------ accueil à la connexion

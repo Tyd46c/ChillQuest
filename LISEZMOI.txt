@@ -9,10 +9,11 @@ CE QUE FAIT L'ADDON
 - Rappel des quêtes terminées à rendre quand vous quittez une zone.
 - Bouton « prochaine quête » avec l'objectif suivant, la distance en mètres (« Loin »,
   « Tu approches », « Sur place », plus près / plus loin) et flèche TomTom (si TomTom est installé).
-- Mobs de quête en évidence : les monstres utiles à une de vos quêtes ont un cadre doré sur leur
-  plaque de nom, un point d'exclamation, et ce qu'il reste à faire à côté (« 3/8 », ou
-  « Patte de gnoll 2/8 » pour un objet à ramasser sur eux). Le cadre s'éteint quand l'objectif
-  est rempli, et s'estompe si un autre joueur a déjà frappé le monstre. Une ligne « Quête : »
+- Mobs de quête en évidence : les monstres utiles à une de vos quêtes ont un cadre doré qui
+  pulse sur leur plaque de nom, un grand point d'exclamation doré au-dessus de la tête, et ce
+  qu'il reste à faire à côté (« 3/8 », ou « Patte de gnoll 2/8 » pour un objet à ramasser sur
+  eux). Le cadre s'éteint quand l'objectif est rempli, et s'estompe (immobile) si un autre
+  joueur a déjà frappé le monstre. Une ligne « Quête : »
   s'ajoute aussi à leur infobulle (sauf si Questie l'écrit déjà). Marche avec les plaques de
   Blizzard comme avec Plater. Sans Questie, seuls les monstres à tuer sont reconnus (par leur
   nom) ; avec Questie, aussi ceux qui lâchent un objet de quête. /chill mobs pour couper,
@@ -35,12 +36,13 @@ CE QUE FAIT L'ADDON
   /chill talents off pour couper. Les noms des talents s'affichent dans la langue de votre
   jeu. /chill talents export : votre arbre de talents à copier (Ctrl+C).
   Votre propre build : préparez-le sur icy-veins.com/wow-forever/talent-calculator en
-  plaçant les points dans l'ordre des niveaux, copiez l'adresse de la page, puis
-  /chill talents importer (ou « Importer mon build » dans les options) et collez-la
-  (Ctrl+V). Le build est gardé pour tous vos personnages de cette classe ;
-  /chill talents suppr N pour l'effacer.
-  L'arbre d'un personnage : « Enregistrer mon arbre » dans les options (ou
-  /chill talents enregistrer [nom]) en fait un build pour vos autres personnages de la
+  plaçant les points dans l'ordre des niveaux et copiez l'adresse de la page. Dans le
+  jeu, cliquez sur « Importer un build » (en bas à droite de la fenêtre des talents, ou
+  dans les options) et collez-la (Ctrl+V) : le build est importé et suivi aussitôt. Vous
+  pouvez aussi taper /chill suivi de l'adresse. Le build est gardé pour tous vos
+  personnages de cette classe ; /chill talents suppr N pour l'effacer.
+  L'arbre d'un personnage : « Mon arbre actuel » dans cette même fenêtre, « Enregistrer
+  mon arbre » dans les options, ou /chill talents enregistrer [nom] en fait un build pour vos autres personnages de la
   classe. ChillQuest note l'ordre dans lequel vous placez vos points ; ceux placés avant
   (sans ChillQuest) sont remis en tête, rangée par rangée. Enregistrer de nouveau met à
   jour le même build.

@@ -9,10 +9,11 @@ WHAT THE ADDON DOES
 - Reminds you of completed quests to turn in when you leave a zone.
 - "Next quest" button with the next objective, the distance in yards ("Far", "Getting close",
   "Right here", closer / farther) and a TomTom arrow (if TomTom is installed).
-- Quest mobs highlighted: monsters useful to one of your quests get a gold frame on their
-  nameplate, an exclamation mark, and what is left to do next to it ("3/8", or
-  "Gnoll Paw 2/8" for an item to loot from them). The frame goes away when the objective is
-  done, and fades if another player already hit the monster. A "Quest:" line is also added to
+- Quest mobs highlighted: monsters useful to one of your quests get a pulsing gold frame on
+  their nameplate, a big gold exclamation mark above their head, and what is left to do next
+  to it ("3/8", or "Gnoll Paw 2/8" for an item to loot from them). The frame goes away when the
+  objective is done, and fades (still) if another player already hit the monster. A "Quest:"
+  line is also added to
   their tooltip (unless Questie already writes it). Works with Blizzard nameplates as well as
   Plater. Without Questie, only monsters to kill are recognized (by name); with Questie, also
   those that drop a quest item. /chill mobs to turn it off, /chill mobs list to see what
@@ -33,10 +34,12 @@ WHAT THE ADDON DOES
   /chill talents choose N: pick a build; /chill talents off to turn it off. Talent names are
   shown in your game's language. /chill talents export: your talent tree to copy (Ctrl+C).
   Your own build: plan it on icy-veins.com/wow-forever/talent-calculator, placing the points
-  in level order, copy the page address, then /chill talents import (or "Import my build"
-  in the options) and paste it (Ctrl+V). The build is kept for all your characters of that
-  class; /chill talents del N to delete it.
-  A character's tree: "Save my tree" in the options (or /chill talents save [name]) turns it
+  in level order and copy the page address. In game, click "Import a build" (bottom right
+  of the talent window, or in the options) and paste it (Ctrl+V): the build is imported and
+  followed right away. You can also type /chill followed by the address. The build is kept
+  for all your characters of that class; /chill talents del N to delete it.
+  A character's tree: "My current tree" in that same window, "Save my tree" in the options,
+  or /chill talents save [name] turns it
   into a build for your other characters of that class. ChillQuest notes the order in which
   you place your points; points placed before (without ChillQuest) go first, row by row.
   Saving again updates the same build.

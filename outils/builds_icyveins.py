@@ -153,8 +153,8 @@ def lua_build(b, etapes):
 
 
 def lua_liens(classe, donnees):
-    """La table de lecture des liens du calculateur pour une classe : caractere -> { sort, rang max }."""
-    cases = ['["%s"] = { %d, %d },' % (t["urlId"], t["ranks"][0]["id"], t["maxRank"])
+    """La table de lecture des liens du calculateur pour une classe : caractere -> { sort, rang max, branche }."""
+    cases = ['["%s"] = { %d, %d, %d },' % (t["urlId"], t["ranks"][0]["id"], t["maxRank"], t["arbre"] + 1)
              for t in sorted(talents(donnees), key=lambda t: (t["arbre"], t["urlId"]))]
     texte = ['IcyVeinsLinks("%s", {' % classe]
     for i in range(0, len(cases), 5):
@@ -176,7 +176,7 @@ def bloc_lua(builds, etapes_par_build, version, liens=None):
     if liens:
         texte += ["", "-" * 66 + " liens du calculateur",
                   "-- Pour lire un lien du calculateur de talents Icy Veins (/chill talents importer) : chaque",
-                  "-- caractère après « #tc- » est un point ; ici, caractère -> { numéro du sort, rang max }."]
+                  "-- caractère après « #tc- » est un point ; ici, caractère -> { numéro du sort, rang max, branche 1-3 }."]
         for c in CLASSES:
             texte += lua_liens(c, liens[c])
     texte += ["", FIN]
