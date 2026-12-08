@@ -28,6 +28,10 @@ function SIM.reset_world()
     SIM.superTracked = 0
     SIM.units = {}           -- [unite de plaque] = { name=, npc=, player=, tapped= } (monstres autour du joueur)
     SIM.plates = {}          -- [unite de plaque] = cadre de la plaque de nom
+    SIM.talents = {}         -- { {node=, spell=, x=, y=, max=, rank=, tree=} } : l'arbre de talents
+    SIM.talentPoints = 0     -- points de talent pas encore places
+    SIM.talentTrees = 1      -- 1 : les trois branches dans un seul arbre (WoW Forever) ; 3 : un arbre par branche
+    SIM.spellNames = {}      -- [numero de sort] = nom (dans la langue du client)
 end
 
 ------------------------------------------------------------------ cadres (frames)
@@ -557,6 +561,82 @@ function SIM.close_professions()
 end
 function SIM.select_recipe(rid)
     EventRegistry:TriggerEvent("ProfessionsRecipeListMixin.Event.OnRecipeSelected", { recipeID = rid })
+end
+
+------------------------------------------------------------------ talents (systeme moderne C_Traits)
+-- Comme WoW Forever : les trois branches classiques cote a cote, dans un seul arbre (SIM.talentTrees = 1),
+-- ou un arbre par branche (3). Nœud n -> entree n*10 -> definition n*100 -> numero de sort.
+local function talentByNode(id)
+    for _, t in ipairs(SIM.talents) do if t.node == id then return t end end
+end
+C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+C_Traits = {}
+C_Traits.GetConfigInfo = function(id)
+    if SIM.talentTrees == 3 then return { treeIDs = { 101, 102, 103 } } end
+    return { treeIDs = { 100 } }
+end
+C_Traits.GetTreeNodes = function(treeID)
+    local out = {}
+    for _, t in ipairs(SIM.talents) do
+        if SIM.talentTrees ~= 3 or 100 + (t.tree or 1) == treeID then table.insert(out, t.node) end
+    end
+    return out
+end
+C_Traits.GetNodeInfo = function(cfg, nodeID)
+    local t = talentByNode(nodeID)
+    if not t then return { ID = 0, maxRanks = 0 } end
+    return { ID = nodeID, posX = t.x, posY = t.y, maxRanks = t.max, currentRank = t.rank or 0, ranksPurchased = t.rank or 0,
+             activeEntry = { entryID = nodeID * 10 }, entryIDs = { nodeID * 10 }, isVisible = true }
+end
+C_Traits.GetEntryInfo = function(cfg, entryID) return { definitionID = entryID * 10 } end
+C_Traits.GetDefinitionInfo = function(defID)
+    local t = talentByNode(defID / 100)
+    return { spellID = t and t.spell }
+end
+C_Traits.GetTreeCurrencyInfo = function() return { { quantity = SIM.talentPoints } } end
+C_Spell = {}
+C_Spell.GetSpellName = function(id) return SIM.spellNames[id] end
+C_Spell.GetSpellTexture = function(id) return 100000 + id end
+
+-- le joueur place un point dans un talent (comme un clic dans la fenetre des talents)
+function SIM.learn_talent(spell)
+    for _, t in ipairs(SIM.talents) do
+        if t.spell == spell then t.rank = (t.rank or 0) + 1 end
+    end
+    SIM.talentPoints = math.max(0, SIM.talentPoints - 1)
+    SIM.fire("TRAIT_NODE_CHANGED")
+    SIM.fire("TRAIT_CONFIG_UPDATED", 7)
+end
+
+-- fenetre des talents (chargee a la demande, comme celle de Blizzard) : un bouton par nœud
+SIM.talentButtons = {}
+function SIM.open_talents()
+    if not PlayerSpellsFrame then
+        PlayerSpellsFrame = SIM.NewRegion("Frame", "PlayerSpellsFrame", UIParent)
+        PlayerSpellsFrame._shown = false
+        local tf = SIM.NewRegion("Frame", nil, PlayerSpellsFrame)
+        PlayerSpellsFrame.TalentsFrame = tf
+        tf.GetTalentButtonByNodeID = function(self, nodeID)
+            if not SIM.talentButtons[nodeID] then
+                local b = SIM.NewRegion("Button", nil, tf)
+                b.nodeID = nodeID
+                SIM.talentButtons[nodeID] = b
+            end
+            return SIM.talentButtons[nodeID]
+        end
+        SIM.fire("ADDON_LOADED", "Blizzard_PlayerSpells")
+    end
+    PlayerSpellsFrame._shown = true
+    local fn = PlayerSpellsFrame._scripts.OnShow
+    if fn then fn(PlayerSpellsFrame) end
+end
+function SIM.close_talents() PlayerSpellsFrame:Hide() end
+-- cadre vert de ChillQuest : visible ?, numero du nœud du bouton encadre, texte
+function SIM.talent_glow()
+    local g = ChillQuestTalentGlow
+    local p = g._points and g._points[1]
+    local btn = p and p[2]
+    return g:IsShown() == true, btn and btn.nodeID, g.text._text
 end
 
 ------------------------------------------------------------------ chargement de l'addon

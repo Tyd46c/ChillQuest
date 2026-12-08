@@ -9,6 +9,7 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 - **Mobs de quête en évidence** : cadre doré sur la plaque de nom des monstres utiles à une quête, avec ce qu'il reste à faire (« 3/8 », « Patte de gnoll 2/8 »), et une ligne dans leur infobulle. Plaques de Blizzard ou Plater ; avec Questie, aussi les monstres qui lâchent un objet de quête (`/chill mobs liste`).
 - **Bilan de session** : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - **Sorts du maître de classe** : bouton « livre » quand des sorts sont à apprendre (prix, argent manquant), catalogue de la classe (`/chill sorts tous`), bouton « sablier » avec le niveau et le prix du prochain lot de sorts (orange s'il manque de l'argent, vert sinon).
+- **Guide de talents** : un build par classe ([Builds.lua](Builds.lua)) ; à chaque niveau, le prochain point à placer dans le tchat, et ce talent encadré en vert dans la fenêtre des talents (le joueur clique, l'addon ne place rien). `/chill talents export` donne l'arbre de sa classe avec les numéros de sort, pour écrire un build.
 - **Métiers** : pour chaque composant d'une recette, ce que vous avez et où le trouver (vendeurs, monstres, objets du monde) ; un clic pose une flèche TomTom vers le plus proche. Panneau verrouillable, taille du texte et opacité réglables.
 - **Flèche TomTom au sol** (`/chill fleche`) : la flèche de TomTom dessinée sous le personnage, avec la distance, ou en « boussole fixe » en bas de l'écran (`/chill fleche fixe`) pour jouer avec la caméra basse. Réglage par boutons. Nécessite TomTom.
 - **Mort** : la flèche TomTom guide vers le corps, puis revient à la quête.
@@ -38,6 +39,8 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 | [Range.lua](Range.lua) | cadre de portée de l'ennemi ciblé |
 | [Trainer.lua](Trainer.lua) | sorts du maître de classe (livre, sablier, barres) |
 | [Recipes.lua](Recipes.lua) | origine des composants (fenêtre des métiers) |
+| [Builds.lua](Builds.lua) | les builds de talents (données : un talent = son numéro de sort et le rang visé) |
+| [Talents.lua](Talents.lua) | guide de talents (prochain point, cadre dans la fenêtre des talents, export) |
 | [Options.lua](Options.lua) | fenêtre d'options, aide, commandes `/chill` |
 
 ## Sécurité
@@ -59,7 +62,7 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 
 ## English
 
-A comfort addon for relaxed questing on **WoW Forever**, in **English and French**: quest mobs highlighted on their nameplates (with what is left to do), turn-in reminders, a "next quest" button with distance, session summary, class trainer spells (what to learn, what it costs, next batch), reagent sources in the professions window, a TomTom arrow drawn on the ground (or as a fixed compass), a corpse arrow when you die, quest reading mode, a big clock and an enemy range frame.
+A comfort addon for relaxed questing on **WoW Forever**, in **English and French**: quest mobs highlighted on their nameplates (with what is left to do), turn-in reminders, a "next quest" button with distance, session summary, class trainer spells (what to learn, what it costs, next batch), a talent guide (next point to place, framed in the talent window), reagent sources in the professions window, a TomTom arrow drawn on the ground (or as a fixed compass), a corpse arrow when you die, quest reading mode, a big clock and an enemy range frame.
 
 - The addon follows the game's language; click "EN / FR" on the clock (or `/chill language`) to switch. Commands work in both languages.
 - Everything is reachable with the mouse: the clock's gear or the minimap button opens the options (all settings, plus one-click summary, quests to turn in, spells, ideas, help).

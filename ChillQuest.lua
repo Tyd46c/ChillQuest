@@ -11,6 +11,8 @@
 --   Range.lua        cadre de portée de l'ennemi ciblé
 --   Trainer.lua      sorts du maître de classe (boutons livre, sablier, barres)
 --   Recipes.lua      origine des composants (fenêtre des métiers)
+--   Builds.lua       les builds de talents (données, rangées par classe)
+--   Talents.lua      guide de talents : prochain point à placer, cadre dans la fenêtre des talents
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -65,6 +67,7 @@ local defaults = {
     sound  = true,
     auto   = false,     -- parcours TomTom automatique dès qu'une quête est suivie (n'importe où)
     mobs   = { on = true, tip = true },  -- mobs de quête : cadre sur la plaque de nom, ligne dans l'infobulle
+    talents = { on = true, choice = {} }, -- guide de talents ; choice["Nom-Royaume"] = clé du build choisi
     minimap = { shown = true, angle = 200 },     -- bouton de la minicarte (angle en degrés autour d'elle)
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }

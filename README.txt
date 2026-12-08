@@ -24,6 +24,13 @@ WHAT THE ADDON DOES
   money, green otherwise. Hover: the spells and their price. Right-click: short version.
   Shift-click: tooltip with 1 or 3 levels.
   (Visit your class trainer once so that ChillQuest knows the spells.)
+- Talent guide: ChillQuest offers a build per class (order of the points, level by level).
+  At each level: "Talent point to place: ..." in the chat, and in the talent window the next
+  talent gets a green frame. You click: ChillQuest never places a point by itself.
+  /chill talents: the next point and the following ones; /chill talents list and
+  /chill talents choose N: switch build (if your class has several); /chill talents off to
+  turn it off. Talent names are shown in your game's language.
+  /chill talents export: your talent tree to copy (Ctrl+C), to suggest a build.
 - Professions window: for each reagent of a recipe, how many you have and where to find it
   (vendors, monsters, world objects). A click sets a TomTom arrow to the nearest one.
 - /chill arrow: an arrow "on the ground" under your character, instead of the TomTom arrow:
@@ -84,7 +91,8 @@ SECURITY
 --------
 The official zip contains ONLY text files:
       ChillQuest.toc   the .lua files (ChillQuest, Quests, QuestMobs, Session, Corpse,
-      GroundArrow, Range, Trainer, Recipes, Options)   LISEZMOI.txt   README.txt   LICENSE.txt
+      GroundArrow, Range, Trainer, Recipes, Builds, Talents, Options)
+      LISEZMOI.txt   README.txt   LICENSE.txt
 No program. If you find an .exe, .bat, .cmd, .ps1, .dll, .vbs, .js file or an "installer",
 it is NOT the official version: delete it without opening it.
 
@@ -99,6 +107,7 @@ What ChillQuest saves, only on YOUR computer, in the file
 - the summary of your last session;
 - the spells seen at your class trainers and your class catalog;
 - the items seen at vendors, with where the vendor was;
+- the talent build chosen for each character;
 - the ideas you write with /chill idea.
 To erase everything: delete this file while the game is closed.
 

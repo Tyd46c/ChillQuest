@@ -1,0 +1,477 @@
+-- ChillQuest - guide de talents : les builds de Builds.lua, le prochain point à placer (message à chaque
+-- niveau, /chill talents), et ce talent encadré en vert dans la fenêtre des talents.
+--
+-- WoW Forever utilise le système de talents moderne de Blizzard (C_Traits) avec les trois arbres
+-- classiques côte à côte. Les talents des builds sont désignés par leur NUMÉRO de sort, le même dans
+-- toutes les langues : le nom affiché vient du jeu. /chill talents export donne ces numéros.
+-- ChillQuest ne place jamais un point lui-même et n'ouvre jamais la fenêtre des talents : toucher à la
+-- fenêtre de Blizzard depuis un addon peut casser les barres d'action en combat. Le joueur clique.
+local ADDON, CQ = ...
+local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+local FIRST_LEVEL = 10        -- premier point de talent ; ensuite un point par niveau
+
+------------------------------------------------------------------ les builds
+local function ClassToken()
+    local ok, _, token = pcall(UnitClass, "player")
+    if ok then return token end
+end
+
+local function CharKey()
+    return (UnitName("player") or "?") .. "-" .. ((GetRealmName and GetRealmName()) or "")
+end
+
+-- lignes du build { {sort, rang visé}, ... } -> un point par rang, dans l'ordre : { {spell=, rank=}, ... }
+local function Expand(steps)
+    local points, reached = {}, {}
+    for _, s in ipairs(type(steps) == "table" and steps or {}) do
+        local spell, target = type(s) == "table" and tonumber(s[1]), type(s) == "table" and tonumber(s[2])
+        if spell and target then
+            for r = (reached[spell] or 0) + 1, target do points[#points + 1] = { spell = spell, rank = r } end
+            if target > (reached[spell] or 0) then reached[spell] = target end
+        end
+    end
+    return points
+end
+
+local function ClassBuilds()
+    local list = CQ.BUILDS and CQ.BUILDS[ClassToken() or ""]
+    return type(list) == "table" and list or {}
+end
+
+local function CurrentBuild()
+    local list = ClassBuilds()
+    if #list == 0 then return nil end
+    local want, b = DB.talents.choice[CharKey()], list[1]
+    for _, x in ipairs(list) do if x.key == want then b = x end end
+    if not b.points then b.points = Expand(b.steps) end
+    return b
+end
+
+local function BuildName(b) return T(b.fr or b.key, b.en or b.fr or b.key) end
+
+------------------------------------------------------------------ l'arbre du jeu
+local function SpellName(id)
+    if C_Spell and C_Spell.GetSpellName then
+        local ok, n = pcall(C_Spell.GetSpellName, id)
+        if ok and type(n) == "string" then return n end
+    end
+    if GetSpellInfo then
+        local ok, n = pcall(GetSpellInfo, id)
+        if ok and type(n) == "string" then return n end
+    end
+end
+
+local function SpellIcon(id)
+    if C_Spell and C_Spell.GetSpellTexture then
+        local ok, t = pcall(C_Spell.GetSpellTexture, id)
+        if ok and t then return t end
+    end
+end
+
+local function ActiveConfig()
+    if not (C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits and C_Traits.GetConfigInfo
+            and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then return nil end
+    local ok, configID = pcall(C_ClassTalents.GetActiveConfigID)
+    if not (ok and configID) then return nil end
+    local okI, info = pcall(C_Traits.GetConfigInfo, configID)
+    local trees = okI and type(info) == "table" and info.treeIDs
+    if type(trees) ~= "table" or not trees[1] then return nil end
+    return configID, trees
+end
+
+-- numéro du sort, nom et icône d'un talent (nœud de l'arbre)
+local function NodeSpell(configID, n)
+    local entryID = (type(n.activeEntry) == "table" and n.activeEntry.entryID) or (type(n.entryIDs) == "table" and n.entryIDs[1])
+    if not (entryID and C_Traits.GetEntryInfo and C_Traits.GetDefinitionInfo) then return nil end
+    local okE, e = pcall(C_Traits.GetEntryInfo, configID, entryID)
+    if not (okE and type(e) == "table" and e.definitionID) then return nil end
+    local okD, d = pcall(C_Traits.GetDefinitionInfo, e.definitionID)
+    if not (okD and type(d) == "table" and d.spellID) then return nil end
+    local name = (type(d.overrideName) == "string" and d.overrideName ~= "") and d.overrideName or SpellName(d.spellID)
+    return d.spellID, name, d.overrideIcon or SpellIcon(d.spellID)
+end
+
+-- Un seul arbre pour les trois branches (ou deux) : on les sépare là où les talents sont le plus
+-- écartés en largeur, puis on numérote les rangées de haut en bas dans chaque branche.
+local function PlaceTrees(list, separate)
+    if not separate then
+        local xs, seen = {}, {}
+        for _, t in ipairs(list) do
+            if not seen[t.x] then seen[t.x] = true; xs[#xs + 1] = t.x end
+        end
+        table.sort(xs)
+        local gaps = {}
+        for i = 2, #xs do gaps[#gaps + 1] = { d = xs[i] - xs[i - 1], at = i } end
+        table.sort(gaps, function(a, b) return a.d > b.d end)
+        local cut = {}
+        for i = 1, math.min(2, #gaps) do cut[gaps[i].at] = true end
+        local group, of = 1, {}
+        for i, x in ipairs(xs) do
+            if cut[i] then group = group + 1 end
+            of[x] = group
+        end
+        for _, t in ipairs(list) do t.tree = of[t.x] end
+    end
+    local ys = {}
+    for _, t in ipairs(list) do
+        ys[t.tree] = ys[t.tree] or {}
+        ys[t.tree][t.y] = true
+    end
+    local rowOf = {}
+    for tree, set in pairs(ys) do
+        local l = {}
+        for y in pairs(set) do l[#l + 1] = y end
+        table.sort(l)
+        rowOf[tree] = {}
+        for i, y in ipairs(l) do rowOf[tree][y] = i end
+    end
+    for _, t in ipairs(list) do t.row = rowOf[t.tree][t.y] end
+end
+
+-- l'arbre de talents du personnage : { list, bySpell, configID, trees }, ou nil si le client ne le donne pas
+local function ReadTree()
+    local configID, trees = ActiveConfig()
+    if not configID then return nil end
+    local list, bySpell = {}, {}
+    for ti, treeID in ipairs(trees) do
+        local okN, nodes = pcall(C_Traits.GetTreeNodes, treeID)
+        for _, nodeID in ipairs(okN and type(nodes) == "table" and nodes or {}) do
+            local ok, n = pcall(C_Traits.GetNodeInfo, configID, nodeID)
+            if ok and type(n) == "table" and n.isVisible ~= false and (tonumber(n.maxRanks) or 0) > 0 then
+                local spell, name, icon = NodeSpell(configID, n)
+                if spell then
+                    local t = { nodeID = nodeID, spell = spell, name = name or ("#" .. spell), icon = icon,
+                                rank = tonumber(n.currentRank or n.ranksPurchased) or 0, max = tonumber(n.maxRanks),
+                                tree = ti, x = tonumber(n.posX) or 0, y = tonumber(n.posY) or 0 }
+                    list[#list + 1] = t
+                    bySpell[spell] = t
+                end
+            end
+        end
+    end
+    if #list == 0 then return nil end
+    PlaceTrees(list, #trees >= 3)
+    return { list = list, bySpell = bySpell, configID = configID, trees = trees }
+end
+
+-- points de talent pas encore placés
+local function Unspent(tree)
+    if tree and C_Traits.GetTreeCurrencyInfo then
+        local ok, cur = pcall(C_Traits.GetTreeCurrencyInfo, tree.configID, tree.trees[1], false)
+        if ok and type(cur) == "table" and type(cur[1]) == "table" and type(cur[1].quantity) == "number" then
+            return cur[1].quantity
+        end
+    end
+    if UnitCharacterPoints then
+        local ok, p = pcall(UnitCharacterPoints, "player")
+        if ok and type(p) == "number" then return p end
+    end
+end
+
+-- Prochain point du build : son numéro, le point, le talent de l'arbre (nil s'il n'y est pas : build à
+-- corriger, on s'arrête là plutôt que d'envoyer le joueur plus loin dans l'arbre). Rien = build terminé.
+local function NextPoint(b, tree)
+    for i, p in ipairs(b.points) do
+        local t = tree.bySpell[p.spell]
+        if not t then return i, p, nil end
+        if (t.rank or 0) < p.rank then return i, p, t end
+    end
+end
+
+local function TalentText(p, t)
+    if not t then
+        return "|cffff5555" .. string.format(T("talent introuvable dans ton arbre (sort %d) : build à corriger",
+            "talent not found in your tree (spell %d): the build needs fixing"), p.spell) .. "|r"
+    end
+    return "|cffffd100" .. t.name .. "|r " .. p.rank .. "/" .. (t.max or p.rank)
+        .. " |cff999999(" .. string.format(T("arbre %d", "tree %d"), t.tree or 0) .. ")|r"
+end
+
+------------------------------------------------------------------ /chill talents
+local function NoTree()
+    Print(T("Je ne trouve pas l'arbre de talents de ce personnage (pas encore de talents ?).",
+        "I can't read this character's talent tree (no talents yet?)."))
+end
+
+local function NoBuild()
+    Print(T("Pas encore de build pour ta classe dans ChillQuest.", "No build for your class in ChillQuest yet.")
+        .. " |cff999999" .. T("(/chill talents export : ton arbre, à envoyer à l'auteur)",
+            "(/chill talents export: your tree, to send to the author)") .. "|r")
+end
+
+local function PrintGuide()
+    local tree = ReadTree()
+    if not tree then NoTree() return end
+    local b = CurrentBuild()
+    if not b then NoBuild() return end
+    local n = #ClassBuilds()
+    Print(T("Guide de talents : ", "Talent guide: ") .. "|cffffd100" .. BuildName(b) .. "|r"
+        .. (n > 1 and (" |cff999999" .. string.format(T("(%d builds : /chill talents liste)", "(%d builds: /chill talents list)"), n) .. "|r") or ""))
+    local i, p, t = NextPoint(b, tree)
+    if not i then
+        Print(T("Build terminé : tous ses points sont placés.", "Build complete: all its points are placed."))
+        return
+    end
+    Print(string.format(T("Points placés selon le build : %d/%d", "Points placed following the build: %d/%d"), i - 1, #b.points))
+    local free = Unspent(tree)
+    if free and free > 0 then
+        Print(string.format(T("%d point(s) à placer maintenant.", "%d point(s) to place now."), free))
+    end
+    Print(T("Prochain : ", "Next: ") .. TalentText(p, t) .. string.format(T(" - niveau %d", " - level %d"), FIRST_LEVEL + i - 1))
+    for k = i + 1, math.min(i + 4, #b.points) do
+        local q = b.points[k]
+        Print("  " .. string.format(T("niveau %d : ", "level %d: "), FIRST_LEVEL + k - 1) .. TalentText(q, tree.bySpell[q.spell]))
+    end
+end
+
+local function PrintBuilds()
+    local list = ClassBuilds()
+    if #list == 0 then NoBuild() return end
+    local cur = CurrentBuild()
+    Print(T("Builds de ta classe (/chill talents choisir N) :", "Builds for your class (/chill talents choose N):"))
+    for i, b in ipairs(list) do
+        Print(string.format("  %d. %s%s", i, BuildName(b), b == cur and (" |cff55ff55" .. T("(choisi)", "(chosen)") .. "|r") or ""))
+    end
+end
+
+------------------------------------------------------------------ fenêtre des talents : cadre vert
+-- Notre propre cadre (enfant de l'écran, pas de la fenêtre de Blizzard), simplement posé sur le bouton.
+local glow = CreateFrame("Frame", "ChillQuestTalentGlow", UIParent)
+glow:SetFrameStrata("FULLSCREEN_DIALOG")
+for i, s in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local e = glow:CreateTexture(nil, "OVERLAY")
+    e:SetColorTexture(0.2, 1, 0.3, 1)
+    e:SetPoint(s[1])
+    e:SetPoint(s[2])
+    if i <= 2 then e:SetHeight(3) else e:SetWidth(3) end
+end
+glow.text = glow:CreateFontString(nil, "OVERLAY")
+glow.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+glow.text:SetTextColor(0.2, 1, 0.3)
+glow.text:SetPoint("BOTTOM", glow, "TOP", 0, 2)
+glow:Hide()
+
+local function HideGlow()
+    glow:Hide()
+    glow.btn = nil
+end
+
+-- tant qu'il est affiché : il disparaît avec le bouton (fenêtre fermée, autre onglet)
+glow:SetScript("OnUpdate", function(self)
+    local b = self.btn
+    local ok, vis = pcall(function() return b and b:IsVisible() end)
+    if not (ok and vis) then HideGlow() end
+end)
+
+-- fenêtres de talents connues : celle de Blizzard, ou celle de WoW Forever (un grand cadre au nom en « Talent »)
+local roots = {}
+local RefreshGlow
+
+local function AddRoot(f)
+    if type(f) ~= "table" or roots[f] then return end
+    roots[f] = true
+    pcall(f.HookScript, f, "OnShow", function()
+        C_Timer.After(0.1, function() safe("talents", RefreshGlow) end)
+    end)
+    pcall(f.HookScript, f, "OnHide", HideGlow)
+end
+
+local function FindRoots()
+    AddRoot(_G.PlayerSpellsFrame)
+    AddRoot(_G.PlayerTalentFrame)
+    AddRoot(_G.ClassTalentFrame)
+    if not EnumerateFrames then return end
+    local f = EnumerateFrames()
+    while f do
+        local ok, name = pcall(f.GetName, f)
+        if ok and type(name) == "string" and name:find("Talent") and not name:find("^ChillQuest") then
+            local okP, parent = pcall(f.GetParent, f)
+            local okW, w = pcall(f.GetWidth, f)
+            if okP and (parent == UIParent or parent == nil) and okW and type(w) == "number" and w >= 300 then AddRoot(f) end
+        end
+        f = EnumerateFrames(f)
+    end
+end
+
+local function IconOf(btn)
+    for _, key in ipairs({ "Icon", "icon" }) do
+        local r = rawget(btn, key)
+        if type(r) == "table" and r.GetTexture then
+            local ok, tex = pcall(r.GetTexture, r)
+            if ok and tex then return tex end
+        end
+    end
+end
+
+-- le bouton d'un talent : demandé à la fenêtre (Blizzard), sinon cherché par son numéro de nœud ou son icône
+local function FindButton(root, t)
+    local tf = rawget(root, "TalentsFrame") or root
+    local get = rawget(tf, "GetTalentButtonByNodeID") or tf.GetTalentButtonByNodeID
+    if type(get) == "function" then
+        local ok, btn = pcall(get, tf, t.nodeID)
+        if ok and type(btn) == "table" then return btn end
+    end
+    local function walk(f, depth)
+        if depth > 8 then return nil end
+        local okC, kids = pcall(function() return { f:GetChildren() } end)
+        for _, c in ipairs(okC and kids or {}) do
+            local okS, shown = pcall(c.IsShown, c)
+            if okS and shown then
+                if rawget(c, "nodeID") == t.nodeID or (t.icon and IconOf(c) == t.icon) then return c end
+                local hit = walk(c, depth + 1)
+                if hit then return hit end
+            end
+        end
+    end
+    local ok, btn = pcall(walk, tf, 0)
+    if ok then return btn end
+end
+
+RefreshGlow = function()
+    if not (DB and DB.talents.on) then HideGlow() return end
+    local root
+    for f in pairs(roots) do
+        local ok, vis = pcall(f.IsVisible, f)
+        if ok and vis then root = f break end
+    end
+    if not root then HideGlow() return end
+    local tree = ReadTree()
+    local b = tree and CurrentBuild()
+    local i, p, t
+    if b then i, p, t = NextPoint(b, tree) end
+    local btn = t and FindButton(root, t)
+    if not btn then HideGlow() return end
+    glow.btn = btn
+    glow:ClearAllPoints()
+    glow:SetPoint("TOPLEFT", btn, "TOPLEFT", -4, 4)
+    glow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 4, -4)
+    glow.text:SetText(T("Prochain ", "Next ") .. p.rank .. "/" .. (t.max or p.rank))
+    glow:Show()
+end
+
+------------------------------------------------------------------ messages : niveau gagné, point placé
+local lastAnnounce
+
+local function Announce(force)
+    if not (DB and DB.talents.on) then return end
+    local tree = ReadTree()
+    local free = tree and Unspent(tree)
+    if not (free and free > 0) then return end
+    local b = CurrentBuild()
+    if not b then return end
+    local i, p, t = NextPoint(b, tree)
+    if not i then return end
+    local key = i .. ":" .. free
+    if key == lastAnnounce and not force then return end
+    lastAnnounce = key
+    Print(T("Point de talent à placer : ", "Talent point to place: ") .. TalentText(p, t)
+        .. (free > 1 and (" |cff999999" .. string.format(T("(%d points libres)", "(%d free points)"), free) .. "|r") or ""))
+end
+
+-- un point placé (ou retiré) : regroupé, le jeu envoie plusieurs événements pour un clic
+local pending = false
+local function Changed()
+    if pending then return end
+    pending = true
+    C_Timer.After(0.3, function()
+        pending = false
+        if not DB then return end
+        safe("talents", RefreshGlow)
+        safe("talents", Announce, false)
+    end)
+end
+
+On("PLAYER_LOGIN", function()
+    safe("talents", FindRoots)
+    C_Timer.After(7, function() safe("talents", Announce, false) end)
+end)
+On("ADDON_LOADED", function(name)
+    if type(name) == "string" and (name:find("Talent") or name:find("Spell")) then safe("talents", FindRoots) end
+end)
+On("PLAYER_LEVEL_UP", function()
+    if DB then C_Timer.After(2, function() safe("talents", Announce, true) end) end
+end)
+On("TRAIT_CONFIG_UPDATED", Changed)
+On("TRAIT_NODE_CHANGED", Changed)
+On("CHARACTER_POINTS_CHANGED", Changed)
+On("PLAYER_TALENT_UPDATE", Changed)
+
+------------------------------------------------------------------ export de l'arbre
+local function ExportText()
+    local tree = ReadTree()
+    if not tree then return nil end
+    local list = {}
+    for _, t in ipairs(tree.list) do list[#list + 1] = t end
+    table.sort(list, function(a, b)
+        if a.tree ~= b.tree then return a.tree < b.tree end
+        if a.row ~= b.row then return a.row < b.row end
+        return a.x < b.x
+    end)
+    local lines = {
+        "-- ChillQuest : " .. T("arbre de talents", "talent tree") .. " " .. tostring(ClassToken()) .. " ("
+            .. tostring(GetLocale and GetLocale() or "?") .. ")",
+        "-- " .. T("{ numéro du sort, rang max }, -- arbre.rangée nom (rang actuel/max)",
+            "{ spell number, max rank }, -- tree.row name (current rank/max)"),
+    }
+    for _, t in ipairs(list) do
+        lines[#lines + 1] = string.format("{ %d, %d }, -- %d.%d %s (%d/%d)", t.spell, t.max or 1, t.tree, t.row, t.name,
+            t.rank or 0, t.max or 1)
+    end
+    return table.concat(lines, "\n")
+end
+
+local function Export()
+    local txt = ExportText()
+    if not txt then NoTree() return end
+    CQ.ShowText(txt, "Ctrl+C pour copier ton arbre de talents (Échap = fermer)", "Ctrl+C to copy your talent tree (Esc = close)")
+end
+
+------------------------------------------------------------------ commande /chill talents
+local function OnOff(v)
+    return v and ("|cff55ff55" .. T("activé", "on") .. "|r") or ("|cffff5555" .. T("désactivé", "off") .. "|r")
+end
+
+local function Choose(n)
+    local list = ClassBuilds()
+    local b = list[n]
+    if not b then PrintBuilds() return end
+    DB.talents.choice[CharKey()] = b.key
+    lastAnnounce = nil
+    Print(T("Build choisi : ", "Build chosen: ") .. "|cffffd100" .. BuildName(b) .. "|r")
+    safe("talents", RefreshGlow)
+    PrintGuide()
+end
+
+-- bouton des options : passe au build suivant de la classe
+local function CycleBuild()
+    local list, cur = ClassBuilds(), CurrentBuild()
+    if #list == 0 then NoBuild() return end
+    local idx = 1
+    for i, b in ipairs(list) do if b == cur then idx = i end end
+    Choose(idx % #list + 1)
+end
+
+-- arg : en minuscules sans accents (Options.lua)
+local function TalentsCommand(arg)
+    local word, rest = (arg or ""):match("^(%S*)%s*(.-)$")
+    if word == "export" or word == "exporter" or word == "arbre" or word == "tree" then
+        Export()
+    elseif word == "liste" or word == "list" or word == "builds" then
+        PrintBuilds()
+    elseif word == "choisir" or word == "choix" or word == "choose" or word == "build" then
+        local n = tonumber(rest)
+        if n then Choose(n) else PrintBuilds() end
+    elseif word == "off" or word == "non" or word == "on" or word == "oui" then
+        DB.talents.on = (word == "on" or word == "oui")
+        safe("talents", RefreshGlow)
+        Print(T("Guide de talents ", "Talent guide ") .. OnOff(DB.talents.on))
+    else
+        PrintGuide()
+    end
+end
+
+CQ.TalentsCommand, CQ.PrintTalents, CQ.ExportTalents, CQ.CycleBuild = TalentsCommand, PrintGuide, Export, CycleBuild
+CQ.RefreshTalentGlow = function() safe("talents", RefreshGlow) end

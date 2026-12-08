@@ -643,12 +643,13 @@ local function BuildQuestText(question)
     return table.concat(lines, "\n")
 end
 
-local function ShowCopy(question)
-    local txt = BuildQuestText(question)
-    if not txt then
-        Print(T("Aucune quête à copier (ouvre une quête chez un PNJ ou prends-en une).",
-                "No quest to copy (open a quest at an NPC or pick one up)."))
-        return
+-- boîte de copie pour n'importe quel texte (ex. l'arbre de talents) ; fr/en : son titre (nil : celui des quêtes)
+local function ShowText(txt, fr, en)
+    if fr then
+        copyFrame.title:SetText(T(fr, en))
+    else
+        copyFrame.title:SetText(T("Ctrl+C pour copier le texte de la quête (Échap = fermer)",
+            "Ctrl+C to copy the quest text (Esc = close)"))
     end
     copyOrig = txt
     -- copie automatique dans le presse-papiers si le jeu le permet. Le jeu ne dit pas si la copie a vraiment
@@ -661,6 +662,16 @@ local function ShowCopy(question)
     copyFrame:Show()
     copyFrame.edit:SetFocus()
     copyFrame.edit:HighlightText()
+end
+
+local function ShowCopy(question)
+    local txt = BuildQuestText(question)
+    if not txt then
+        Print(T("Aucune quête à copier (ouvre une quête chez un PNJ ou prends-en une).",
+                "No quest to copy (open a quest at an NPC or pick one up)."))
+        return
+    end
+    ShowText(txt)
 end
 
 ------------------------------------------------------------------ événements
@@ -758,7 +769,7 @@ end)
 ------------------------------------------------------------------ ce que les autres fichiers utilisent
 CQ.ApplyNext, CQ.RefreshNext, CQ.PrintReady, CQ.PrintChains = ApplyNext, RefreshNext, PrintReady, PrintChains
 CQ.PrintQuestDetails, CQ.ShowCopy, CQ.SetWaypoint = PrintQuestDetails, ShowCopy, SetWaypoint
-CQ.ScanLog, CQ.AfterLogBurst = ScanLog, AfterLogBurst
+CQ.ScanLog, CQ.AfterLogBurst, CQ.ShowText = ScanLog, AfterLogBurst, ShowText
 CQ.CurrentQuest = function() return candidates[candIdx] end
 CQ.ReadyCount = function() return #ReadyInZone(nil) end
 -- quête dont la flèche TomTom est en cours (pour la remettre après la mort)

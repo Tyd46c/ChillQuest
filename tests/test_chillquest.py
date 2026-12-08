@@ -132,7 +132,9 @@ class Chargement(Base):
                   "/chill quete", "/chill idees", "/chill copier", "/chill portee", "/chill portee",
                   "/chill auto", "/chill auto", "/chill rappel", "/chill rappel", "/chill son", "/chill son",
                   "/chill verrou", "/chill verrou", "/chill mobs", "/chill mobs", "/chill mobs liste",
-                  "/chill mobs infobulle", "/chill mobs infobulle", "/chill", "/chill options", "/cq aide"):
+                  "/chill mobs infobulle", "/chill mobs infobulle", "/chill talents", "/chill talents liste",
+                  "/chill talents export", "/chill talents choisir 1", "/chill talents off", "/chill talents on",
+                  "/chill", "/chill options", "/cq aide"):
             with self.subTest(commande=c):
                 self.jeu.cmd(c)
                 self.jeu.sim.advance(1)
@@ -2515,6 +2517,221 @@ class MobsDeQuete(Base):
         self.assertIn("Loup des bois tué : 3/8", out)
         self.assertIn("Base QuestieDB absente", out)
         self.sans_erreur()
+
+
+def arbre_mage(jeu, anglais=False, arbres=1):
+    """Un mage avec un petit arbre (2 talents en Arcanes, 1 en Feu, 3 en Givre) et deux builds :
+    « givre » (Morsure du givre 2, Éclair de givre amélioré 5, Gardien de glace 1 = 8 points) et « feu »."""
+    noms = ({11210: "Arcane Focus", 11222: "Arcane Subtlety", 11069: "Improved Fireball", 11071: "Frostbite",
+             11070: "Improved Frostbolt", 11189: "Frost Warding"} if anglais else
+            {11210: "Concentration des arcanes", 11222: "Subtilité des arcanes", 11069: "Boule de feu améliorée",
+             11071: "Morsure du givre", 11070: "Éclair de givre amélioré", 11189: "Gardien de glace"})
+    jeu.run("""
+        UnitClass = function() return "Mage", "MAGE", 8 end
+        SIM.talentTrees = %d
+        SIM.talents = {
+            { node = 1, spell = 11210, x = 100, y = 0, max = 5, tree = 1 },
+            { node = 2, spell = 11222, x = 200, y = 0, max = 2, tree = 1 },
+            { node = 3, spell = 11069, x = 1000, y = 0, max = 5, tree = 2 },
+            { node = 5, spell = 11071, x = 2000, y = 0, max = 2, tree = 3 },
+            { node = 4, spell = 11070, x = 2100, y = 0, max = 5, tree = 3 },
+            { node = 6, spell = 11189, x = 2000, y = 100, max = 2, tree = 3 },
+        }
+        SIM.spellNames = { %s }
+        SIM.ns.Build("MAGE", "givre", "Givre (test)", "Frost (test)", { { 11071, 2 }, { 11070, 5 }, { 11189, 1 } })
+        SIM.ns.Build("MAGE", "feu", "Feu (test)", "Fire (test)", { { 11069, 5 } })
+    """ % (arbres, ", ".join('[%d] = "%s"' % (k, v) for k, v in noms.items())))
+
+
+class GuideDeTalents(Base):
+    def niveau(self, points=1):
+        """Le personnage gagne un niveau : un point de talent de plus."""
+        self.jeu.sim.clear_output()
+        self.jeu.run("SIM.talentPoints = SIM.talentPoints + %d" % points)
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 10)
+        self.jeu.sim.advance(3)
+        return self.jeu.sortie()
+
+    def apprendre(self, sort):
+        self.jeu.sim.clear_output()
+        self.jeu.run("SIM.learn_talent(%d)" % sort)
+        self.jeu.sim.advance(1)
+        return self.jeu.sortie()
+
+    def test_reglages_par_defaut(self):
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.db().talents.on)
+
+    def test_annonce_a_la_montee_de_niveau(self):
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        out = self.niveau()
+        self.assertIn("Point de talent à placer : |cffffd100Morsure du givre|r 1/2 |cff999999(arbre 3)|r", out)
+        self.sans_erreur()
+
+    def test_point_place_passe_au_suivant(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talentPoints = 2")
+        self.jeu.connexion()                                           # 2 points libres : dit à la connexion
+        self.assertIn("Morsure du givre|r 1/2", self.jeu.sortie())
+        self.assertIn("(2 points libres)", self.jeu.sortie())
+        self.assertIn("Morsure du givre|r 2/2", self.apprendre(11071))
+        self.assertNotIn("Point de talent", self.apprendre(11071))    # plus de point libre : silence
+        self.jeu.cmd("/chill talents")
+        out = self.jeu.sortie()
+        self.assertIn("Guide de talents : |cffffd100Givre (test)|r", out)
+        self.assertIn("Points placés selon le build : 2/8", out)
+        self.assertIn("Prochain : |cffffd100Éclair de givre amélioré|r 1/5", out)
+        self.assertIn(" - niveau 12", out)
+        self.assertIn("niveau 16 : |cffffd100Éclair de givre amélioré|r 5/5", out)     # puis les 4 suivants
+        self.assertNotIn("Gardien de glace", out)
+        self.sans_erreur()
+
+    def test_build_termine(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talents[4].rank = 2 SIM.talents[5].rank = 5 SIM.talents[6].rank = 1")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents")
+        self.assertIn("Build terminé", self.jeu.sortie())
+        self.assertNotIn("Point de talent", self.niveau())
+        self.sans_erreur()
+
+    def test_un_arbre_par_branche(self):
+        """Que le client donne un seul arbre (branches côte à côte) ou trois, le numéro d'arbre est le même."""
+        arbre_mage(self.jeu, arbres=3)
+        self.jeu.connexion()
+        self.assertIn("Morsure du givre|r 1/2 |cff999999(arbre 3)|r", self.niveau())
+        self.sans_erreur()
+
+    def test_en_anglais_les_noms_viennent_du_jeu(self):
+        """Le build donne des numéros de sort : un client anglais affiche les noms anglais."""
+        self.jeu = Jeu(langue="enUS")
+        arbre_mage(self.jeu, anglais=True)
+        self.jeu.connexion()
+        self.assertIn("Talent point to place: |cffffd100Frostbite|r 1/2 |cff999999(tree 3)|r", self.niveau())
+        self.sans_erreur()
+
+    def test_talent_introuvable_le_dit(self):
+        arbre_mage(self.jeu)
+        self.jeu.run('SIM.ns.Build("MAGE", "casse", "Cassé", "Broken", { { 99999, 1 } })')
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents choisir 3")
+        self.assertIn("talent introuvable dans ton arbre (sort 99999)", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_rangs_qui_reculent_ignores(self):
+        arbre_mage(self.jeu)
+        self.jeu.run('SIM.ns.Build("MAGE", "court", "Court", "Short", { { 11071, 2 }, { 11071, 1 }, { 11070, 1 } })')
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents choisir 3")
+        self.assertIn("Points placés selon le build : 0/3", self.jeu.sortie())
+
+    def test_pas_de_build_pour_la_classe(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("UnitClass = function() return 'Guerrier', 'WARRIOR', 1 end")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents")
+        self.assertIn("Pas encore de build pour ta classe", self.jeu.sortie())
+        self.assertNotIn("Point de talent", self.niveau())
+        self.sans_erreur()
+
+    def test_sans_systeme_de_talents(self):
+        self.jeu.run("C_Traits = nil")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents")
+        self.jeu.cmd("/chill talents export")
+        self.assertIn("Je ne trouve pas l'arbre de talents", self.jeu.sortie())
+        self.niveau()
+        self.sans_erreur()
+
+    def test_export_de_l_arbre(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talents[4].rank = 1")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents export")
+        self.assertTrue(self.jeu.eval("ChillQuestCopy:IsShown()"))
+        self.assertIn("arbre de talents", self.jeu.eval("ChillQuestCopy.title:GetText()"))
+        texte = self.jeu.eval("ChillQuestCopy.edit:GetText()")
+        self.assertIn("arbre de talents MAGE (frFR)", texte)
+        self.assertIn("{ 11210, 5 }, -- 1.1 Concentration des arcanes (0/5)", texte)
+        self.assertIn("{ 11071, 2 }, -- 3.1 Morsure du givre (1/2)", texte)
+        self.assertIn("{ 11189, 2 }, -- 3.2 Gardien de glace (0/2)", texte)
+        # rangé par arbre, rangée, puis de gauche à droite
+        ordre = [texte.index(n) for n in ("Concentration", "Subtilité", "Boule de feu", "Morsure", "Éclair", "Gardien")]
+        self.assertEqual(ordre, sorted(ordre))
+        self.sans_erreur()
+
+    def test_choix_du_build_garde_apres_reload(self):
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents liste")
+        out = self.jeu.sortie()
+        self.assertIn("1. Givre (test)", out)
+        self.assertIn("2. Feu (test)", out)
+        self.jeu.cmd("/chill talents choisir 2")
+        self.assertIn("Build choisi : |cffffd100Feu (test)|r", self.jeu.sortie())
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "feu")
+        jeu2 = self.jeu.recharger()
+        arbre_mage(jeu2)
+        jeu2.connexion()
+        jeu2.cmd("/chill talents")
+        self.assertIn("Prochain : |cffffd100Boule de feu améliorée|r 1/5", jeu2.sortie())
+        self.sans_erreur(jeu2)
+
+    def test_options_changer_de_build(self):
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Changer de build")
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "feu")
+        self.jeu.sim.click("Changer de build")
+        self.assertEqual(self.jeu.db().talents.choice["Testeur-"], "givre")
+        self.jeu.sim.click("Exporter mon arbre")
+        self.assertTrue(self.jeu.eval("ChillQuestCopy:IsShown()"))
+        self.sans_erreur()
+
+    def test_fenetre_des_talents_encadre_le_prochain(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talentPoints = 3")
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.sim.talent_glow()[0])              # fenêtre fermée : rien
+        self.jeu.sim.open_talents()
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.sim.talent_glow(), (True, 5, "Prochain 1/2"))
+        self.apprendre(11071)
+        self.assertEqual(self.jeu.sim.talent_glow(), (True, 5, "Prochain 2/2"))
+        self.apprendre(11071)
+        self.assertEqual(self.jeu.sim.talent_glow(), (True, 4, "Prochain 1/5"))
+        self.jeu.sim.close_talents()
+        self.assertFalse(self.jeu.sim.talent_glow()[0])
+        self.jeu.sim.open_talents()                                  # rouverte : le cadre revient
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.sim.talent_glow()[:2], (True, 4))
+        self.sans_erreur()
+
+    def test_desactivable(self):
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents off")
+        self.assertFalse(self.jeu.db().talents.on)
+        self.assertNotIn("Point de talent", self.niveau())
+        self.jeu.sim.open_talents()
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.jeu.sim.talent_glow()[0])
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Guide de talents")
+        self.assertTrue(self.jeu.db().talents.on)
+        self.assertTrue(self.jeu.sim.talent_glow()[0])               # remis : le cadre revient tout de suite
+        self.sans_erreur()
+
+    def test_a_vide_rien_ne_tourne(self):
+        """Fenêtre des talents fermée : le cadre vert ne travaille pas à chaque image."""
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.open_talents()
+        self.jeu.sim.advance(1)
+        self.jeu.sim.close_talents()
+        self.assertNotIn("ChillQuestTalentGlow", self.jeu.sim.active_onupdate())
 
 
 if __name__ == "__main__":
