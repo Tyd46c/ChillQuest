@@ -4,6 +4,7 @@
 -- connexion. Les autres fichiers, chargés dans l'ordre de ChillQuest.toc :
 --   Quests.lua       rappel des quêtes à rendre, chaînes, bouton « prochaine quête », parcours TomTom,
 --                    mode lecture, copie d'une quête pour le programme ChillQuest Claude
+--   QuestMobs.lua    mobs de quête en évidence (plaque de nom, infobulle)
 --   Session.lua      bilan de session, horloge et temps de jeu, idées, boutons sous l'horloge
 --   Corpse.lua       mort : flèche TomTom vers le corps et distance
 --   GroundArrow.lua  flèche TomTom au sol, ou boussole fixe
@@ -63,6 +64,7 @@ local defaults = {
     chains = true,
     sound  = true,
     auto   = false,     -- parcours TomTom automatique dès qu'une quête est suivie (n'importe où)
+    mobs   = { on = true, tip = true },  -- mobs de quête : cadre sur la plaque de nom, ligne dans l'infobulle
     minimap = { shown = true, angle = 200 },     -- bouton de la minicarte (angle en degrés autour d'elle)
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }

@@ -9,6 +9,15 @@ CE QUE FAIT L'ADDON
 - Rappel des quêtes terminées à rendre quand vous quittez une zone.
 - Bouton « prochaine quête » avec l'objectif suivant, la distance en mètres (« Loin »,
   « Tu approches », « Sur place », plus près / plus loin) et flèche TomTom (si TomTom est installé).
+- Mobs de quête en évidence : les monstres utiles à une de vos quêtes ont un cadre doré sur leur
+  plaque de nom, un point d'exclamation, et ce qu'il reste à faire à côté (« 3/8 », ou
+  « Patte de gnoll 2/8 » pour un objet à ramasser sur eux). Le cadre s'éteint quand l'objectif
+  est rempli, et s'estompe si un autre joueur a déjà frappé le monstre. Une ligne « Quête : »
+  s'ajoute aussi à leur infobulle (sauf si Questie l'écrit déjà). Marche avec les plaques de
+  Blizzard comme avec Plater. Sans Questie, seuls les monstres à tuer sont reconnus (par leur
+  nom) ; avec Questie, aussi ceux qui lâchent un objet de quête. /chill mobs pour couper,
+  /chill mobs liste pour voir ce que ChillQuest cherche. (Les plaques de nom doivent être
+  affichées dans le jeu : touche V par défaut.)
 - Bilan de session : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - Sorts du maître de classe : bouton « livre » quand des sorts sont à apprendre, avec le prix
   et l'argent qui manque ; catalogue de votre classe (/chill sorts tous).
@@ -70,15 +79,16 @@ sont gardés (ils ne sont pas dans ce dossier). Le jeu doit être fermé, pas se
 il ne voit les nouveaux fichiers qu'au démarrage.
 
 Addons conseillés (facultatifs) :
-- Questie : donne la base « où trouver les composants » et les positions.
+- Questie : donne la base « où trouver les composants », les positions, et les monstres qui
+  lâchent un objet de quête.
 - TomTom : affiche les flèches de direction.
 
 
 SÉCURITÉ
 --------
 Le zip officiel ne contient QUE des fichiers texte :
-      ChillQuest.toc   les fichiers .lua (ChillQuest, Quests, Session, Corpse, GroundArrow,
-      Range, Trainer, Recipes, Options)   LISEZMOI.txt   README.txt   LICENSE.txt
+      ChillQuest.toc   les fichiers .lua (ChillQuest, Quests, QuestMobs, Session, Corpse,
+      GroundArrow, Range, Trainer, Recipes, Options)   LISEZMOI.txt   README.txt   LICENSE.txt
 Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un
 « installateur », ce n'est PAS la version officielle : supprimez-le sans l'ouvrir.
 

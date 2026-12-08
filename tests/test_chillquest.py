@@ -131,7 +131,8 @@ class Chargement(Base):
                   "/chill prochaine", "/chill prochaine", "/chill lecture", "/chill lecture", "/chill lecture 1.4",
                   "/chill quete", "/chill idees", "/chill copier", "/chill portee", "/chill portee",
                   "/chill auto", "/chill auto", "/chill rappel", "/chill rappel", "/chill son", "/chill son",
-                  "/chill verrou", "/chill verrou", "/chill", "/chill options", "/cq aide"):
+                  "/chill verrou", "/chill verrou", "/chill mobs", "/chill mobs", "/chill mobs liste",
+                  "/chill mobs infobulle", "/chill mobs infobulle", "/chill", "/chill options", "/cq aide"):
             with self.subTest(commande=c):
                 self.jeu.cmd(c)
                 self.jeu.sim.advance(1)
@@ -2269,6 +2270,250 @@ class Boutons(Base):
         self.assertFalse(self.jeu.eval("ChillQuestIdea:IsShown()"))       # le clic droit n'ouvre pas la boîte
         self.clic_libelle("Idée")
         self.assertTrue(self.jeu.eval("ChillQuestIdea:IsShown()"))
+        self.sans_erreur()
+
+
+def journal_mobs(jeu):
+    """Un loup a tuer (3/8), des pattes de gnoll a ramasser (2/8), et une quete deja finie (kobolds)."""
+    jeu.run("""
+        SIM.quests = {
+            { header = "Foret d'Elwynn" },
+            { id = 10, title = "Les loups affames", ready = false,
+              objectives = { { text = "Loup des bois tué : 3/8", type = "monster", finished = false,
+                               numFulfilled = 3, numRequired = 8 } } },
+            { id = 11, title = "Pattes de gnoll", ready = false,
+              objectives = { { text = "Patte de gnoll : 2/8", type = "item", finished = false,
+                               numFulfilled = 2, numRequired = 8 } } },
+            { id = 12, title = "Deja finie", ready = true,
+              objectives = { { text = "Kobold tué : 5/5", type = "monster", finished = true,
+                               numFulfilled = 5, numRequired = 5 } } },
+        }
+    """)
+
+
+def questie_mobs(jeu):
+    """Base QuestieDB : le loup est le monstre 299 ; la patte de gnoll (objet 5000) tombe sur 123 et 124."""
+    jeu.run("""
+        local quests = {
+            [10] = { objectives = { { { 299, nil, 1 } } } },
+            [11] = { objectives = { nil, nil, { { 5000, nil, 1 } } } },
+        }
+        local items = { [5000] = { npcDrops = { 123, 124 } } }
+        local npcs = { [123] = { name = "Gnoll Rôdeur" }, [124] = { name = "Gnoll Brute" }, [299] = { name = "Loup des bois" } }
+        LibQuestieDB = {
+            Quest = { Get = function(id, f) return quests[id] and quests[id][f] end },
+            Item = { Get = function(id, f) return items[id] and items[id][f] end },
+            Npc = { Get = function(id, f) return npcs[id] and npcs[id][f] end },
+        }
+    """)
+
+
+class MobsDeQuete(Base):
+    def plaque(self, unite, nom, npc=0, joueur=False, frappe=False):
+        self.jeu.run('SIM.add_plate("%s", { name = "%s", npc = %d, player = %s, tapped = %s })'
+                     % (unite, nom, npc, "true" if joueur else "false", "true" if frappe else "false"))
+
+    def marque(self, unite):
+        """(visible ?, texte a cote de la plaque, transparence) du cadre de ChillQuest sur cette plaque."""
+        r = self.jeu.sim.plate_mark(unite)
+        return r if isinstance(r, tuple) else (False, None, None)
+
+    def journal_change(self, code):
+        self.jeu.run(code)
+        self.jeu.sim.fire("QUEST_LOG_UPDATE")
+        self.jeu.sim.advance(1)
+
+    def test_reglages_par_defaut(self):
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.db().mobs.on)
+        self.assertTrue(self.jeu.db().mobs.tip)
+
+    def test_mob_a_tuer_reconnu_par_son_nom(self):
+        """Sans QuestieDB : le nom du monstre est dans l'objectif « à tuer » du journal."""
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.assertEqual(self.marque("nameplate1"), (True, "3/8", 1))
+        self.sans_erreur()
+
+    def test_autres_unites_ignorees(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Louveteau", 300)                   # nom proche, pas le même
+        self.plaque("nameplate2", "Loup des bois", joueur=True)       # un joueur qui porte ce nom
+        self.plaque("nameplate3", "Kobold", 301)                      # quête déjà finie
+        self.plaque("nameplate4", "Gnoll Rôdeur", 123)                # butin : inconnu sans QuestieDB
+        self.plaque("nameplate5", "Patte", 302)                       # mot d'un objectif « objet », pas un monstre
+        for u in ("nameplate1", "nameplate2", "nameplate3", "nameplate4", "nameplate5"):
+            with self.subTest(unite=u):
+                self.assertFalse(self.marque(u)[0])
+        self.sans_erreur()
+
+    def test_compteur_suit_le_journal_et_s_eteint(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.journal_change('local o = SIM.quests[2].objectives[1] o.text = "Loup des bois tué : 4/8" o.numFulfilled = 4')
+        self.assertEqual(self.marque("nameplate1")[1], "4/8")
+        self.journal_change('local o = SIM.quests[2].objectives[1] o.text = "Loup des bois tué : 8/8" '
+                            'o.numFulfilled = 8 o.finished = true')
+        self.assertFalse(self.marque("nameplate1")[0])
+        self.sans_erreur()
+
+    def test_mises_a_jour_regroupees(self):
+        """Le journal change à chaque monstre tué : 20 mises à jour d'affilée = une seule relecture."""
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("""
+            _lectures = 0
+            local orig = C_QuestLog.GetQuestObjectives
+            C_QuestLog.GetQuestObjectives = function(id) if id == 10 then _lectures = _lectures + 1 end return orig(id) end
+        """)
+        for _ in range(20):
+            self.jeu.sim.fire("QUEST_LOG_UPDATE")
+        self.jeu.sim.advance(1)
+        self.assertLessEqual(self.jeu.eval("_lectures"), 2)
+
+    def test_avec_questiedb_par_numero_et_butin(self):
+        journal_mobs(self.jeu)
+        questie_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Timber Wolf", 299)       # nom d'un autre client : reconnu par son numéro
+        self.plaque("nameplate2", "Gnoll Rôdeur", 123)      # lâche la patte de gnoll
+        self.assertEqual(self.marque("nameplate1")[1], "3/8")
+        self.assertEqual(self.marque("nameplate2")[1], "Patte de gnoll 2/8")
+        self.journal_change('local o = SIM.quests[3].objectives[1] o.numFulfilled = 8 o.finished = true')
+        self.assertFalse(self.marque("nameplate2")[0])      # toutes les pattes : le gnoll redevient normal
+        self.sans_erreur()
+
+    def test_plaque_retiree_puis_recyclee(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run('_p = SIM.add_plate("nameplate1", { name = "Loup des bois", npc = 299 })')
+        self.assertTrue(self.marque("nameplate1")[0])
+        self.jeu.run('SIM.remove_plate("nameplate1") SIM.add_plate("nameplate2", { name = "Sanglier", npc = 500 }, _p)')
+        self.assertFalse(self.marque("nameplate2")[0])
+        self.sans_erreur()
+
+    def test_plaques_deja_a_l_ecran_a_la_connexion(self):
+        journal_mobs(self.jeu)
+        self.plaque("nameplate1", "Loup des bois", 299)     # avant la connexion (ou au /reload)
+        self.jeu.connexion()
+        self.assertTrue(self.marque("nameplate1")[0])
+        self.sans_erreur()
+
+    def test_mob_deja_frappe_par_un_autre_estompe(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299, frappe=True)
+        visible, _, alpha = self.marque("nameplate1")
+        self.assertTrue(visible)
+        self.assertLess(alpha, 1)
+        self.jeu.run("SIM.units.nameplate1.tapped = false")
+        self.jeu.sim.fire("UNIT_FLAGS", "nameplate1")
+        self.assertEqual(self.marque("nameplate1")[2], 1)
+        self.sans_erreur()
+
+    def test_desactivable_par_commande_et_options(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.jeu.cmd("/chill mobs")
+        self.assertFalse(self.marque("nameplate1")[0])
+        self.assertIn("Mobs de quête en évidence", self.jeu.sortie())
+        self.jeu.cmd("/chill mobs")
+        self.assertTrue(self.marque("nameplate1")[0])
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Mobs de quête en évidence")
+        self.assertFalse(self.jeu.db().mobs.on)
+        self.assertFalse(self.marque("nameplate1")[0])
+        self.jeu.sim.click("Mobs de quête : ligne d'infobulle")
+        self.assertFalse(self.jeu.db().mobs.tip)
+        self.sans_erreur()
+
+    def test_infobulle(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.plaque("nameplate2", "Sanglier", 500)
+        texte = self.jeu.sim.hover_unit("nameplate1")
+        self.assertIn("Quête : |rLes loups affames", texte)
+        self.assertIn("Loup des bois tué : 3/8", texte)
+        self.assertNotIn("Quête", self.jeu.sim.hover_unit("nameplate2"))
+        self.jeu.cmd("/chill mobs infobulle")
+        self.assertNotIn("Quête", self.jeu.sim.hover_unit("nameplate1"))
+        self.sans_erreur()
+
+    def test_infobulle_laissee_a_questie(self):
+        """Questie écrit déjà la quête dans l'infobulle : on ne l'écrit pas deux fois (le cadre reste)."""
+        journal_mobs(self.jeu)
+        self.jeu.run("Questie = { db = { profile = { enableTooltips = true } } }")
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.assertNotIn("Quête", self.jeu.sim.hover_unit("nameplate1"))
+        self.assertTrue(self.marque("nameplate1")[0])
+        self.sans_erreur()
+
+    def test_en_anglais_et_compteur_devant(self):
+        """Client anglais ; et le format « 0/6 Mangy Wolf slain » (compteur devant) des clients récents."""
+        self.jeu = Jeu(langue="enUS")
+        self.jeu.run("""
+            SIM.quests = {
+                { header = "Elwynn Forest" },
+                { id = 10, title = "Hungry wolves", ready = false,
+                  objectives = { { text = "Timber Wolf slain: 3/8", type = "monster", finished = false } } },
+                { id = 13, title = "Mangy wolves", ready = false,
+                  objectives = { { text = "0/6 Mangy Wolf slain", type = "monster", finished = false } } },
+            }
+        """)
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Timber Wolf", 299)
+        self.plaque("nameplate2", "Mangy Wolf", 525)
+        self.assertEqual(self.marque("nameplate1")[1], "3/8")
+        self.assertEqual(self.marque("nameplate2")[1], "0/6")
+        self.assertIn("Quest: |rHungry wolves", self.jeu.sim.hover_unit("nameplate1"))
+        self.sans_erreur()
+
+    def test_valeurs_secretes_sans_erreur(self):
+        """Ce client peut refuser de donner le nom ou l'identifiant d'une unité : pas de cadre, pas d'erreur."""
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("UnitName = function() error('valeur secrete') end UnitGUID = function() error('valeur secrete') end")
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.assertFalse(self.marque("nameplate1")[0])
+        self.sans_erreur()
+
+    def test_sans_api_des_plaques(self):
+        """Client sans C_NamePlate : rien ne s'affiche, rien ne casse."""
+        journal_mobs(self.jeu)
+        self.jeu.run("C_NamePlate = nil")
+        self.jeu.connexion()
+        self.plaque("nameplate1", "Loup des bois", 299)
+        self.assertFalse(self.marque("nameplate1")[0])
+        self.sans_erreur()
+
+    def test_commande_liste(self):
+        journal_mobs(self.jeu)
+        questie_mobs(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill mobs liste")
+        out = self.jeu.sortie()
+        self.assertIn("Loup des bois tué : 3/8", out)
+        self.assertIn("Patte de gnoll : 2/8", out)
+        self.assertIn("Gnoll Brute, Gnoll Rôdeur", out)
+        self.assertNotIn("Kobold", out)
+        self.assertNotIn("QuestieDB absente", out)
+        self.sans_erreur()
+
+    def test_commande_liste_sans_questiedb(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill mobs liste")
+        out = self.jeu.sortie()
+        self.assertIn("Loup des bois tué : 3/8", out)
+        self.assertIn("Base QuestieDB absente", out)
         self.sans_erreur()
 
 

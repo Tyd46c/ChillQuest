@@ -6,6 +6,7 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 ## Fonctions
 
 - **Quêtes** : rappel des quêtes à rendre quand on quitte une zone, bouton « prochaine quête » avec l'objectif suivant et la distance, flèche TomTom.
+- **Mobs de quête en évidence** : cadre doré sur la plaque de nom des monstres utiles à une quête, avec ce qu'il reste à faire (« 3/8 », « Patte de gnoll 2/8 »), et une ligne dans leur infobulle. Plaques de Blizzard ou Plater ; avec Questie, aussi les monstres qui lâchent un objet de quête (`/chill mobs liste`).
 - **Bilan de session** : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - **Sorts du maître de classe** : bouton « livre » quand des sorts sont à apprendre (prix, argent manquant), catalogue de la classe (`/chill sorts tous`), bouton « sablier » avec le niveau et le prix du prochain lot de sorts (orange s'il manque de l'argent, vert sinon).
 - **Métiers** : pour chaque composant d'une recette, ce que vous avez et où le trouver (vendeurs, monstres, objets du monde) ; un clic pose une flèche TomTom vers le plus proche. Panneau verrouillable, taille du texte et opacité réglables.
@@ -30,6 +31,7 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 |---|---|
 | [ChillQuest.lua](ChillQuest.lua) | cœur : langue (`T("français", "English")`), réglages, messages, événements, connexion |
 | [Quests.lua](Quests.lua) | quêtes à rendre, chaînes, bouton « prochaine quête », parcours TomTom, mode lecture, copie |
+| [QuestMobs.lua](QuestMobs.lua) | mobs de quête en évidence (plaque de nom, infobulle) |
 | [Session.lua](Session.lua) | bilan de session, horloge et temps de jeu, idées, boutons sous l'horloge |
 | [Corpse.lua](Corpse.lua) | mort : flèche vers le corps et distance |
 | [GroundArrow.lua](GroundArrow.lua) | flèche TomTom au sol / boussole fixe |
@@ -57,7 +59,7 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 
 ## English
 
-A comfort addon for relaxed questing on **WoW Forever**, in **English and French**: turn-in reminders, a "next quest" button with distance, session summary, class trainer spells (what to learn, what it costs, next batch), reagent sources in the professions window, a TomTom arrow drawn on the ground (or as a fixed compass), a corpse arrow when you die, quest reading mode, a big clock and an enemy range frame.
+A comfort addon for relaxed questing on **WoW Forever**, in **English and French**: quest mobs highlighted on their nameplates (with what is left to do), turn-in reminders, a "next quest" button with distance, session summary, class trainer spells (what to learn, what it costs, next batch), reagent sources in the professions window, a TomTom arrow drawn on the ground (or as a fixed compass), a corpse arrow when you die, quest reading mode, a big clock and an enemy range frame.
 
 - The addon follows the game's language; click "EN / FR" on the clock (or `/chill language`) to switch. Commands work in both languages.
 - Everything is reachable with the mouse: the clock's gear or the minimap button opens the options (all settings, plus one-click summary, quests to turn in, spells, ideas, help).

@@ -26,6 +26,8 @@ function SIM.reset_world()
     SIM.areas = {}           -- [areaID] = nom
     SIM.addons = {}          -- [nom] = true si charge
     SIM.superTracked = 0
+    SIM.units = {}           -- [unite de plaque] = { name=, npc=, player=, tapped= } (monstres autour du joueur)
+    SIM.plates = {}          -- [unite de plaque] = cadre de la plaque de nom
 end
 
 ------------------------------------------------------------------ cadres (frames)
@@ -233,6 +235,7 @@ GetGameTime = function() return 14, 30 end
 GetServerTime = function() return SIM.now end
 
 UnitName = function(u)
+    if SIM.units[u] then return SIM.units[u].name end
     if u == "player" then return SIM.player.name end
     if u == "target" and SIM.enemy then return SIM.enemy.name end
     if u == "npc" or u == "target" then return SIM.npc end
@@ -248,7 +251,16 @@ UnitExists = function(u)
 end
 UnitCanAttack = function(a, b) return b == "target" and SIM.enemy ~= nil end
 UnitIsDead = function() return false end
-UnitGUID = function(u) return "Player-0-00000001" end
+UnitGUID = function(u)
+    local m = SIM.units[u]
+    if m then
+        if m.player then return "Player-0-00000002" end
+        return "Creature-0-1234-0-12-" .. tostring(m.npc or 0) .. "-0000ABCD"
+    end
+    return "Player-0-00000001"
+end
+UnitIsPlayer = function(u) return u == "player" or (SIM.units[u] ~= nil and SIM.units[u].player == true) end
+UnitIsTapDenied = function(u) return SIM.units[u] ~= nil and SIM.units[u].tapped == true end
 GetMoney = function() return SIM.player.money end
 GetRealmName = function() return "" end
 GetLocale = function() return "frFR" end
@@ -274,7 +286,7 @@ LOOT_ITEM_SELF = "Vous recevez le butin : %s."
 LOOT_ITEM_SELF_MULTIPLE = "Vous recevez le butin : %sx%d."
 LOOT_ITEM_PUSHED_SELF = "Vous recevez l'objet : %s."
 LOOT_ITEM_PUSHED_SELF_MULTIPLE = "Vous recevez l'objet : %sx%d."
-Enum = { CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2 } }
+Enum = { CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2 }, TooltipDataType = { Unit = 2 } }
 
 GetRealZoneText = function() return SIM.zone end
 GetZoneText = function() return SIM.zone end
@@ -505,6 +517,24 @@ SIM.tooltip = {}                 -- lignes de la derniere infobulle affichee
 GameTooltip.SetOwner = function() SIM.tooltip = {} end
 GameTooltip.AddLine = function(_, t) table.insert(SIM.tooltip, tostring(t)) end
 GameTooltip.AddDoubleLine = function(_, a, b) table.insert(SIM.tooltip, tostring(a) .. " | " .. tostring(b)) end
+-- infobulles du jeu moderne : les addons s'abonnent par type (unite, objet...) et completent l'infobulle
+SIM.tooltipPostCalls = {}
+TooltipDataProcessor = {
+    AddTooltipPostCall = function(kind, fn)
+        SIM.tooltipPostCalls[kind] = SIM.tooltipPostCalls[kind] or {}
+        table.insert(SIM.tooltipPostCalls[kind], fn)
+    end,
+}
+GameTooltip.GetUnit = function(self) return UnitName(self._unit), self._unit end
+-- la souris passe sur une unite : renvoie le texte de l'infobulle
+function SIM.hover_unit(unit)
+    GameTooltip:SetOwner()
+    GameTooltip._unit = unit
+    GameTooltip:AddLine(UnitName(unit) or "?")
+    for _, fn in ipairs(SIM.tooltipPostCalls[Enum.TooltipDataType.Unit] or {}) do fn(GameTooltip, {}) end
+    GameTooltip._unit = nil
+    return table.concat(SIM.tooltip, "\n")
+end
 QuestFrame = SIM.NewRegion("Frame", "QuestFrame")
 QuestFrameDetailPanel = SIM.NewRegion("Frame", "QuestFrameDetailPanel")
 QuestDetailScrollFrame = SIM.NewRegion("ScrollFrame", "QuestDetailScrollFrame")
@@ -622,6 +652,45 @@ function SIM.active_onupdate()
         if f._scripts and f._scripts.OnUpdate and f:IsVisible() then out[#out + 1] = f._name or "?" end
     end
     return table.concat(out, ",")
+end
+
+-- plaques de nom : comme le jeu, une plaque (cadre de base) avec la plaque de Blizzard dedans
+-- (UnitFrame.healthBar) ; elles sont recyclees (SIM.add_plate(unite, infos, plaque_reutilisee))
+C_NamePlate = {}
+C_NamePlate.GetNamePlateForUnit = function(u) return SIM.plates[u] end
+C_NamePlate.GetNamePlates = function()
+    local out = {}
+    for _, p in pairs(SIM.plates) do table.insert(out, p) end
+    return out
+end
+function SIM.add_plate(unit, info, plate)
+    SIM.units[unit] = info
+    if not plate then
+        plate = SIM.NewRegion("Frame", nil, WorldFrame)
+        plate.UnitFrame = SIM.NewRegion("Frame", nil, plate)
+        plate.UnitFrame.healthBar = SIM.NewRegion("StatusBar", nil, plate.UnitFrame)
+    end
+    plate.namePlateUnitToken = unit
+    SIM.plates[unit] = plate
+    SIM.fire("NAME_PLATE_UNIT_ADDED", unit)
+    return plate
+end
+function SIM.remove_plate(unit)
+    SIM.fire("NAME_PLATE_UNIT_REMOVED", unit)
+    local p = SIM.plates[unit]
+    SIM.plates[unit] = nil
+    SIM.units[unit] = nil
+    return p
+end
+-- le cadre de ChillQuest sur une plaque : visible ?, texte a cote, transparence
+function SIM.plate_mark(unit, plate)
+    plate = plate or SIM.plates[unit]
+    for _, f in ipairs(frames) do
+        if f._parent == plate and rawget(f, "edges") then
+            return f:IsShown() == true, f.text._text, f:GetAlpha()
+        end
+    end
+    return false
 end
 
 -- le joueur cible un ennemi (ou plus rien : nil), comme dans le jeu : PLAYER_TARGET_CHANGED

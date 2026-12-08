@@ -208,9 +208,10 @@ local function UpdateQuestDist()       -- rafraîchissement rapide : seulement l
     QuestLine(shownQ)
 end
 
-local function RefreshNext()
+-- scanned : le journal déjà lu (après une rafale, la lecture est partagée avec les mobs de quête)
+local function RefreshNext(scanned)
     if not DB or not DB.nextq.shown then nextBtn:Hide() return end
-    local list = ScanLog()
+    local list = type(scanned) == "table" and scanned or ScanLog()
     for _, q in ipairs(list) do
         local d = C_QuestLog.GetDistanceSqToQuest and C_QuestLog.GetDistanceSqToQuest(q.id)
         q.dist = d and math.sqrt(d) or nil
@@ -665,12 +666,18 @@ end
 ------------------------------------------------------------------ événements
 -- Le journal envoie QUEST_LOG_UPDATE en rafales (chaque objectif, chaque butin de quête, parfois plusieurs
 -- fois par seconde) : on regroupe, le bouton et le parcours sont refaits une seule fois, 0,2 s après.
+-- Le journal n'est lu qu'une fois : les autres modules abonnés (mobs de quête) reçoivent la même lecture.
 local refreshPending = false
+local burstListeners = {}
+local function AfterLogBurst(fn) burstListeners[#burstListeners + 1] = fn end
+
 local function RefreshAfterBurst()
     refreshPending = false
     if not DB then return end
-    safe("prochaine", RefreshNext)
+    local list = ScanLog()
+    safe("prochaine", RefreshNext, list)
     safe("parcours", SyncWaypoint)
+    for i = 1, #burstListeners do safe("journal", burstListeners[i], list) end
 end
 local function RefreshSoon()
     if refreshPending then return end
@@ -751,6 +758,7 @@ end)
 ------------------------------------------------------------------ ce que les autres fichiers utilisent
 CQ.ApplyNext, CQ.RefreshNext, CQ.PrintReady, CQ.PrintChains = ApplyNext, RefreshNext, PrintReady, PrintChains
 CQ.PrintQuestDetails, CQ.ShowCopy, CQ.SetWaypoint = PrintQuestDetails, ShowCopy, SetWaypoint
+CQ.ScanLog, CQ.AfterLogBurst = ScanLog, AfterLogBurst
 CQ.CurrentQuest = function() return candidates[candIdx] end
 CQ.ReadyCount = function() return #ReadyInZone(nil) end
 -- quête dont la flèche TomTom est en cours (pour la remettre après la mort)

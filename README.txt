@@ -9,6 +9,14 @@ WHAT THE ADDON DOES
 - Reminds you of completed quests to turn in when you leave a zone.
 - "Next quest" button with the next objective, the distance in yards ("Far", "Getting close",
   "Right here", closer / farther) and a TomTom arrow (if TomTom is installed).
+- Quest mobs highlighted: monsters useful to one of your quests get a gold frame on their
+  nameplate, an exclamation mark, and what is left to do next to it ("3/8", or
+  "Gnoll Paw 2/8" for an item to loot from them). The frame goes away when the objective is
+  done, and fades if another player already hit the monster. A "Quest:" line is also added to
+  their tooltip (unless Questie already writes it). Works with Blizzard nameplates as well as
+  Plater. Without Questie, only monsters to kill are recognized (by name); with Questie, also
+  those that drop a quest item. /chill mobs to turn it off, /chill mobs list to see what
+  ChillQuest looks for. (Nameplates must be shown in the game: V key by default.)
 - Session summary: XP, quests turned in, money, zones visited, best item.
 - Class trainer spells: a "book" button when spells can be learned, with the price and the
   money you are missing; catalog of your class (/chill spells all).
@@ -67,15 +75,16 @@ Your settings are kept (they are not in this folder). The game must be closed, n
 /reload: it only sees new files when it starts.
 
 Recommended addons (optional):
-- Questie: provides the "where to find reagents" database and positions.
+- Questie: provides the "where to find reagents" database, positions, and the monsters that
+  drop a quest item.
 - TomTom: shows the direction arrows.
 
 
 SECURITY
 --------
 The official zip contains ONLY text files:
-      ChillQuest.toc   the .lua files (ChillQuest, Quests, Session, Corpse, GroundArrow,
-      Range, Trainer, Recipes, Options)   LISEZMOI.txt   README.txt   LICENSE.txt
+      ChillQuest.toc   the .lua files (ChillQuest, Quests, QuestMobs, Session, Corpse,
+      GroundArrow, Range, Trainer, Recipes, Options)   LISEZMOI.txt   README.txt   LICENSE.txt
 No program. If you find an .exe, .bat, .cmd, .ps1, .dll, .vbs, .js file or an "installer",
 it is NOT the official version: delete it without opening it.
 

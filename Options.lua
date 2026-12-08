@@ -52,6 +52,10 @@ local function Help()
          "|cffffd100recipes|r - show/hide reagent sources in the professions window")
     line("|cffffd100lecture|r - mode lecture on/off   |  |cffffd100lecture|r 1.4 - taille du texte de quête",
          "|cffffd100reading|r - reading mode on/off   |  |cffffd100reading|r 1.4 - quest text size")
+    line("|cffffd100mobs|r - mobs de quête en évidence on/off  |  |cffffd100mobs liste|r - ce que je cherche"
+         .. "  |  |cffffd100mobs infobulle|r - ligne dans l'infobulle on/off",
+         "|cffffd100mobs|r - highlight quest mobs on/off  |  |cffffd100mobs list|r - what I look for"
+         .. "  |  |cffffd100mobs tooltip|r - tooltip line on/off")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -257,6 +261,12 @@ local function BuildOptions()
     y = y - 26
     AddAction(COL[2], y, ROW_W, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
         function() optFrame:Hide(); CQ.GroundCommand("regler") end)
+    y = y - 26
+    AddToggle(2, y, "Mobs de quête en évidence", "Highlight quest mobs", function() return DB.mobs.on end,
+        function(v) DB.mobs.on = v; CQ.RefreshMobs() end)
+    y = y - 26
+    AddToggle(2, y, "Mobs de quête : ligne d'infobulle", "Quest mobs: tooltip line", function() return DB.mobs.tip end,
+        function(v) DB.mobs.tip = v end)
 
     -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
     local W, X = 196, { 12, 216, 420 }
@@ -447,6 +457,7 @@ Cmd("lecture reading read", function(arg)
     end
 end)
 Cmd("quete quoi quest what", function() CQ.PrintQuestDetails() end)
+Cmd("mobs mob monstres", function(arg) CQ.MobsCommand(arg) end)
 Cmd("idee idea", function(_, msg)
     local txt = Rest(msg)
     local n = Fold(txt):match("^suppr%s+(%d+)$") or Fold(txt):match("^del%s+(%d+)$")
