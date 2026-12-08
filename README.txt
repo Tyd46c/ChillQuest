@@ -24,13 +24,14 @@ WHAT THE ADDON DOES
   money, green otherwise. Hover: the spells and their price. Right-click: short version.
   Shift-click: tooltip with 1 or 3 levels.
   (Visit your class trainer once so that ChillQuest knows the spells.)
-- Talent guide: ChillQuest offers a build per class (order of the points, level by level).
+- Talent guide: three leveling builds per class, one per specialization, taken from the
+  Icy Veins guides (icy-veins.com/wow-forever) and credited to their authors.
   At each level: "Talent point to place: ..." in the chat, and in the talent window the next
-  talent gets a green frame. You click: ChillQuest never places a point by itself.
+  talent gets a green frame. You click: ChillQuest never places a point by itself. Until you
+  choose, the guide follows the build closest to the talents you have already placed.
   /chill talents: the next point and the following ones; /chill talents list and
-  /chill talents choose N: switch build (if your class has several); /chill talents off to
-  turn it off. Talent names are shown in your game's language.
-  /chill talents export: your talent tree to copy (Ctrl+C), to suggest a build.
+  /chill talents choose N: pick a build; /chill talents off to turn it off. Talent names are
+  shown in your game's language. /chill talents export: your talent tree to copy (Ctrl+C).
 - Professions window: for each reagent of a recipe, how many you have and where to find it
   (vendors, monsters, world objects). A click sets a TomTom arrow to the nearest one.
 - /chill arrow: an arrow "on the ground" under your character, instead of the TomTom arrow:

@@ -41,13 +41,33 @@ local function ClassBuilds()
     return type(list) == "table" and list or {}
 end
 
-local function CurrentBuild()
+-- points du personnage que ce build prévoit aussi
+local function Score(b, tree)
+    local want, s = {}, 0
+    for _, p in ipairs(b.points) do want[p.spell] = p.rank end
+    for _, t in ipairs(tree.list) do
+        if (t.rank or 0) > 0 then s = s + math.min(t.rank, want[t.spell] or 0) end
+    end
+    return s
+end
+
+local ReadTree
+
+-- Le build suivi : celui choisi par le joueur (2e valeur : true) ; sinon celui qui colle le mieux aux
+-- talents déjà placés ; sans aucun talent placé (ou arbre illisible), le premier build de la classe.
+local function CurrentBuild(tree)
     local list = ClassBuilds()
     if #list == 0 then return nil end
-    local want, b = DB.talents.choice[CharKey()], list[1]
-    for _, x in ipairs(list) do if x.key == want then b = x end end
-    if not b.points then b.points = Expand(b.steps) end
-    return b
+    for _, x in ipairs(list) do if not x.points then x.points = Expand(x.steps) end end
+    local want = DB.talents.choice[CharKey()]
+    for _, x in ipairs(list) do if x.key == want then return x, true end end
+    tree = tree or ReadTree()
+    local best, bestScore = list[1], 0
+    for _, x in ipairs(tree and list or {}) do
+        local s = Score(x, tree)
+        if s > bestScore then best, bestScore = x, s end
+    end
+    return best, false
 end
 
 local function BuildName(b) return T(b.fr or b.key, b.en or b.fr or b.key) end
@@ -132,7 +152,7 @@ local function PlaceTrees(list, separate)
 end
 
 -- l'arbre de talents du personnage : { list, bySpell, configID, trees }, ou nil si le client ne le donne pas
-local function ReadTree()
+ReadTree = function()
     local configID, trees = ActiveConfig()
     if not configID then return nil end
     local list, bySpell = {}, {}
@@ -205,7 +225,7 @@ end
 local function PrintGuide()
     local tree = ReadTree()
     if not tree then NoTree() return end
-    local b = CurrentBuild()
+    local b = CurrentBuild(tree)
     if not b then NoBuild() return end
     local n = #ClassBuilds()
     Print(T("Guide de talents : ", "Talent guide: ") .. "|cffffd100" .. BuildName(b) .. "|r"
@@ -230,10 +250,11 @@ end
 local function PrintBuilds()
     local list = ClassBuilds()
     if #list == 0 then NoBuild() return end
-    local cur = CurrentBuild()
+    local cur, chosen = CurrentBuild()
+    local mark = chosen and T("(choisi)", "(chosen)") or T("(suivi : le plus proche de tes talents)", "(followed: closest to your talents)")
     Print(T("Builds de ta classe (/chill talents choisir N) :", "Builds for your class (/chill talents choose N):"))
     for i, b in ipairs(list) do
-        Print(string.format("  %d. %s%s", i, BuildName(b), b == cur and (" |cff55ff55" .. T("(choisi)", "(chosen)") .. "|r") or ""))
+        Print(string.format("  %d. %s%s", i, BuildName(b), b == cur and (" |cff55ff55" .. mark .. "|r") or ""))
     end
 end
 
@@ -339,7 +360,7 @@ RefreshGlow = function()
     end
     if not root then HideGlow() return end
     local tree = ReadTree()
-    local b = tree and CurrentBuild()
+    local b = tree and CurrentBuild(tree)
     local i, p, t
     if b then i, p, t = NextPoint(b, tree) end
     local btn = t and FindButton(root, t)
@@ -360,11 +381,11 @@ local function Announce(force)
     local tree = ReadTree()
     local free = tree and Unspent(tree)
     if not (free and free > 0) then return end
-    local b = CurrentBuild()
+    local b = CurrentBuild(tree)
     if not b then return end
     local i, p, t = NextPoint(b, tree)
     if not i then return end
-    local key = i .. ":" .. free
+    local key = b.key .. ":" .. i .. ":" .. free
     if key == lastAnnounce and not force then return end
     lastAnnounce = key
     Print(T("Point de talent à placer : ", "Talent point to place: ") .. TalentText(p, t)

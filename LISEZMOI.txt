@@ -25,14 +25,15 @@ CE QUE FAIT L'ADDON
   l'argent, en vert sinon. Survol : les sorts et leur prix. Clic droit : version courte.
   Maj + clic : infobulle avec 1 ou 3 niveaux.
   (Il faut être passé une fois chez son maître de classe pour que ChillQuest connaisse ses sorts.)
-- Guide de talents : ChillQuest propose un build par classe (ordre des points, niveau par
-  niveau). À chaque niveau : « Point de talent à placer : ... » dans le tchat, et dans la
-  fenêtre des talents le prochain talent est encadré en vert. C'est vous qui cliquez :
-  ChillQuest ne place jamais un point lui-même. /chill talents : le prochain point et les
-  suivants ; /chill talents liste et /chill talents choisir N : changer de build (s'il y en
-  a plusieurs pour votre classe) ; /chill talents off pour couper. Les noms des talents
-  s'affichent dans la langue de votre jeu.
-  /chill talents export : votre arbre de talents à copier (Ctrl+C), pour proposer un build.
+- Guide de talents : trois builds de montée en niveau par classe, un par spécialisation,
+  repris des guides Icy Veins (icy-veins.com/wow-forever) avec le nom de leur auteur.
+  À chaque niveau : « Point de talent à placer : ... » dans le tchat, et dans la fenêtre
+  des talents le prochain talent est encadré en vert. C'est vous qui cliquez : ChillQuest
+  ne place jamais un point lui-même. Sans choix de votre part, le guide suit le build le
+  plus proche des talents que vous avez déjà placés. /chill talents : le prochain point et
+  les suivants ; /chill talents liste et /chill talents choisir N : choisir un build ;
+  /chill talents off pour couper. Les noms des talents s'affichent dans la langue de votre
+  jeu. /chill talents export : votre arbre de talents à copier (Ctrl+C).
 - Fenêtre des métiers : pour chaque composant d'une recette, ce que vous avez et où le trouver
   (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
 - /chill fleche : une flèche « au sol » sous votre personnage, à la place de la flèche TomTom :

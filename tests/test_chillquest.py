@@ -2538,6 +2538,7 @@ def arbre_mage(jeu, anglais=False, arbres=1):
             { node = 6, spell = 11189, x = 2000, y = 100, max = 2, tree = 3 },
         }
         SIM.spellNames = { %s }
+        SIM.ns.BUILDS.MAGE = nil     -- à la place des vrais builds de Builds.lua
         SIM.ns.Build("MAGE", "givre", "Givre (test)", "Frost (test)", { { 11071, 2 }, { 11070, 5 }, { 11189, 1 } })
         SIM.ns.Build("MAGE", "feu", "Feu (test)", "Fire (test)", { { 11069, 5 } })
     """ % (arbres, ", ".join('[%d] = "%s"' % (k, v) for k, v in noms.items())))
@@ -2628,7 +2629,7 @@ class GuideDeTalents(Base):
 
     def test_pas_de_build_pour_la_classe(self):
         arbre_mage(self.jeu)
-        self.jeu.run("UnitClass = function() return 'Guerrier', 'WARRIOR', 1 end")
+        self.jeu.run("UnitClass = function() return 'Guerrier', 'WARRIOR', 1 end SIM.ns.BUILDS.WARRIOR = nil")
         self.jeu.connexion()
         self.jeu.cmd("/chill talents")
         self.assertIn("Pas encore de build pour ta classe", self.jeu.sortie())
@@ -2732,6 +2733,102 @@ class GuideDeTalents(Base):
         self.jeu.sim.advance(1)
         self.jeu.sim.close_talents()
         self.assertNotIn("ChillQuestTalentGlow", self.jeu.sim.active_onupdate())
+
+    def test_sans_choix_suit_le_build_le_plus_proche(self):
+        """Un mage qui a déjà mis des points en Feu suit le build Feu sans rien choisir."""
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talents[3].rank = 2 SIM.talentPoints = 1")
+        self.jeu.connexion()
+        self.assertIn("Point de talent à placer : |cffffd100Boule de feu améliorée|r 3/5", self.jeu.sortie())
+        self.jeu.cmd("/chill talents liste")
+        self.assertIn("2. Feu (test) |cff55ff55(suivi : le plus proche de tes talents)|r", self.jeu.sortie())
+        self.assertIsNone(self.jeu.db().talents.choice["Testeur-"])   # rien d'enregistré
+        self.jeu.cmd("/chill talents choisir 1")                      # un choix explicite l'emporte
+        self.jeu.cmd("/chill talents liste")
+        self.assertIn("1. Givre (test) |cff55ff55(choisi)|r", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_sans_talent_le_premier_build(self):
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents liste")
+        self.assertIn("1. Givre (test) |cff55ff55(suivi : le plus proche de tes talents)|r", self.jeu.sortie())
+        self.sans_erreur()
+
+
+class BuildsIcyVeins(Base):
+    """Les vrais builds de Builds.lua (écrits par outils/builds_icyveins.py)."""
+
+    def builds(self):
+        self.jeu.connexion()
+        return self.jeu.eval("""(function()
+            local out = {}
+            for class, list in pairs(SIM.ns.BUILDS) do
+                for _, b in ipairs(list) do
+                    out[#out + 1] = class .. "|" .. b.key .. "|" .. b.fr .. "|" .. b.en .. "|" .. #b.steps
+                end
+            end
+            table.sort(out)
+            return table.concat(out, "\\n")
+        end)()""").split("\n")
+
+    def test_trois_builds_par_classe(self):
+        lignes = self.builds()
+        self.assertEqual(len(lignes), 27)
+        classes = {}
+        for l in lignes:
+            classe, cle, fr, en, _ = l.split("|")
+            classes.setdefault(classe, set()).add(cle)
+            self.assertIn(" - Icy Veins (", fr)                      # l'auteur est crédité
+            self.assertIn(" - Icy Veins (", en)
+        self.assertEqual(sorted(classes), ["DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN",
+                                           "WARLOCK", "WARRIOR"])
+        for classe, cles in classes.items():
+            self.assertEqual(len(cles), 3, classe)                      # clés uniques dans la classe
+
+    def test_51_points_du_niveau_10_au_60(self):
+        """Chaque build, une fois déplié, donne 51 points, un rang de plus à chaque fois sur un talent."""
+        self.jeu.connexion()
+        res = self.jeu.eval("""(function()
+            local bad = {}
+            for class, list in pairs(SIM.ns.BUILDS) do
+                for _, b in ipairs(list) do
+                    local n, reached = 0, {}
+                    for _, s in ipairs(b.steps) do
+                        local spell, rank = s[1], s[2]
+                        if type(spell) ~= "number" or type(rank) ~= "number" or rank <= (reached[spell] or 0) then
+                            bad[#bad + 1] = class .. "/" .. b.key .. " : ligne " .. tostring(spell)
+                        else
+                            n = n + rank - (reached[spell] or 0)
+                            reached[spell] = rank
+                        end
+                    end
+                    if n ~= 51 then bad[#bad + 1] = class .. "/" .. b.key .. " : " .. n .. " points" end
+                end
+            end
+            return table.concat(bad, "\\n")
+        end)()""")
+        self.assertEqual(res, "")
+
+    def test_un_vrai_build_guide_le_joueur(self):
+        """Mage avec l'arbre Givre du build Icy Veins : annonce le premier talent, rien d'inconnu."""
+        self.jeu.run("""
+            UnitClass = function() return "Mage", "MAGE", 8 end
+            SIM.talentTrees = 3
+            SIM.talents = {
+                { node = 1, spell = 29438, x = 0, y = 0, max = 3, tree = 3 },
+                { node = 2, spell = 11070, x = 100, y = 0, max = 5, tree = 3 },
+                { node = 3, spell = 11071, x = 0, y = 100, max = 3, tree = 3 },
+            }
+            SIM.spellNames = { [29438] = "Précision", [11070] = "Éclair de givre amélioré", [11071] = "Morsure du givre" }
+            SIM.talentPoints = 1
+        """)
+        self.jeu.connexion()
+        out = self.jeu.sortie()
+        self.assertIn("Point de talent à placer : |cffffd100Précision|r 1/3 |cff999999(arbre 3)|r", out)
+        self.jeu.cmd("/chill talents")
+        self.assertIn("Guide de talents : |cffffd100Givre - Icy Veins (Teloril)|r", self.jeu.sortie())
+        self.sans_erreur()
 
 
 if __name__ == "__main__":

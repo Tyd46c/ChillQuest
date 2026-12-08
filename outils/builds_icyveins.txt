@@ -1,0 +1,45 @@
+# Les builds Icy Veins repris dans Builds.lua (par outils\builds_icyveins.py).
+#
+# Une ligne par build, champs separes par " | " :
+#   classe | cle | nom francais | nom anglais | guide | auteur | mis a jour | calculateur
+#   guide       : https://www.icy-veins.com/wow-forever/<guide>-leveling
+#   calculateur : dans le guide, lien "Open in Calculator" : ce qui suit "#tc-" (un caractere par point, dans
+#                 l'ordre des niveaux, puis "~" et la version des donnees de talents).
+# Le premier build d'une classe est celui propose par defaut quand le personnage n'a encore aucun talent.
+# La cle ne change jamais (le choix du joueur est garde sous ce mot).
+
+DRUID | iv-feral | Combat farouche | Feral | feral-druid | Meyra | 15/11/2026 | gggggjjjiionnpprttqsvwwssyyyyyzuBBBBBCCCCC111115544~70755-f7fd84eb
+DRUID | iv-balance | Équilibre | Balance | balance-druid | Voulk | 04/11/2026 | 0000055244722118AAAAADDD1113cddd3aa999f99CCHCCCBBBB~71139-3690ff24
+DRUID | iv-resto | Restauration | Restoration | restoration-druid | Voulk | 04/11/2026 | 00000AAAAADDD55442722118CCHCCCGKGGGGLMMMJJJOOOOOP11~70755-6b631983
+
+HUNTER | iv-bm | Maîtrise des bêtes | Beast Mastery | beast-mastery-hunter | Impakt | 16/11/2026 | 000002255144677a7779dd9999ceeefeiiiiilllllmmwwwwwjj~70755-c04a9251
+HUNTER | iv-mm | Précision | Marksmanship | marksmanship-hunter | Impakt | 16/11/2026 | iiiiilllllmmjjjpqqqqrrqssuuuuuv0000022551446s77a777~70755-c04a9251
+HUNTER | iv-survival | Survie | Survival | survival-hunter | Impakt | 20/11/2026 | wwwwwzzAAADDDCCGGGGGLIIJJ0000022iiiiilllllMMMMMNFFK~70755-d1899b7d
+
+MAGE | iv-frost | Givre | Frost | frost-mage | Teloril | 17/11/2026 | CCBBBEEEBBJDDDDMMMDLPPONNNHHHIRCQQQQQKKGGIIA3330044~70888-0650090c
+MAGE | iv-fire | Feu | Fire | fire-mage | Farmerfarms | 19/11/2026 | 0022277666aCC2266dddkkkkkllllljjmmrummmsxwwwsyyysvz~70755-d1899b7d
+MAGE | iv-arcane | Arcanes | Arcane | arcane-mage | Farmerfarms | 19/11/2026 | 0022277666aCC2266eddd4fggggghhh4ikkkkkllllljjmmrumC~70755-d1899b7d
+
+PALADIN | iv-ret | Vindicte | Retribution | retribution-paladin | Meyra | 15/11/2026 | xxxxxzzBBBFFEDDHIIIDJJJKCLLLLLNOOOOO77444AA4488ccCC~70755-d1899b7d
+PALADIN | iv-prot | Protection | Protection | protection-paladin | Mytholxgy | 16/11/2026 | yyyyyBBBzzFFiiiiijjjppoothhqnnnlwuuuuuvvvlmlllDDDHh~70755-d1899b7d
+PALADIN | iv-holy | Sacré | Holy | holy-paladin | Mytholxgy | 16/11/2026 | yyyyyBBBzzFF3333377222aaaaa699AAdPPbefffffg11111e44~70755-d1899b7d
+
+PRIEST | iv-shadow | Ombre | Shadow | shadow-priest | Anshlun | 17/11/2026 | 11BBBBBDDCCCGHHCzJIIIIIMMKKOOOOOP22222555aaaiiiKLzz~70938-3ee47080
+PRIEST | iv-disc | Discipline | Discipline | discipline-priest | Rainy | 16/11/2026 | 11BBBBBiii00000555aaa55999d7effffgfgg7hkkkkkmmmmm78~70755-d1899b7d
+PRIEST | iv-holy | Sacré | Holy | holy-priest | Rainy | 16/11/2026 | 11BBBBBiiijjj22255555aaammmmnpmkkssrrrvuuwwxxxwwyw8~70755-d1899b7d
+
+ROGUE | iv-combat | Combat | Combat | combat-rogue | Sellin | 30/11/2026 | iihhhmmlllom66nrvvwwtuuuusssssxuwSS1122233322c8855a~70755-6b631983
+ROGUE | iv-assassination | Assassinat | Assassination | assassination-rogue | Sellin | 30/11/2026 | 1122233322c8855a9999gRRRRfffR9dAAAAAhhhjjmmmkkk66nn~70755-6b631983
+ROGUE | iv-subtlety | Finesse | Subtlety | subtlety-rogue | Seliathan | 04/11/2026 | AAAAAyyyLLJFFFKGKKzzNMBBBPPPPPQii2222233355chhhmmm5~70755-c04a9251
+
+SHAMAN | iv-enh | Amélioration | Enhancement | enhancement-shaman | Wordup | 21/11/2026 | hhhhhkkkiionnnisllrrvvtzzzzzAAAuuwCCG11111222556rrr~70888-a4ca5259
+SHAMAN | iv-ele | Élémentaire | Elemental | elemental-shaman | Seksixeny | 20/11/2026 | 111114445565000a8899cddd9eeeeefzzzzzAAADDGhhhhh00ii~70755-d1899b7d
+SHAMAN | iv-resto | Restauration | Restoration | restoration-shaman | Seksixeny | 16/11/2026 | zzzzzAAAyyGyyyFJHHHHLKKKHMMMMMNFFEEEhhhhhIIIIIiiiii~70755-d1899b7d
+
+WARLOCK | iv-affli | Affliction | Affliction | affliction-warlock | Abide | 16/11/2026 | 111122222366999bbaaadjjjjjllnnnqaa30fffffg0eee55577~70755-d1899b7d
+WARLOCK | iv-demono | Démonologie | Demonology | demonology-warlock | Abide | 16/11/2026 | kkkkkoonnnrrmmmuuutqwxxxlyyyyyz111122222066999aaaaa~70755-d1899b7d
+WARLOCK | iv-destru | Destruction | Destruction | destruction-warlock | Abide | 16/11/2026 | CCCCCFFFFFHAAGGKIIIJNNNMJOOOOOPJ1111jjjjjllnnnq00GG~70755-d1899b7d
+
+WARRIOR | iv-arms | Armes | Arms | arms-warrior | Abide | 16/11/2026 | 22211553344467789997cbbddeedddgiiiiijjjjjqqqqqQyyaa~70755-d1899b7d
+WARRIOR | iv-fury | Fureur | Fury | fury-warrior | Abide | 16/11/2026 | iiiiikkkkklllnnoooootnwwQppvvvxss11111334446yyqqqqq~70959-a8fe1dab
+WARRIOR | iv-prot | Protection | Protection | protection-warrior | Abide | 16/11/2026 | zzzzzCCCDDFFDEHJIIIHNNNMHOOOOOP222iiiiikkkkkqqqqqQ1~70755-d1899b7d
