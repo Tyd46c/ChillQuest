@@ -2461,6 +2461,106 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.db().mobs.tip)
         self.sans_erreur()
 
+    def fenetre_plaques(self, jeu=None):
+        return (jeu or self.jeu).eval("ChillQuestPlatesAsk:IsShown()")
+
+    def test_fenetre_a_la_connexion_un_clic(self):
+        """Plaques réduites à la cible (vu en jeu) : une fenêtre le propose à la connexion, un clic règle le jeu."""
+        journal_mobs(self.jeu)
+        self.jeu.run('SIM.cvars.nameplateShowAll = "0"')
+        self.jeu.connexion()
+        self.jeu.sim.advance(10)                                              # 9 s après la connexion
+        self.assertTrue(self.fenetre_plaques())
+        self.jeu.sim.click("Afficher les plaques")
+        self.assertEqual((self.jeu.eval("SIM.cvars.nameplateShowEnemies"), self.jeu.eval("SIM.cvars.nameplateShowAll")),
+                         ("1", "1"))
+        self.assertFalse(self.fenetre_plaques())
+        self.assertIn("Plaques de nom de tous les ennemis : affichées.", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_fenetre_en_combat_reste_ouverte(self):
+        journal_mobs(self.jeu)
+        self.jeu.run('SIM.cvars.nameplateShowAll = "0"')
+        self.jeu.connexion()
+        self.jeu.sim.advance(10)
+        self.jeu.run("SIM.combat = true")
+        self.jeu.sim.click("Afficher les plaques")
+        self.assertEqual(self.jeu.eval("SIM.cvars.nameplateShowAll"), "0")
+        self.assertTrue(self.fenetre_plaques())                               # pour recliquer après le combat
+        self.assertIn("réglage impossible en combat", self.jeu.sortie())
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.click("Afficher les plaques")
+        self.assertFalse(self.fenetre_plaques())
+        self.sans_erreur()
+
+    def test_fenetre_plus_tard_et_ne_plus_demander(self):
+        journal_mobs(self.jeu)
+        self.jeu.run('SIM.cvars.nameplateShowAll = "0"')
+        self.jeu.connexion()
+        self.jeu.sim.advance(10)
+        self.jeu.sim.click("Plus tard")
+        self.assertFalse(self.fenetre_plaques())
+        self.assertEqual(self.jeu.eval("SIM.cvars.nameplateShowAll"), "0")    # rien de changé
+        self.assertNotEqual(self.jeu.db().mobs.hint, False)
+        jeu2 = self.jeu.recharger()
+        jeu2.run('SIM.cvars.nameplateShowAll = "0"')
+        jeu2.connexion()
+        jeu2.sim.advance(10)
+        self.assertTrue(self.fenetre_plaques(jeu2))                           # « plus tard » : redemandé
+        jeu2.sim.click("Ne plus demander")
+        self.assertFalse(self.fenetre_plaques(jeu2))
+        self.assertFalse(jeu2.db().mobs.hint)
+        jeu3 = jeu2.recharger()
+        jeu3.run('SIM.cvars.nameplateShowAll = "0"')
+        jeu3.connexion()
+        jeu3.sim.advance(10)
+        self.assertFalse(self.fenetre_plaques(jeu3))
+        self.sans_erreur(jeu3)
+
+    def test_plaques_de_tous_les_ennemis_par_commande(self):
+        journal_mobs(self.jeu)
+        self.jeu.run('SIM.cvars.nameplateShowAll = "0"')
+        self.jeu.connexion()
+        self.jeu.cmd("/chill mobs plaques")
+        self.assertEqual((self.jeu.eval("SIM.cvars.nameplateShowEnemies"), self.jeu.eval("SIM.cvars.nameplateShowAll")),
+                         ("1", "1"))
+        self.assertIn("Plaques de nom de tous les ennemis : affichées.", self.jeu.sortie())
+        self.jeu.sim.advance(1)
+        self.jeu.cmd("/chill mobs plaques non")
+        self.assertEqual(self.jeu.eval("SIM.cvars.nameplateShowAll"), "0")
+        # en combat, le jeu refuse ce réglage : rien n'est tenté
+        self.jeu.run("SIM.combat = true")
+        self.jeu.cmd("/chill mobs plaques")
+        self.assertEqual(self.jeu.eval("SIM.cvars.nameplateShowAll"), "0")
+        self.assertIn("réglage impossible en combat", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_pas_de_fenetre_si_tout_est_affiche_ou_rappel_coupe(self):
+        journal_mobs(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.advance(10)
+        self.assertFalse(self.fenetre_plaques())                              # plaques toutes affichées
+        self.jeu.cmd("/chill mobs rappel")
+        self.assertFalse(self.jeu.db().mobs.hint)
+        jeu2 = self.jeu.recharger()
+        jeu2.run('SIM.cvars.nameplateShowAll = "0"')
+        jeu2.connexion()
+        jeu2.sim.advance(10)
+        self.assertFalse(self.fenetre_plaques(jeu2))                          # rappel coupé, même plaques réduites
+        jeu2.cmd("/chill mobs rappel")                                        # et de nouveau actif
+        self.assertTrue(jeu2.db().mobs.hint)
+        self.sans_erreur(jeu2)
+
+    def test_ligne_plaques_des_options(self):
+        self.jeu.run('SIM.cvars.nameplateShowAll = "0"')
+        self.jeu.connexion()
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Plaques de nom de tous les ennemis")
+        self.assertEqual(self.jeu.eval("SIM.cvars.nameplateShowAll"), "1")
+        self.jeu.sim.click("Plaques de nom de tous les ennemis")
+        self.assertEqual(self.jeu.eval("SIM.cvars.nameplateShowAll"), "0")
+        self.sans_erreur()
+
     def test_infobulle(self):
         journal_mobs(self.jeu)
         self.jeu.connexion()

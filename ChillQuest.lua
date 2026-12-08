@@ -66,7 +66,8 @@ local defaults = {
     chains = true,
     sound  = true,
     auto   = false,     -- parcours TomTom automatique dès qu'une quête est suivie (n'importe où)
-    mobs   = { on = true, tip = true },  -- mobs de quête : cadre sur la plaque de nom, ligne dans l'infobulle
+    mobs   = { on = true, tip = true, hint = true },  -- mobs de quête : cadre sur la plaque de nom, ligne dans
+                                                      -- l'infobulle, rappel à la connexion si les plaques sont réduites
     -- guide de talents ; choice["Nom-Royaume"] = clé du build choisi ; custom[classe] = builds du joueur
     -- (importés d'un lien Icy Veins, ou arbre enregistré : from = "Nom-Royaume"), { {key, name, steps, ...}, ... } ;
     -- nextId : numéro de la prochaine clé ; log["Nom-Royaume"] = { sort, ... } : ordre des points placés

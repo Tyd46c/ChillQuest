@@ -13,12 +13,17 @@ CE QUE FAIT L'ADDON
   pulse sur leur plaque de nom, un grand point d'exclamation doré au-dessus de la tête, et ce
   qu'il reste à faire à côté (« 3/8 », ou « Patte de gnoll 2/8 » pour un objet à ramasser sur
   eux). Le cadre s'éteint quand l'objectif est rempli, et s'estompe (immobile) si un autre
-  joueur a déjà frappé le monstre. Une ligne « Quête : »
-  s'ajoute aussi à leur infobulle (sauf si Questie l'écrit déjà). Marche avec les plaques de
-  Blizzard comme avec Plater. Sans Questie, seuls les monstres à tuer sont reconnus (par leur
-  nom) ; avec Questie, aussi ceux qui lâchent un objet de quête. /chill mobs pour couper,
-  /chill mobs liste pour voir ce que ChillQuest cherche. (Les plaques de nom doivent être
-  affichées dans le jeu : touche V par défaut.)
+  joueur a déjà frappé le monstre. Une ligne « Quête : » s'ajoute aussi à leur infobulle
+  (sauf si Questie l'écrit déjà). Marche avec les plaques de Blizzard comme avec Plater. Sans
+  Questie, seuls les monstres à tuer sont reconnus (par leur nom) ; avec Questie, aussi ceux
+  qui lâchent un objet de quête. /chill mobs pour couper, /chill mobs liste pour voir ce que
+  ChillQuest cherche.
+  Seul un monstre qui a une plaque de nom peut être mis en évidence. Si le jeu ne les
+  affiche que pour votre cible, une petite fenêtre le propose à la connexion : un clic sur
+  « Afficher les plaques » les affiche pour tous les ennemis (« Ne plus demander » la fait
+  taire). Aussi dans les options (« Plaques de nom de tous les ennemis ») ou par
+  /chill mobs plaques ; /chill mobs plaques non revient au réglage du jeu. ChillQuest ne
+  change ce réglage du jeu que si vous le demandez.
 - Bilan de session : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - Sorts du maître de classe : bouton « livre » quand des sorts sont à apprendre, avec le prix
   et l'argent qui manque ; catalogue de votre classe (/chill sorts tous).

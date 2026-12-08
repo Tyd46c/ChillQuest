@@ -277,7 +277,11 @@ UnitIsTapDenied = function(u) return SIM.units[u] ~= nil and SIM.units[u].tapped
 GetMoney = function() return SIM.player.money end
 GetRealmName = function() return "" end
 GetLocale = function() return "frFR" end
-InCombatLockdown = function() return false end
+InCombatLockdown = function() return SIM.combat == true end
+-- reglages du jeu (CVar) : par defaut, les plaques de nom de tous les ennemis sont affichees
+SIM.cvars = { nameplateShowEnemies = "1", nameplateShowAll = "1" }
+GetCVar = function(name) return SIM.cvars[name] end
+SetCVar = function(name, value) SIM.cvars[name] = tostring(value) end
 SIM.shift = false
 IsShiftKeyDown = function() return SIM.shift end
 IsControlKeyDown = function() return false end

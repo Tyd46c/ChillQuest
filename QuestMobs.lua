@@ -413,10 +413,115 @@ local function PrintWanted()
     end
 end
 
--- commande /chill mobs [liste | infobulle]
+------------------------------------------------------------------ plaques de nom de tous les ennemis
+-- Le cadre et le « ! » ne peuvent se poser que sur une plaque de nom. Réglé pour n'en montrer qu'à la cible
+-- (ou aux monstres en combat), le jeu n'en donne pas aux autres : ils ne sont pas mis en évidence. Deux
+-- réglages du jeu : plaques des ennemis (touche V) et « toujours afficher ». ChillQuest ne les change que
+-- si le joueur le demande (commande, ou ligne des options).
+local PLATE_CVARS = { "nameplateShowEnemies", "nameplateShowAll" }
+
+local function GetCV(name)
+    local ok, v = pcall(function()
+        if C_CVar and C_CVar.GetCVar then return C_CVar.GetCVar(name) end
+        return GetCVar(name)
+    end)
+    if ok then return v end
+end
+
+local function SetCV(name, value)
+    return pcall(function()
+        if C_CVar and C_CVar.SetCVar then return C_CVar.SetCVar(name, value) end
+        return SetCVar(name, value)
+    end)
+end
+
+-- toutes les plaques des ennemis affichées ? (un réglage que ce client n'a pas ne compte pas)
+local function AllPlatesShown()
+    for _, name in ipairs(PLATE_CVARS) do
+        local v = GetCV(name)
+        if v ~= nil and tostring(v) ~= "1" then return false end
+    end
+    return true
+end
+
+local function SetAllPlates(on)
+    if InCombatLockdown and InCombatLockdown() then
+        Print(T("Plaques de nom : réglage impossible en combat, réessaie après.",
+            "Nameplates: can't be changed in combat, try again after."))
+        return false
+    end
+    if on then
+        for _, name in ipairs(PLATE_CVARS) do SetCV(name, "1") end
+        Print(T("Plaques de nom de tous les ennemis : affichées. Les mobs de quête autour de toi sont mis en évidence, même sans les cibler.",
+            "Nameplates of all enemies: shown. Quest mobs around you are highlighted, even without targeting them."))
+    else
+        SetCV("nameplateShowAll", "0")
+        Print(T("Plaques de nom : seulement ta cible et les monstres en combat (réglage du jeu par défaut).",
+            "Nameplates: only your target and monsters in combat (game default)."))
+    end
+    C_Timer.After(0.5, function() safe("mobs", Refresh) end)
+    return true
+end
+
+-- À la connexion, si les plaques ne sont pas toutes affichées : une petite fenêtre propose de le faire,
+-- d'un clic. « Ne plus demander » la coupe (/chill mobs rappel, ou la ligne des options, pour changer d'avis).
+local ask = CreateFrame("Frame", "ChillQuestPlatesAsk", UIParent)
+ask:SetSize(460, 112)
+ask:SetPoint("TOP", 0, -140)
+ask:SetFrameStrata("DIALOG")
+ask:EnableMouse(true)
+ask.bg = ask:CreateTexture(nil, "BACKGROUND")
+ask.bg:SetAllPoints()
+ask.bg:SetColorTexture(0, 0, 0, 0.85)
+ask.text = ask:CreateFontString(nil, "OVERLAY")
+ask.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+ask.text:SetPoint("TOPLEFT", 12, -10)
+ask.text:SetPoint("TOPRIGHT", -12, -10)
+ask.text:SetJustifyH("LEFT")
+ask.text:SetTextColor(1, 1, 1)
+CQ.SetL(ask.text,
+    "|cffffd100ChillQuest - mobs de quête|r\nLe jeu n'affiche pas la plaque de nom de tous les ennemis (souvent, seulement celle de ta cible). "
+    .. "Sans plaque, un mob de quête ne peut pas être mis en évidence.",
+    "|cffffd100ChillQuest - quest mobs|r\nThe game does not show the nameplate of every enemy (often, only your target's). "
+    .. "Without a nameplate, a quest mob can't be highlighted.")
+ask.yes = CQ.MakeButton(ask, "Afficher les plaques", "Show nameplates", 150, 0.18, 0.49, 0.29)
+ask.yes:SetPoint("BOTTOMRIGHT", -10, 10)
+ask.yes:SetScript("OnClick", function() if SetAllPlates(true) then ask:Hide() end end)
+ask.later = CQ.MakeButton(ask, "Plus tard", "Later", 90, 0.27, 0.27, 0.3)
+ask.later:SetPoint("RIGHT", ask.yes, "LEFT", -8, 0)
+ask.later:SetScript("OnClick", function() ask:Hide() end)
+ask.never = CQ.MakeButton(ask, "Ne plus demander", "Don't ask again", 130, 0.27, 0.27, 0.3)
+ask.never:SetPoint("BOTTOMLEFT", 10, 10)
+ask.never:SetScript("OnClick", function()
+    DB.mobs.hint = false
+    ask:Hide()
+    Print(T("Mobs de quête : je ne demanderai plus. Ligne « Plaques de nom de tous les ennemis » dans les options si tu changes d'avis.",
+        "Quest mobs: I won't ask again. \"Nameplates of all enemies\" line in the options if you change your mind."))
+end)
+ask:Hide()
+
+On("PLAYER_LOGIN", function()
+    C_Timer.After(9, function()
+        if not (DB and DB.mobs.on and DB.mobs.hint ~= false) or AllPlatesShown() then return end
+        ask:Show()
+    end)
+end)
+
+-- commande /chill mobs [liste | infobulle | plaques [non] | rappel]
 local function MobsCommand(arg)
     if arg == "liste" or arg == "list" or arg == "info" then
         PrintWanted()
+        return
+    end
+    local word, rest = (arg or ""):match("^(%S*)%s*(.-)$")
+    if word == "plaques" or word == "plaque" or word == "plates" or word == "nameplates" then
+        SetAllPlates(not (rest == "non" or rest == "off" or rest == "no"))
+        return
+    end
+    if word == "rappel" or word == "reminder" or word == "hint" then
+        DB.mobs.hint = DB.mobs.hint == false
+        Print(T("Mobs de quête : rappel des plaques de nom à la connexion ", "Quest mobs: nameplate reminder at login ")
+            .. OnOff(DB.mobs.hint))
         return
     end
     if arg == "infobulle" or arg == "bulle" or arg == "tooltip" or arg == "tip" then
@@ -431,3 +536,4 @@ end
 
 CQ.RefreshMobs = function() safe("mobs", Refresh) end
 CQ.PrintWanted, CQ.MobsCommand = PrintWanted, MobsCommand
+CQ.AllPlatesShown, CQ.SetAllPlates = AllPlatesShown, SetAllPlates

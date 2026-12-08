@@ -53,9 +53,11 @@ local function Help()
     line("|cffffd100lecture|r - mode lecture on/off   |  |cffffd100lecture|r 1.4 - taille du texte de quête",
          "|cffffd100reading|r - reading mode on/off   |  |cffffd100reading|r 1.4 - quest text size")
     line("|cffffd100mobs|r - mobs de quête en évidence on/off  |  |cffffd100mobs liste|r - ce que je cherche"
-         .. "  |  |cffffd100mobs infobulle|r - ligne dans l'infobulle on/off",
+         .. "  |  |cffffd100mobs infobulle|r - ligne dans l'infobulle on/off"
+         .. "  |  |cffffd100mobs plaques|r [non] - plaques de nom de tous les ennemis  |  |cffffd100mobs rappel|r on/off",
          "|cffffd100mobs|r - highlight quest mobs on/off  |  |cffffd100mobs list|r - what I look for"
-         .. "  |  |cffffd100mobs tooltip|r - tooltip line on/off")
+         .. "  |  |cffffd100mobs tooltip|r - tooltip line on/off"
+         .. "  |  |cffffd100mobs plates|r [off] - nameplates of all enemies  |  |cffffd100mobs reminder|r on/off")
     line("|cffffd100talents|r - guide de talents : prochain point à placer  |  |cffffd100talents liste|r, "
          .. "|cffffd100talents choisir|r N - les builds de ta classe  |  |cffffd100talents off|r / |cffffd100on|r",
          "|cffffd100talents|r - talent guide: next point to place  |  |cffffd100talents list|r, "
@@ -280,6 +282,10 @@ local function BuildOptions()
     y = y - 26
     AddToggle(2, y, "Mobs de quête : ligne d'infobulle", "Quest mobs: tooltip line", function() return DB.mobs.tip end,
         function(v) DB.mobs.tip = v end)
+    y = y - 26
+    -- réglage du jeu : sans plaque de nom, un mob de quête ne peut pas être mis en évidence
+    AddToggle(2, y, "Plaques de nom de tous les ennemis", "Nameplates of all enemies", CQ.AllPlatesShown,
+        function(v) CQ.SetAllPlates(v) end)
 
     -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
     local W, X = 196, { 12, 216, 420 }

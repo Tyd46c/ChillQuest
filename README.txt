@@ -13,11 +13,15 @@ WHAT THE ADDON DOES
   their nameplate, a big gold exclamation mark above their head, and what is left to do next
   to it ("3/8", or "Gnoll Paw 2/8" for an item to loot from them). The frame goes away when the
   objective is done, and fades (still) if another player already hit the monster. A "Quest:"
-  line is also added to
-  their tooltip (unless Questie already writes it). Works with Blizzard nameplates as well as
-  Plater. Without Questie, only monsters to kill are recognized (by name); with Questie, also
-  those that drop a quest item. /chill mobs to turn it off, /chill mobs list to see what
-  ChillQuest looks for. (Nameplates must be shown in the game: V key by default.)
+  line is also added to their tooltip (unless Questie already writes it). Works with Blizzard
+  nameplates as well as Plater. Without Questie, only monsters to kill are recognized (by
+  name); with Questie, also those that drop a quest item. /chill mobs to turn it off,
+  /chill mobs list to see what ChillQuest looks for.
+  Only a monster that has a nameplate can be highlighted. If the game shows them for your
+  target only, a small window offers it at login: one click on "Show nameplates" shows them
+  for all enemies ("Don't ask again" silences it). Also in the options ("Nameplates of all
+  enemies") or with /chill mobs plates; /chill mobs plates off goes back to the game
+  setting. ChillQuest only changes this game setting when you ask.
 - Session summary: XP, quests turned in, money, zones visited, best item.
 - Class trainer spells: a "book" button when spells can be learned, with the price and the
   money you are missing; catalog of your class (/chill spells all).
