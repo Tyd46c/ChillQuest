@@ -135,6 +135,7 @@ class Chargement(Base):
                   "/chill mobs infobulle", "/chill mobs infobulle", "/chill talents", "/chill talents liste",
                   "/chill talents export", "/chill talents choisir 1", "/chill talents off", "/chill talents on",
                   "/chill talents importer", "/chill talents importer n'importe quoi", "/chill talents suppr 1",
+                  "/chill talents enregistrer", "/chill talents enregistrer Mon nom",
                   "/chill", "/chill options", "/cq aide"):
             with self.subTest(commande=c):
                 self.jeu.cmd(c)
@@ -2843,7 +2844,7 @@ class ImportDeBuild(Base):
         self.jeu.cmd("/chill talents importer " + LIEN_GIVRE)
         self.jeu.sim.clear_output()
         self.jeu.cmd("/chill talents suppr 1")                            # un build de l'addon : refusé
-        self.assertIn("Seuls tes builds importés peuvent être supprimés", self.jeu.sortie())
+        self.assertIn("Seuls tes builds importés ou enregistrés peuvent être supprimés", self.jeu.sortie())
         self.jeu.cmd("/chill talents suppr 3")
         self.assertIn("Build supprimé : |cffffd100Mon build 1|r", self.jeu.sortie())
         self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 0)
@@ -2866,6 +2867,144 @@ class ImportDeBuild(Base):
             return true
         end)()""")
         self.assertTrue(same)
+        self.sans_erreur()
+
+
+def etapes(build):
+    return [(s[1], s[2]) for s in build.steps.values()]
+
+
+class EnregistrerMonArbre(Base):
+    """« Enregistrer mon arbre » : l'arbre d'un personnage devient un build pour ses autres personnages."""
+
+    def apprendre(self, *sorts):
+        for s in sorts:
+            self.jeu.run("SIM.learn_talent(%d)" % s)
+            self.jeu.sim.advance(1)
+
+    def test_ordre_des_clics_garde(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talentPoints = 5")
+        self.jeu.connexion()
+        self.apprendre(11070, 11070, 11071, 11070)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents enregistrer")
+        self.assertIn("Arbre enregistré : |cffffd100Arbre de Testeur|r (4 points, dont 4 dans l'ordre où tu les as placés).",
+                      self.jeu.sortie())
+        b = self.jeu.db().talents.custom.MAGE[1]
+        self.assertEqual((b.key, b["from"]), ("perso1", "Testeur-"))
+        self.assertEqual(etapes(b), [(11070, 2), (11071, 1), (11070, 3)])
+        self.jeu.cmd("/chill talents liste")
+        self.assertIn("3. Arbre de Testeur |cff999999(enregistré)|r", self.jeu.sortie())
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents")              # ce personnage continue de suivre le build le plus proche
+        self.assertIn("Guide de talents : |cffffd100Givre (test)|r", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_points_d_avant_remis_en_tete(self):
+        """Points placés sans ChillQuest : branche la plus remplie d'abord, rangée par rangée ; puis les points notés."""
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talents[3].rank = 1 SIM.talents[4].rank = 2 SIM.talents[5].rank = 3 SIM.talents[6].rank = 1 "
+                     "SIM.talentPoints = 1")
+        self.jeu.connexion()
+        self.apprendre(11069)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents enregistrer")
+        self.assertIn("(8 points, dont 1 dans l'ordre où tu les as placés)", self.jeu.sortie())
+        self.assertEqual(etapes(self.jeu.db().talents.custom.MAGE[1]),
+                         [(11071, 2), (11070, 3), (11189, 1), (11069, 2)])
+        self.sans_erreur()
+
+    def test_un_talent_apres_celui_qui_le_debloque(self):
+        arbre_mage(self.jeu)
+        # flèche (inventée) : Gardien de glace, rangée 2, débloque Morsure du givre, rangée 1
+        self.jeu.run("SIM.talents[6].unlocks = { 5 } SIM.talents[4].rank = 1 SIM.talents[6].rank = 1")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents enregistrer")
+        self.assertEqual(etapes(self.jeu.db().talents.custom.MAGE[1]), [(11189, 1), (11071, 1)])
+        self.sans_erreur()
+
+    def test_point_retire_oublie(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talentPoints = 3")
+        self.jeu.connexion()
+        self.apprendre(11070, 11070)
+        self.jeu.run("SIM.unlearn_talent(11070)")
+        self.jeu.sim.advance(1)
+        self.apprendre(11071)
+        self.jeu.cmd("/chill talents enregistrer")
+        self.assertEqual(etapes(self.jeu.db().talents.custom.MAGE[1]), [(11070, 1), (11071, 1)])
+        self.assertEqual(list(self.jeu.db().talents.log["Testeur-"].values()), [11070, 11071])
+        self.sans_erreur()
+
+    def test_enregistrer_de_nouveau_met_a_jour(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talentPoints = 2")
+        self.jeu.connexion()
+        self.apprendre(11071)
+        self.jeu.cmd("/chill talents enregistrer Givre principal")
+        self.apprendre(11071)
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill talents enregistrer")
+        self.assertIn("Arbre mis à jour : |cffffd100Givre principal|r (2 points", self.jeu.sortie())
+        perso = self.jeu.db().talents.custom.MAGE
+        self.assertEqual(len(perso), 1)
+        self.assertEqual((perso[1].key, etapes(perso[1])), ("perso1", [(11071, 2)]))
+        self.sans_erreur()
+
+    def test_un_autre_personnage_le_suit(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talentPoints = 3")
+        self.jeu.connexion()
+        self.apprendre(11069, 11071, 11069)
+        self.jeu.cmd("/chill talents enregistrer")
+        jeu2 = self.jeu.recharger()
+        arbre_mage(jeu2)                                          # un autre mage, sans talent
+        jeu2.run('UnitName = function() return "Second" end SIM.talentPoints = 1')
+        jeu2.connexion()
+        jeu2.cmd("/chill talents choisir 3")
+        out = jeu2.sortie()
+        self.assertIn("Build choisi : |cffffd100Arbre de Testeur|r", out)
+        self.assertIn("Prochain : |cffffd100Boule de feu améliorée|r 1/5", out)
+        self.assertIn("niveau 11 : |cffffd100Morsure du givre|r 1/2", out)
+        self.sans_erreur(jeu2)
+
+    def test_ordre_garde_apres_rechargement(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talentPoints = 2")
+        self.jeu.connexion()
+        self.apprendre(11071)
+        jeu2 = self.jeu.recharger()
+        arbre_mage(jeu2)
+        jeu2.run("SIM.talents[4].rank = 1 SIM.talentPoints = 1")
+        jeu2.connexion()
+        jeu2.run("SIM.learn_talent(11069)")
+        jeu2.sim.advance(1)
+        jeu2.cmd("/chill talents enregistrer")
+        self.assertIn("(2 points, dont 2 dans l'ordre où tu les as placés)", jeu2.sortie())
+        self.assertEqual(etapes(jeu2.db().talents.custom.MAGE[1]), [(11071, 1), (11069, 1)])
+        self.sans_erreur(jeu2)
+
+    def test_rien_a_enregistrer(self):
+        arbre_mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill talents enregistrer")
+        self.assertIn("Aucun point de talent placé", self.jeu.sortie())
+        self.assertIsNone(self.jeu.db().talents.custom.MAGE)
+        self.sans_erreur()
+
+    def test_boutons_des_options(self):
+        arbre_mage(self.jeu)
+        self.jeu.run("SIM.talents[4].rank = 1")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Enregistrer mon arbre")
+        self.assertEqual(len(self.jeu.db().talents.custom.MAGE), 1)
+        self.jeu.sim.clear_output()
+        self.jeu.sim.click("Liste des builds")
+        self.assertIn("Arbre de Testeur", self.jeu.sortie())
+        self.jeu.sim.click("Exporter mon arbre")
+        self.assertTrue(self.jeu.eval("ChillQuestCopy:IsShown()"))
         self.sans_erreur()
 
 

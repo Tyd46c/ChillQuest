@@ -39,6 +39,11 @@ CE QUE FAIT L'ADDON
   /chill talents importer (ou « Importer mon build » dans les options) et collez-la
   (Ctrl+V). Le build est gardé pour tous vos personnages de cette classe ;
   /chill talents suppr N pour l'effacer.
+  L'arbre d'un personnage : « Enregistrer mon arbre » dans les options (ou
+  /chill talents enregistrer [nom]) en fait un build pour vos autres personnages de la
+  classe. ChillQuest note l'ordre dans lequel vous placez vos points ; ceux placés avant
+  (sans ChillQuest) sont remis en tête, rangée par rangée. Enregistrer de nouveau met à
+  jour le même build.
 - Fenêtre des métiers : pour chaque composant d'une recette, ce que vous avez et où le trouver
   (vendeurs, monstres, objets du monde). Un clic pose une flèche TomTom vers le plus proche.
 - /chill fleche : une flèche « au sol » sous votre personnage, à la place de la flèche TomTom :
@@ -118,7 +123,8 @@ Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
 - le bilan de la dernière session ;
 - les sorts vus chez vos maîtres de classe et le catalogue de votre classe ;
 - les objets vus chez les vendeurs, avec l'endroit où était le vendeur ;
-- le build de talents choisi pour chaque personnage, et les builds que vous avez importés ;
+- le build de talents choisi pour chaque personnage, les builds que vous avez importés ou
+  enregistrés, et l'ordre dans lequel chaque personnage a placé ses points de talent ;
 - les idées que vous notez avec /chill idee.
 Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 

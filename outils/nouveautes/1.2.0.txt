@@ -3,4 +3,4 @@
 - Une ligne « Quête : » dans leur infobulle (sauf si Questie l'écrit déjà). Plaques de Blizzard ou Plater ; avec Questie, aussi les monstres qui lâchent un objet de quête. `/chill mobs` pour couper, `/chill mobs liste` : ce que ChillQuest cherche.
 - **Guide de talents** : à chaque niveau, le prochain point à placer, et ce talent encadré en vert dans la fenêtre des talents (vous cliquez, l'addon ne place rien). `/chill talents` pour la suite.
 - Trois builds de montée en niveau par classe, repris des guides Icy Veins avec le nom de leur auteur. Sans choix de votre part, le guide suit le plus proche de vos talents ; `/chill talents liste` pour choisir.
-- **Votre propre build** : préparez-le sur le calculateur de talents Icy Veins, copiez l'adresse de la page, puis `/chill talents importer` (ou le bouton « Importer mon build » des options) et collez-la.
+- **Vos propres builds** : un lien du calculateur de talents Icy Veins (`/chill talents importer`), ou l'arbre d'un de vos personnages pour guider les autres (`/chill talents enregistrer`). Boutons dans les options.

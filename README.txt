@@ -36,6 +36,10 @@ WHAT THE ADDON DOES
   in level order, copy the page address, then /chill talents import (or "Import my build"
   in the options) and paste it (Ctrl+V). The build is kept for all your characters of that
   class; /chill talents del N to delete it.
+  A character's tree: "Save my tree" in the options (or /chill talents save [name]) turns it
+  into a build for your other characters of that class. ChillQuest notes the order in which
+  you place your points; points placed before (without ChillQuest) go first, row by row.
+  Saving again updates the same build.
 - Professions window: for each reagent of a recipe, how many you have and where to find it
   (vendors, monsters, world objects). A click sets a TomTom arrow to the nearest one.
 - /chill arrow: an arrow "on the ground" under your character, instead of the TomTom arrow:
@@ -112,7 +116,8 @@ What ChillQuest saves, only on YOUR computer, in the file
 - the summary of your last session;
 - the spells seen at your class trainers and your class catalog;
 - the items seen at vendors, with where the vendor was;
-- the talent build chosen for each character, and the builds you imported;
+- the talent build chosen for each character, the builds you imported or saved, and the
+  order in which each character placed its talent points;
 - the ideas you write with /chill idea.
 To erase everything: delete this file while the game is closed.
 

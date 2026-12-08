@@ -77,9 +77,10 @@ local function CurrentBuild(tree)
     local want = DB.talents.choice[CharKey()]
     for _, x in ipairs(list) do if x.key == want then return x, true end end
     tree = tree or ReadTree()
-    local best, bestScore = list[1], 0
+    local best, bestScore, me = list[1], 0, CharKey()
     for _, x in ipairs(tree and list or {}) do
-        local s = Score(x, tree)
+        -- l'arbre enregistré par ce personnage colle forcément à ses talents, mais n'a rien de plus à lui dire
+        local s = (x.own and x.own.from == me) and 0 or Score(x, tree)
         if s > bestScore then best, bestScore = x, s end
     end
     return best, false
@@ -178,9 +179,13 @@ ReadTree = function()
             if ok and type(n) == "table" and n.isVisible ~= false and (tonumber(n.maxRanks) or 0) > 0 then
                 local spell, name, icon = NodeSpell(configID, n)
                 if spell then
+                    local unlocks = {}          -- les flèches de l'arbre : les talents que celui-ci débloque
+                    for _, e in ipairs(type(n.visibleEdges) == "table" and n.visibleEdges or {}) do
+                        if type(e) == "table" and e.targetNode then unlocks[#unlocks + 1] = e.targetNode end
+                    end
                     local t = { nodeID = nodeID, spell = spell, name = name or ("#" .. spell), icon = icon,
                                 rank = tonumber(n.currentRank or n.ranksPurchased) or 0, max = tonumber(n.maxRanks),
-                                tree = ti, x = tonumber(n.posX) or 0, y = tonumber(n.posY) or 0 }
+                                tree = ti, x = tonumber(n.posX) or 0, y = tonumber(n.posY) or 0, unlocks = unlocks }
                     list[#list + 1] = t
                     bySpell[spell] = t
                 end
@@ -270,11 +275,11 @@ local function PrintBuilds()
     Print(T("Builds de ta classe (/chill talents choisir N) :", "Builds for your class (/chill talents choose N):"))
     for i, b in ipairs(list) do
         Print(string.format("  %d. %s%s%s", i, BuildName(b),
-            b.own and (" |cff999999" .. T("(importé)", "(imported)") .. "|r") or "",
+            b.own and (" |cff999999" .. (b.own.from and T("(enregistré)", "(saved)") or T("(importé)", "(imported)")) .. "|r") or "",
             b == cur and (" |cff55ff55" .. mark .. "|r") or ""))
     end
-    Print("  |cff999999" .. T("/chill talents importer : ton propre build (lien du calculateur Icy Veins)",
-        "/chill talents import: your own build (Icy Veins calculator link)") .. "|r")
+    Print("  |cff999999" .. T("/chill talents importer : ton propre build (lien du calculateur Icy Veins) ; /chill talents enregistrer : l'arbre de ce personnage",
+        "/chill talents import: your own build (Icy Veins calculator link) ; /chill talents save: this character's tree") .. "|r")
 end
 
 ------------------------------------------------------------------ fenêtre des talents : cadre vert
@@ -411,6 +416,49 @@ local function Announce(force)
         .. (free > 1 and (" |cff999999" .. string.format(T("(%d points libres)", "(%d free points)"), free) .. "|r") or ""))
 end
 
+------------------------------------------------------------------ l'ordre des points placés
+-- Le jeu donne les rangs des talents, pas l'ordre dans lequel on les a pris : on le note au fil des clics,
+-- DB.talents.log["Nom-Royaume"] = { sort, sort, ... } (un par point). Les points placés sans ChillQuest
+-- (avant la 1.2.0, addon coupé) n'y sont pas : « Enregistrer mon arbre » les remet en tête.
+local known          -- rangs vus à la dernière lecture : [sort] = rang (nil : arbre pas encore lu)
+
+local function Ranks(tree)
+    local r = {}
+    for _, t in ipairs(tree.list) do r[t.spell] = t.rank or 0 end
+    return r
+end
+
+-- de haut en bas, de gauche à droite, une branche après l'autre
+local function ByPosition(a, b)
+    if a.tree ~= b.tree then return a.tree < b.tree end
+    if a.row ~= b.row then return a.row < b.row end
+    return a.x < b.x
+end
+
+local function RecordPoints(tree)
+    tree = tree or ReadTree()
+    if not tree then return end
+    local now, me = Ranks(tree), CharKey()
+    if known then
+        local log = DB.talents.log[me] or {}
+        for spell, old in pairs(known) do                  -- points retirés : les derniers notés s'en vont
+            for _ = 1, old - (now[spell] or 0) do
+                for i = #log, 1, -1 do
+                    if log[i] == spell then table.remove(log, i) break end
+                end
+            end
+        end
+        local list = {}                                     -- points ajoutés (plusieurs d'un coup : dans l'ordre de l'arbre)
+        for _, t in ipairs(tree.list) do list[#list + 1] = t end
+        table.sort(list, ByPosition)
+        for _, t in ipairs(list) do
+            for _ = 1, (now[t.spell] or 0) - (known[t.spell] or 0) do log[#log + 1] = t.spell end
+        end
+        DB.talents.log[me] = #log > 0 and log or nil
+    end
+    known = now
+end
+
 -- un point placé (ou retiré) : regroupé, le jeu envoie plusieurs événements pour un clic
 local pending = false
 local function Changed()
@@ -419,6 +467,7 @@ local function Changed()
     C_Timer.After(0.3, function()
         pending = false
         if not DB then return end
+        safe("talents", RecordPoints)
         safe("talents", RefreshGlow)
         safe("talents", Announce, false)
     end)
@@ -426,6 +475,7 @@ end
 
 On("PLAYER_LOGIN", function()
     safe("talents", FindRoots)
+    C_Timer.After(1, function() safe("talents", RecordPoints) end)      -- les rangs de départ
     C_Timer.After(7, function() safe("talents", Announce, false) end)
 end)
 On("ADDON_LOADED", function(name)
@@ -445,11 +495,7 @@ local function ExportText()
     if not tree then return nil end
     local list = {}
     for _, t in ipairs(tree.list) do list[#list + 1] = t end
-    table.sort(list, function(a, b)
-        if a.tree ~= b.tree then return a.tree < b.tree end
-        if a.row ~= b.row then return a.row < b.row end
-        return a.x < b.x
-    end)
+    table.sort(list, ByPosition)
     local lines = {
         "-- ChillQuest : " .. T("arbre de talents", "talent tree") .. " " .. tostring(ClassToken()) .. " ("
             .. tostring(GetLocale and GetLocale() or "?") .. ")",
@@ -481,6 +527,17 @@ local function ClassName(class)
     return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class
 end
 
+-- une liste de points { sort, sort, ... } -> lignes du build { {sort, rang visé}, ... }
+local function Compress(order)
+    local steps, rank = {}, {}
+    for _, spell in ipairs(order) do
+        rank[spell] = (rank[spell] or 0) + 1
+        local last = steps[#steps]
+        if last and last[1] == spell then last[2] = rank[spell] else steps[#steps + 1] = { spell, rank[spell] } end
+    end
+    return steps
+end
+
 -- le texte collé -> classe, lignes du build, nombre de points ; ou nil, message d'erreur
 local function ParseLink(text)
     text = (text or ""):gsub("%s", "")
@@ -498,7 +555,7 @@ local function ParseLink(text)
     end
     local tbl = CQ.ICYVEINS_LINKS and class and CQ.ICYVEINS_LINKS[class]
     if type(tbl) ~= "table" then return nil, T("classe inconnue.", "unknown class.") end
-    local steps, rank, n = {}, {}, 0
+    local order, rank = {}, {}
     for c in code:gmatch(".") do
         local t = tbl[c]
         if not t then
@@ -509,15 +566,13 @@ local function ParseLink(text)
         if rank[c] > t[2] then
             return nil, string.format(T("un talent dépasse son rang maximum (%d).", "a talent goes past its max rank (%d)."), t[2])
         end
-        local last = steps[#steps]
-        if last and last[1] == t[1] then last[2] = rank[c] else steps[#steps + 1] = { t[1], rank[c] } end
-        n = n + 1
+        order[#order + 1] = t[1]
     end
-    if n > MAX_POINTS then
+    if #order > MAX_POINTS then
         return nil, string.format(T("%d points : il n'y en a que %d (niveaux 10 à 60).", "%d points: there are only %d (levels 10 to 60)."),
-            n, MAX_POINTS)
+            #order, MAX_POINTS)
     end
-    return class, steps, n, code
+    return class, Compress(order), #order, code
 end
 
 local function ImportLink(text, name)
@@ -554,8 +609,8 @@ end
 local function DeleteBuild(n)
     local b = ClassBuilds()[n]
     if not (b and b.own) then
-        Print(T("Seuls tes builds importés peuvent être supprimés (/chill talents liste : ils portent la mention « importé »).",
-            "Only your imported builds can be deleted (/chill talents list: they are marked \"imported\")."))
+        Print(T("Seuls tes builds importés ou enregistrés peuvent être supprimés (/chill talents liste : ils sont marqués).",
+            "Only your imported or saved builds can be deleted (/chill talents list: they are marked)."))
         return
     end
     local list = DB.talents.custom[ClassToken() or ""] or {}
@@ -565,6 +620,98 @@ local function DeleteBuild(n)
     lastAnnounce = nil
     Print(T("Build supprimé : ", "Build deleted: ") .. "|cffffd100" .. BuildName(b) .. "|r")
     safe("talents", RefreshGlow)
+end
+
+-- Les points de l'arbre actuel, dans l'ordre : d'abord ceux placés sans que ChillQuest les note (branche la
+-- plus remplie d'abord, rangée par rangée, un talent après celui qui le débloque), puis ceux notés, tels quels.
+local function OrderedPoints(tree)
+    local now, used, noted = Ranks(tree), {}, {}
+    for _, spell in ipairs(DB.talents.log[CharKey()] or {}) do
+        if (used[spell] or 0) < (now[spell] or 0) then     -- un point noté puis retiré hors de notre vue : ignoré
+            used[spell] = (used[spell] or 0) + 1
+            noted[#noted + 1] = spell
+        end
+    end
+    local perTree, list = {}, {}
+    for _, t in ipairs(tree.list) do
+        local n = (t.rank or 0) - (used[t.spell] or 0)
+        if n > 0 then
+            perTree[t.tree] = (perTree[t.tree] or 0) + n
+            list[#list + 1] = t
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.tree ~= b.tree and perTree[a.tree] ~= perTree[b.tree] then return perTree[a.tree] > perTree[b.tree] end
+        return ByPosition(a, b)
+    end)
+    local unlockedBy = {}
+    for _, t in ipairs(tree.list) do
+        for _, target in ipairs(t.unlocks or {}) do unlockedBy[target] = t.nodeID end
+    end
+    for _ = 1, #list * #list do                             -- un talent passe derrière celui qui le débloque
+        local moved = false
+        for i, t in ipairs(list) do
+            local src = unlockedBy[t.nodeID]
+            local at
+            for j = i + 1, #list do if list[j].nodeID == src then at = j end end
+            if at then
+                table.remove(list, i)
+                table.insert(list, at, t)
+                moved = true
+                break
+            end
+        end
+        if not moved then break end
+    end
+    local order = {}
+    for _, t in ipairs(list) do
+        for _ = 1, (t.rank or 0) - (used[t.spell] or 0) do order[#order + 1] = t.spell end
+    end
+    for _, spell in ipairs(noted) do order[#order + 1] = spell end
+    return order, #noted
+end
+
+-- « Enregistrer mon arbre » : l'arbre de ce personnage devient un build pour ses autres personnages de la
+-- classe. Un seul par personnage : l'enregistrer de nouveau le met à jour (même clé, ceux qui le suivent aussi).
+local function SaveTree(name)
+    local tree = ReadTree()
+    if not tree then NoTree() return false end
+    RecordPoints(tree)
+    local order, noted = OrderedPoints(tree)
+    if #order == 0 then
+        Print(T("Aucun point de talent placé : rien à enregistrer.", "No talent point placed: nothing to save."))
+        return false
+    end
+    local class, me = ClassToken() or "", CharKey()
+    DB.talents.custom[class] = DB.talents.custom[class] or {}
+    local list, entry = DB.talents.custom[class], nil
+    for _, c in ipairs(list) do
+        if c.from == me then entry = c end
+    end
+    local updated = entry ~= nil
+    if not entry then
+        local id = tonumber(DB.talents.nextId) or 1
+        DB.talents.nextId = id + 1
+        entry = { key = "perso" .. id, from = me }
+        list[#list + 1] = entry
+    end
+    name = (name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if name ~= "" then
+        entry.name = name
+    elseif not entry.name then
+        entry.name = string.format(T("Arbre de %s", "%s's tree"), UnitName("player") or "?")
+    end
+    entry.steps, entry.at, entry.link = Compress(order), time and time() or 0, nil
+    ownBuilds[entry] = nil                                  -- points à redéplier
+    lastAnnounce = nil
+    Print(string.format(updated and T("Arbre mis à jour : %s (%d points, dont %d dans l'ordre où tu les as placés).",
+            "Tree updated: %s (%d points, %d of them in the order you placed them).")
+        or T("Arbre enregistré : %s (%d points, dont %d dans l'ordre où tu les as placés).",
+            "Tree saved: %s (%d points, %d of them in the order you placed them)."),
+        "|cffffd100" .. entry.name .. "|r", #order, noted)
+        .. " |cff999999" .. T("Tes autres personnages de cette classe le trouveront dans /chill talents liste.",
+            "Your other characters of this class will find it in /chill talents list.") .. "|r")
+    return true
 end
 
 -- la fenêtre d'import : le lien (Ctrl+V), un nom facultatif
@@ -675,6 +822,8 @@ local function TalentsCommand(arg, raw)
     elseif word == "importer" or word == "import" or word == "coller" or word == "paste" then
         local link, name = (raw or ""):match("^%S+%s*(%S*)%s*(.-)%s*$")
         if link and link ~= "" then ImportLink(link, name) else ShowImportBox() end
+    elseif word == "enregistrer" or word == "sauver" or word == "sauvegarder" or word == "garder" or word == "save" then
+        SaveTree((raw or ""):match("^%S+%s*(.-)%s*$"))
     elseif word == "supprimer" or word == "suppr" or word == "effacer" or word == "delete" or word == "del" or word == "remove" then
         local n = tonumber(rest)
         if n then DeleteBuild(n) else PrintBuilds() end
@@ -693,5 +842,5 @@ local function TalentsCommand(arg, raw)
 end
 
 CQ.TalentsCommand, CQ.PrintTalents, CQ.ExportTalents, CQ.CycleBuild = TalentsCommand, PrintGuide, Export, CycleBuild
-CQ.ImportBuildBox = ShowImportBox
+CQ.ImportBuildBox, CQ.SaveTalentTree, CQ.PrintTalentBuilds = ShowImportBox, SaveTree, PrintBuilds
 CQ.RefreshTalentGlow = function() safe("talents", RefreshGlow) end

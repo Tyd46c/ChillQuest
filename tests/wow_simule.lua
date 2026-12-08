@@ -585,8 +585,10 @@ end
 C_Traits.GetNodeInfo = function(cfg, nodeID)
     local t = talentByNode(nodeID)
     if not t then return { ID = 0, maxRanks = 0 } end
+    local edges = {}         -- t.unlocks = { nœuds } : les flèches de l'arbre (ce talent en débloque d'autres)
+    for _, target in ipairs(t.unlocks or {}) do edges[#edges + 1] = { targetNode = target, type = 2, visualStyle = 1, isActive = true } end
     return { ID = nodeID, posX = t.x, posY = t.y, maxRanks = t.max, currentRank = t.rank or 0, ranksPurchased = t.rank or 0,
-             activeEntry = { entryID = nodeID * 10 }, entryIDs = { nodeID * 10 }, isVisible = true }
+             activeEntry = { entryID = nodeID * 10 }, entryIDs = { nodeID * 10 }, isVisible = true, visibleEdges = edges }
 end
 C_Traits.GetEntryInfo = function(cfg, entryID) return { definitionID = entryID * 10 } end
 C_Traits.GetDefinitionInfo = function(defID)
@@ -604,6 +606,16 @@ function SIM.learn_talent(spell)
         if t.spell == spell then t.rank = (t.rank or 0) + 1 end
     end
     SIM.talentPoints = math.max(0, SIM.talentPoints - 1)
+    SIM.fire("TRAIT_NODE_CHANGED")
+    SIM.fire("TRAIT_CONFIG_UPDATED", 7)
+end
+
+-- le joueur retire un point (annulation, ou maître de classe pour tout réinitialiser)
+function SIM.unlearn_talent(spell)
+    for _, t in ipairs(SIM.talents) do
+        if t.spell == spell and (t.rank or 0) > 0 then t.rank = t.rank - 1 end
+    end
+    SIM.talentPoints = SIM.talentPoints + 1
     SIM.fire("TRAIT_NODE_CHANGED")
     SIM.fire("TRAIT_CONFIG_UPDATED", 7)
 end

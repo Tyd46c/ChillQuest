@@ -61,8 +61,10 @@ local function Help()
          "|cffffd100talents|r - talent guide: next point to place  |  |cffffd100talents list|r, "
          .. "|cffffd100talents choose|r N - your class builds  |  |cffffd100talents off|r / |cffffd100on|r")
     line("|cffffd100talents importer|r [lien] [nom] - ton propre build (lien du calculateur Icy Veins)  |  "
+         .. "|cffffd100talents enregistrer|r [nom] - l'arbre de ce personnage, pour tes autres  |  "
          .. "|cffffd100talents suppr|r N  |  |cffffd100talents export|r - ton arbre, à copier",
          "|cffffd100talents import|r [link] [name] - your own build (Icy Veins calculator link)  |  "
+         .. "|cffffd100talents save|r [name] - this character's tree, for your others  |  "
          .. "|cffffd100talents del|r N  |  |cffffd100talents export|r - your tree, to copy")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
@@ -104,7 +106,7 @@ end
 -- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
 -- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(628, 524)
+optFrame:SetSize(628, 550)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -298,7 +300,11 @@ local function BuildOptions()
     y = y - 26
     AddAction(X[1], y, W, "Prochain talent", "Next talent", function() CQ.PrintTalents() end)
     AddAction(X[2], y, W, "Changer de build", "Switch build", function() CQ.CycleBuild() end)
-    AddAction(X[3], y, W, "Importer mon build", "Import my build", function() optFrame:Hide(); CQ.ImportBuildBox() end)
+    AddAction(X[3], y, W, "Liste des builds", "Build list", function() CQ.PrintTalentBuilds() end)
+    y = y - 26
+    AddAction(X[1], y, W, "Importer mon build", "Import my build", function() optFrame:Hide(); CQ.ImportBuildBox() end)
+    AddAction(X[2], y, W, "Enregistrer mon arbre", "Save my tree", function() CQ.SaveTalentTree() end)
+    AddAction(X[3], y, W, "Exporter mon arbre", "Export my tree", function() optFrame:Hide(); CQ.ExportTalents() end)
     y = y - 38
     AddAction(X[1], y, W, "Positions par défaut", "Default positions", ResetPositions, 0.27, 0.27, 0.3)
     AddAction(X[2], y, W, "Écrire une idée", "Write an idea", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
