@@ -26,6 +26,7 @@ function SIM.reset_world()
     SIM.areas = {}           -- [areaID] = nom
     SIM.addons = {}          -- [nom] = true si charge
     SIM.superTracked = 0
+    SIM.selectedQuest = 0    -- quete selectionnee dans le journal du jeu
     SIM.units = {}           -- [unite de plaque] = { name=, npc=, player=, tapped= } (monstres autour du joueur)
     SIM.plates = {}          -- [unite de plaque] = cadre de la plaque de nom
     SIM.talents = {}         -- { {node=, spell=, x=, y=, max=, rank=, tree=} } : l'arbre de talents
@@ -458,14 +459,21 @@ C_QuestLog.GetQuestObjectives = function(id)
     return q and q.objectives or {}
 end
 C_QuestLog.IsOnQuest = function(id) return questById(id) ~= nil end
-C_QuestLog.SetSelectedQuest = function() end
+C_QuestLog.SetSelectedQuest = function(id) SIM.selectedQuest = id end
+C_QuestLog.GetSelectedQuest = function() return SIM.selectedQuest end
 C_SuperTrack = {}
 C_SuperTrack.GetSuperTrackedQuestID = function() return SIM.superTracked end
 C_SuperTrack.SetSuperTrackedQuestID = function(id) SIM.superTracked = id end
 GetTitleText = function() return "Une quete de test" end
 GetQuestText = function() return "Il faut aider le village." end
 GetObjectiveText = function() return "Tuer 5 loups." end
-GetQuestLogQuestText = function(i) return "Description", "Tuer 5 loups." end
+-- comme le jeu (cas le pire) : le texte rendu est celui de la quete SELECTIONNEE dans le journal,
+-- quel que soit l'index donne. Une quete avec desc= / objText= rend son propre texte.
+GetQuestLogQuestText = function(i)
+    local q = questById(SIM.selectedQuest)
+    if q and q.desc then return q.desc, q.objText or "" end
+    return "Description", "Tuer 5 loups."
+end
 
 ------------------------------------------------------------------ maitre de classe, vendeur, objets, metiers
 -- fenetre du maitre : comme dans le jeu, la liste ne montre que les types coches dans les filtres
@@ -553,6 +561,7 @@ function SIM.hover_unit(unit)
     return table.concat(SIM.tooltip, "\n")
 end
 QuestFrame = SIM.NewRegion("Frame", "QuestFrame")
+QuestFrame._shown = false    -- comme le jeu : fermee tant qu'on ne parle pas a un PNJ
 QuestFrameDetailPanel = SIM.NewRegion("Frame", "QuestFrameDetailPanel")
 QuestDetailScrollFrame = SIM.NewRegion("ScrollFrame", "QuestDetailScrollFrame")
 QuestInfoDescriptionText = SIM.NewRegion("FontString", "QuestInfoDescriptionText")

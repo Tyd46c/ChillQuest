@@ -186,6 +186,44 @@ class Quetes(Base):
         texte, _ = self.jeu.sim.find_text("À rendre : ")
         self.assertEqual(texte, "À rendre : Les loups")
 
+    def _journal_avec_textes(self):
+        journal(self.jeu)
+        self.jeu.run("""
+            SIM.quests[2].desc, SIM.quests[2].objText = "Les loups attaquent la ferme.", "Tuer 8 loups."
+            SIM.quests[3].desc, SIM.quests[3].objText = "Le meunier a besoin de grain.", "Rapporter 5 sacs."
+        """)
+
+    def test_copie_le_texte_de_la_bonne_quete(self):
+        """Bug du 13/12 : le jeu rend le texte de la quete selectionnee dans le journal, pas celui de
+        l'index demande. La copie doit donner la description de la quete copiee, et remettre la selection."""
+        self._journal_avec_textes()
+        self.jeu.connexion()
+        self.jeu.run("SIM.selectedQuest = 2")          # le moulin selectionne, journal ferme
+        self.jeu.cmd("/chill copier")
+        texte = self.jeu.eval("ChillQuestCopy.edit:GetText()")
+        self.assertIn("Quête : Les loups", texte)        # celle du bouton « prochaine quête »
+        self.assertIn("Les loups attaquent la ferme.", texte)
+        self.assertIn("Tuer 8 loups.", texte)
+        self.assertNotIn("meunier", texte)
+        self.assertEqual(self.jeu.eval("SIM.selectedQuest"), 2)
+        self.sans_erreur()
+
+    def test_copie_la_quete_regardee_dans_le_journal_ouvert(self):
+        self._journal_avec_textes()
+        self.jeu.connexion()
+        self.jeu.run('WorldMapFrame = CreateFrame("Frame", "WorldMapFrame") WorldMapFrame:Show()'
+                     ' SIM.selectedQuest = 2')
+        self.jeu.cmd("/chill copier")
+        texte = self.jeu.eval("ChillQuestCopy.edit:GetText()")
+        self.assertIn("Quête : Le moulin", texte)
+        self.assertIn("Le meunier a besoin de grain.", texte)
+        self.assertNotIn("Les loups", texte)
+        # journal refermé : on revient à la quête du bouton
+        self.jeu.run("WorldMapFrame:Hide()")
+        self.jeu.cmd("/chill copier")
+        self.assertIn("Quête : Les loups", self.jeu.eval("ChillQuestCopy.edit:GetText()"))
+        self.sans_erreur()
+
     def test_objectifs_affiches_a_l_acceptation(self):
         journal(self.jeu)
         self.jeu.connexion()

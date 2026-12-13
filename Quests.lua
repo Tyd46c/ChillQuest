@@ -109,13 +109,36 @@ local function ObjLine(o)
     return (o.done and "|cff55ff55[ok]|r " or "|cffffd100[ ]|r ") .. o.text
 end
 
--- texte « quoi faire » de la quête (résumé des objectifs écrit par le jeu)
-local function ObjectiveSummary(questID)
+-- description et « quoi faire » d'UNE quête du journal. Le jeu peut rendre le texte de la quête SÉLECTIONNÉE
+-- dans le journal, quel que soit l'index donné (copie de la mauvaise quête, 2026-12-13) : on sélectionne la
+-- quête le temps de la lecture, puis on remet la sélection d'avant.
+local function QuestLogText(questID)
     if not (GetQuestLogQuestText and C_QuestLog.GetLogIndexForQuestID) then return nil end
     local idx = C_QuestLog.GetLogIndexForQuestID(questID)
     if not idx then return nil end
-    local ok, _, obj = pcall(GetQuestLogQuestText, idx)
-    if ok and type(obj) == "string" and obj ~= "" then return obj end
+    local canSel = C_QuestLog.SetSelectedQuest and C_QuestLog.GetSelectedQuest
+    local before = canSel and C_QuestLog.GetSelectedQuest()
+    if canSel and before ~= questID then pcall(C_QuestLog.SetSelectedQuest, questID) end
+    local ok, desc, obj = pcall(GetQuestLogQuestText, idx)
+    if canSel and before ~= questID and before and before ~= 0 then pcall(C_QuestLog.SetSelectedQuest, before) end
+    if ok then return desc, obj end
+end
+
+-- texte « quoi faire » de la quête (résumé des objectifs écrit par le jeu)
+local function ObjectiveSummary(questID)
+    local _, obj = QuestLogText(questID)
+    if type(obj) == "string" and obj ~= "" then return obj end
+end
+
+-- quête que le joueur regarde dans le journal ouvert (journal classique ou carte du monde), sinon nil
+local function ViewedLogQuest()
+    local open = (QuestLogFrame and QuestLogFrame:IsShown()) or (WorldMapFrame and WorldMapFrame:IsShown())
+    if not (open and C_QuestLog.GetSelectedQuest) then return nil end
+    local id = C_QuestLog.GetSelectedQuest()
+    if not id or id == 0 then return nil end
+    for _, q in ipairs(ScanLog()) do
+        if q.id == id then return q end
+    end
 end
 
 local function PrintChains()
@@ -613,21 +636,17 @@ local function BuildQuestText(question)
         add(T("Texte : ", "Text: "), GetQuestText and GetQuestText())
         add(T("Objectif : ", "Objective: "), GetObjectiveText and GetObjectiveText())
     else
-        local q = candidates[candIdx]
+        -- d'abord la quête regardée dans le journal ouvert, sinon celle du bouton « prochaine quête »
+        local q = ViewedLogQuest() or candidates[candIdx]
         if not q then return nil end
         add(T("Quête : ", "Quest: "), q.title)
         add(T("Zone de la quête : ", "Quest zone: "), q.zone)
         lines[#lines + 1] = T("État : ", "Status: ")
             .. (q.ready and T("objectifs terminés, à rendre", "objectives complete, ready to turn in") or T("en cours", "in progress"))
         add("", ChainText(q.id))
-        local idx = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q.id)
-        if idx and GetQuestLogQuestText then
-            local ok, desc, obj = pcall(GetQuestLogQuestText, idx)
-            if ok then
-                add(T("Description : ", "Description: "), desc)
-                add(T("Quoi faire (texte du journal) : ", "What to do (quest log text): "), obj)
-            end
-        end
+        local desc, obj = QuestLogText(q.id)
+        add(T("Description : ", "Description: "), desc)
+        add(T("Quoi faire (texte du journal) : ", "What to do (quest log text): "), obj)
         local objs = Objectives(q.id)
         if #objs > 0 then
             lines[#lines + 1] = T("Objectifs :", "Objectives:")
