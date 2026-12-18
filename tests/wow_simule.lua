@@ -61,7 +61,11 @@ end
 function M:SetText(t) self._text = t end
 function M:GetText() return self._text end
 function M:SetFormattedText(fmt, ...) self._text = string.format(fmt, ...) end
-function M:Show() self._shown = true end
+function M:Show()
+    local was = self._shown
+    self._shown = true
+    if not was and self._scripts.OnShow then self._scripts.OnShow(self) end
+end
 function M:Hide()
     if self._shown and self._scripts.OnHide then self._scripts.OnHide(self) end
     self._shown = false
@@ -187,6 +191,8 @@ function M:SetAttribute(k, v)
 end
 function M:GetAttribute(k) return self._attrs and self._attrs[k] end
 function M:IsProtected() return self._protected == true end
+function M:SetID(i) self._id = i end
+function M:GetID() return self._id or 0 end
 function M:IsObjectType(t) return self._type == t end
 function M:SetFrameRef(k, frame) self._refs = self._refs or {} self._refs[k] = frame end
 -- en-tete securise : enveloppe le OnClick d'un cadre (le code n'est pas execute ici, il est garde)
@@ -569,6 +575,20 @@ function SIM.bag_item(bag, slot, id, name, quality, price, count)
     SIM.slots[bag] = SIM.slots[bag] or {}
     SIM.slots[bag][slot] = { itemID = id, stackCount = count or 1, quality = quality, hasNoValue = (price or 0) == 0 }
 end
+C_Container.SortBags = function() SIM.sorted = (SIM.sorted or 0) + 1 end
+-- sacs du jeu : SIM.openBags[sac] = true quand le jeu le tient ouvert ; leurs cadres ContainerFrame1..6
+SIM.openBags = {}
+for i = 1, 6 do SIM.NewRegion("Frame", "ContainerFrame" .. i, UIParent)._shown = false end
+ContainerFrameCombinedBags = SIM.NewRegion("Frame", "ContainerFrameCombinedBags", UIParent)
+ContainerFrameCombinedBags._shown = false
+IsBagOpen = function(bag) return SIM.openBags[bag] and 1 or nil end
+local function AnyOpen() for b = 0, 4 do if SIM.openBags[b] then return true end end return false end
+OpenAllBags = function() for b = 0, 4 do SIM.openBags[b] = true end end
+CloseAllBags = function() SIM.openBags = {} end
+ToggleAllBags = function() if AnyOpen() then CloseAllBags() else OpenAllBags() end end
+OpenBackpack = function() SIM.openBags[0] = true end
+CloseBackpack = function() SIM.openBags[0] = nil end
+ToggleBackpack = function() SIM.openBags[0] = (not SIM.openBags[0]) or nil end
 CanMerchantRepair = function() return SIM.merchantRepairs end
 GetRepairAllCost = function() return SIM.repairCost, SIM.repairCost > 0 end
 RepairAllItems = function(guild)
@@ -584,6 +604,8 @@ C_TradeSkillUI.GetRecipeSchematic = function(rid) return SIM.recipes[rid] end
 UIParent = SIM.NewRegion("Frame", "UIParent")
 UIParent._w, UIParent._h, UIParent._left, UIParent._top = 1920, 1080, 0, 1080     -- l'ecran : 1920 x 1080, coin bas gauche = 0,0
 WorldFrame = SIM.NewRegion("Frame", "WorldFrame")
+for i = 1, 6 do _G["ContainerFrame" .. i]._parent = UIParent end       -- les sacs du jeu
+ContainerFrameCombinedBags._parent = UIParent
 -- minicarte ronde de 140 x 140 en haut a droite (centre en 1830, 990) ; position de la souris
 Minimap = SIM.NewRegion("Frame", "Minimap", UIParent)
 Minimap._w, Minimap._h, Minimap._left, Minimap._top = 140, 140, 1760, 1060

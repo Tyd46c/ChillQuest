@@ -17,6 +17,7 @@
 --   Marks.lua        barre des marques de cible (tête de mort, lune...), sur la cible ou au sol
 --   Pings.lua        pings à la souris (Alt + clic) : monde, barres d'action, cadres d'unité
 --   Merchant.lua     chez le marchand : réparation automatique, vente des objets gris
+--   Bags.lua         tous les sacs dans une seule fenêtre (recherche, tri, places libres, argent)
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -87,6 +88,8 @@ local defaults = {
     merchant = { repair = true, sellJunk = true },
     -- tchat de WoW caché (bouton Tchat, /tc) ; saved = fenêtres et onglets affichés avant de cacher
     chat = { hidden = false, saved = {} },
+    -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position
+    bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120 },
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 

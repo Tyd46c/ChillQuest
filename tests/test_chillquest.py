@@ -4034,6 +4034,189 @@ class CacherLeTchat(Base):
         self.sans_erreur()
 
 
+def sacs_remplis(jeu):
+    """Sac à dos et sac 1 (16 cases chacun) : du pain, une épée, une potion."""
+    jeu.run("""
+        SIM.slots[0], SIM.slots[1] = {}, {}
+        SIM.bag_item(0, 1, 201, "Pain de seigle", 1, 5, 4)
+        SIM.bag_item(0, 2, 202, "Épée courte", 2, 300, 1)
+        SIM.bag_item(1, 3, 203, "Potion de soins", 1, 20, 2)
+    """)
+
+
+class SacsDansUneFenetre(Base):
+    """Tous les sacs dans une seule fenêtre (remplace Baganator, en simple)."""
+
+    def ouverte(self, jeu=None):
+        return (jeu or self.jeu).eval("ChillQuestBags:IsShown()")
+
+    def test_la_touche_des_sacs_ouvre_et_ferme(self):
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.assertFalse(self.ouverte())
+        self.jeu.run("ToggleAllBags()")
+        self.assertTrue(self.ouverte())
+        self.jeu.run("ToggleAllBags()")
+        self.assertFalse(self.ouverte())
+        self.jeu.run("ToggleBackpack()")                       # bouton du sac à dos
+        self.assertTrue(self.ouverte())
+        self.sans_erreur()
+
+    def test_les_sacs_du_jeu_sont_caches(self):
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.assertFalse(self.jeu.eval("ContainerFrame1:GetParent() == UIParent"))
+        self.assertFalse(self.jeu.eval("ContainerFrameCombinedBags:GetParent() == UIParent"))
+        self.sans_erreur()
+
+    def test_toutes_les_cases_et_les_places_libres(self):
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.assertEqual(self.jeu.eval("SIM.ns.BagsWindow.cqSlots"), 32)
+        self.assertEqual(self.jeu.eval("SIM.ns.BagsWindow.cqFree"), 29)
+        self.assertIn("Places libres", self.jeu.eval("SIM.ns.BagsWindow.free:GetText()"))
+        self.assertEqual(self.jeu.eval("SIM.ns.BagButtons[1][3]:GetParent():GetID()"), 1)   # le bouton lit son sac
+        self.assertEqual(self.jeu.eval("SIM.ns.BagButtons[1][3]:GetID()"), 3)
+        self.assertIn("5g", self.jeu.eval("SIM.ns.BagsWindow.money:GetText()"))
+        self.sans_erreur()
+
+    def test_recherche_sans_accents(self):
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.jeu.run("ChillQuestBagsSearch:SetText('EPEE') ChillQuestBagsSearch:GetScript('OnTextChanged')(ChillQuestBagsSearch)")
+        self.assertTrue(self.jeu.eval("SIM.ns.BagButtons[0][2].cqMatch"))
+        self.assertFalse(self.jeu.eval("SIM.ns.BagButtons[0][1].cqMatch"))
+        self.assertFalse(self.jeu.eval("SIM.ns.BagButtons[0][5].cqMatch"))     # case vide
+        self.jeu.run("ChillQuestBagsSearch:SetText('') ChillQuestBagsSearch:GetScript('OnTextChanged')(ChillQuestBagsSearch)")
+        self.assertTrue(self.jeu.eval("SIM.ns.BagButtons[0][1].cqMatch"))
+        self.sans_erreur()
+
+    def test_fermer_la_fenetre_ferme_les_sacs_du_jeu(self):
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.jeu.sim.click("X")
+        self.assertFalse(self.ouverte())
+        self.assertFalse(self.jeu.eval("IsBagOpen(0) ~= nil"))
+        self.jeu.run("ToggleAllBags()")                        # et la touche rouvre du premier coup
+        self.assertTrue(self.ouverte())
+        self.sans_erreur()
+
+    def test_trier(self):
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.jeu.sim.click("Trier")
+        self.assertEqual(self.jeu.eval("SIM.sorted"), 1)
+        self.jeu.run("SIM.combat = true")
+        self.jeu.sim.click("Trier")
+        self.assertEqual(self.jeu.eval("SIM.sorted"), 1)
+        self.assertIn("Pas de tri en combat", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_nouveau_sac_en_combat_range_a_la_sortie(self):
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.jeu.run("SIM.combat = true SIM.slots[2] = {}")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(self.jeu.eval("SIM.ns.BagsWindow.cqSlots"), 32)       # rien de créé en combat
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertEqual(self.jeu.eval("SIM.ns.BagsWindow.cqSlots"), 48)
+        self.sans_erreur()
+
+    def test_desactiver_rend_les_sacs_du_jeu(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill sacs off")
+        self.assertTrue(self.jeu.eval("ContainerFrame1:GetParent() == UIParent"))
+        self.jeu.run("OpenAllBags()")
+        self.assertFalse(self.ouverte())
+        self.jeu.cmd("/chill sacs on")
+        self.assertTrue(self.ouverte())                       # les sacs du jeu étaient ouverts
+        self.sans_erreur()
+
+    def test_baganator_encore_la(self):
+        self.jeu.run("SIM.addons.Baganator = true")
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.assertFalse(self.ouverte())
+        self.assertTrue(self.jeu.eval("ContainerFrame1:GetParent() == UIParent"))
+        self.jeu.cmd("/chill sacs")
+        self.assertIn("Baganator est encore chargé", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_colonnes_et_taille(self):
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill sacs colonnes 8")
+        self.assertEqual(self.jeu.db().bags.columns, 8)
+        self.jeu.run("OpenAllBags()")
+        self.assertEqual(self.jeu.eval("SIM.ns.BagsWindow:GetWidth()"), 8 * 41 - 4 + 20)
+        self.jeu.cmd("/chill sacs taille 1.2")
+        self.assertEqual(self.jeu.eval("SIM.ns.BagsWindow:GetScale()"), 1.2)
+        self.jeu.cmd("/chill sacs reset")
+        self.assertEqual(self.jeu.db().bags.columns, 10)
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        sacs_remplis(jeu)
+        jeu.connexion()
+        jeu.cmd("/chill bags")
+        self.assertTrue(self.ouverte(jeu))
+        self.assertIn("Free slots", jeu.eval("SIM.ns.BagsWindow.free:GetText()"))
+        self.assertEqual(jeu.eval("SIM.ns.BagsWindow.title:GetText()"), "Bags")
+        self.sans_erreur(jeu)
+
+
+class FenetreDesModules(Base):
+    """Une fenêtre pour allumer / éteindre chaque partie de l'addon."""
+
+    def test_ouvrir_et_eteindre_un_module(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill modules")
+        self.assertTrue(self.jeu.eval("ChillQuestModules:IsShown()"))
+        self.assertTrue(self.jeu.db().marks.shown)
+        self.jeu.sim.click("Barre des marques")
+        self.assertFalse(self.jeu.db().marks.shown)
+        self.jeu.sim.click("Sacs dans une seule fenêtre")
+        self.assertFalse(self.jeu.db().bags.on)
+        self.sans_erreur()
+
+    def test_chaque_module_s_allume_et_s_eteint(self):
+        self.jeu.connexion()
+        res = self.jeu.eval("""(function()
+            local bad = {}
+            for _, m in ipairs(SIM.ns.MODULES) do
+                local avant = m[5]()
+                m[6](not avant)
+                if m[5]() == avant then bad[#bad + 1] = m[1] end
+                m[6](avant)
+                if m[5]() ~= avant then bad[#bad + 1] = m[1] .. " (retour)" end
+            end
+            return table.concat(bad, ", ")
+        end)()""")
+        self.assertEqual(res, "")
+        self.sans_erreur()
+
+    def test_bouton_dans_les_options(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Modules (marche / arrêt)")
+        self.assertTrue(self.jeu.eval("ChillQuestModules:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.sans_erreur()
+
+    def test_textes_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.connexion()
+        jeu.cmd("/chill modules")
+        self.assertIn("Modules (one click", jeu.eval("ChillQuestModules.title:GetText()"))
+        self.sans_erreur(jeu)
+
+
 class BuildsIcyVeins(Base):
     """Les vrais builds de Builds.lua (écrits par outils/builds_icyveins.py)."""
 
