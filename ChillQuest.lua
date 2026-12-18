@@ -20,7 +20,8 @@
 --   Bags.lua         tous les sacs dans une seule fenêtre (recherche, tri, places libres, argent)
 --   Mailbox.lua      boîte aux lettres : bouton « Tout prendre »
 --   Rares.lua        alerte quand un monstre rare apparaît près de toi
---   Buffs.lua        rappel des buffs de ta classe, à cliquer pour les lancer
+--   Buffs.lua        rappel des buffs de ta classe (et de l'arme), à cliquer pour les lancer
+--   Bars.lua         barres d'action : sorts d'un rang trop bas, nouveaux sorts absents des barres
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -96,6 +97,8 @@ local defaults = {
     mail = { on = true },                        -- bouton « Tout prendre » de la boîte aux lettres (Mailbox.lua)
     rares = { on = true, sound = true },         -- alerte monstre rare (Rares.lua)
     buffs = { on = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs (Buffs.lua)
+    -- barres d'action à jour (Bars.lua) ; seen["Nom-Royaume"][sort] = true : sorts déjà vus (pas « nouveaux »)
+    bars = { on = true, seen = {} },
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 

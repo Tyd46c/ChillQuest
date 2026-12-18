@@ -560,6 +560,8 @@ C_Item.GetItemCount = function(id) return SIM.bags[id] or 0 end
 GetItemCount = C_Item.GetItemCount
 C_Item.GetItemNameByID = function(id) return SIM.items[id] and SIM.items[id].name end
 C_Item.GetItemIconByID = function(id) return 134400 end
+-- SIM.itemClass[numero] = classe d'objet (2 : arme, 4 : armure/bouclier)
+C_Item.GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, (SIM.itemClass or {})[id] or 2 end
 SIM.itemLoads = {}       -- objets que l'addon a demandes au serveur
 C_Item.RequestLoadItemDataByID = function(id) SIM.itemLoads[id] = true end
 GetItemInfo = function(link)
@@ -765,6 +767,7 @@ C_Traits.GetTreeCurrencyInfo = function() return { { quantity = SIM.talentPoints
 C_Spell = {}
 C_Spell.GetSpellName = function(id) return SIM.spellNames[id] end
 C_Spell.GetSpellTexture = function(id) return 100000 + id end
+C_Spell.GetSpellSubtext = function(id) return SIM.subtexts and SIM.subtexts[id] end     -- « Rang 3 »
 
 -- le joueur place un point dans un talent (comme un clic dans la fenetre des talents)
 function SIM.learn_talent(spell)
@@ -992,9 +995,36 @@ end
 
 -- livre de sorts du joueur (API de la version vanilla) : SIM.spells = { {id=, name=, range=, harmful=} }
 SIM.spells = {}
-GetNumSpellTabs = function() return 1 end
-GetSpellTabInfo = function(i) if i == 1 then return "General", nil, 0, #SIM.spells end end
+-- deux onglets comme le jeu : « Général » (vide ici), puis celui de la classe ; s.rank = « Rang 2 »,
+-- s.passive = sort passif
+GetNumSpellTabs = function() return 2 end
+GetSpellTabInfo = function(i)
+    if i == 1 then return "General", nil, 0, 0 end
+    if i == 2 then return "Classe", nil, 0, #SIM.spells end
+end
 GetSpellBookItemInfo = function(j) local s = SIM.spells[j] if s then return "SPELL", s.id end end
+GetSpellBookItemName = function(j) local s = SIM.spells[j] if s then return s.name, s.rank end end
+IsPassiveSpell = function(id)
+    for _, s in ipairs(SIM.spells) do if s.id == id then return s.passive == true end end
+    return false
+end
+-- barres d'action : SIM.actions[case] = { "spell", id } ou { "macro", numero }
+SIM.actions = {}
+GetActionInfo = function(slot) local a = SIM.actions[slot] if a then return a[1], a[2] end end
+GetMacroSpell = function(i) return SIM.macroSpells and SIM.macroSpells[i] end
+SIM.cursor_spell = nil
+PickupSpell = function(id) if SIM.combat then error("ADDON_ACTION_BLOCKED : PickupSpell en combat") end SIM.cursor_spell = id end
+PlaceAction = function(slot)
+    if SIM.combat then error("ADDON_ACTION_BLOCKED : PlaceAction en combat") end
+    if SIM.cursor_spell then SIM.actions[slot] = { "spell", SIM.cursor_spell } SIM.cursor_spell = nil end
+end
+ClearCursor = function() SIM.cursor_spell = nil end
+-- enchantement d'arme : SIM.weapon = { main = secondes ou nil, off = secondes ou nil }
+SIM.weapon = {}
+GetWeaponEnchantInfo = function()
+    local m, o = SIM.weapon.main, SIM.weapon.off
+    return m ~= nil, m and m * 1000 or 0, 0, m and 1 or nil, o ~= nil, o and o * 1000 or 0, 0, o and 1 or nil
+end
 GetSpellInfo = function(id)
     for _, s in ipairs(SIM.spells) do
         if s.id == id then return s.name, nil, 136243, 0, 0, s.range, s.id end

@@ -2,7 +2,7 @@
 -- Le jeu ne donne la liste des sorts du maître que fenêtre ouverte : on la mémorise à chaque visite
 -- (nom, niveau requis, état), puis on rappelle ceux qui sont apprenables au passage de niveau, à la
 -- connexion, ou avec /chill sorts. Boutons sous l'horloge : livre (sorts à apprendre), barres (sorts à
--- corriger sur les barres d'action, avec l'addon vanThosBuffReminder), sablier (prochain lot de sorts).
+-- corriger sur les barres d'action, voir Bars.lua), sablier (prochain lot de sorts).
 local ADDON, CQ = ...
 local T, Print, safe, Toast, On = CQ.T, CQ.Print, CQ.safe, CQ.Toast, CQ.On
 local Tip, TipHide, MakeButton = CQ.Tip, CQ.TipHide, CQ.MakeButton
@@ -382,10 +382,11 @@ end)
 sortsBtn:SetScript("OnLeave", TipHide)
 
 ------------------------------------------------------------------ bouton « barres »
--- sorts d'un rang trop faible sur les barres, ou connus mais absents des barres. Lit les résultats de
--- l'addon vanThosBuffReminder (variable vanThosVBR). Caché s'il n'y a rien.
+-- sorts d'un rang trop faible sur les barres, ou nouveaux sorts absents des barres (Bars.lua).
+-- Caché s'il n'y a rien. Clic : la liste ; Maj + clic : mettre les rangs à jour ; clic droit : « vus ».
 local barsBtn = MakeButton(clock, nil, nil, 40, 0.7, 0.2, 0.2)
 barsBtn:SetHeight(16)
+barsBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 barsBtn.icon = barsBtn:CreateTexture(nil, "ARTWORK")
 barsBtn.icon:SetSize(13, 13)
 barsBtn.icon:SetPoint("LEFT", 3, 0)
@@ -395,9 +396,8 @@ barsBtn.txt:SetPoint("RIGHT", -4, 0)
 barsBtn:Hide()
 
 local function BarIssues()
-    local v = _G.vanThosVBR
-    if type(v) ~= "table" then return nil end
-    return v.outdatedRanks or {}, v.unboundSpells or {}
+    if not CQ.BarIssues then return {}, {} end
+    return CQ.BarIssues()
 end
 
 ------------------------------------------------------------------ bouton « sablier » : prochain lot de sorts
@@ -559,7 +559,7 @@ end
 local shownBars
 local function RefreshBarsBtn()
     local old, unb = BarIssues()
-    local n = old and (#old + #unb) or 0
+    local n = #old + #unb
     if n > 0 then
         if shownBars ~= n then
             shownBars = n
@@ -573,9 +573,10 @@ local function RefreshBarsBtn()
     LayoutRow2()
 end
 
-barsBtn:SetScript("OnClick", function()
+barsBtn:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then CQ.DismissNewSpells() RefreshBarsBtn() return end
+    if IsShiftKeyDown() then CQ.FixBarRanks() RefreshBarsBtn() return end
     local old, unb = BarIssues()
-    if not old then Print(T("L'addon vanThosBuffReminder n'est pas chargé.", "The vanThosBuffReminder addon is not loaded.")) return end
     if #old + #unb == 0 then Print("|cff55ff55" .. T("Tes barres sont à jour.", "Your action bars are up to date.") .. "|r") return end
     for _, e in ipairs(old) do
         Print(string.format(T("  - %s : rang %s sur la barre, tu connais le rang %s", "  - %s: rank %s on the bar, you know rank %s"),
@@ -586,15 +587,22 @@ end)
 barsBtn:SetScript("OnEnter", function(self)
     local old, unb = BarIssues()
     Tip(self, T("Barres d'action à corriger", "Action bars to fix"), 1, 0.82, 0)
-    for _, e in ipairs(old or {}) do
+    for _, e in ipairs(old) do
         GameTooltip:AddDoubleLine(e.name, string.format(T("rang %s -> %s", "rank %s -> %s"), tostring(e.current), tostring(e.highest)),
             1, 1, 1, 1, 0.4, 0.4)
     end
-    for _, e in ipairs(unb or {}) do
-        GameTooltip:AddDoubleLine(e.name, T("absent des barres", "not on your bars"), 1, 1, 1, 1, 0.8, 0.2)
+    for _, e in ipairs(unb) do
+        GameTooltip:AddDoubleLine(e.name, T("nouveau, absent des barres", "new, not on your bars"), 1, 1, 1, 1, 0.8, 0.2)
     end
-    GameTooltip:AddLine(T("Glisse le sort depuis le grimoire vers ta barre. Clic : tchat",
-        "Drag the spell from your spellbook to your bar. Click: chat"), 0.6, 0.6, 0.6)
+    if #old > 0 then
+        GameTooltip:AddLine(T("Maj + clic : mettre les rangs à jour (hors combat)", "Shift + click: update the ranks (out of combat)"),
+            0.4, 1, 0.4)
+    end
+    if #unb > 0 then
+        GameTooltip:AddLine(T("Glisse le sort du grimoire vers ta barre ; clic droit : vu, n'en parle plus",
+            "Drag the spell from your spellbook to your bar; right-click: seen, stop showing it"), 0.6, 0.6, 0.6)
+    end
+    GameTooltip:AddLine(T("Clic : la liste dans le tchat", "Click: the list in the chat"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 barsBtn:SetScript("OnLeave", TipHide)
@@ -641,5 +649,6 @@ On("TRAINER_UPDATE", function()
 end)
 
 CQ.OnLanguage(function() if DB then RefreshBarsBtn() end end)
+CQ.RefreshBarsBtn = RefreshBarsBtn
 CQ.PrintLearnable, CQ.PrintClassCatalog, CQ.PrintNextSpells, CQ.TrainerDebug =
     PrintLearnable, PrintClassCatalog, PrintNextSpells, TrainerDebug

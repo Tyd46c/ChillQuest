@@ -93,6 +93,10 @@ local function Help()
          .. "(|cffffd100rares son|r)  |  |cffffd100buffs|r - rappel de buffs on/off (|cffffd100buffs reset|r : sa place)",
          "|cffffd100mail|r - « Take all » button on/off  |  |cffffd100rares|r - rare monster alert on/off "
          .. "(|cffffd100rares sound|r)  |  |cffffd100buffs|r - buff reminder on/off (|cffffd100buffs reset|r: its place)")
+    line("|cffffd100barres|r - sorts à corriger sur tes barres  |  |cffffd100barres maj|r - mettre les rangs à jour  |  "
+         .. "|cffffd100barres vu|r - oublier les nouveaux sorts",
+         "|cffffd100bars|r - spells to fix on your bars  |  |cffffd100bars fix|r - update the ranks  |  "
+         .. "|cffffd100bars seen|r - forget the new spells")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -461,6 +465,9 @@ local MODULES = {
     { "Rappel de buffs", "Buff reminder", "Hors combat, une icône à cliquer quand un buff de ta classe manque.",
       "Out of combat, an icon to click when one of your class buffs is missing.",
       function() return DB.buffs.on end, function(v) DB.buffs.on = v; CQ.UpdateBuffs() end },
+    { "Barres d'action à jour", "Action bars up to date", "Sorts d'un rang trop bas, nouveaux sorts absents des barres.",
+      "Spells at too low a rank, new spells not on your bars.",
+      function() return DB.bars.on end, function(v) DB.bars.on = v; if CQ.RefreshBarsBtn then CQ.RefreshBarsBtn() end end },
     { "Bouton de la minicarte", "Minimap button", "Ouvre les options d'un clic.", "Opens the options in one click.",
       function() return DB.minimap.shown end, function(v) DB.minimap.shown = v; ApplyMinimapButton() end },
     { "Sons", "Sounds", "Les petits sons de l'addon.", "The addon's little sounds.",
@@ -708,6 +715,20 @@ Cmd("sacs sac bags bag", function(arg) CQ.BagsCommand(arg) end)
 Cmd("modules module", function() ToggleModules() end)
 Cmd("rares rare", function(arg) CQ.RaresCommand(arg) end)
 Cmd("buffs buff", function(arg) CQ.BuffsCommand(arg) end)
+Cmd("barres bars", function(arg)
+    if arg == "maj" or arg == "fix" or arg == "corriger" then CQ.FixBarRanks()
+    elseif arg == "vu" or arg == "vus" or arg == "seen" then CQ.DismissNewSpells()
+    else
+        local old, unb = CQ.BarIssues()
+        if #old + #unb == 0 then Print("|cff55ff55" .. T("Tes barres sont à jour.", "Your action bars are up to date.") .. "|r") end
+        for _, e in ipairs(old) do
+            Print(string.format(T("  - %s : rang %s sur la barre, tu connais le rang %s", "  - %s: rank %s on the bar, you know rank %s"),
+                e.name, tostring(e.current), tostring(e.highest)))
+        end
+        for _, e in ipairs(unb) do Print(string.format(T("  - %s : nouveau, sur aucune barre", "  - %s: new, on no bar"), e.name)) end
+    end
+    if CQ.RefreshBarsBtn then CQ.RefreshBarsBtn() end
+end)
 Cmd("courrier mail", function()
     DB.mail.on = not DB.mail.on
     Print(T("Courrier : bouton « Tout prendre » ", "Mail: « Take all » button ") .. OnOff(DB.mail.on))

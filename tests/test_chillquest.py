@@ -4420,6 +4420,153 @@ class RappelDeBuffs(Base):
         self.sans_erreur(jeu)
 
 
+class RappelsVenusDeVanThos(Base):
+    """Buff bientôt fini, arme sans enchantement (idées de vanThosBuffReminder)."""
+
+    def test_buff_bientot_fini(self):
+        self.jeu.run(RappelDeBuffs.MAGE + """
+            SIM.auras['Armure de givre'] = true
+            local real = C_UnitAuras.GetAuraDataBySpellName
+            local fin = SIM.now + 100
+            C_UnitAuras.GetAuraDataBySpellName = function(u, name)
+                if name == 'Intelligence des Arcanes' then
+                    return { name = name, duration = 1800, expirationTime = fin }
+                end
+                return real(u, name)
+            end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.jeu.eval("ChillQuestBuffs:IsShown()"))     # 100 s restantes : rien encore
+        self.jeu.sim.advance(60)                                          # le rappel revient tout seul
+        self.assertTrue(self.jeu.eval("ChillQuestBuffs:IsShown()"))
+        self.assertIn("Bientôt fini : Intelligence des Arcanes", self.jeu.eval("ChillQuestBuffButton.label:GetText()"))
+        self.sans_erreur()
+
+    def test_poison_du_voleur(self):
+        self.jeu.run("""
+            UnitClass = function() return "Voleur", "ROGUE", 4 end
+            SIM.equipped[16] = 1000 SIM.equipped[17] = 1001
+            SIM.items[6947] = { name = "Poison instantané" } SIM.bags[6947] = 5
+            SIM.weapon = { main = nil, off = 1200 }
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertTrue(self.jeu.eval("ChillQuestBuffs:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('type')"), "macro")
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('macrotext')"), "/use item:6947\n/use 16")
+        self.assertIn("Arme : Poison instantané", self.jeu.eval("ChillQuestBuffButton.label:GetText()"))
+        self.jeu.run("SIM.weapon = { main = 1800, off = 1200 }")
+        self.jeu.sim.fire("UNIT_INVENTORY_CHANGED", "player")
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.jeu.eval("ChillQuestBuffs:IsShown()"))
+        self.sans_erreur()
+
+    def test_bouclier_en_main_gauche(self):
+        self.jeu.run("""
+            UnitClass = function() return "Voleur", "ROGUE", 4 end
+            SIM.equipped[16] = 1000 SIM.equipped[17] = 1002 SIM.itemClass = { [1002] = 4 }
+            SIM.items[2892] = { name = "Poison mortel" } SIM.bags[2892] = 5
+            SIM.weapon = { main = 1800 }
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.jeu.eval("ChillQuestBuffs:IsShown()"))
+        self.sans_erreur()
+
+    def test_arme_du_chaman(self):
+        self.jeu.run("""
+            UnitClass = function() return "Chaman", "SHAMAN", 7 end
+            SIM.spellNames = { [324] = "Bouclier de foudre", [8017] = "Arme Croque-roc" }
+            SIM.known = { [8017] = true }
+            SIM.equipped[16] = 1000
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Arme Croque-roc")
+        self.sans_erreur()
+
+
+class BarresDAction(Base):
+    """Sorts d'un rang trop bas, nouveaux sorts absents des barres (idées de vanThosBuffReminder)."""
+
+    DEBUT = """
+        SIM.spells = {
+            { id = 116, name = "Éclair de givre", rank = "Rang 1" },
+            { id = 205, name = "Éclair de givre", rank = "Rang 2" },
+            { id = 837, name = "Éclair de givre", rank = "Rang 3" },
+            { id = 122, name = "Nova de givre", rank = "Rang 1" },
+            { id = 9999, name = "Canalisation", passive = true },
+        }
+        SIM.spellNames = { [116] = "Éclair de givre", [205] = "Éclair de givre", [837] = "Éclair de givre",
+                           [122] = "Nova de givre", [10] = "Blizzard", [9999] = "Canalisation" }
+        SIM.actions = { [1] = { "spell", 116 }, [2] = { "spell", 122 }, [13] = { "spell", 205 } }
+    """
+
+    def test_rang_trop_bas_puis_correction(self):
+        self.jeu.run(self.DEBUT)
+        self.jeu.connexion()
+        old = self.jeu.eval("#select(1, SIM.ns.BarIssues())")
+        self.assertEqual(old, 1)                                         # une ligne par sort
+        self.assertEqual(self.jeu.eval("#select(3, SIM.ns.BarIssues())"), 2)      # deux cases
+        self.jeu.cmd("/chill barres")
+        self.assertIn("Éclair de givre : rang 1 sur la barre, tu connais le rang 3", self.jeu.sortie())
+        self.jeu.cmd("/chill barres maj")
+        self.jeu.sim.fire("ACTIONBAR_SLOT_CHANGED", 1)
+        self.assertEqual(self.jeu.eval("SIM.actions[1][2]"), 837)
+        self.assertEqual(self.jeu.eval("SIM.actions[13][2]"), 837)
+        self.assertEqual(self.jeu.eval("#select(1, SIM.ns.BarIssues())"), 0)
+        self.sans_erreur()
+
+    def test_pas_de_correction_en_combat(self):
+        self.jeu.run(self.DEBUT)
+        self.jeu.connexion()
+        self.jeu.run("SIM.combat = true")
+        self.jeu.cmd("/chill barres maj")
+        self.assertEqual(self.jeu.eval("SIM.actions[1][2]"), 116)
+        self.assertIn("Pas en combat", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_nouveau_sort_absent_des_barres(self):
+        self.jeu.run(self.DEBUT)
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("#select(2, SIM.ns.BarIssues())"), 0)   # au début : tout est « vu »
+        self.jeu.run("table.insert(SIM.spells, { id = 10, name = 'Blizzard', rank = 'Rang 1' })")
+        self.jeu.sim.fire("SPELLS_CHANGED")
+        self.assertEqual(self.jeu.eval("select(2, SIM.ns.BarIssues())[1].name"), "Blizzard")
+        self.jeu.cmd("/chill barres vu")
+        self.assertEqual(self.jeu.eval("#select(2, SIM.ns.BarIssues())"), 0)
+        self.sans_erreur()
+
+    def test_pose_sur_une_barre_n_est_plus_nouveau(self):
+        self.jeu.run(self.DEBUT)
+        self.jeu.connexion()
+        self.jeu.run("table.insert(SIM.spells, { id = 10, name = 'Blizzard', rank = 'Rang 1' })")
+        self.jeu.sim.fire("SPELLS_CHANGED")
+        self.jeu.run("SIM.actions[5] = { 'spell', 10 }")
+        self.jeu.sim.fire("ACTIONBAR_SLOT_CHANGED", 5)
+        self.assertEqual(self.jeu.eval("#select(2, SIM.ns.BarIssues())"), 0)
+        self.jeu.run("SIM.actions[5] = nil")                              # retiré ensuite : on n'en reparle pas
+        self.jeu.sim.fire("ACTIONBAR_SLOT_CHANGED", 5)
+        self.assertEqual(self.jeu.eval("#select(2, SIM.ns.BarIssues())"), 0)
+        self.sans_erreur()
+
+    def test_bouton_de_l_horloge(self):
+        self.jeu.run(self.DEBUT)
+        self.jeu.connexion()
+        self.jeu.sim.advance(10)
+        self.assertTrue(self.jeu.eval("SIM.icon_button('Ability_Marksmanship') == true"))
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.run(self.DEBUT.replace("Rang", "Rank"))
+        jeu.connexion()
+        jeu.cmd("/chill bars")
+        self.assertIn("rank 1 on the bar, you know rank 3", jeu.sortie())
+        self.sans_erreur(jeu)
+
+
 class BuildsIcyVeins(Base):
     """Les vrais builds de Builds.lua (écrits par outils/builds_icyveins.py)."""
 

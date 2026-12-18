@@ -27,4 +27,5 @@ Bags.lua
 Mailbox.lua
 Rares.lua
 Buffs.lua
+Bars.lua
 Options.lua
