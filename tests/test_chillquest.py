@@ -3313,6 +3313,62 @@ def texte_route(jeu):
     end)()""")
 
 
+class XPDeRepos(Base):
+    def ligne(self):
+        self.jeu.sim.onupdate(1.1)
+        return self.jeu.eval("ChillQuestClock.rest._text")
+
+    def test_pourcentage_d_un_niveau(self):
+        self.jeu.run("SIM.rested = 400")                                 # niveau de 1000 XP : 40 %
+        self.jeu.connexion()
+        self.assertEqual(self.ligne(), "|cff66ccffXP de repos : 40 %|r")
+        self.sans_erreur()
+
+    def test_au_repos(self):
+        self.jeu.run("SIM.rested = 1500 SIM.resting = true")
+        self.jeu.connexion()
+        self.assertIn("150 %", self.ligne())
+        self.assertIn("zZ au repos", self.ligne())
+        self.sans_erreur()
+
+    def test_sans_repos_en_gris(self):
+        self.jeu.connexion()
+        self.assertEqual(self.ligne(), "|cff999999XP de repos : 0 %|r")
+        self.sans_erreur()
+
+    def test_rien_au_niveau_maximum(self):
+        self.jeu.run("SIM.player.level = 60 SIM.rested = 400")
+        self.jeu.connexion()
+        self.assertEqual(self.ligne(), "")
+        self.sans_erreur()
+
+    def test_option_pour_la_cacher(self):
+        self.jeu.run("SIM.rested = 400")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Horloge : XP de repos")
+        self.assertFalse(self.jeu.db().clock.rested)
+        self.assertEqual(self.ligne(), "")
+        self.sans_erreur()
+
+    def test_infobulle_de_l_horloge(self):
+        self.jeu.run("SIM.rested = 400")
+        self.jeu.connexion()
+        self.jeu.run("SIM.tooltip = {} ChillQuestClock._scripts.OnEnter(ChillQuestClock)")
+        tip = "\n".join(self.jeu.eval("table.concat(SIM.tooltip, '\\n')").split("\n"))
+        self.assertIn("XP de repos | 400 (40 % d'un niveau)", tip)
+        self.assertIn("auberge", tip)
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.run("SIM.rested = 400")
+        jeu.connexion()
+        jeu.sim.onupdate(1.1)
+        self.assertEqual(jeu.eval("ChillQuestClock.rest._text"), "|cff66ccffRested XP: 40%|r")
+        self.sans_erreur(jeu)
+
+
 class FeuilleDeRoute(Base):
     def ouvrir(self, page=""):
         self.jeu.cmd("/chill route " + page)
@@ -3527,6 +3583,51 @@ class FeuilleDeRoute(Base):
         self.assertTrue(self.jeu.eval("ChillQuestRouteCopy:IsShown()"))
         self.assertEqual(self.jeu.eval("ChillQuestRouteCopy._text"),
                          "#showtooltip Éclair de givre\n/cast Éclair de givre")
+        self.sans_erreur()
+
+    def test_baguette_rappelee_seulement_s_il_en_manque_une(self):
+        mage(self.jeu, 30)
+        self.jeu.connexion()
+        self.assertIn("Pas de baguette équipée", self.ouvrir())
+        self.jeu.run("SIM.equipped[18] = 5240")                          # une baguette dans l'emplacement à distance
+        self.jeu.sim.fire("PLAYER_EQUIPMENT_CHANGED", 18, False)
+        self.assertNotIn("baguette", texte_route(self.jeu))
+        self.sans_erreur()
+
+    def test_eau_et_nourriture_invoquees(self):
+        mage(self.jeu, 30)
+        self.jeu.run("SIM.bags[8077] = 4 SIM.bags[1487] = 20")           # 4 eaux, 20 pains
+        self.jeu.connexion()
+        txt = self.ouvrir()
+        self.assertIn("|cffffd100Invocation d'eau|r : seulement |cffffffff4|r dans tes sacs", txt)
+        self.assertNotIn("Invocation de nourriture", txt)                # assez de nourriture
+        self.jeu.run("SIM.bags[8077] = 15")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertNotIn("Invocation d'eau", texte_route(self.jeu))
+        self.sans_erreur()
+
+    def test_eau_rappelee_en_quittant_l_auberge(self):
+        mage(self.jeu, 30)
+        self.jeu.run("SIM.resting = true SIM.bags[8077] = 2 SIM.bags[1487] = 20")
+        self.jeu.connexion()
+        self.jeu.sim.clear_output()
+        self.jeu.sim.set_resting(False)
+        out = self.jeu.sortie()
+        self.assertIn("Route : |cffffd100Invocation d'eau|r : seulement |cffffffff2|r", out)
+        self.assertNotIn("nourriture", out)
+        # rentrer et ressortir tout de suite : pas de deuxième message
+        self.jeu.sim.clear_output()
+        self.jeu.sim.set_resting(True)
+        self.jeu.sim.set_resting(False)
+        self.assertEqual(self.jeu.sortie(), "")
+        self.sans_erreur()
+
+    def test_pas_de_rappel_d_eau_pour_le_guerrier(self):
+        self.jeu.run("SIM.resting = true")
+        self.jeu.connexion()
+        self.jeu.sim.clear_output()
+        self.jeu.sim.set_resting(False)
+        self.assertNotIn("Route", self.jeu.sortie())
         self.sans_erreur()
 
     def test_tout_en_anglais(self):

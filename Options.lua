@@ -112,7 +112,7 @@ end
 -- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
 -- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(628, 602)
+optFrame:SetSize(628, 628)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -258,6 +258,9 @@ local function BuildOptions()
     y = y - 26
     AddToggle(1, y, "Route : rappels à chaque niveau", "Route: reminders on level up", function() return DB.route.remind end,
         function(v) DB.route.remind = v end)
+    y = y - 26
+    AddToggle(1, y, "Horloge : XP de repos", "Clock: rested XP", function() return DB.clock.rested end,
+        function(v) DB.clock.rested = v end)
 
     -- colonne de droite : les quêtes et les flèches
     y = -34
@@ -296,7 +299,7 @@ local function BuildOptions()
 
     -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
     local W, X = 196, { 12, 216, 420 }
-    y = -378
+    y = -404
     Section(COL[1], y, "Dans le tchat (un clic) :", "In the chat (one click):")
     y = y - 20
     AddAction(X[1], y, W, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end)

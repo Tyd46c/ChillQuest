@@ -51,7 +51,7 @@ local function OnLanguage(fn) langRefresh[#langRefresh + 1] = fn end
 local DATA_VERSION = 2      -- version des données de la sauvegarde (2 : version bilingue, 1.1.0)
 
 local defaults = {
-    clock  = { shown = true, locked = false, h24 = true, scale = 1, point = "TOP", x = 0, y = -24 },
+    clock  = { shown = true, locked = false, h24 = true, scale = 1, point = "TOP", x = 0, y = -24, rested = true },
     nextq  = { shown = true, point = "TOP", x = 0, y = -110 },
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },

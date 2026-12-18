@@ -34,6 +34,9 @@ function SIM.reset_world()
     SIM.talentTrees = 1      -- 1 : les trois branches dans un seul arbre (WoW Forever) ; 3 : un arbre par branche
     SIM.spellNames = {}      -- [numero de sort] = nom (dans la langue du client)
     SIM.known = {}           -- [numero de sort] = true : sort appris (IsPlayerSpell)
+    SIM.equipped = {}        -- [emplacement] = numero d'objet equipe (18 : a distance, la baguette)
+    SIM.resting = false      -- au repos (auberge, ville)
+    SIM.rested = nil         -- XP de repos (GetXPExhaustion), nil = aucune
     SIM.macros = {}          -- { {name=, icon=, body=, perChar=} } : macros du joueur
     SIM.mapLevels = nil      -- [carte] = { min, max } : niveaux des zones ; nil = le jeu ne les donne pas (erreur)
 end
@@ -874,6 +877,15 @@ CheckInteractDistance = function(unit, idx)
     local r = ({ [3] = 9.9, [2] = 11.11, [4] = 28 })[idx]
     if not r then return nil end
     return SIM.enemy.dist <= r
+end
+
+-- equipement, repos, XP de repos
+GetInventoryItemID = function(unit, slot) return SIM.equipped[slot] end
+IsResting = function() return SIM.resting end
+GetXPExhaustion = function() return SIM.rested end
+function SIM.set_resting(v)
+    SIM.resting = v
+    SIM.fire("PLAYER_UPDATE_RESTING")
 end
 
 -- sorts appris (API moderne) et macros du joueur ; MAX_CHARACTER_MACROS comme le jeu

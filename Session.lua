@@ -111,7 +111,7 @@ local function PlayedNow()
 end
 
 local clock = CreateFrame("Frame", "ChillQuestClock", UIParent)
-clock:SetSize(230, 64)
+clock:SetSize(230, 78)
 clock:SetFrameStrata("MEDIUM")
 clock:SetClampedToScreen(true)
 clock:SetMovable(true)
@@ -127,6 +127,31 @@ clock.sub = clock:CreateFontString(nil, "OVERLAY")
 clock.sub:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 clock.sub:SetPoint("BOTTOM", 0, 6)
 clock.sub:SetTextColor(0.85, 0.85, 0.85)
+clock.rest = clock:CreateFontString(nil, "OVERLAY")     -- XP de repos, entre l'heure et la ligne Session
+clock.rest:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+clock.rest:SetPoint("BOTTOM", 0, 21)
+
+-- XP de repos : nombre, part d'un niveau (en %), au repos (auberge, ville) ? nil au niveau max ou sans API
+local function Rested()
+    if not GetXPExhaustion then return nil end
+    local cap = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+    if (UnitLevel("player") or 1) >= cap then return nil end
+    local max = UnitXPMax("player") or 0
+    if max <= 0 then return nil end
+    local ok, r = pcall(GetXPExhaustion)
+    r = (ok and tonumber(r)) or 0
+    local resting = IsResting and IsResting() and true or false
+    return r, math.floor(r * 100 / max + 0.5), resting
+end
+
+local function RestText()
+    if not DB.clock.rested then return "" end
+    local r, pct, resting = Rested()
+    if not r then return "" end
+    local color = pct > 0 and "|cff66ccff" or "|cff999999"
+    return color .. string.format(T("XP de repos : %d %%", "Rested XP: %d%%"), pct) .. "|r"
+        .. (resting and ("  |cff55ff55" .. T("zZ au repos", "zZ resting") .. "|r") or "")
+end
 
 clock:SetScript("OnDragStart", function(self)
     if not DB.clock.locked then self:StartMoving() end
@@ -150,6 +175,15 @@ clock:SetScript("OnEnter", function(self)
         GameTooltip:AddDoubleLine(T("Temps de jeu total", "Total time played"), FmtDur(t), 1, 1, 1, 1, 1, 1)
         GameTooltip:AddDoubleLine(T("Temps de jeu ce niveau", "Time played this level"), FmtDur(l), 1, 1, 1, 1, 1, 1)
     end
+    local r, pct, resting = Rested()
+    if r then
+        GameTooltip:AddDoubleLine(T("XP de repos", "Rested XP"),
+            string.format(T("%d (%d %% d'un niveau)", "%d (%d%% of a level)"), r, pct), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddLine(resting
+            and T("Au repos : l'XP de repos monte (jusqu'à un niveau et demi).", "Resting: rested XP is building up (up to one and a half levels).")
+            or T("Déconnecte-toi dans une auberge ou une capitale pour en gagner.", "Log out in an inn or a capital city to earn some."),
+            0.6, 0.6, 0.6)
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(T("Clic droit : 12h / 24h", "Right-click: 12h / 24h"), 0.6, 0.6, 0.6)
     GameTooltip:AddLine(T("Glisser : déplacer (/chill verrou)", "Drag: move (/chill lock)"), 0.6, 0.6, 0.6)
@@ -160,7 +194,7 @@ clock:SetScript("OnLeave", TipHide)
 -- l'horloge se remet à jour une fois par seconde (seulement quand elle est affichée : le jeu n'appelle pas
 -- OnUpdate d'un cadre caché), et ne réécrit ses textes que quand ils changent (une fois par minute)
 local acc = 1
-local shownTime, shownSub
+local shownTime, shownSub, shownRest
 clock:SetScript("OnUpdate", function(self, el)
     acc = acc + el
     if acc < 1 or not DB then return end
@@ -175,6 +209,11 @@ clock:SetScript("OnUpdate", function(self, el)
     if sub ~= shownSub then
         shownSub = sub
         self.sub:SetText(sub)
+    end
+    local rest = RestText()
+    if rest ~= shownRest then
+        shownRest = rest
+        self.rest:SetText(rest)
     end
 end)
 

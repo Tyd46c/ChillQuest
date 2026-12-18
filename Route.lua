@@ -32,8 +32,16 @@ local SP = {
     food       = { 587, "Invocation de nourriture", "Conjure Food" },
 }
 
+-- eau et nourriture invoquées (tous les rangs, numéros d'objet)
+local WATER = { 5350, 2288, 2136, 3772, 8077, 8078, 8079 }
+local FOOD = { 5349, 1113, 1114, 1487, 8075, 8076 }
+local LOW = 10                -- en dessous : « invoque-en avant de partir »
+
 ------------------------------------------------------------------ données : les rappels
--- { premier niveau, dernier niveau, texte français, texte anglais, { sorts (clés de SP) pour les %s } }
+-- { premier niveau, dernier niveau, texte français, texte anglais, { sorts (clés de SP) pour les %s },
+--   vérification (clé de CHECKS, plus bas) }
+-- Avec une vérification, le rappel ne s'affiche que si elle répond oui ; ce qu'elle renvoie en plus
+-- remplit les %s qui suivent ceux des sorts.
 -- « tous » : pour toutes les classes ; puis par classe (UnitClass, 2e valeur).
 local REMIND = {
     tous = {
@@ -47,8 +55,12 @@ local REMIND = {
                   "Keep %s and %s up: recast them after every death.", { "arcaneInt", "iceArmor" } },
         { 30, 31, "Nouveau au niveau 30 : %s remplace %s (plus d'armure).",
                   "New at level 30: %s replaces %s (more armor).", { "iceArmor", "frostArmor" } },
-        { 5, 60, "Garde une baguette équipée : elle achève les monstres sans dépenser de mana.",
-                 "Keep a wand equipped: it finishes off monsters without spending mana." },
+        { 5, 60, "Pas de baguette équipée : elle achève les monstres sans dépenser de mana.",
+                 "No wand equipped: it finishes off monsters without spending mana.", nil, "wand" },
+        { 4, 60, "%s : seulement %s dans tes sacs, invoque-en avant de partir.",
+                 "%s: only %s in your bags, conjure some before you leave.", { "water" }, "water" },
+        { 6, 60, "%s : seulement %s dans tes sacs, invoque-en avant de partir.",
+                 "%s: only %s in your bags, conjure some before you leave.", { "food" }, "food" },
         { 20, 20, "Niveau 20 : grand palier chez ton maître de classe (%s, entre autres).",
                   "Level 20: big step at your class trainer (%s, among others).", { "blizzard" } },
         { 20, 24, "%s : seulement sur des monstres bien groupés, sinon ils sortent de la zone.",
@@ -147,12 +159,56 @@ local function Known(key)
     return nil
 end
 
------------------------------------------------------------------- rappels
-local function ReminderText(r)
-    local names = {}
-    for i, key in ipairs(r[5] or {}) do names[i] = "|cffffd100" .. SpellName(key) .. "|r" end
-    return string.format(T(r[3], r[4]), unpack(names))
+------------------------------------------------------------------ vérifications
+-- nombre d'objets dans les sacs (tous les numéros de la liste) ; nil si le jeu ne sait pas répondre
+local function Count(ids)
+    local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
+    if not fn then return nil end
+    local n = 0
+    for _, id in ipairs(ids) do
+        local ok, c = pcall(fn, id)
+        if ok and type(c) == "number" then n = n + c end
+    end
+    return n
 end
+
+-- baguette : un mage ne peut mettre qu'une baguette dans l'emplacement à distance (18). nil : on ne sait pas
+local function HasWand()
+    if not GetInventoryItemID then return nil end
+    local ok, id = pcall(GetInventoryItemID, "player", 18)
+    if not ok then return nil end
+    return id ~= nil
+end
+
+local function LowStock(ids)
+    local n = Count(ids)
+    if n and n < LOW then return true, "|cffffffff" .. n .. "|r" end
+    return false
+end
+
+-- clé -> function() : afficher le rappel ?, valeurs pour les %s
+local CHECKS = {
+    wand  = function() return HasWand() ~= true end,      -- on ne sait pas : on le rappelle, comme avant
+    water = function() return LowStock(WATER) end,
+    food  = function() return LowStock(FOOD) end,
+}
+
+------------------------------------------------------------------ rappels
+-- le rappel s'applique-t-il en ce moment ? 2e valeur : son texte
+local function Reminder(r)
+    local extra = {}
+    if r[6] then
+        local show, v = CHECKS[r[6]]()
+        if not show then return false end
+        extra[1] = v
+    end
+    local args = {}
+    for i, key in ipairs(r[5] or {}) do args[i] = "|cffffd100" .. SpellName(key) .. "|r" end
+    for _, v in ipairs(extra) do args[#args + 1] = v end
+    return true, string.format(T(r[3], r[4]), unpack(args))
+end
+
+local function ReminderText(r) return select(2, Reminder(r)) end
 
 -- rappels de ce niveau (now) et de ceux qui arrivent (soon : ils commencent dans 1 à AHEAD niveaux)
 local function Reminders(level)
@@ -160,8 +216,9 @@ local function Reminders(level)
     for _, list in ipairs({ REMIND.tous, REMIND[ClassToken() or ""] or {} }) do
         for _, r in ipairs(list) do
             if level >= r[1] and level <= r[2] then
-                now[#now + 1] = ReminderText(r)
-            elseif r[1] > level and r[1] <= level + AHEAD then
+                local show, text = Reminder(r)
+                if show then now[#now + 1] = text end
+            elseif r[1] > level and r[1] <= level + AHEAD and not r[6] then   -- vérifié : seulement le moment venu
                 soon[#soon + 1] = { r[1], ReminderText(r) }
             end
         end
@@ -546,8 +603,11 @@ local function PrintReminders(level, onlyNew)
     for _, list in ipairs({ REMIND.tous, REMIND[ClassToken() or ""] or {} }) do
         for _, r in ipairs(list) do
             if (onlyNew and r[1] == level) or (not onlyNew and level >= r[1] and level <= r[2]) then
-                Print(T("Route : ", "Route: ") .. ReminderText(r))
-                printed = true
+                local show, text = Reminder(r)
+                if show then
+                    Print(T("Route : ", "Route: ") .. text)
+                    printed = true
+                end
             end
         end
     end
@@ -625,6 +685,31 @@ On("PLAYER_LEVEL_UP", function(level)
     safe("route", Refresh)
 end)
 On("ZONE_CHANGED_NEW_AREA", function() safe("route", Refresh) end)
+On("PLAYER_EQUIPMENT_CHANGED", function() if win:IsShown() and current == "level" then safe("route", Refresh) end end)
+On("BAG_UPDATE_DELAYED", function() if win:IsShown() and current == "level" then safe("route", Refresh) end end)
+
+-- en quittant une auberge ou une ville (fin du repos) : rappels vérifiés (eau, nourriture...) s'ils
+-- s'appliquent, au plus une fois toutes les 10 minutes
+local wasResting, lastLeave = nil, -1e9
+local function LeaveReminders()
+    local level = Level()
+    for _, r in ipairs(REMIND[ClassToken() or ""] or {}) do
+        if (r[6] == "water" or r[6] == "food") and level >= r[1] and level <= r[2] then
+            local show, text = Reminder(r)
+            if show then Print(T("Route : ", "Route: ") .. text) end
+        end
+    end
+end
+On("PLAYER_LOGIN", function() wasResting = IsResting and IsResting() and true or false end)
+On("PLAYER_UPDATE_RESTING", function()
+    if not (DB and IsResting) then return end
+    local now = IsResting() and true or false
+    if wasResting and not now and DB.route.remind and GetTime() - lastLeave > 600 then
+        lastLeave = GetTime()
+        safe("route", LeaveReminders)
+    end
+    wasResting = now
+end)
 On("SPELLS_CHANGED", function() if win:IsShown() and current == "macros" then safe("route", Refresh) end end)
 On("UPDATE_MACROS", function() if win:IsShown() and current == "macros" then safe("route", Refresh) end end)
 
