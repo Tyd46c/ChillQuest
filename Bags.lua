@@ -333,10 +333,14 @@ local function ClearNewItems()
     if C_NewItems and C_NewItems.ClearAll then pcall(C_NewItems.ClearAll) end
     for _, list in pairs(buttons) do
         for _, b in pairs(list) do
-            if b.NewItemTexture then b.NewItemTexture:Hide() end
-            if b.BattlepayItemTexture then b.BattlepayItemTexture:Hide() end
-            if b.flashAnim and b.flashAnim.Stop then b.flashAnim:Stop() end
-            if b.newitemglowAnim and b.newitemglowAnim.Stop then b.newitemglowAnim:Stop() end
+            for _, k in ipairs({ "NewItemTexture", "BattlepayItemTexture" }) do
+                local tex = b[k]
+                if type(tex) == "table" and tex.Hide then tex:Hide() end
+            end
+            for _, k in ipairs({ "flashAnim", "newitemglowAnim" }) do
+                local anim = b[k]
+                if type(anim) == "table" and anim.Stop then anim:Stop() end
+            end
         end
     end
 end
