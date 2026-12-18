@@ -474,6 +474,7 @@ CQ.Movable(ask, "platesAsk")
 ask.bg = ask:CreateTexture(nil, "BACKGROUND")
 ask.bg:SetAllPoints()
 ask.bg:SetColorTexture(0, 0, 0, 0.85)
+table.insert(UISpecialFrames, "ChillQuestPlatesAsk")     -- Échap = « plus tard »
 CQ.Skin(ask, false, true)
 ask.text = ask:CreateFontString(nil, "OVERLAY")
 ask.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")

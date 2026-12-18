@@ -215,7 +215,7 @@ Refresh = function()
         box:SetText(Text(list[index]))
     end
     box:SetCursorPosition(0)
-    win.allBtn.txt:SetText(allSessions and T("Cette session", "This session") or T("Anciennes aussi", "Older too"))
+    win.allBtn.txt:SetText(allSessions and T("Cette session", "This session") or T("Tout voir", "Show all"))
 end
 
 -- le relevé complet à copier-coller (pour signaler un bug) : versions en tête, puis chaque erreur, sans couleurs
@@ -250,7 +250,7 @@ local function Btn(fr, en, x, fn, r, g, b)
 end
 Btn("< Précédente", "< Previous", 12, function() index = math.max(1, index - 1) Refresh() end)
 Btn("Suivante >", "Next >", 112, function() index = math.min(#Shown(), index + 1) Refresh() end)
-win.allBtn = Btn("Anciennes aussi", "Older too", 212, function() allSessions = not allSessions index = 0 Refresh() end)
+win.allBtn = Btn("Tout voir", "Show all", 212, function() allSessions = not allSessions index = 0 Refresh() end)
 Btn("Tout copier", "Copy all", 312, CopyAll, 0.23, 0.44, 0.83)
 Btn("Tout effacer", "Clear all", 412, function()
     if DB then DB.bugs.list = {} end

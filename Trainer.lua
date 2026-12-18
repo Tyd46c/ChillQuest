@@ -315,7 +315,7 @@ end
 -- visible seulement s'il y a des sorts à apprendre, avec leur nombre. Survol = liste + prix + total ;
 -- clic = même liste dans le tchat.
 local sortsBtn = MakeButton(clock, nil, nil, 40, 0.55, 0.4, 0.1)
-sortsBtn:SetHeight(16)
+sortsBtn:SetHeight(18)
 sortsBtn:SetPoint("TOPLEFT", reloadBtn, "BOTTOMLEFT", 0, -3)   -- 2e rangée, pour ne pas chevaucher le bouton Idée
 sortsBtn.icon = sortsBtn:CreateTexture(nil, "ARTWORK")
 sortsBtn.icon:SetSize(13, 13)
@@ -385,7 +385,7 @@ sortsBtn:SetScript("OnLeave", TipHide)
 -- sorts d'un rang trop faible sur les barres, ou nouveaux sorts absents des barres (Bars.lua).
 -- Caché s'il n'y a rien. Clic : la liste ; Maj + clic : mettre les rangs à jour ; clic droit : « vus ».
 local barsBtn = MakeButton(clock, nil, nil, 40, 0.7, 0.2, 0.2)
-barsBtn:SetHeight(16)
+barsBtn:SetHeight(18)
 barsBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 barsBtn.icon = barsBtn:CreateTexture(nil, "ARTWORK")
 barsBtn.icon:SetSize(13, 13)
@@ -403,7 +403,7 @@ end
 ------------------------------------------------------------------ bouton « sablier » : prochain lot de sorts
 -- niveau du prochain lot et son coût, pour économiser à l'avance
 local hourBtn = MakeButton(clock, nil, nil, 48, 0.25, 0.35, 0.55)
-hourBtn:SetHeight(16)
+hourBtn:SetHeight(18)
 hourBtn.icon = hourBtn:CreateTexture(nil, "ARTWORK")
 hourBtn.icon:SetSize(13, 13)
 hourBtn.icon:SetPoint("LEFT", 3, 0)

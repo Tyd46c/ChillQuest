@@ -277,6 +277,22 @@ local function Skin(frame, close, noHead)
         local font = ((frame:GetWidth() or 0) >= 560) and GameFontNormalLarge or GameFontNormal
         if font then frame.title:SetFontObject(font) end
     end
+    -- petit écran (ou grande échelle d'interface) : la fenêtre rapetisse juste assez pour tenir entière
+    frame:HookScript("OnShow", function(self)
+        local sw, sh = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+        local w, h = self:GetWidth() or 0, self:GetHeight() or 0
+        if sw <= 0 or sh <= 0 or w <= 0 or h <= 0 then return end
+        local fit = math.min((sw - 20) / w, (sh - 20) / h)
+        local scale = self:GetScale() or 1
+        if fit < scale then
+            if not self.cqFitted then self.cqScaleWas = scale end   -- l'échelle choisie, remise ensuite
+            self:SetScale(fit)
+            self.cqFitted = true
+        elseif self.cqFitted and fit >= (self.cqScaleWas or 1) then
+            self:SetScale(self.cqScaleWas or 1)
+            self.cqFitted = nil
+        end
+    end)
     if close then
         local okX, x = pcall(CreateFrame, "Button", nil, frame, "UIPanelCloseButton")
         if not (okX and x) then x = MakeButton(frame, "X", "X", 20, 0.45, 0.14, 0.14) end

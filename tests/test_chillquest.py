@@ -5087,7 +5087,7 @@ class AttrapeErreurs(Base):
         jeu.connexion()
         jeu.cmd("/chill erreurs")
         self.assertIn("cette session : aucune", jeu.eval("ChillQuestErrors.title:GetText()"))
-        jeu.sim.click("Anciennes aussi")
+        jeu.sim.click("Tout voir")
         self.assertIn("toutes les sessions : 1 / 1", jeu.eval("ChillQuestErrors.title:GetText()"))
         jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "pile", "")   # revenue : comptée dans cette session
         self.assertEqual(jeu.eval("ChillQuestDB.bugs.list[1].count"), 2)
@@ -5243,3 +5243,109 @@ class ToutSeDeplace(Base):
 
     def db(self):
         return self.jeu.db()
+
+
+FENETRES = ("ChillQuestOptions", "ChillQuestModules", "ChillQuestRoute", "ChillQuestErrors", "ChillQuestBags",
+            "ChillQuestCopy", "ChillQuestIdea", "ChillQuestBuildImport", "ChillQuestPlatesAsk",
+            "ChillQuestGroundTune")
+
+LUA_BOUTONS = """
+local out = {}
+for _, f in ipairs(SIM.frames) do
+    if rawget(f, 'hl') and rawget(f, 'txt') and rawget(f, 'bg') then out[#out + 1] = f end
+end
+return out
+"""
+
+# largeur d'un texte en police 12 contourée : ~6,5 px par lettre (lettres accentuées comptées une fois)
+LUA_LARGEUR = "local s = ... return #(s:gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('[\\128-\\191]', '')) * 6.5"
+
+
+class Ergonomie(Base):
+    """Confort d'utilisation : fermer, cliquer, lire, et que tout tienne à l'écran."""
+
+    def boutons(self):
+        return list(self.jeu.lua.execute(LUA_BOUTONS).values())
+
+    def nom(self, b):
+        txt = b.txt._text or ""
+        parent = b._parent
+        while parent is not None and not parent._name:
+            parent = parent._parent
+        return "%r dans %s" % (txt, parent._name if parent is not None else "?")
+
+    def test_echap_ferme_chaque_fenetre(self):
+        self.jeu.connexion()
+        speciales = set(self.jeu.eval("UISpecialFrames").values())
+        manquantes = [n for n in FENETRES if n not in speciales]
+        self.assertEqual(manquantes, [], "Échap ne ferme pas : " + ", ".join(manquantes))
+
+    def test_chaque_fenetre_a_un_bouton_pour_fermer(self):
+        self.jeu.connexion()
+        sans = []
+        for n in FENETRES:
+            ok = self.jeu.lua.execute("""
+                local w = %s
+                if rawget(w, 'closeX') then return true end
+                for _, f in ipairs(SIM.frames) do
+                    local p = f._parent
+                    while p and p ~= w do p = p._parent end
+                    if p == w and rawget(f, 'txt') then
+                        local s = f.txt._text or ''
+                        if s:find('Fermer') or s:find('Annuler') or s:find('Non') or s:find('Plus tard') then return true end
+                    end
+                end
+                return false""" % n)
+            if not ok:
+                sans.append(n)
+        self.assertEqual(sans, [], "Pas de bouton pour fermer : " + ", ".join(sans))
+
+    def test_boutons_assez_grands_pour_cliquer(self):
+        self.jeu.connexion()
+        petits = ["%s (%dx%d)" % (self.nom(b), b.GetWidth(b), b.GetHeight(b)) for b in self.boutons()
+                  if b.GetWidth(b) < 18 or b.GetHeight(b) < 18]
+        self.assertEqual(petits, [], "Boutons trop petits : " + "; ".join(petits))
+
+    def libelles_qui_debordent(self):
+        larg = self.jeu.lua.eval("function(s) " + LUA_LARGEUR.replace("local s = ... ", "") + " end")
+        trop = []
+        for b in self.boutons():
+            s = b.txt._text or ""
+            if s and larg(s) > b.GetWidth(b) - 4:
+                trop.append("%s : %d px pour %d" % (self.nom(b), larg(s), b.GetWidth(b)))
+        return trop
+
+    def test_libelles_tiennent_dans_les_boutons_en_francais(self):
+        self.jeu.connexion()
+        trop = self.libelles_qui_debordent()
+        self.assertEqual(trop, [], "Texte plus large que son bouton :\n" + "\n".join(trop))
+
+    def test_libelles_tiennent_dans_les_boutons_en_anglais(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.SetLang('en')")
+        trop = self.libelles_qui_debordent()
+        self.assertEqual(trop, [], "Text wider than its button:\n" + "\n".join(trop))
+
+    def test_bouton_sans_texte_a_une_aide(self):
+        self.jeu.connexion()
+        muets = [self.nom(b) for b in self.boutons()
+                 if not (b.txt._text or "").strip() and not b._scripts.OnEnter and not b._parent._name == "ChillQuestPings"]
+        self.assertEqual(muets, [], "Bouton sans texte ni aide au survol : " + "; ".join(muets))
+
+    def test_fenetres_tiennent_sur_un_petit_ecran(self):
+        self.jeu.connexion()
+        self.jeu.run("UIParent._w, UIParent._h = 1024, 768")       # échelle d'interface 1 : 768 de haut
+        coupees = []
+        for n in FENETRES:
+            self.jeu.run("%s:Hide() %s:Show()" % (n, n))
+            h = self.jeu.eval("%s:GetHeight() * %s:GetScale()" % (n, n))
+            w = self.jeu.eval("%s:GetWidth() * %s:GetScale()" % (n, n))
+            if h > 768 or w > 1024:
+                coupees.append("%s (%dx%d)" % (n, w, h))
+        self.assertEqual(coupees, [], "Fenêtres coupées sur un écran 1024x768 : " + ", ".join(coupees))
+
+    def test_grand_ecran_garde_la_taille_normale(self):
+        self.jeu.connexion()
+        self.jeu.run("UIParent._w, UIParent._h = 1024, 768 ChillQuestOptions:Show() ChillQuestOptions:Hide()")
+        self.jeu.run("UIParent._w, UIParent._h = 1920, 1080 ChillQuestOptions:Show()")
+        self.assertEqual(self.jeu.eval("ChillQuestOptions:GetScale()"), 1)

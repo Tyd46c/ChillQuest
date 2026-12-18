@@ -597,7 +597,8 @@ copyFrame.edit:SetPoint("BOTTOMRIGHT", -12, 12)
 copyFrame.edit:SetTextColor(1, 1, 1)
 copyFrame.title:SetTextColor(1, 0.82, 0)
 copyFrame:Hide()
-CQ.Skin(copyFrame)
+CQ.Skin(copyFrame, true)
+table.insert(UISpecialFrames, "ChillQuestCopy")          -- Échap ferme la fenêtre
 
 local copyOrig = ""
 copyFrame.edit:SetScript("OnEscapePressed", function() copyFrame:Hide() end)

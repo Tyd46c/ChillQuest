@@ -238,6 +238,7 @@ ideaFrame.title:SetPoint("TOP", 0, -8)
 ideaFrame.title:SetTextColor(1, 0.82, 0)
 SetL(ideaFrame.title, "Une suggestion ou une nouvelle idée pour ChillQuest ?", "A suggestion or a new idea for ChillQuest?")
 CQ.Skin(ideaFrame)
+table.insert(UISpecialFrames, "ChillQuestIdea")          -- Échap ferme la fenêtre
 ideaFrame.editBg = ideaFrame:CreateTexture(nil, "ARTWORK")
 ideaFrame.editBg:SetPoint("TOPLEFT", 12, -30)
 ideaFrame.editBg:SetPoint("TOPRIGHT", -12, -30)
@@ -325,7 +326,7 @@ end
 ------------------------------------------------------------------ boutons sous l'horloge
 -- bouton « Idée » accroché au coin de l'horloge (il se cache avec elle)
 local ideaBtn = MakeButton(clock, "Idée", "Idea", 40, 0.23, 0.44, 0.83)
-ideaBtn:SetHeight(16)
+ideaBtn:SetHeight(18)
 ideaBtn:SetPoint("TOPRIGHT", clock, "BOTTOMRIGHT", 0, -3)
 ideaBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 ideaBtn:SetScript("OnClick", function(_, button)
@@ -376,7 +377,7 @@ langBtn:SetScript("OnLeave", TipHide)
 
 -- bouton « /reload » au coin gauche, sous l'horloge (équivalent de taper /reload)
 local reloadBtn = MakeButton(clock, "/reload", "/reload", 52, 0.7, 0.3, 0.2)
-reloadBtn:SetHeight(16)
+reloadBtn:SetHeight(18)
 reloadBtn:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 0, -3)
 reloadBtn:SetScript("OnClick", function()
     if InCombatLockdown and InCombatLockdown() then
@@ -394,7 +395,7 @@ reloadBtn:SetScript("OnLeave", TipHide)
 
 -- bouton « Copier » à droite du bouton /reload (équivalent de /chill copier)
 local copyBtn = MakeButton(clock, "Copier", "Copy", 52, 0.23, 0.44, 0.83)
-copyBtn:SetHeight(16)
+copyBtn:SetHeight(18)
 copyBtn:SetPoint("LEFT", reloadBtn, "RIGHT", 6, 0)
 copyBtn:SetScript("OnClick", function() CQ.ShowCopy("") end)
 copyBtn:SetScript("OnEnter", function(self)
@@ -458,7 +459,7 @@ SLASH_CHILLQUESTTC1, SLASH_CHILLQUESTTC2 = "/tc", "/togglechat"
 SlashCmdList.CHILLQUESTTC = function() CQ.ToggleChat() end
 
 local chatBtn = MakeButton(clock, "Tchat", "Chat", 52, 0.5, 0.35, 0.7)
-chatBtn:SetHeight(16)
+chatBtn:SetHeight(18)
 chatBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
 chatBtn:SetScript("OnClick", function() CQ.ToggleChat() end)
 chatBtn:SetScript("OnEnter", function(self)
