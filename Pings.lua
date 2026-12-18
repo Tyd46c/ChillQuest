@@ -186,9 +186,10 @@ end
 -- barres et cadres d'autres addons (noms à eux) : reconnus par leurs attributs sécurisés
 local function Classify(frame)
     if frame:IsForbidden() or not frame:IsObjectType("Button") or not frame:IsProtected() then return end
-    -- nos boutons de marques : le bouton « effacer » porte unit = target, ce n'est pas un cadre d'unité
+    -- nos boutons de marques (le bouton « effacer » porte unit = target) et l'icône de buff (unit = player) :
+    -- ce ne sont pas des cadres d'unité
     local name = frame:GetName()
-    if name and name:find("^ChillQuestMark") then return end
+    if name and (name:find("^ChillQuestMark") or name:find("^ChillQuestBuff")) then return end
     if frame:GetAttribute("action") ~= nil or frame:GetAttribute("type") == "action" then return "action" end
     if frame:GetAttribute("*type1") == "target" or frame:GetAttribute("type1") == "target"
         or (frame:GetAttribute("unit") ~= nil and frame:IsMouseEnabled()) then return "unit" end

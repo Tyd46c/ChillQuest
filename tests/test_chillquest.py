@@ -4217,6 +4217,195 @@ class FenetreDesModules(Base):
         self.sans_erreur(jeu)
 
 
+class CourrierToutPrendre(Base):
+    """Bouton « Tout prendre » de la boîte aux lettres (idée de Postal)."""
+
+    def boite(self, jeu=None):
+        (jeu or self.jeu).run("""
+            SIM.slots[0] = {}
+            SIM.mail = {
+                { sender = "Hôtel des ventes", money = 1500 },
+                { sender = "Ami", money = 200, items = { 301, 302 } },
+                { sender = "Marchand", cod = 5000, items = { 303 } },
+                { sender = "Guilde", items = { 304 } },
+            }
+        """)
+
+    def test_tout_prendre_sauf_le_remboursement(self):
+        self.jeu.connexion()
+        self.boite()
+        self.jeu.sim.fire("MAIL_SHOW")
+        self.jeu.sim.click("Tout prendre (3)")
+        self.jeu.sim.advance(10)
+        self.assertEqual(self.jeu.eval("table.concat(SIM.taken, ',')"), "304,301,302")
+        self.assertEqual(self.jeu.eval("SIM.player.money"), 50000 + 1700)
+        self.assertEqual(self.jeu.eval("#SIM.mail"), 1)                       # le contre-remboursement reste
+        self.assertIn("3 objet(s) pris", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_sacs_pleins(self):
+        self.jeu.connexion()
+        self.boite()
+        self.jeu.run("SIM.slots[0] = {} for i = 1, 16 do SIM.bag_item(0, i, 400 + i, 'Pierre', 1, 1, 1) end")
+        self.jeu.sim.fire("MAIL_SHOW")
+        self.jeu.sim.click("Tout prendre")
+        self.jeu.sim.advance(10)
+        self.assertIn("Sacs pleins", self.jeu.sortie())
+        self.assertEqual(self.jeu.eval("SIM.taken == nil"), True)
+        self.sans_erreur()
+
+    def test_fermer_la_boite_arrete(self):
+        self.jeu.connexion()
+        self.boite()
+        self.jeu.sim.fire("MAIL_SHOW")
+        self.jeu.sim.click("Tout prendre")
+        self.jeu.sim.fire("MAIL_CLOSED")
+        self.jeu.sim.advance(10)
+        self.assertEqual(self.jeu.eval("SIM.taken and #SIM.taken or 0"), 1)     # seulement le premier
+        self.sans_erreur()
+
+    def test_postal_encore_la(self):
+        self.jeu.run("SIM.addons.PostalForever = true")
+        self.jeu.connexion()
+        self.boite()
+        self.jeu.sim.fire("MAIL_SHOW")
+        self.assertRaises(Exception, self.jeu.sim.click, "Tout prendre")
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.connexion()
+        self.boite(jeu)
+        jeu.sim.fire("MAIL_SHOW")
+        jeu.sim.click("Take all (3)")
+        jeu.sim.advance(10)
+        self.assertIn("3 item(s) taken", jeu.sortie())
+        self.sans_erreur(jeu)
+
+
+class AlerteMonstreRare(Base):
+    """Message et son quand un monstre rare apparaît (idée de RareScanner)."""
+
+    def test_un_rare_est_annonce_une_fois(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.add_plate('nameplate1', { name = \"Gueule-d'acier\", npc = 777, class = 'rareelite' })")
+        out = self.jeu.sortie()
+        self.assertIn("Monstre rare en vue : Gueule-d'acier", out)
+        self.assertIn("élite", out)
+        sons = self.jeu.eval("SIM.sounds")
+        self.jeu.sim.remove_plate("nameplate1")
+        self.jeu.run("SIM.add_plate('nameplate1', { name = \"Gueule-d'acier\", npc = 777, class = 'rareelite' })")
+        self.assertEqual(self.jeu.eval("SIM.sounds"), sons)                    # pas deux fois
+        self.sans_erreur()
+
+    def test_un_monstre_normal_rien(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.add_plate('nameplate1', { name = \"Loup\", npc = 12 })")
+        self.assertNotIn("Monstre rare", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_valeur_cachee_par_le_jeu(self):
+        self.jeu.connexion()
+        self.jeu.run("UnitClassification = function() error('secret') end")
+        self.jeu.run("SIM.add_plate('nameplate1', { name = \"Gueule-d'acier\", npc = 777, class = 'rare' })")
+        self.assertNotIn("erreur", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_desactiver(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill rares")
+        self.assertFalse(self.jeu.db().rares.on)
+        self.jeu.run("SIM.add_plate('nameplate1', { name = \"Gueule-d'acier\", npc = 777, class = 'rare' })")
+        self.assertNotIn("Monstre rare en vue", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.connexion()
+        jeu.run("SIM.add_plate('nameplate1', { name = 'Steeljaw', npc = 777, class = 'rare' })")
+        self.assertIn("Rare monster nearby: Steeljaw", jeu.sortie())
+        self.sans_erreur(jeu)
+
+
+class RappelDeBuffs(Base):
+    """Icône à cliquer quand un buff de la classe manque (idée de SmartBuff)."""
+
+    MAGE = """
+        UnitClass = function() return "Mage", "MAGE", 8 end
+        SIM.spellNames = { [1459] = "Intelligence des Arcanes", [23028] = "Illumination des Arcanes",
+                           [7302] = "Armure de glace", [168] = "Armure de givre", [6117] = "Armure du mage" }
+        SIM.known = { [1459] = true, [168] = true }
+    """
+
+    def montre(self, jeu=None):
+        return (jeu or self.jeu).eval("ChillQuestBuffs:IsShown()")
+
+    def test_un_buff_manque(self):
+        self.jeu.run(self.MAGE)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertTrue(self.montre())
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Intelligence des Arcanes")
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('unit')"), "player")
+        # lancé : on passe à l'armure (celle qu'il connaît : givre)
+        self.jeu.run("SIM.auras['Intelligence des Arcanes'] = true")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Armure de givre")
+        self.jeu.run("SIM.auras['Armure du mage'] = true")                   # une autre armure compte aussi
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
+    def test_rien_change_en_combat(self):
+        self.jeu.run(self.MAGE)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.assertFalse(self.montre())
+        self.jeu.run("SIM.combat = true SIM.auras['Intelligence des Arcanes'] = true")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.sim.advance(1)                                              # pas d'erreur de bouton protégé
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Armure de givre")
+        self.sans_erreur()
+
+    def test_en_monture_ou_buffs_illisibles(self):
+        self.jeu.run(self.MAGE + " SIM.mounted = true")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.montre())
+        self.jeu.run("SIM.mounted = false SIM.aurasSecret = true")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
+    def test_classe_sans_buff_et_sorts_pas_appris(self):
+        self.jeu.connexion()                                                 # guerrier
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
+    def test_smartbuff_encore_la(self):
+        self.jeu.run(self.MAGE + " SIM.addons.SmartBuff = true")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.run(self.MAGE)
+        jeu.connexion()
+        jeu.sim.advance(4)
+        self.assertIn("Missing: Intelligence des Arcanes", jeu.eval("ChillQuestBuffButton.label:GetText()"))
+        self.sans_erreur(jeu)
+
+
 class BuildsIcyVeins(Base):
     """Les vrais builds de Builds.lua (écrits par outils/builds_icyveins.py)."""
 

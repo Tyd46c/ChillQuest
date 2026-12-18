@@ -177,6 +177,20 @@ local function UpdateButton(b)
     if b.SetMatchesSearch then b:SetMatchesSearch(ok) end
 end
 
+-- places libres dans les sacs (aussi pour la boîte aux lettres)
+local function FreeBagSlots()
+    local free = 0
+    for bag = 0, LAST do
+        if Box.GetContainerNumFreeSlots then
+            free = free + (Box.GetContainerNumFreeSlots(bag) or 0)
+        else
+            for slot = 1, NumSlots(bag) do if not SlotInfo(bag, slot) then free = free + 1 end end
+        end
+    end
+    return free
+end
+CQ.FreeBagSlots = FreeBagSlots
+
 local function UpdateFooter()
     local free, total = 0, 0
     for bag = 0, LAST do

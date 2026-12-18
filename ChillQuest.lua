@@ -18,6 +18,9 @@
 --   Pings.lua        pings à la souris (Alt + clic) : monde, barres d'action, cadres d'unité
 --   Merchant.lua     chez le marchand : réparation automatique, vente des objets gris
 --   Bags.lua         tous les sacs dans une seule fenêtre (recherche, tri, places libres, argent)
+--   Mailbox.lua      boîte aux lettres : bouton « Tout prendre »
+--   Rares.lua        alerte quand un monstre rare apparaît près de toi
+--   Buffs.lua        rappel des buffs de ta classe, à cliquer pour les lancer
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -90,6 +93,9 @@ local defaults = {
     chat = { hidden = false, saved = {} },
     -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position
     bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120 },
+    mail = { on = true },                        -- bouton « Tout prendre » de la boîte aux lettres (Mailbox.lua)
+    rares = { on = true, sound = true },         -- alerte monstre rare (Rares.lua)
+    buffs = { on = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs (Buffs.lua)
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 

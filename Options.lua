@@ -89,6 +89,10 @@ local function Help()
          .. "taille 1.1 / reset  |  |cffffd100modules|r - allumer / éteindre chaque partie de l'addon",
          "|cffffd100bags|r - open / close the bags (a single window)  |  |cffffd100bags|r on / off / columns 12 / "
          .. "size 1.1 / reset  |  |cffffd100modules|r - turn each part of the addon on / off")
+    line("|cffffd100courrier|r - bouton « Tout prendre » on/off  |  |cffffd100rares|r - alerte monstre rare on/off "
+         .. "(|cffffd100rares son|r)  |  |cffffd100buffs|r - rappel de buffs on/off (|cffffd100buffs reset|r : sa place)",
+         "|cffffd100mail|r - « Take all » button on/off  |  |cffffd100rares|r - rare monster alert on/off "
+         .. "(|cffffd100rares sound|r)  |  |cffffd100buffs|r - buff reminder on/off (|cffffd100buffs reset|r: its place)")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -113,11 +117,12 @@ end
 -- panneau des composants)
 local function ResetPositions()
     local d = CQ.defaults
-    for _, k in ipairs({ "clock", "nextq", "range", "corpseUi", "marks", "bags" }) do
+    for _, k in ipairs({ "clock", "nextq", "range", "corpseUi", "marks", "bags", "buffs" }) do
         DB[k].point, DB[k].x, DB[k].y = d[k].point, d[k].x, d[k].y
     end
     DB.recipes.pos = nil
     CQ.ApplyMarks()
+    CQ.PlaceBuffs()
     CQ.ApplyBags()
     CQ.ApplyClock()
     CQ.ApplyNext()
@@ -447,6 +452,15 @@ local MODULES = {
     { "Sacs dans une seule fenêtre", "Bags in one window", "Recherche, tri, places libres, argent.",
       "Search, sort, free slots, money.",
       function() return DB.bags.on end, function(v) DB.bags.on = v; CQ.ApplyBags() end },
+    { "Courrier : tout prendre", "Mail: take all", "Un bouton à la boîte aux lettres : argent et objets d'un clic.",
+      "A mailbox button: money and items in one click.",
+      function() return DB.mail.on end, function(v) DB.mail.on = v end },
+    { "Alerte monstre rare", "Rare monster alert", "Message et son quand un rare apparaît près de toi.",
+      "A message and a sound when a rare appears near you.",
+      function() return DB.rares.on end, function(v) DB.rares.on = v end },
+    { "Rappel de buffs", "Buff reminder", "Hors combat, une icône à cliquer quand un buff de ta classe manque.",
+      "Out of combat, an icon to click when one of your class buffs is missing.",
+      function() return DB.buffs.on end, function(v) DB.buffs.on = v; CQ.UpdateBuffs() end },
     { "Bouton de la minicarte", "Minimap button", "Ouvre les options d'un clic.", "Opens the options in one click.",
       function() return DB.minimap.shown end, function(v) DB.minimap.shown = v; ApplyMinimapButton() end },
     { "Sons", "Sounds", "Les petits sons de l'addon.", "The addon's little sounds.",
@@ -692,6 +706,12 @@ Cmd("marchand merchant vendeur", function(arg) CQ.MerchantCommand(arg) end)
 Cmd("tchat chat", function() CQ.ToggleChat() end)
 Cmd("sacs sac bags bag", function(arg) CQ.BagsCommand(arg) end)
 Cmd("modules module", function() ToggleModules() end)
+Cmd("rares rare", function(arg) CQ.RaresCommand(arg) end)
+Cmd("buffs buff", function(arg) CQ.BuffsCommand(arg) end)
+Cmd("courrier mail", function()
+    DB.mail.on = not DB.mail.on
+    Print(T("Courrier : bouton « Tout prendre » ", "Mail: « Take all » button ") .. OnOff(DB.mail.on))
+end)
 Cmd("mobs mob monstres", function(arg) CQ.MobsCommand(arg) end)
 Cmd("talents talent guide", function(arg, msg) CQ.TalentsCommand(arg, Rest(msg)) end)   -- un lien garde sa casse
 Cmd("idee idea", function(_, msg)

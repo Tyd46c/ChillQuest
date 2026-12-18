@@ -589,6 +589,54 @@ ToggleAllBags = function() if AnyOpen() then CloseAllBags() else OpenAllBags() e
 OpenBackpack = function() SIM.openBags[0] = true end
 CloseBackpack = function() SIM.openBags[0] = nil end
 ToggleBackpack = function() SIM.openBags[0] = (not SIM.openBags[0]) or nil end
+-- boîte aux lettres : SIM.mail = { {sender=, money=, cod=, items={id, ...}} }
+SIM.mail = {}
+GetInboxNumItems = function() return #SIM.mail, #SIM.mail end
+GetInboxHeaderInfo = function(i)
+    local m = SIM.mail[i]
+    if not m then return end
+    return nil, nil, m.sender or "PNJ", m.subject or "", m.money or 0, m.cod or 0, 30, #(m.items or {}), false, false,
+        false, true, m.gm or false
+end
+GetInboxItem = function(i, slot)
+    local m = SIM.mail[i]
+    local id = m and m.items and m.items[slot]
+    if id then return "objet " .. id, id, 134400, 1 end
+end
+local function MailEmpty(i)
+    local m = SIM.mail[i]
+    if m and (m.money or 0) == 0 and #(m.items or {}) == 0 and not m.text then table.remove(SIM.mail, i) end
+end
+TakeInboxMoney = function(i)
+    local m = SIM.mail[i]
+    if not m then return end
+    SIM.player.money = SIM.player.money + (m.money or 0)
+    m.money = 0
+    MailEmpty(i)
+end
+TakeInboxItem = function(i, slot)
+    local m = SIM.mail[i]
+    if not (m and m.items and m.items[slot]) then return end
+    if (m.cod or 0) > 0 then error("objet contre remboursement pris") end
+    SIM.taken = SIM.taken or {}
+    table.insert(SIM.taken, table.remove(m.items, slot))
+    MailEmpty(i)
+end
+-- buffs du joueur, par nom : SIM.auras[nom] = true ; SIM.aurasSecret = true : le jeu refuse la lecture
+SIM.auras = {}
+C_UnitAuras = {}
+C_UnitAuras.GetAuraDataBySpellName = function(unit, name)
+    if SIM.aurasSecret then error("Auras cannot be accessed when secret") end
+    if unit == "player" and SIM.auras[name] then return { name = name } end
+end
+IsMounted = function() return SIM.mounted == true end
+UnitIsDeadOrGhost = function() return SIM.dead == true end
+UnitOnTaxi = function() return false end
+UnitClassification = function(u)
+    local m = SIM.units[u]
+    if m then return m.class or "normal" end
+    return "normal"
+end
 CanMerchantRepair = function() return SIM.merchantRepairs end
 GetRepairAllCost = function() return SIM.repairCost, SIM.repairCost > 0 end
 RepairAllItems = function(guild)
@@ -606,6 +654,8 @@ UIParent._w, UIParent._h, UIParent._left, UIParent._top = 1920, 1080, 0, 1080   
 WorldFrame = SIM.NewRegion("Frame", "WorldFrame")
 for i = 1, 6 do _G["ContainerFrame" .. i]._parent = UIParent end       -- les sacs du jeu
 ContainerFrameCombinedBags._parent = UIParent
+MailFrame = SIM.NewRegion("Frame", "MailFrame", UIParent)
+InboxFrame = SIM.NewRegion("Frame", "InboxFrame", MailFrame)
 -- minicarte ronde de 140 x 140 en haut a droite (centre en 1830, 990) ; position de la souris
 Minimap = SIM.NewRegion("Frame", "Minimap", UIParent)
 Minimap._w, Minimap._h, Minimap._left, Minimap._top = 140, 140, 1760, 1060
