@@ -139,6 +139,7 @@ local function ResetPositions()
         DB[k].point, DB[k].x, DB[k].y = d[k].point, d[k].x, d[k].y
     end
     DB.recipes.pos = nil
+    CQ.ResetMovables()
     CQ.ApplyMarks()
     CQ.PlaceBuffs()
     CQ.ApplyBags()

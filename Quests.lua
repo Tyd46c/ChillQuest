@@ -548,6 +548,7 @@ todo.text:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
 todo.text:SetPoint("TOPLEFT", 10, -26)
 todo.text:SetWidth(340)
 todo.text:SetJustifyH("LEFT")
+CQ.Movable(todo, "todo")                                  -- glisser : il reste à cette place ensuite
 todo:Hide()
 
 local function ShowTodo()
@@ -556,8 +557,10 @@ local function ShowTodo()
     if not ok or type(txt) ~= "string" or txt == "" then todo:Hide() return end
     todo.text:SetText(txt)
     todo:SetHeight((todo.text:GetStringHeight() or 16) + 38)
-    todo:ClearAllPoints()
-    todo:SetPoint("TOPLEFT", QuestFrame, "BOTTOMLEFT", 0, 0)
+    if not CQ.PlaceSaved(todo) then                         -- pas déplacé : sous la fenêtre de quête
+        todo:ClearAllPoints()
+        todo:SetPoint("TOPLEFT", QuestFrame, "BOTTOMLEFT", 0, 0)
+    end
     todo:Show()
 end
 
@@ -576,6 +579,7 @@ copyFrame:SetSize(520, 250)
 copyFrame:SetPoint("CENTER")
 copyFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 copyFrame:EnableMouse(true)
+CQ.Movable(copyFrame, "copy")
 copyFrame.bg = copyFrame:CreateTexture(nil, "BACKGROUND")
 copyFrame.bg:SetAllPoints()
 copyFrame.bg:SetColorTexture(0, 0, 0, 0.9)

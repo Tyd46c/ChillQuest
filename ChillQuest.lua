@@ -108,6 +108,7 @@ local defaults = {
     fishing = { on = true, sound = true },       -- pêche au double-clic droit, son du bouchon renforcé (Fishing.lua)
     -- attrape-erreurs (Errors.lua) : list = erreurs gardées { message, stack, locals, addon, count, session, time }
     bugs = { on = true, list = {}, session = 0 },
+    pos = {},                                               -- places des cadres déplacés à la souris
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 
@@ -383,6 +384,58 @@ ev:SetScript("OnEvent", function(_, event, ...)
     for i = 1, #list do safe(event, list[i], ...) end
 end)
 
+------------------------------------------------------------------ tout se déplace à la souris
+-- Movable(cadre, clé) : glisser avec le clic gauche le déplace ; sa place est gardée dans
+-- ChillQuestDB.pos[clé] et remise à la connexion. alt = true : seulement avec Alt enfoncé (pour un grand
+-- cadre posé sur l'écran, comme le fil de messages : sans Alt, il laisse passer les clics).
+local movables, altMovables = {}, {}
+
+local function SavedPos(key)
+    local db = ChillQuestDB
+    return type(db) == "table" and type(db.pos) == "table" and db.pos[key] or nil
+end
+
+-- remet le cadre à sa place gardée ; renvoie true s'il en avait une
+local function PlaceSaved(frame)
+    local p = frame.cqPosKey and SavedPos(frame.cqPosKey)
+    if not p then return false end
+    frame:ClearAllPoints()
+    frame:SetPoint(p.point or "CENTER", UIParent, p.point or "CENTER", p.x or 0, p.y or 0)
+    return true
+end
+
+local function Movable(frame, key, alt)
+    frame.cqPosKey = key
+    local p, rel, rp, x, y = frame:GetPoint(1)
+    if p then frame.cqHome = { p, rel or UIParent, rp or p, x or 0, y or 0 } end
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:RegisterForDrag("LeftButton")
+    if alt then altMovables[#altMovables + 1] = frame else frame:EnableMouse(true) end
+    if not frame:GetScript("OnDragStart") then
+        frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    end
+    if not frame:GetScript("OnDragStop") then
+        frame:SetScript("OnDragStop", function(self)
+            self:StopMovingOrSizing()
+            local p, _, _, x, y = self:GetPoint(1)
+            local db = ChillQuestDB
+            if type(db) == "table" and type(db.pos) == "table" then
+                db.pos[key] = { point = p, x = math.floor((x or 0) + 0.5), y = math.floor((y or 0) + 0.5) }
+            end
+        end)
+    end
+    movables[#movables + 1] = frame
+end
+
+-- Alt enfoncé : les grands cadres « Alt + glisser » prennent la souris le temps de les déplacer
+On("MODIFIER_STATE_CHANGED", function(key, down)
+    if key ~= "LALT" and key ~= "RALT" then return end
+    for i = 1, #altMovables do altMovables[i]:EnableMouse(down == 1) end
+end)
+Movable(feed, "feed", true)                                 -- fil de messages : Alt + glisser
+Movable(toast, "toast", true)                               -- grand message flottant : Alt + glisser
+
 ------------------------------------------------------------------ sauvegarde et connexion
 -- Chaque module garde sa propre variable DB : elle est remplie à la connexion, quand le jeu a chargé
 -- la sauvegarde (ChillQuestDB).
@@ -407,6 +460,7 @@ On("PLAYER_LOGIN", function()
     CQ.db = DB
     for i = 1, #dbUsers do dbUsers[i](DB) end
     SetLang(DB.lang)
+    for i = 1, #movables do PlaceSaved(movables[i]) end
 end)
 
 ------------------------------------------------------------------ ce que les autres fichiers utilisent
@@ -417,3 +471,15 @@ CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, 
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin = SavePos, ApplyPos, MakeButton, Skin
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
 CQ.On, CQ.UseDB, CQ.AddOnLoaded = On, UseDB, AddOnLoaded
+CQ.Movable, CQ.PlaceSaved = Movable, PlaceSaved
+-- « Positions par défaut » : oublie les places gardées et remet chaque cadre à sa place d'origine
+CQ.ResetMovables = function()
+    if type(ChillQuestDB) == "table" then ChillQuestDB.pos = {} end
+    for i = 1, #movables do
+        local f = movables[i]
+        if f.cqHome then
+            f:ClearAllPoints()
+            f:SetPoint((unpack or table.unpack)(f.cqHome))
+        end
+    end
+end

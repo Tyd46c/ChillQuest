@@ -3694,10 +3694,10 @@ class BarreDesMarques(Base):
         self.jeu.connexion()
         self.jeu.cmd("/chill marques horizontal")
         self.assertGreater(self.jeu.eval("ChillQuestMarks:GetWidth()"), self.jeu.eval("ChillQuestMarks:GetHeight()"))
-        premier = self.jeu.eval("(select(2, ChillQuestMark1:GetPoint(1)))")      # SetPoint("LEFT", x, 0)
+        premier = self.jeu.eval("(select(4, ChillQuestMark1:GetPoint(1)))")      # SetPoint("LEFT", x, 0)
         self.jeu.cmd("/chill marques inverser")
         self.assertTrue(self.jeu.db().marks.inverted)
-        self.assertGreater(self.jeu.eval("(select(2, ChillQuestMark1:GetPoint(1)))"), premier)   # étoile au bout
+        self.assertGreater(self.jeu.eval("(select(4, ChillQuestMark1:GetPoint(1)))"), premier)   # étoile au bout
         self.sans_erreur()
 
     def test_rien_ne_bouge_en_combat(self):
@@ -5197,3 +5197,49 @@ class CommandesDesNouveautes(Base):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class ToutSeDeplace(Base):
+    """Chaque cadre visible de l'addon se déplace à la souris et garde sa place."""
+
+    def glisser(self, jeu, cadre, x, y):
+        jeu.run("local f = %s f:GetScript('OnDragStart')(f) f:ClearAllPoints() "
+                "f:SetPoint('CENTER', UIParent, 'CENTER', %d, %d) f:GetScript('OnDragStop')(f)" % (cadre, x, y))
+
+    def test_tous_les_cadres_ont_une_poignee(self):
+        self.jeu.connexion()
+        for nom in ("ChillQuestFeed", "ChillQuestCopy", "ChillQuestIdea", "ChillQuestBuildImport",
+                    "ChillQuestPlatesAsk", "ChillQuestOptions", "ChillQuestModules", "ChillQuestRoute",
+                    "ChillQuestErrors", "ChillQuestBags", "ChillQuestClock", "ChillQuestNext",
+                    "ChillQuestRange", "ChillQuestCorpse", "ChillQuestMarks"):
+            self.assertTrue(self.jeu.eval("%s:IsMovable() and %s:GetScript('OnDragStart') ~= nil" % (nom, nom)), nom)
+        # l'icône des buffs se tire par son bouton (le cadre qui la porte se déplace)
+        self.assertTrue(self.jeu.eval("ChillQuestBuffs:IsMovable() and ChillQuestBuffButton:GetScript('OnDragStart') ~= nil"))
+        self.sans_erreur()
+
+    def test_la_place_est_gardee_apres_reload(self):
+        self.jeu.connexion()
+        self.glisser(self.jeu, "ChillQuestCopy", 120, -80)
+        self.assertEqual(self.db().pos.copy.x, 120)
+        j2 = self.jeu.recharger()
+        j2.connexion()
+        self.assertEqual(tuple(j2.eval("{ChillQuestCopy:GetPoint(1)}").values())[3:5], (120, -80))
+        self.sans_erreur(j2)
+
+    def test_fil_de_messages_avec_alt_seulement(self):
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("ChillQuestFeed:IsMouseEnabled()"))
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 1)
+        self.assertTrue(self.jeu.eval("ChillQuestFeed:IsMouseEnabled()"))
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 0)
+        self.assertFalse(self.jeu.eval("ChillQuestFeed:IsMouseEnabled()"))
+
+    def test_positions_par_defaut(self):
+        self.jeu.connexion()
+        self.glisser(self.jeu, "ChillQuestIdea", 300, 300)
+        self.jeu.run("SIM.ns.ResetMovables()")
+        self.assertIsNone(self.db().pos.idea)
+        self.assertEqual(tuple(self.jeu.eval("{ChillQuestIdea:GetPoint(1)}").values())[3:5], (0, 120))
+        self.sans_erreur()
+
+    def db(self):
+        return self.jeu.db()

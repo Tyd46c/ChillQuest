@@ -104,7 +104,15 @@ function M:SetPoint(...) self._points = self._points or {} table.insert(self._po
 function M:ClearAllPoints() self._points = {} end
 function M:GetPoint(i)
     local p = self._points and self._points[i or 1]
-    if p then return unpack(p) end
+    if not p then return end
+    -- comme le jeu : toujours point, cadre de référence, point de référence, x, y
+    if type(p[2]) == "number" or p[2] == nil then
+        return p[1], self._parent, p[1], p[2] or 0, p[3] or 0
+    end
+    if type(p[3]) == "number" or p[3] == nil then
+        return p[1], p[2], p[1], p[3] or 0, p[4] or 0
+    end
+    return p[1], p[2], p[3], p[4] or 0, p[5] or 0
 end
 function M:GetNumPoints() return self._points and #self._points or 0 end
 function M:RegisterEvent(e) self._events[e] = true end

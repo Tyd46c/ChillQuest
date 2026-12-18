@@ -772,6 +772,7 @@ box:SetSize(540, 156)              -- textes posés l'un sous l'autre : un titre
 box:SetPoint("CENTER", 0, 120)
 box:SetFrameStrata("FULLSCREEN_DIALOG")
 box:EnableMouse(true)
+CQ.Movable(box, "buildImport")
 box.bg = box:CreateTexture(nil, "BACKGROUND")
 box.bg:SetAllPoints()
 box.bg:SetColorTexture(0, 0, 0, 0.9)
