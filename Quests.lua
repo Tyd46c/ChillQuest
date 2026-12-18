@@ -671,12 +671,9 @@ local function ShowText(txt, fr, en)
             "Ctrl+C to copy the quest text (Esc = close)"))
     end
     copyOrig = txt
-    -- copie automatique dans le presse-papiers si le jeu le permet. Le jeu ne dit pas si la copie a vraiment
-    -- réussi (pcall réussit même quand rien n'arrive dans le presse-papiers) : la boîte de secours s'ouvre
-    -- donc TOUJOURS, texte déjà sélectionné, pour que Ctrl+C marche dans tous les cas.
-    if type(CopyToClipboard) == "function" then
-        pcall(CopyToClipboard, txt)
-    end
+    -- Pas de CopyToClipboard : cette fonction est protégée. Un addon qui l'appelle déclenche
+    -- ADDON_ACTION_FORBIDDEN (vu dans BugGrabber le 18/12/2026, 16 fois) et rien n'est copié. La boîte s'ouvre,
+    -- texte déjà sélectionné : Ctrl+C.
     copyFrame.edit:SetText(txt)
     copyFrame:Show()
     copyFrame.edit:SetFocus()

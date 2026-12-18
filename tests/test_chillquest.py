@@ -208,6 +208,18 @@ class Quetes(Base):
         self.assertEqual(self.jeu.eval("SIM.selectedQuest"), 2)
         self.sans_erreur()
 
+    def test_copie_sans_fonction_protegee(self):
+        """Bug vu dans BugGrabber le 18/12 (16 fois) : CopyToClipboard est protegee, l'appeler depuis un addon
+        declenche ADDON_ACTION_FORBIDDEN. La copie passe uniquement par la boite (Ctrl+C)."""
+        self._journal_avec_textes()
+        self.jeu.run("SIM.forbidden = 0 CopyToClipboard = function() SIM.forbidden = SIM.forbidden + 1 end")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill copier")
+        self.jeu.cmd("/chill talents export")
+        self.assertEqual(self.jeu.eval("SIM.forbidden"), 0)
+        self.assertTrue(self.jeu.eval("ChillQuestCopy:IsShown()"))
+        self.sans_erreur()
+
     def test_copie_la_quete_regardee_dans_le_journal_ouvert(self):
         self._journal_avec_textes()
         self.jeu.connexion()
