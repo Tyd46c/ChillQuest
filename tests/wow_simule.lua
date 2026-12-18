@@ -33,6 +33,9 @@ function SIM.reset_world()
     SIM.talentPoints = 0     -- points de talent pas encore places
     SIM.talentTrees = 1      -- 1 : les trois branches dans un seul arbre (WoW Forever) ; 3 : un arbre par branche
     SIM.spellNames = {}      -- [numero de sort] = nom (dans la langue du client)
+    SIM.known = {}           -- [numero de sort] = true : sort appris (IsPlayerSpell)
+    SIM.macros = {}          -- { {name=, icon=, body=, perChar=} } : macros du joueur
+    SIM.mapLevels = nil      -- [carte] = { min, max } : niveaux des zones ; nil = le jeu ne les donne pas (erreur)
 end
 
 ------------------------------------------------------------------ cadres (frames)
@@ -871,6 +874,45 @@ CheckInteractDistance = function(unit, idx)
     local r = ({ [3] = 9.9, [2] = 11.11, [4] = 28 })[idx]
     if not r then return nil end
     return SIM.enemy.dist <= r
+end
+
+-- sorts appris (API moderne) et macros du joueur ; MAX_CHARACTER_MACROS comme le jeu
+IsPlayerSpell = function(id) return SIM.known[id] == true end
+MAX_CHARACTER_MACROS = 18
+GetNumMacros = function()
+    local g, c = 0, 0
+    for _, m in ipairs(SIM.macros) do if m.perChar then c = c + 1 else g = g + 1 end end
+    return g, c
+end
+GetMacroIndexByName = function(name)
+    for i, m in ipairs(SIM.macros) do if m.name == name then return i end end
+    return 0
+end
+CreateMacro = function(name, icon, body, perChar)
+    if SIM.combat then error("Cannot create macros in combat") end
+    if #name > 16 then error("nom de macro trop long : " .. name) end
+    local _, c = GetNumMacros()
+    if perChar and c >= MAX_CHARACTER_MACROS then error("Too many macros") end
+    table.insert(SIM.macros, { name = name, icon = icon, body = body, perChar = perChar and true or false })
+    SIM.fire("UPDATE_MACROS")
+    return #SIM.macros
+end
+EditMacro = function(i, name, icon, body)
+    local m = SIM.macros[i]
+    if not m then error("macro inconnue") end
+    if name then m.name = name end
+    if body then m.body = body end
+    SIM.fire("UPDATE_MACROS")
+    return i
+end
+function SIM.macro(name)
+    for _, m in ipairs(SIM.macros) do if m.name == name then return m end end
+end
+-- niveaux des zones donnes par le jeu : seulement si un test remplit SIM.mapLevels
+C_Map.GetMapLevels = function(id)
+    if not SIM.mapLevels then error("GetMapLevels non simule") end
+    local l = SIM.mapLevels[id]
+    if l then return l[1], l[2], 0, 0 end
 end
 
 -- clic (gauche par defaut, ou "RightButton") sur un bouton a icone

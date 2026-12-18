@@ -113,7 +113,7 @@ class Chargement(Base):
 
     def test_cadres_nommes_crees(self):
         for nom in ("ChillQuestFeed", "ChillQuestClock", "ChillQuestNext", "ChillQuestCopy",
-                    "ChillQuestIdea", "ChillQuestRange", "ChillQuestOptions"):
+                    "ChillQuestIdea", "ChillQuestRange", "ChillQuestOptions", "ChillQuestRoute"):
             self.assertIsNotNone(self.jeu.lua.globals()[nom], nom)
 
     def test_reglages_par_defaut(self):
@@ -1753,7 +1753,8 @@ class Langues(Base):
                   "/chill ideas", "/chill idea del 1", "/chill idea del 9", "/chill copy what now?", "/chill range",
                   "/chill range frame", "/chill range frame", "/chill auto", "/chill auto", "/chill reminder",
                   "/chill reminder", "/chill sound", "/chill sound", "/chill lock", "/chill lock", "/chill reset",
-                  "/chill language xx", "/chill unknown"):
+                  "/chill language xx", "/chill unknown", "/chill route reminders", "/chill route zones",
+                  "/chill route off", "/chill route on", "/chill route", "/chill route macros"):
             with self.subTest(commande=c):
                 jeu.cmd(c)
                 jeu.sim.advance(1)
@@ -3289,6 +3290,265 @@ class EnregistrerMonArbre(Base):
         self.sans_erreur()
 
 
+def mage(jeu, niveau=27, anglais=False):
+    """Un mage de ce niveau, sans nom de sort donné par le jeu (les noms écrits dans Route.lua servent)."""
+    jeu.run("""
+        UnitClass = function() return %r, "MAGE", 8 end
+        SIM.player.level = %d
+    """ % ("Mage", niveau))
+
+
+def texte_route(jeu):
+    """Tout le texte visible dans la fenêtre de la feuille de route (page ouverte, boutons compris)."""
+    return jeu.eval("""(function()
+        local out = {}
+        for _, f in ipairs(SIM.frames) do
+            local p = f._parent
+            while p and p ~= ChillQuestRoute do p = p._parent end
+            if p and type(f._text) == "string" and f._text ~= "" and f:IsVisible() then
+                out[#out + 1] = f._text
+            end
+        end
+        return table.concat(out, "\\n")
+    end)()""")
+
+
+class FeuilleDeRoute(Base):
+    def ouvrir(self, page=""):
+        self.jeu.cmd("/chill route " + page)
+        return texte_route(self.jeu)
+
+    def test_bouton_parchemin_de_l_horloge(self):
+        self.jeu.connexion()
+        self.assertIn("Feuille de route", self.jeu.sim.hover_icon("Scroll_03"))
+        self.jeu.sim.click_icon("Scroll_03")
+        self.assertTrue(self.jeu.eval("ChillQuestRoute:IsShown()"))
+        self.jeu.sim.click_icon("Scroll_03")
+        self.assertFalse(self.jeu.eval("ChillQuestRoute:IsShown()"))
+        self.sans_erreur()
+
+    def test_bouton_des_options(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Feuille de route")
+        self.assertTrue(self.jeu.eval("ChillQuestRoute:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.sans_erreur()
+
+    def test_rappels_du_mage_au_niveau_30(self):
+        mage(self.jeu, 30)
+        self.jeu.connexion()
+        txt = self.ouvrir()
+        self.assertIn("Feuille de route - niveau 30", self.jeu.eval("ChillQuestRoute.title._text"))
+        self.assertIn("|cffffd100Armure de glace|r remplace |cffffd100Armure de givre|r", txt)
+        self.assertIn("Garde |cffffd100Intelligence des arcanes|r et |cffffd100Armure de glace|r actifs", txt)
+        self.assertIn("baguette", txt)
+        self.assertIn("auberge", txt)                                    # rappel commun à toutes les classes
+        self.assertNotIn("Armure de givre|r actifs", txt)                # remplacé à partir du 30
+        self.sans_erreur()
+
+    def test_rappels_qui_arrivent_bientot(self):
+        mage(self.jeu, 28)
+        self.jeu.connexion()
+        txt = self.ouvrir()
+        self.assertIn("Niveau 30 :|r Nouveau au niveau 30", txt)
+        self.assertNotIn("Blizzard", txt)                                # niveau 20 à 24 : passé
+        self.sans_erreur()
+
+    def test_noms_des_sorts_donnes_par_le_jeu(self):
+        mage(self.jeu, 30)
+        self.jeu.run('SIM.spellNames[7302] = "Armure de glace du jeu"')
+        self.jeu.connexion()
+        self.assertIn("Armure de glace du jeu", self.ouvrir())
+        self.sans_erreur()
+
+    def test_zones_alliance_tranches_habituelles(self):
+        mage(self.jeu, 27)
+        self.jeu.run('SIM.mapNames[1437] = "Les Paluns" SIM.mapNames[1413] = "Les Tarides" SIM.playerMap = 1437')
+        self.jeu.connexion()
+        txt = self.ouvrir()
+        self.assertIn("Les Paluns|r |cff999999(20-30)|r", txt)
+        self.assertIn("tu es ici", txt)
+        self.assertNotIn("Les Tarides", txt)                             # zone de la Horde
+        self.assertIn("Niveaux habituels de WoW classique", txt)
+        zones = [l for l in txt.split("\n") if "(" in l and "-" in l and l.startswith("  - |cff")]
+        self.assertLessEqual(len(zones), 8)
+        self.sans_erreur()
+
+    def test_zones_horde(self):
+        mage(self.jeu, 12)
+        self.jeu.run('SIM.player.faction = "Horde" SIM.mapNames[1413] = "Les Tarides"')
+        self.jeu.connexion()
+        txt = self.ouvrir()
+        self.assertIn("Les Tarides", txt)
+        self.assertNotIn("Marche de l'Ouest", txt)                       # zone de l'Alliance
+        self.sans_erreur()
+
+    def test_niveaux_des_zones_donnes_par_le_jeu(self):
+        mage(self.jeu, 27)
+        self.jeu.run('SIM.mapNames[1437] = "Les Paluns" SIM.mapLevels = { [1437] = { 21, 29 } }')
+        self.jeu.connexion()
+        txt = self.ouvrir()
+        self.assertIn("Les Paluns|r |cff999999(21-29)|r", txt)
+        self.assertIn("Niveaux donnés par le jeu.", txt)
+        self.sans_erreur()
+
+    def test_nouveau_niveau_rappels_et_zones_dans_le_tchat(self):
+        mage(self.jeu, 29)
+        self.jeu.connexion()
+        self.jeu.sim.clear_output()
+        self.jeu.run("SIM.player.level = 30")
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 30)
+        self.jeu.sim.advance(5)
+        out = self.jeu.sortie()
+        self.assertIn("Route : Nouveau au niveau 30", out)
+        self.assertIn("Nouvelles zones pour ton niveau : ", out)
+        self.assertIn("(30-40)", out)
+        self.assertNotIn("auberge", out)                                 # rien de nouveau : pas répété
+        self.sans_erreur()
+
+    def test_rappels_au_niveau_coupes(self):
+        mage(self.jeu, 29)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill route off")
+        self.assertFalse(self.jeu.db().route.remind)
+        self.jeu.sim.clear_output()
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 30)
+        self.jeu.sim.advance(5)
+        self.assertNotIn("Route", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_rappels_et_zones_dans_le_tchat(self):
+        mage(self.jeu, 30)
+        self.jeu.connexion()
+        self.jeu.sim.clear_output()
+        self.jeu.cmd("/chill route rappels")
+        self.jeu.cmd("/chill route zones")
+        out = self.jeu.sortie()
+        self.assertIn("Route : ", out)
+        self.assertIn("Zones pour ton niveau : ", out)
+        self.sans_erreur()
+
+    def test_build_conseille_pour_le_mage(self):
+        mage(self.jeu, 27)
+        self.jeu.connexion()
+        txt = self.ouvrir()
+        self.assertIn("build suivi : |cffffffffGivre - Icy Veins (Teloril)", txt)
+        self.assertIn("Suivre Givre solo (ChillQuest)", txt)
+        self.jeu.sim.click("Suivre Givre solo (ChillQuest)")
+        self.assertIn("givre-solo", list(self.jeu.db().talents.choice.values()))
+        txt = texte_route(self.jeu)
+        self.assertIn("build suivi : |cffffffffGivre solo (ChillQuest)", txt)
+        self.assertNotIn("Suivre ", txt)                                 # déjà suivi : bouton caché
+        self.sans_erreur()
+
+    def test_pas_de_build_conseille_pour_le_guerrier(self):
+        self.jeu.connexion()
+        self.assertNotIn("Suivre ", self.ouvrir())
+        self.sans_erreur()
+
+    def test_page_macros_du_guerrier_vide(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill route macros")
+        self.assertIsNotNone(self.jeu.sim.find_text("Pas encore de macros pour ta classe."))
+        self.assertTrue(self.jeu.eval("ChillQuestRoute.title ~= nil"))
+        self.sans_erreur()
+
+    def test_creer_une_macro(self):
+        mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill route macros")
+        self.jeu.run("SIM.ns.RouteMakeMacro(1)")
+        m = self.jeu.sim.macro("M_EclairDeGivre")
+        self.assertEqual(m.body, "#showtooltip Éclair de givre\n/cast Éclair de givre")
+        self.assertTrue(m.perChar)
+        self.assertIn("Macro |cffffd100M_EclairDeGivre|r créée", self.jeu.sortie())
+        self.assertIn("déjà dans tes macros", texte_route(self.jeu))       # la page se met à jour
+        # deuxième clic : mise à jour, pas de doublon
+        self.jeu.run("SIM.ns.RouteMakeMacro(1)")
+        self.assertEqual(self.jeu.eval("#SIM.macros"), 1)
+        self.assertIn("mise à jour", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_macros_avec_les_noms_du_jeu(self):
+        mage(self.jeu)
+        self.jeu.run('SIM.spellNames[5504] = "Invocation d\'eau" SIM.spellNames[587] = "Invocation de nourriture"')
+        self.jeu.connexion()
+        bodies = [self.jeu.eval("SIM.ns.RouteMacroBody(%d)" % i) for i in range(1, 12)]
+        self.assertEqual(bodies[1], "#showtooltip Éclair de givre(Rang 1)\n/cast Éclair de givre(Rang 1)")
+        self.assertEqual(bodies[10], "#showtooltip\n/cast [btn:1] Invocation d'eau; [btn:2] Invocation de nourriture")
+        self.assertIn("/cancelaura Bloc de glace", bodies[9])
+        self.assertIn("[@mouseover,harm,nodead][harm,nodead] Métamorphose", bodies[6])
+        self.sans_erreur()
+
+    def test_noms_de_macro_16_caracteres_au_plus(self):
+        """Le jeu refuse un nom de macro plus long : chaque macro se crée, en français et en anglais."""
+        for langue in ("frFR", "enUS"):
+            jeu = Jeu(langue=langue)
+            mage(jeu)
+            jeu.connexion()
+            for i in range(1, 12):
+                jeu.run("SIM.ns.RouteMakeMacro(%d)" % i)
+            with self.subTest(langue=langue):
+                self.assertEqual(jeu.eval("#SIM.macros"), 11)
+                self.sans_erreur(jeu)
+
+    def test_macro_refusee_en_combat(self):
+        mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("SIM.combat = true")
+        self.jeu.run("SIM.ns.RouteMakeMacro(1)")
+        self.assertEqual(self.jeu.eval("#SIM.macros"), 0)
+        self.assertIn("Pas en combat", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_macros_de_personnage_pleines(self):
+        mage(self.jeu)
+        self.jeu.run("for i = 1, 18 do SIM.macros[i] = { name = 'x' .. i, body = '', perChar = true } end")
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.RouteMakeMacro(1)")
+        self.assertEqual(self.jeu.eval("#SIM.macros"), 18)
+        self.assertIn("sont pleines (18)", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_copier_une_macro(self):
+        mage(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill route macros")
+        self.jeu.run("""                -- le premier bouton « Copier » de la fenêtre (l'horloge en a un aussi)
+            for _, f in ipairs(SIM.frames) do
+                local p = f._parent
+                while p and p ~= ChillQuestRoute do p = p._parent end
+                local t = rawget(f, "txt")
+                if p and t and t._text == "Copier" then f._scripts.OnClick(f, "LeftButton") return end
+            end
+            error("bouton Copier introuvable")
+        """)
+        self.assertTrue(self.jeu.eval("ChillQuestRouteCopy:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestRouteCopy._text"),
+                         "#showtooltip Éclair de givre\n/cast Éclair de givre")
+        self.sans_erreur()
+
+    def test_tout_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        monde_anglais(jeu)
+        mage(jeu, 30)
+        jeu.run('UnitClass = function() return "Mage", "MAGE", 8 end')
+        jeu.connexion()
+        jeu.cmd("/chill route")
+        niveau = texte_route(jeu)
+        self.assertIn("|cffffd100Ice Armor|r replaces |cffffd100Frost Armor|r", niveau)
+        self.assertIn("Follow Frost solo (ChillQuest)", niveau)
+        textes = textes_visibles(jeu)
+        jeu.cmd("/chill route macros")
+        textes += "\n" + textes_visibles(jeu)
+        jeu.run("SIM.ns.RouteMakeMacro(1)")
+        self.assertEqual(jeu.sim.macro("M_Frostbolt").body, "#showtooltip Frostbolt\n/cast Frostbolt")
+        textes += "\n" + jeu.sortie()
+        self.assertEqual(francais(textes), [], "du francais en mode anglais")
+        self.sans_erreur(jeu)
+
+
 class BuildsIcyVeins(Base):
     """Les vrais builds de Builds.lua (écrits par outils/builds_icyveins.py)."""
 
@@ -3305,8 +3565,18 @@ class BuildsIcyVeins(Base):
             return table.concat(out, "\\n")
         end)()""").split("\n")
 
+    def test_nos_builds_apres_ceux_d_icy_veins(self):
+        """Nos builds (feuille de route) : 2 pour le mage, après les 3 d'Icy Veins (le premier reste le défaut)."""
+        self.jeu.connexion()
+        cles = self.jeu.eval("""(function()
+            local out = {}
+            for _, b in ipairs(SIM.ns.BUILDS.MAGE) do out[#out + 1] = b.key end
+            return table.concat(out, ",")
+        end)()""")
+        self.assertEqual(cles, "iv-frost,iv-fire,iv-arcane,givre-solo,givre-aoe")
+
     def test_trois_builds_par_classe(self):
-        lignes = self.builds()
+        lignes = [l for l in self.builds() if l.split("|")[1].startswith("iv-")]
         self.assertEqual(len(lignes), 27)
         classes = {}
         for l in lignes:

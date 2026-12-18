@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: ChillQuest
-## Notes: Comfort for relaxed questing: quest mobs highlighted, talent guide, quests to turn in, chains, session summary, next quest, reading mode, clock and time played. French and English.
-## Notes-frFR: Confort pour quêter tranquillement : mobs de quête en évidence, guide de talents, quêtes à rendre, chaînes, bilan de session, prochaine quête, mode lecture, horloge et temps de jeu. Français et anglais.
+## Notes: Comfort for relaxed questing: quest mobs highlighted, talent guide, route for your level (reminders, zones, macros), quests to turn in, chains, session summary, next quest, reading mode, clock and time played. French and English.
+## Notes-frFR: Confort pour quêter tranquillement : mobs de quête en évidence, guide de talents, feuille de route pour ton niveau (rappels, zones, macros), quêtes à rendre, chaînes, bilan de session, prochaine quête, mode lecture, horloge et temps de jeu. Français et anglais.
 ## Author: Tyd46c (Frederic)
-## Version: 1.2.0
+## Version: 1.3.0
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 ## OptionalDeps: TomTom, Questie, QuestieDB
 ## SavedVariables: ChillQuestDB
@@ -19,4 +19,5 @@ Trainer.lua
 Recipes.lua
 Builds.lua
 Talents.lua
+Route.lua
 Options.lua

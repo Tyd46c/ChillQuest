@@ -13,6 +13,7 @@
 --   Recipes.lua      origine des composants (fenêtre des métiers)
 --   Builds.lua       les builds de talents (données, rangées par classe)
 --   Talents.lua      guide de talents : prochain point à placer, cadre dans la fenêtre des talents
+--   Route.lua        feuille de route : rappels et zones pour ton niveau, build conseillé, macros
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -73,6 +74,7 @@ local defaults = {
     -- nextId : numéro de la prochaine clé ; log["Nom-Royaume"] = { sort, ... } : ordre des points placés
     talents = { on = true, choice = {}, custom = {}, nextId = 1, log = {} },
     minimap = { shown = true, angle = 200 },     -- bouton de la minicarte (angle en degrés autour d'elle)
+    route = { remind = true },  -- feuille de route : rappels et zones dans le tchat au passage de niveau
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 

@@ -904,3 +904,64 @@ IcyVeinsLinks("DRUID", {
 })
 
 -- <<< fin des builds Icy Veins
+
+------------------------------------------------------------------ nos builds
+-- Après le bloc Icy Veins : le build proposé par défaut (premier de la classe) reste celui d'Icy Veins.
+-- Ordre vérifié le 18/12/2026 sur les données de talents Icy Veins 71427-116dcc74 (dernier patch) :
+-- 51 points, rangs, points déjà placés dans la branche et talent requis à chaque niveau.
+
+-- Mage Givre pour monter seul : Morsure de givre complet dès le niveau 17, Javelot de glace au 20,
+-- Blizzard amélioré au 41, Concentration des arcanes 5/5. 38 Givre / 13 Arcanes.
+Build("MAGE", "givre-solo", "Givre solo (ChillQuest)", "Frost solo (ChillQuest)", {
+    { 11070, 5 },         -- Improved Frostbolt 5/5                (niv. 10-14)
+    { 11071, 3 },         -- Frostbite 3/3                         (niv. 15-17)
+    { 29438, 2 },         -- Precision 2/3                         (niv. 18-19)
+    { 1312002, 1 },       -- Ice Lance 1/1                         (niv. 20)
+    { 11207, 4 },         -- Ice Shards 4/5                        (niv. 21-24)
+    { 11958, 1 },         -- Ice Block 1/1                         (niv. 25)
+    { 11170, 3 },         -- Shatter 3/3                           (niv. 26-28)
+    { 11207, 5 },         -- Ice Shards 5/5                        (niv. 29)
+    { 400647, 2 },        -- Fingers of Frost 2/2                  (niv. 30-31)
+    { 12472, 1 },         -- Cold Snap 1/1                         (niv. 32)
+    { 11190, 2 },         -- Improved Cone of Cold 2/3             (niv. 33-34)
+    { 11160, 3 },         -- Frost Channeling 3/3                  (niv. 35-37)
+    { 16757, 2 },         -- Arctic Reach 2/2                      (niv. 38-39)
+    { 11426, 1 },         -- Ice Barrier 1/1                       (niv. 40)
+    { 11185, 3 },         -- Improved Blizzard 3/3                 (niv. 41-43)
+    { 11165, 2 },         -- Improved Frost Nova 2/2               (niv. 44-45)
+    { 11190, 3 },         -- Improved Cone of Cold 3/3             (niv. 46)
+    { 29438, 3 },         -- Precision 3/3                         (niv. 47)
+    { 11237, 5 },         -- Improved Channeling 5/5               (niv. 48-52)
+    { 11213, 5 },         -- Arcane Concentration 5/5              (niv. 53-57)
+    { 400588, 2 },        -- Missile Barrage 2/2                   (niv. 58-59)
+    { 11210, 1 },         -- Arcane Subtlety 1/2                   (niv. 60)
+})
+
+-- Même build pour tuer des groupes de monstres : Blizzard amélioré dès le niveau 20 (niveaux 20-29 et
+-- 41-43 changés, le reste identique).
+Build("MAGE", "givre-aoe", "Givre AoE (ChillQuest)", "Frost AoE (ChillQuest)", {
+    { 11070, 5 },         -- Improved Frostbolt 5/5                (niv. 10-14)
+    { 11071, 3 },         -- Frostbite 3/3                         (niv. 15-17)
+    { 29438, 2 },         -- Precision 2/3                         (niv. 18-19)
+    { 11185, 1 },         -- Improved Blizzard 1/3                 (niv. 20)
+    { 1312002, 1 },       -- Ice Lance 1/1                         (niv. 21)
+    { 11207, 3 },         -- Ice Shards 3/5                        (niv. 22-24)
+    { 11958, 1 },         -- Ice Block 1/1                         (niv. 25)
+    { 11170, 3 },         -- Shatter 3/3                           (niv. 26-28)
+    { 11207, 4 },         -- Ice Shards 4/5                        (niv. 29)
+    { 400647, 2 },        -- Fingers of Frost 2/2                  (niv. 30-31)
+    { 12472, 1 },         -- Cold Snap 1/1                         (niv. 32)
+    { 11190, 2 },         -- Improved Cone of Cold 2/3             (niv. 33-34)
+    { 11160, 3 },         -- Frost Channeling 3/3                  (niv. 35-37)
+    { 16757, 2 },         -- Arctic Reach 2/2                      (niv. 38-39)
+    { 11426, 1 },         -- Ice Barrier 1/1                       (niv. 40)
+    { 11185, 3 },         -- Improved Blizzard 3/3                 (niv. 41-42)
+    { 11207, 5 },         -- Ice Shards 5/5                        (niv. 43)
+    { 11165, 2 },         -- Improved Frost Nova 2/2               (niv. 44-45)
+    { 11190, 3 },         -- Improved Cone of Cold 3/3             (niv. 46)
+    { 29438, 3 },         -- Precision 3/3                         (niv. 47)
+    { 11237, 5 },         -- Improved Channeling 5/5               (niv. 48-52)
+    { 11213, 5 },         -- Arcane Concentration 5/5              (niv. 53-57)
+    { 400588, 2 },        -- Missile Barrage 2/2                   (niv. 58-59)
+    { 11210, 1 },         -- Arcane Subtlety 1/2                   (niv. 60)
+})

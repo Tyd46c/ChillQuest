@@ -68,6 +68,10 @@ local function Help()
          "|cffffd100talents import|r - paste an Icy Veins calculator link: imported and followed (or |cffffd100/chill|r <link>)  |  "
          .. "|cffffd100talents save|r [name] - this character's tree, for your others  |  "
          .. "|cffffd100talents del|r N  |  |cffffd100talents export|r - your tree, to copy")
+    line("|cffffd100route|r - feuille de route (rappels, zones, build, macros)  |  |cffffd100route rappels|r, "
+         .. "|cffffd100route zones|r - dans le tchat  |  |cffffd100route macros|r  |  |cffffd100route off|r / |cffffd100on|r - rappels à chaque niveau",
+         "|cffffd100route|r - route window (reminders, zones, build, macros)  |  |cffffd100route reminders|r, "
+         .. "|cffffd100route zones|r - in the chat  |  |cffffd100route macros|r  |  |cffffd100route off|r / |cffffd100on|r - reminders on level up")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -108,7 +112,7 @@ end
 -- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
 -- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(628, 550)
+optFrame:SetSize(628, 602)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -251,6 +255,9 @@ local function BuildOptions()
     y = y - 26
     AddToggle(1, y, "Guide de talents", "Talent guide", function() return DB.talents.on end,
         function(v) DB.talents.on = v; CQ.RefreshTalentGlow() end)
+    y = y - 26
+    AddToggle(1, y, "Route : rappels à chaque niveau", "Route: reminders on level up", function() return DB.route.remind end,
+        function(v) DB.route.remind = v end)
 
     -- colonne de droite : les quêtes et les flèches
     y = -34
@@ -289,7 +296,7 @@ local function BuildOptions()
 
     -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
     local W, X = 196, { 12, 216, 420 }
-    y = -352
+    y = -378
     Section(COL[1], y, "Dans le tchat (un clic) :", "In the chat (one click):")
     y = y - 20
     AddAction(X[1], y, W, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end)
@@ -311,6 +318,10 @@ local function BuildOptions()
     AddAction(X[1], y, W, "Importer un build", "Import a build", function() optFrame:Hide(); CQ.ImportBuildBox() end)
     AddAction(X[2], y, W, "Enregistrer mon arbre", "Save my tree", function() CQ.SaveTalentTree() end)
     AddAction(X[3], y, W, "Exporter mon arbre", "Export my tree", function() optFrame:Hide(); CQ.ExportTalents() end)
+    y = y - 26
+    AddAction(X[1], y, W, "Feuille de route", "Route", function() optFrame:Hide(); CQ.ToggleRoute() end, 0.18, 0.49, 0.29)
+    AddAction(X[2], y, W, "Rappels de mon niveau", "Reminders for my level", function() CQ.PrintRouteReminders() end)
+    AddAction(X[3], y, W, "Zones pour mon niveau", "Zones for my level", function() CQ.PrintRouteZones() end)
     y = y - 38
     AddAction(X[1], y, W, "Positions par défaut", "Default positions", ResetPositions, 0.27, 0.27, 0.3)
     AddAction(X[2], y, W, "Écrire une idée", "Write an idea", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
@@ -484,6 +495,7 @@ Cmd("lecture reading read", function(arg)
     end
 end)
 Cmd("quete quoi quest what", function() CQ.PrintQuestDetails() end)
+Cmd("route feuille roadmap", function(arg) CQ.RouteCommand(arg) end)
 Cmd("mobs mob monstres", function(arg) CQ.MobsCommand(arg) end)
 Cmd("talents talent guide", function(arg, msg) CQ.TalentsCommand(arg, Rest(msg)) end)   -- un lien garde sa casse
 Cmd("idee idea", function(_, msg)

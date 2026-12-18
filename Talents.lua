@@ -939,3 +939,14 @@ end
 CQ.TalentsCommand, CQ.PrintTalents, CQ.ExportTalents, CQ.CycleBuild = TalentsCommand, PrintGuide, Export, CycleBuild
 CQ.ImportBuildBox, CQ.SaveTalentTree, CQ.PrintTalentBuilds = ShowImportBox, SaveTree, PrintBuilds
 CQ.RefreshTalentGlow = function() safe("talents", RefreshGlow) end
+-- pour la feuille de route (Route.lua) : le build suivi (clé, nom, choisi par le joueur ?) et le choix par clé
+CQ.CurrentBuildInfo = function()
+    local b, chosen = CurrentBuild()
+    if b then return b.key, BuildName(b), chosen end
+end
+CQ.ChooseBuildKey = function(key)
+    for i, b in ipairs(ClassBuilds()) do
+        if b.key == key then Choose(i) return true end
+    end
+    return false
+end
