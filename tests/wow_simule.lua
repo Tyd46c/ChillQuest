@@ -486,7 +486,7 @@ C_QuestLog.GetInfo = function(i)
     local q = SIM.quests[i]
     if not q then return nil end
     if q.header then return { title = q.header, isHeader = true } end
-    return { title = q.title, questID = q.id, isHeader = false, isHidden = false, level = 20 }
+    return { title = q.title, questID = q.id, isHeader = false, isHidden = false, level = q.level or 20 }
 end
 C_QuestLog.ReadyForTurnIn = function(id) local q = questById(id) return q and q.ready or false end
 C_QuestLog.IsComplete = C_QuestLog.ReadyForTurnIn
@@ -507,6 +507,25 @@ end
 C_QuestLog.IsOnQuest = function(id) return questById(id) ~= nil end
 C_QuestLog.SetSelectedQuest = function(id) SIM.selectedQuest = id end
 C_QuestLog.GetSelectedQuest = function() return SIM.selectedQuest end
+-- abandon : la quete selectionnee quitte le journal (SIM.refuseAbandon[id] = le serveur la garde)
+SIM.refuseAbandon = {}
+C_QuestLog.CanAbandonQuest = function(id) return questById(id) ~= nil end
+C_QuestLog.SetAbandonQuest = function() SIM.abandonArmed = SIM.selectedQuest end
+C_QuestLog.AbandonQuest = function()
+    local id = SIM.abandonArmed
+    SIM.abandonArmed = nil
+    local q, i = questById(id)
+    if q and not SIM.refuseAbandon[id] then table.remove(SIM.quests, i) end
+end
+-- fenetres de confirmation du jeu : SIM.popup = nom de la derniere ouverte
+StaticPopupDialogs = {}
+YES, NO = "Oui", "Non"
+StaticPopup_Show = function(name) SIM.popup = name return {} end
+function SIM.accept_popup()
+    local d = StaticPopupDialogs[SIM.popup]
+    SIM.popup = nil
+    if d and d.OnAccept then d.OnAccept() end
+end
 C_SuperTrack = {}
 C_SuperTrack.GetSuperTrackedQuestID = function() return SIM.superTracked end
 C_SuperTrack.SetSuperTrackedQuestID = function(id) SIM.superTracked = id end
@@ -1154,6 +1173,40 @@ function SIM.hover_icon(texture_part)
         end
     end
     error("bouton introuvable : " .. texture_part)
+end
+
+-- emotes (remerciements) : SIM.emotes = { "THANK Ami", ... } ; SIM.emoteRefused = le jeu refuse
+SIM.emotes = {}
+C_ChatInfo = {}
+C_ChatInfo.PerformEmote = function(token, target)
+    if SIM.emoteRefused then error("ADDON_ACTION_FORBIDDEN") end
+    table.insert(SIM.emotes, token .. " " .. tostring(target))
+    return false
+end
+SIM.guidNames = { ["Player-0-00000002"] = { "Ami", "" } }      -- [GUID] = { nom, royaume }
+GetPlayerInfoByGUID = function(guid)
+    local p = SIM.guidNames[guid]
+    if p then return "Mage", "MAGE", "Humain", "Human", 2, p[1], p[2] end
+end
+IsInGroup = function() return SIM.group == true end
+
+-- peche : canal en cours (SIM.channel = numero du sort), clic de raccourci provisoire
+UnitChannelInfo = function(u)
+    if u == "player" and SIM.channel then return "Peche", "", 0, 0, 0, false, false, SIM.channel end
+end
+SetOverrideBindingClick = function(owner, prio, key, button)
+    if SIM.combat then error("ADDON_ACTION_BLOCKED : SetOverrideBindingClick en combat") end
+    SIM.overrides[owner] = SIM.overrides[owner] or {}
+    SIM.overrides[owner][key] = "CLICK " .. button
+end
+IsMouseButtonDown = function() return false end
+GetNumLootItems = function() return 0 end
+IsPlayerMoving = function() return SIM.moving == true end
+SIM.itemSub = {}             -- [objet] = sous-classe (20 : canne a peche)
+local oldInstant = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(id)
+    local a, b, c, d, e, f = oldInstant(id)
+    return a, b, c, d, e, f, SIM.itemSub[id]
 end
 
 -- texte d'un cadre visible (fontstring) contenant un motif

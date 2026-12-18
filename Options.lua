@@ -97,6 +97,16 @@ local function Help()
          .. "|cffffd100barres vu|r - oublier les nouveaux sorts",
          "|cffffd100bars|r - spells to fix on your bars  |  |cffffd100bars fix|r - update the ranks  |  "
          .. "|cffffd100bars seen|r - forget the new spells")
+    line("|cffffd100abandon|r - abandonner les quêtes grises (avec confirmation)  |  |cffffd100abandon liste|r  |  "
+         .. "|cffffd100abandon garder|r N - la mettre de côté  |  |cffffd100macros|r - les macros de ta classe "
+         .. "(|cffffd100macros tout|r : toutes créées d'un coup)",
+         "|cffffd100abandon|r - abandon the grey quests (asks first)  |  |cffffd100abandon list|r  |  "
+         .. "|cffffd100abandon keep|r N - set it aside  |  |cffffd100macros|r - your class macros "
+         .. "(|cffffd100macros all|r: all created at once)")
+    line("|cffffd100merci|r - remercier les joueurs qui te buffent on/off (|cffffd100merci groupe|r : aussi en groupe)  |  "
+         .. "|cffffd100peche|r - pêche au double-clic droit on/off (|cffffd100peche son|r : bouchon plus fort)",
+         "|cffffd100thanks|r - thank players who buff you on/off (|cffffd100thanks group|r: also in a group)  |  "
+         .. "|cffffd100fishing|r - right double-click fishing on/off (|cffffd100fishing sound|r: louder bobber)")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -140,7 +150,7 @@ end
 -- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
 -- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(628, 792)
+optFrame:SetSize(628, 818)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -393,6 +403,10 @@ local function BuildOptions()
     AddAction(X[1], y, W, "Modules (marche / arrêt)", "Modules (on / off)", function() optFrame:Hide(); CQ.ToggleModules() end,
         0.18, 0.49, 0.29)
     AddAction(X[2], y, W, "Ouvrir les sacs", "Open the bags", function() optFrame:Hide(); CQ.BagsCommand("") end)
+    AddAction(X[3], y, W, "Abandonner les quêtes grises", "Abandon grey quests", function() CQ.AbandonCommand("") end)
+    y = y - 26
+    AddAction(X[1], y, W, "Créer mes macros de classe", "Create my class macros", function() CQ.MakeAllMacros() end)
+    AddAction(X[2], y, W, "Quêtes grises (liste)", "Grey quests (list)", function() CQ.AbandonCommand("liste") end)
     y = y - 38
     AddAction(X[1], y, W, "Positions par défaut", "Default positions", ResetPositions, 0.27, 0.27, 0.3)
     AddAction(X[2], y, W, "Écrire une idée", "Write an idea", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
@@ -468,6 +482,12 @@ local MODULES = {
     { "Barres d'action à jour", "Action bars up to date", "Sorts d'un rang trop bas, nouveaux sorts absents des barres.",
       "Spells at too low a rank, new spells not on your bars.",
       function() return DB.bars.on end, function(v) DB.bars.on = v; if CQ.RefreshBarsBtn then CQ.RefreshBarsBtn() end end },
+    { "Merci pour les buffs", "Thanks for buffs", "Un joueur te donne un buff : ton personnage le remercie (/merci).",
+      "A player gives you a buff: your character thanks them (/thank).",
+      function() return DB.thanks.on end, function(v) DB.thanks.on = v end },
+    { "Pêche au double-clic", "Double-click fishing", "Canne en main : double-clic droit pour lancer et ramener.",
+      "Pole in hand: right double-click to cast and reel in.",
+      function() return DB.fishing.on end, function(v) DB.fishing.on = v end },
     { "Bouton de la minicarte", "Minimap button", "Ouvre les options d'un clic.", "Opens the options in one click.",
       function() return DB.minimap.shown end, function(v) DB.minimap.shown = v; ApplyMinimapButton() end },
     { "Sons", "Sounds", "Les petits sons de l'addon.", "The addon's little sounds.",
@@ -732,6 +752,12 @@ end)
 Cmd("courrier mail", function()
     DB.mail.on = not DB.mail.on
     Print(T("Courrier : bouton « Tout prendre » ", "Mail: « Take all » button ") .. OnOff(DB.mail.on))
+end)
+Cmd("abandon abandonner", function(arg) CQ.AbandonCommand(arg) end)
+Cmd("merci thanks thank", function(arg) CQ.ThanksCommand(arg) end)
+Cmd("peche fishing fish", function(arg) CQ.FishingCommand(arg) end)
+Cmd("macros macro", function(arg)
+    if arg == "" then CQ.RouteCommand("macros") else CQ.MakeAllMacros() end
 end)
 Cmd("mobs mob monstres", function(arg) CQ.MobsCommand(arg) end)
 Cmd("talents talent guide", function(arg, msg) CQ.TalentsCommand(arg, Rest(msg)) end)   -- un lien garde sa casse

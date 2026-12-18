@@ -4652,5 +4652,388 @@ class BuildsIcyVeins(Base):
         self.sans_erreur()
 
 
+def journal_gris(jeu):
+    """Un personnage niveau 20 (quêtes grises : niveau 12 et moins) et son journal."""
+    jeu.run("""
+        SIM.quests = {
+            { header = "Forêt d'Elwynn" },
+            { id = 1, title = "Vieille quête", level = 8 },
+            { id = 2, title = "Finie", level = 8, ready = true },
+            { id = 3, title = "De mon niveau", level = 19 },
+            { id = 4, title = "Souvenir", level = 9 },
+        }
+    """)
+
+
+def ids_du_journal(jeu):
+    return jeu.eval("""(function()
+        local out = {}
+        for _, q in ipairs(SIM.quests) do if q.id then out[#out + 1] = q.id end end
+        return table.concat(out, ",")
+    end)()""")
+
+
+class AbandonDesQuetesGrises(Base):
+    """Abandonner d'un coup les quêtes grises (idée de RecklessAbandon)."""
+
+    def test_abandon_avec_confirmation(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill abandon liste")
+        out = self.jeu.sortie()
+        self.assertIn("1. [8] Vieille quête", out)
+        self.assertIn("2. [9] Souvenir", out)
+        self.assertNotIn("Finie", out)                       # finie : on la rend, on ne l'abandonne pas
+        self.assertNotIn("De mon niveau", out)
+        self.jeu.cmd("/chill abandon garder 2")
+        self.assertIn("Souvenir : mise de côté", self.jeu.sortie())
+        self.jeu.cmd("/chill abandon")
+        self.assertEqual(self.jeu.eval("SIM.popup"), "CHILLQUEST_ABANDON")
+        texte = self.jeu.eval("StaticPopupDialogs.CHILLQUEST_ABANDON.text")
+        self.assertIn("Abandonner 1 quête(s) grise(s)", texte)
+        self.assertIn("Vieille quête", texte)
+        self.assertNotIn("Souvenir", texte)
+        self.assertEqual(ids_du_journal(self.jeu), "1,2,3,4")  # rien avant d'avoir dit oui
+        self.jeu.sim.accept_popup()
+        self.jeu.sim.advance(3)
+        self.assertEqual(ids_du_journal(self.jeu), "2,3,4")
+        self.assertIn("Quêtes grises abandonnées : 1.", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_mise_de_cote_gardee_apres_reload(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill abandon garder 2")
+        jeu = self.jeu.recharger()
+        journal_gris(jeu)
+        jeu.connexion()
+        jeu.cmd("/chill abandon liste")
+        self.assertIn("Souvenir |cff55ff55(gardée)|r", jeu.sortie())
+        jeu.cmd("/chill abandon garder 2")                   # reprise
+        self.assertIn("de nouveau abandonnable", jeu.sortie())
+        self.sans_erreur(jeu)
+
+    def test_rien_a_abandonner(self):
+        self.jeu.run("SIM.quests = { { id = 3, title = 'De mon niveau', level = 19 } }")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill abandon")
+        self.assertIn("Aucune quête grise à abandonner.", self.jeu.sortie())
+        self.assertIsNone(self.jeu.eval("SIM.popup"))
+        self.sans_erreur()
+
+    def test_le_serveur_garde_une_quete(self):
+        journal_gris(self.jeu)
+        self.jeu.run("SIM.refuseAbandon[1] = true")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill abandon")
+        self.jeu.sim.accept_popup()
+        self.jeu.sim.advance(3)
+        out = self.jeu.sortie()
+        self.assertIn("Quêtes grises abandonnées : 1.", out)  # Souvenir est partie
+        self.assertIn("Le jeu a gardé : Vieille quête", out)
+        self.sans_erreur()
+
+    def test_pas_en_combat(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("SIM.combat = true")
+        self.jeu.cmd("/chill abandon")
+        self.assertIn("Pas en combat", self.jeu.sortie())
+        self.assertIsNone(self.jeu.eval("SIM.popup"))
+        self.sans_erreur()
+
+    def test_bouton_des_options(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Abandonner les quêtes grises")
+        self.assertEqual(self.jeu.eval("SIM.popup"), "CHILLQUEST_ABANDON")
+        self.jeu.sim.click("Quêtes grises (liste)")
+        self.assertIn("1. [8] Vieille quête", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        journal_gris(jeu)
+        jeu.connexion()
+        jeu.cmd("/chill abandon")
+        self.assertIn("Abandon 2 grey quest(s)?", jeu.eval("StaticPopupDialogs.CHILLQUEST_ABANDON.text"))
+        self.sans_erreur(jeu)
+
+
+BUFF_RECU = """SIM.fire('UNIT_AURA', 'player', { isFullUpdate = false, addedAuras = {
+    { isHelpful = true, duration = %d, name = %r, sourceUnit = %r, auraInstanceID = %d } } })"""
+
+
+class MerciPourLesBuffs(Base):
+    """Remercier le joueur qui te donne un buff (idée de Kindred)."""
+
+    def setUp(self):
+        super().setUp()
+        self.jeu.run("SIM.units.ami = { name = 'Ami', player = true }")
+        self.jeu.connexion()
+        self.jeu.sim.advance(6)                              # après le calme de l'écran de chargement
+
+    def buff(self, duree=1800, nom="Marque du fauve", source="ami", inst=5, jeu=None):
+        (jeu or self.jeu).run(BUFF_RECU % (duree, nom, source, inst))
+        (jeu or self.jeu).sim.advance(3)
+
+    def emotes(self, jeu=None):
+        return (jeu or self.jeu).eval("table.concat(SIM.emotes, ';')")
+
+    def test_merci_une_seule_fois(self):
+        self.buff()
+        self.assertEqual(self.emotes(), "THANK Ami")
+        self.assertIn("Merci envoyé à Ami (Marque du fauve).", self.jeu.sortie())
+        self.buff(nom="Épines", inst=6)                       # même joueur, tout de suite : pas deux fois
+        self.assertEqual(self.emotes(), "THANK Ami")
+        self.jeu.sim.advance(601)
+        self.buff(nom="Épines", inst=7)
+        self.assertEqual(self.emotes(), "THANK Ami;THANK Ami")
+        self.sans_erreur()
+
+    def test_pas_de_merci(self):
+        self.buff(duree=15, nom="Récupération")              # soin sur la durée
+        self.buff(source="player", inst=8)                   # mon propre buff
+        self.jeu.run("SIM.group = true")
+        self.buff(inst=9)                                    # en groupe
+        self.jeu.run("SIM.group = false SIM.combat = true")
+        self.buff(inst=10)                                   # en combat
+        self.jeu.run("SIM.combat = false")
+        self.jeu.run("SIM.fire('UNIT_AURA', 'player', { isFullUpdate = true })")
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD", False, True)
+        self.buff(inst=11)                                   # juste après un écran de chargement
+        self.assertEqual(self.emotes(), "")
+        self.sans_erreur()
+
+    def test_en_groupe_si_demande(self):
+        self.jeu.cmd("/chill merci groupe")
+        self.assertIn("aussi en groupe : |cff55ff55oui|r", self.jeu.sortie())
+        self.jeu.run("SIM.group = true")
+        self.buff()
+        self.assertEqual(self.emotes(), "THANK Ami")
+        self.sans_erreur()
+
+    def test_le_jeu_refuse_l_emote(self):
+        self.jeu.run("SIM.emoteRefused = true")
+        self.buff()
+        self.assertIn("remerciements arrêtés pour cette session", self.jeu.sortie())
+        self.jeu.run("SIM.emoteRefused = false")
+        self.jeu.sim.advance(700)
+        self.buff(inst=12)
+        self.assertEqual(self.emotes(), "")
+        self.sans_erreur()
+
+    def test_eteint_ou_kindred_charge(self):
+        self.jeu.cmd("/chill merci")
+        self.buff()
+        self.assertEqual(self.emotes(), "")
+        self.jeu.cmd("/chill merci")
+        self.jeu.run("SIM.addons.Kindred = true")
+        self.buff(inst=13)
+        self.assertEqual(self.emotes(), "")
+        self.sans_erreur()
+
+    def test_valeurs_cachees(self):
+        self.jeu.run("""
+            issecretvalue = function(v) return v == 'ami' end
+        """)
+        self.buff()
+        self.assertEqual(self.emotes(), "")
+        self.sans_erreur()
+
+
+CANNE = """
+    SIM.known[7620] = true
+    SIM.spellNames[7620] = "Pêche"
+    SIM.equipped[16] = 6256
+    SIM.itemSub[6256] = 20
+"""
+
+
+class PecheAuDoubleClic(Base):
+    """Pêche au double-clic droit (idée de BetterFishing)."""
+
+    def double_clic(self, ecart=0.2):
+        self.jeu.sim.fire("GLOBAL_MOUSE_DOWN", "RightButton")
+        self.jeu.sim.advance(ecart)
+        self.jeu.sim.fire("GLOBAL_MOUSE_DOWN", "RightButton")
+
+    def raccourci(self):
+        return self.jeu.eval("GetBindingAction('BUTTON2')")
+
+    def test_double_clic_lance_la_ligne(self):
+        self.jeu.run(CANNE)
+        self.jeu.connexion()
+        self.double_clic()
+        self.assertEqual(self.raccourci(), "CLICK ChillQuestFishButton")
+        self.assertEqual(self.jeu.eval("ChillQuestFishButton:GetAttribute('spell')"), "Pêche")
+        self.assertEqual(self.jeu.eval("ChillQuestFishButton:GetAttribute('type')"), "spell")
+        self.jeu.sim.fire("GLOBAL_MOUSE_UP", "RightButton")
+        self.assertEqual(self.raccourci(), "")             # bouton relâché : le clic droit redevient normal
+        self.sans_erreur()
+
+    def test_simple_clic_ou_trop_lent(self):
+        self.jeu.run(CANNE)
+        self.jeu.connexion()
+        self.jeu.sim.fire("GLOBAL_MOUSE_DOWN", "RightButton")
+        self.assertEqual(self.raccourci(), "")
+        self.jeu.sim.advance(2)
+        self.double_clic(ecart=0.8)
+        self.assertEqual(self.raccourci(), "")
+        self.sans_erreur()
+
+    def test_sans_canne_en_combat_en_mouvement(self):
+        self.jeu.run("SIM.known[7620] = true")
+        self.jeu.connexion()
+        self.double_clic()
+        self.assertEqual(self.raccourci(), "")             # pas de canne
+        self.jeu.run(CANNE + " SIM.combat = true")
+        self.jeu.sim.advance(2)
+        self.double_clic()
+        self.assertEqual(self.raccourci(), "")             # en combat (et pas d'erreur)
+        self.jeu.run("SIM.combat = false SIM.moving = true")
+        self.jeu.sim.advance(2)
+        self.double_clic()
+        self.assertEqual(self.raccourci(), "")
+        self.sans_erreur()
+
+    def test_pendant_la_peche_on_ramene_et_le_son(self):
+        self.jeu.run(CANNE + """
+            SIM.cvars.Sound_MusicVolume = "0.4"
+            SIM.cvars.Sound_SFXVolume = "0.6"
+            SIM.cvars.SoftTargetInteract = "1"
+        """)
+        self.jeu.connexion()
+        self.jeu.run("SIM.channel = 7620")
+        self.jeu.sim.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 7620)
+        self.assertEqual(self.jeu.eval("SIM.cvars.Sound_MusicVolume"), "0")
+        self.assertEqual(self.jeu.eval("SIM.cvars.Sound_SFXVolume"), "1")
+        self.assertEqual(self.jeu.eval("SIM.cvars.SoftTargetInteract"), "3")
+        self.double_clic()
+        self.assertEqual(self.raccourci(), "INTERACTTARGET")
+        self.jeu.sim.fire("GLOBAL_MOUSE_UP", "RightButton")
+        self.assertEqual(self.raccourci(), "")
+        self.jeu.run("SIM.channel = nil")
+        self.jeu.sim.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 7620)
+        self.assertEqual(self.jeu.eval("SIM.cvars.Sound_MusicVolume"), "0.4")
+        self.assertEqual(self.jeu.eval("SIM.cvars.Sound_SFXVolume"), "0.6")
+        self.assertEqual(self.jeu.eval("SIM.cvars.SoftTargetInteract"), "1")
+        self.sans_erreur()
+
+    def test_son_laisse_tel_quel_si_demande(self):
+        self.jeu.run(CANNE + ' SIM.cvars.Sound_MusicVolume = "0.4"')
+        self.jeu.connexion()
+        self.jeu.cmd("/chill peche son")
+        self.assertIn("son du bouchon renforcé : |cffff5555non|r", self.jeu.sortie())
+        self.jeu.sim.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 7620)
+        self.assertEqual(self.jeu.eval("SIM.cvars.Sound_MusicVolume"), "0.4")
+        self.sans_erreur()
+
+    def test_eteint_ou_betterfishing_charge(self):
+        self.jeu.run(CANNE)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill peche")
+        self.double_clic()
+        self.assertEqual(self.raccourci(), "")
+        self.jeu.cmd("/chill peche")
+        self.jeu.run("SIM.addons.BetterFishing = true")
+        self.jeu.sim.advance(2)
+        self.double_clic()
+        self.assertEqual(self.raccourci(), "")
+        self.sans_erreur()
+
+
+CLASSES = ("MAGE", "PALADIN", "WARRIOR", "PRIEST", "ROGUE", "WARLOCK", "HUNTER", "SHAMAN", "DRUID")
+
+
+class MacrosDeClasse(Base):
+    """Les macros de chaque classe, créées d'un clic ou toutes d'un coup (idée de PaladinMacros)."""
+
+    def classe(self, token, jeu=None):
+        (jeu or self.jeu).run('UnitClass = function() return "X", %r, 1 end SIM.macros = {}' % token)
+
+    def test_toutes_les_classes(self):
+        self.jeu.connexion()
+        for token in CLASSES:
+            with self.subTest(classe=token):
+                self.classe(token)
+                self.jeu.run("SIM.ns.MakeAllMacros()")
+                n = self.jeu.eval("#SIM.macros")
+                self.assertGreaterEqual(n, 8)
+                self.assertIn("%d créées, 0 mises à jour" % n, self.jeu.sortie())
+                corps = self.jeu.eval("""(function()
+                    local out = {}
+                    for _, m in ipairs(SIM.macros) do out[#out + 1] = m.body end
+                    return table.concat(out, "\\n---\\n")
+                end)()""")
+                self.assertNotIn("%", corps)                   # chaque sort a bien son nom
+                self.assertNotIn("/cast \n", corps + "\n")
+                self.sans_erreur()
+
+    def test_paladin_comme_paladinmacros(self):
+        self.classe("PALADIN")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill macros tout")
+        self.assertIn("Macros de ta classe : 9 créées, 0 mises à jour.", self.jeu.sortie())
+        self.assertEqual(self.jeu.eval("SIM.macro('P_Sceau').body"), "#showtooltip Sceau de piété\n/cast Sceau de piété")
+        self.assertIn("[mod:shift] Bénédiction de sagesse; [mod:ctrl] Bénédiction de protection; Bénédiction de puissance",
+                      self.jeu.eval("SIM.macro('P_Benedic').body"))
+        self.jeu.cmd("/chill macros tout")                    # refaire : mises à jour, pas de doublon
+        self.assertIn("0 créées, 9 mises à jour", self.jeu.sortie())
+        self.assertEqual(self.jeu.eval("#SIM.macros"), 9)
+        self.sans_erreur()
+
+    def test_page_macros_et_bouton_des_options(self):
+        self.classe("PRIEST")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill macros")
+        self.assertIn("Pr_Robustesse", texte_route(self.jeu))
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Créer mes macros de classe")
+        self.assertIsNotNone(self.jeu.eval("SIM.macro('Pr_Bouclier')"))
+        self.sans_erreur()
+
+    def test_noms_anglais(self):
+        jeu = Jeu(langue="enUS")
+        self.classe("WARRIOR", jeu)
+        jeu.connexion()
+        jeu.cmd("/chill macros all")
+        self.assertIn("Your class macros: 10 created", jeu.sortie())
+        self.assertEqual(jeu.eval("SIM.macro('W_Charge').body"), "#showtooltip Charge\n/startattack\n/cast Charge")
+        self.sans_erreur(jeu)
+
+    def test_macros_pleines(self):
+        self.classe("ROGUE")
+        self.jeu.connexion()
+        self.jeu.run("for i = 1, 15 do CreateMacro('autre' .. i, 'x', 'x', true) end SIM.clear_output()")
+        self.jeu.cmd("/chill macros tout")
+        out = self.jeu.sortie()
+        self.assertIn("Tes macros de personnage sont pleines", out)
+        self.assertIn("3 créées", out)
+        self.sans_erreur()
+
+
+class CommandesDesNouveautes(Base):
+    def test_commandes_sans_erreur(self):
+        self.jeu.connexion()
+        for c in ("/chill abandon", "/chill abandon liste", "/chill abandon garder 9", "/chill merci", "/chill merci",
+                  "/chill merci groupe", "/chill peche", "/chill peche", "/chill peche son", "/chill macros",
+                  "/chill macros tout", "/chill route macros tout", "/chill aide", "/chill modules"):
+            with self.subTest(commande=c):
+                self.jeu.cmd(c)
+                self.jeu.sim.advance(1)
+                self.sans_erreur()
+
+    def test_modules(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill modules")
+        self.jeu.sim.click("Merci pour les buffs")
+        self.assertFalse(self.jeu.db().thanks.on)
+        self.jeu.sim.click("Pêche au double-clic")
+        self.assertFalse(self.jeu.db().fishing.on)
+        self.sans_erreur()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

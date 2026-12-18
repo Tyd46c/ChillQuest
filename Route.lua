@@ -31,6 +31,93 @@ local SP = {
     iceBarrier = { 11426, "Barrière de glace", "Ice Barrier" },
     water      = { 5504, "Invocation d'eau", "Conjure Water" },
     food       = { 587, "Invocation de nourriture", "Conjure Food" },
+    -- paladin (idées de PaladinMacros)
+    sealRight  = { 21084, "Sceau de piété", "Seal of Righteousness" },
+    judgement  = { 20271, "Jugement", "Judgement" },
+    holyLight  = { 635, "Lumière sacrée", "Holy Light" },
+    purify     = { 1152, "Purification", "Purify" },
+    blessMight = { 19740, "Bénédiction de puissance", "Blessing of Might" },
+    blessWis   = { 19742, "Bénédiction de sagesse", "Blessing of Wisdom" },
+    blessProt  = { 1022, "Bénédiction de protection", "Blessing of Protection" },
+    hammer     = { 853, "Marteau de la justice", "Hammer of Justice" },
+    layOnHands = { 633, "Imposition des mains", "Lay on Hands" },
+    divineProt = { 498, "Protection divine", "Divine Protection" },
+    holyStrike = { nil, "Frappe sacrée", "Holy Strike" },      -- sort propre à WoW Forever : pas de numéro connu
+    -- guerrier
+    charge     = { 100, "Charge", "Charge" },
+    heroic     = { 78, "Frappe héroïque", "Heroic Strike" },
+    rend       = { 772, "Pourfendre", "Rend" },
+    thunder    = { 6343, "Coup de tonnerre", "Thunder Clap" },
+    hamstring  = { 1715, "Brise-genou", "Hamstring" },
+    overpower  = { 7384, "Fulgurance", "Overpower" },
+    execute    = { 5308, "Exécution", "Execute" },
+    taunt      = { 355, "Provocation", "Taunt" },
+    shieldBash = { 72, "Coup de bouclier", "Shield Bash" },
+    battleShout = { 6673, "Cri de guerre", "Battle Shout" },
+    -- prêtre
+    fortitude  = { 1243, "Mot de pouvoir : Robustesse", "Power Word: Fortitude" },
+    pwShield   = { 17, "Mot de pouvoir : Bouclier", "Power Word: Shield" },
+    lesserHeal = { 2050, "Soins inférieurs", "Lesser Heal" },
+    renew      = { 139, "Rénovation", "Renew" },
+    swPain     = { 589, "Mot de l'ombre : Douleur", "Shadow Word: Pain" },
+    mindBlast  = { 8092, "Attaque mentale", "Mind Blast" },
+    smite      = { 585, "Châtiment", "Smite" },
+    scream     = { 8122, "Cri psychique", "Psychic Scream" },
+    dispel     = { 527, "Dissipation de la magie", "Dispel Magic" },
+    fade       = { 586, "Oubli", "Fade" },
+    -- voleur
+    sinister   = { 1752, "Attaque pernicieuse", "Sinister Strike" },
+    eviscerate = { 2098, "Éviscération", "Eviscerate" },
+    stealth    = { 1784, "Camouflage", "Stealth" },
+    sap        = { 6770, "Assommer", "Sap" },
+    gouge      = { 1776, "Suriner", "Gouge" },
+    kick       = { 1766, "Coup de pied", "Kick" },
+    pickPocket = { 921, "Vol à la tire", "Pick Pocket" },
+    sprint     = { 2983, "Sprint", "Sprint" },
+    evasion    = { 5277, "Évasion", "Evasion" },
+    vanish     = { 1856, "Disparition", "Vanish" },
+    -- démoniste
+    shadowBolt = { 686, "Trait de l'ombre", "Shadow Bolt" },
+    immolate   = { 348, "Immolation", "Immolate" },
+    corruption = { 172, "Corruption", "Corruption" },
+    agony      = { 980, "Malédiction d'agonie", "Curse of Agony" },
+    fear       = { 5782, "Peur", "Fear" },
+    lifeTap    = { 1454, "Connexion", "Life Tap" },
+    drainLife  = { 689, "Drain de vie", "Drain Life" },
+    drainSoul  = { 1120, "Siphon d'âme", "Drain Soul" },
+    funnel     = { 755, "Captation de vie", "Health Funnel" },
+    -- chasseur
+    hunterMark = { 1130, "Marque du chasseur", "Hunter's Mark" },
+    autoShot   = { 75, "Tir automatique", "Auto Shot" },
+    arcaneShot = { 3044, "Tir des arcanes", "Arcane Shot" },
+    serpent    = { 1978, "Morsure de serpent", "Serpent Sting" },
+    concussive = { 5116, "Trait de choc", "Concussive Shot" },
+    raptor     = { 2973, "Attaque du raptor", "Raptor Strike" },
+    wingClip   = { 2974, "Coupure d'ailes", "Wing Clip" },
+    mendPet    = { 136, "Guérison du familier", "Mend Pet" },
+    callPet    = { 883, "Appel du familier", "Call Pet" },
+    revivePet  = { 982, "Ressusciter le familier", "Revive Pet" },
+    feignDeath = { 5384, "Feindre la mort", "Feign Death" },
+    -- chaman
+    lightning  = { 403, "Éclair", "Lightning Bolt" },
+    earthShock = { 8042, "Horion de terre", "Earth Shock" },
+    flameShock = { 8050, "Horion de flammes", "Flame Shock" },
+    frostShock = { 8056, "Horion de givre", "Frost Shock" },
+    healWave   = { 331, "Vague de soins", "Healing Wave" },
+    lesserWave = { 8004, "Vague de soins inférieurs", "Lesser Healing Wave" },
+    purge      = { 370, "Purge", "Purge" },
+    ghostWolf  = { 2645, "Loup fantôme", "Ghost Wolf" },
+    -- druide
+    wrath      = { 5176, "Colère", "Wrath" },
+    moonfire   = { 8921, "Éclat lunaire", "Moonfire" },
+    healTouch  = { 5185, "Toucher guérisseur", "Healing Touch" },
+    rejuv      = { 774, "Récupération", "Rejuvenation" },
+    regrowth   = { 8936, "Rétablissement", "Regrowth" },
+    roots      = { 339, "Sarments", "Entangling Roots" },
+    motw       = { 1126, "Marque du fauve", "Mark of the Wild" },
+    thorns     = { 467, "Épines", "Thorns" },
+    bear       = { 5487, "Forme d'ours", "Bear Form" },
+    cat        = { 768, "Forme de félin", "Cat Form" },
 }
 
 ------------------------------------------------------------------ données : les rappels
@@ -88,6 +175,144 @@ local MACROS = {
           false, "clic gauche : eau, clic droit : nourriture", "left-click: water, right-click: food" },
         { "M_BarriereGlace", "M_IceBarrier", "#showtooltip %1\n/cast %1", { "iceBarrier" }, false,
           "talent du niveau 40", "level 40 talent" },
+    },
+    -- les macros de PaladinMacros (/pala), mêmes noms : « Refaire » met à jour celles déjà créées
+    PALADIN = {
+        { "P_Sceau", "P_Seal", "#showtooltip %1\n/cast %1", { "sealRight" } },
+        { "P_Jugement", "P_Judgement", "#showtooltip %1\n/startattack\n/cast %1", { "judgement" }, false,
+          "lance aussi l'attaque", "also starts attacking" },
+        { "P_Soin", "P_Heal", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1", { "holyLight" },
+          false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "P_Purif", "P_Purify", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1", { "purify" },
+          false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "P_Benedic", "P_Blessing", "#showtooltip\n/cast [mod:shift] %2; [mod:ctrl] %3; %1",
+          { "blessMight", "blessWis", "blessProt" }, false, "Maj : sagesse, Ctrl : protection",
+          "Shift: wisdom, Ctrl: protection" },
+        { "P_Marteau", "P_Hammer", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "hammer" },
+          false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "P_Imposition", "P_LayOnHands",
+          "#showtooltip %1\n/stopcasting\n/cast [@mouseover,help,nodead][help,nodead][@player] %1", { "layOnHands" },
+          false, "coupe le sort en cours", "stops the current cast" },
+        { "P_Panique", "P_Panic", "#showtooltip %1\n/stopcasting\n/cast %1", { "divineProt" }, false,
+          "coupe le sort en cours", "stops the current cast" },
+        { "P_Frappe", "P_HolyStrike", "#showtooltip %1\n/startattack\n/cast %1", { "holyStrike" } },
+    },
+    WARRIOR = {
+        { "G_Charge", "W_Charge", "#showtooltip %1\n/startattack\n/cast %1", { "charge" } },
+        { "G_FrappeHero", "W_HeroicStrike", "#showtooltip %1\n/startattack\n/cast %1", { "heroic" } },
+        { "G_Pourfendre", "W_Rend", "#showtooltip %1\n/startattack\n/cast %1", { "rend" } },
+        { "G_Tonnerre", "W_ThunderClap", "#showtooltip %1\n/cast %1", { "thunder" } },
+        { "G_BriseGenou", "W_Hamstring", "#showtooltip %1\n/startattack\n/cast %1", { "hamstring" } },
+        { "G_Fulgurance", "W_Overpower", "#showtooltip %1\n/startattack\n/cast %1", { "overpower" } },
+        { "G_Execution", "W_Execute", "#showtooltip %1\n/startattack\n/cast %1", { "execute" } },
+        { "G_Provocation", "W_Taunt", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "taunt" },
+          false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "G_CoupBouclier", "W_ShieldBash", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1",
+          { "shieldBash" }, false, "coupe le sort de l'ennemi sous la souris", "interrupts the enemy under the mouse" },
+        { "G_CriDeGuerre", "W_BattleShout", "#showtooltip %1\n/cast %1", { "battleShout" } },
+    },
+    PRIEST = {
+        { "Pr_Robustesse", "Pr_Fortitude", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "fortitude" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Pr_Bouclier", "Pr_Shield", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "pwShield" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Pr_Soin", "Pr_Heal", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "lesserHeal" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Pr_Renovation", "Pr_Renew", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "renew" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Pr_Douleur", "Pr_Pain", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "swPain" },
+          false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "Pr_Attaque", "Pr_MindBlast", "#showtooltip %1\n/cast %1", { "mindBlast" } },
+        { "Pr_Chatiment", "Pr_Smite", "#showtooltip %1\n/cast %1", { "smite" } },
+        { "Pr_Cri", "Pr_Scream", "#showtooltip %1\n/stopcasting\n/cast %1", { "scream" }, false,
+          "coupe le sort en cours", "stops the current cast" },
+        { "Pr_Dissiper", "Pr_Dispel", "#showtooltip %1\n/cast [@mouseover,exists,nodead][exists,nodead][@player] %1",
+          { "dispel" }, false, "allié : enlève la magie ; ennemi : enlève ses buffs", "ally: removes magic; enemy: removes its buffs" },
+        { "Pr_Oubli", "Pr_Fade", "#showtooltip %1\n/cast %1", { "fade" } },
+    },
+    ROGUE = {
+        { "V_Pernicieuse", "R_Sinister", "#showtooltip %1\n/startattack\n/cast %1", { "sinister" } },
+        { "V_Evisceration", "R_Eviscerate", "#showtooltip %1\n/startattack\n/cast %1", { "eviscerate" } },
+        { "V_Camouflage", "R_Stealth", "#showtooltip %1\n/cast !%1", { "stealth" }, false,
+          "ne t'en fait pas sortir par erreur", "never takes you out of it by mistake" },
+        { "V_Assommer", "R_Sap", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "sap" }, false,
+          "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "V_Suriner", "R_Gouge", "#showtooltip %1\n/startattack\n/cast %1", { "gouge" } },
+        { "V_CoupDePied", "R_Kick", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "kick" },
+          false, "coupe le sort de l'ennemi sous la souris", "interrupts the enemy under the mouse" },
+        { "V_VolTire", "R_PickPocket", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1",
+          { "pickPocket" }, false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "V_Sprint", "R_Sprint", "#showtooltip %1\n/cast %1", { "sprint" } },
+        { "V_Evasion", "R_Evasion", "#showtooltip %1\n/cast %1", { "evasion" } },
+        { "V_Disparition", "R_Vanish", "#showtooltip %1\n/stopattack\n/cast %1", { "vanish" }, false,
+          "arrête d'abord l'attaque", "stops attacking first" },
+    },
+    WARLOCK = {
+        { "D_TraitOmbre", "Wl_ShadowBolt", "#showtooltip %1\n/cast %1", { "shadowBolt" } },
+        { "D_Immolation", "Wl_Immolate", "#showtooltip %1\n/cast %1", { "immolate" } },
+        { "D_Corruption", "Wl_Corruption", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1",
+          { "corruption" }, false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "D_Agonie", "Wl_Agony", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "agony" },
+          false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "D_Peur", "Wl_Fear", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "fear" }, false,
+          "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "D_Connexion", "Wl_LifeTap", "#showtooltip %1\n/cast %1", { "lifeTap" } },
+        { "D_DrainVie", "Wl_DrainLife", "#showtooltip %1\n/cast %1", { "drainLife" } },
+        { "D_SiphonAme", "Wl_DrainSoul", "#showtooltip %1\n/cast %1", { "drainSoul" }, false,
+          "à la fin du combat : un fragment d'âme", "at the end of a fight: a soul shard" },
+        { "D_Captation", "Wl_Funnel", "#showtooltip %1\n/cast %1", { "funnel" }, false, "soigne ton démon",
+          "heals your demon" },
+        { "D_Attaque", "Wl_PetAttack", "#showtooltip\n/petattack [@mouseover,harm,nodead][harm,nodead]", {}, false,
+          "ton démon attaque l'ennemi sous la souris", "your demon attacks the enemy under the mouse" },
+    },
+    HUNTER = {
+        { "C_Marque", "H_Mark", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "hunterMark" },
+          false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "C_Ouverture", "H_Opener", "#showtooltip %1\n/petattack\n/cast %1", { "autoShot" }, false,
+          "ton familier attaque, tu tires", "your pet attacks, you shoot" },
+        { "C_TirArcanes", "H_ArcaneShot", "#showtooltip %1\n/cast %1", { "arcaneShot" } },
+        { "C_Serpent", "H_Serpent", "#showtooltip %1\n/cast %1", { "serpent" } },
+        { "C_TraitChoc", "H_Concussive", "#showtooltip %1\n/cast %1", { "concussive" } },
+        { "C_Raptor", "H_Raptor", "#showtooltip %1\n/startattack\n/cast %1", { "raptor" } },
+        { "C_Coupure", "H_WingClip", "#showtooltip %1\n/startattack\n/cast %1", { "wingClip" } },
+        { "C_Familier", "H_Pet", "#showtooltip\n/cast [nopet] %2; [@pet,dead] %3; %1", { "mendPet", "callPet", "revivePet" },
+          false, "appelle, ressuscite ou soigne ton familier", "calls, revives or heals your pet" },
+        { "C_FeindreMort", "H_FeignDeath", "#showtooltip %1\n/stopattack\n/cast %1", { "feignDeath" } },
+    },
+    SHAMAN = {
+        { "Ch_Eclair", "S_Lightning", "#showtooltip %1\n/cast %1", { "lightning" } },
+        { "Ch_HorionTerre", "S_EarthShock", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1",
+          { "earthShock" }, false, "coupe le sort de l'ennemi sous la souris", "interrupts the enemy under the mouse" },
+        { "Ch_HorionFlamme", "S_FlameShock", "#showtooltip %1\n/cast %1", { "flameShock" } },
+        { "Ch_HorionGivre", "S_FrostShock", "#showtooltip %1\n/cast %1", { "frostShock" } },
+        { "Ch_Soin", "S_Heal", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1", { "healWave" },
+          false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Ch_SoinRapide", "S_LesserHeal", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "lesserWave" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Ch_Purge", "S_Purge", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "purge" }, false,
+          "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "Ch_Loup", "S_GhostWolf", "#showtooltip %1\n/cast %1", { "ghostWolf" } },
+    },
+    DRUID = {
+        { "Dr_Colere", "Dr_Wrath", "#showtooltip %1\n/cast %1", { "wrath" } },
+        { "Dr_EclatLunaire", "Dr_Moonfire", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1",
+          { "moonfire" }, false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "Dr_Toucher", "Dr_HealTouch", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "healTouch" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Dr_Recuperation", "Dr_Rejuv", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "rejuv" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Dr_Retablir", "Dr_Regrowth", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "regrowth" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Dr_Sarments", "Dr_Roots", "#showtooltip %1\n/cast [@mouseover,harm,nodead][harm,nodead] %1", { "roots" },
+          false, "sur l'ennemi sous la souris", "on the enemy under the mouse" },
+        { "Dr_Marque", "Dr_MarkWild", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "motw" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Dr_Epines", "Dr_Thorns", "#showtooltip %1\n/cast [@mouseover,help,nodead][help,nodead][@player] %1",
+          { "thorns" }, false, "sur l'allié sous la souris, sinon sur toi", "on the ally under the mouse, else on you" },
+        { "Dr_Ours", "Dr_Bear", "#showtooltip %1\n/cast !%1", { "bear" }, false,
+          "ne t'en fait pas sortir par erreur", "never takes you out of it by mistake" },
+        { "Dr_Felin", "Dr_Cat", "#showtooltip %1\n/cast !%1", { "cat" }, false,
+          "ne t'en fait pas sortir par erreur", "never takes you out of it by mistake" },
     },
 }
 
@@ -288,7 +513,8 @@ end
 local function Red(s) return "|cffff5555" .. s .. "|r" end
 
 -- crée la macro (pour ce personnage), ou la met à jour si elle existe déjà
-local function MakeMacro(m)
+-- quiet : pas de message si tout va bien (création de toutes les macros) ; renvoie "created", "updated" ou nil
+local function MakeMacro(m, quiet)
     if InCombatLockdown and InCombatLockdown() then
         Print(Red(T("Pas en combat : réessaie après.", "Not in combat: try again afterwards.")))
         return
@@ -302,12 +528,12 @@ local function MakeMacro(m)
     local idx = MacroIndex(m)
     if idx then
         local ok = pcall(EditMacro, idx, nil, nil, body)
-        if ok then
-            Print(string.format(T("Macro |cffffd100%s|r mise à jour.", "Macro |cffffd100%s|r updated."), name))
-        else
+        if not ok then
             Print(Red(T("Impossible de modifier cette macro.", "Could not change this macro.")))
+            return
         end
-        return
+        if not quiet then Print(string.format(T("Macro |cffffd100%s|r mise à jour.", "Macro |cffffd100%s|r updated."), name)) end
+        return "updated"
     end
     local _, perChar = 0, 0
     if GetNumMacros then _, perChar = GetNumMacros() end
@@ -317,11 +543,34 @@ local function MakeMacro(m)
         return
     end
     local ok = pcall(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true)
-    if ok then
+    if not ok then
+        Print(Red(T("Le jeu a refusé de créer la macro.", "The game refused to create the macro.")))
+        return
+    end
+    if not quiet then
         Print(string.format(T("Macro |cffffd100%s|r créée. Ouvre /macro (onglet de ton personnage) et glisse-la sur ta barre.",
             "Macro |cffffd100%s|r created. Open /macro (your character's tab) and drag it to your bar."), name))
-    else
-        Print(Red(T("Le jeu a refusé de créer la macro.", "The game refused to create the macro.")))
+    end
+    return "created"
+end
+
+-- toutes les macros de la classe d'un coup (comme /pala de PaladinMacros) ; s'arrête au premier refus
+local function MakeAllMacros()
+    local list = MACROS[ClassToken() or ""] or {}
+    if #list == 0 then
+        Print(T("Pas encore de macros pour ta classe.", "No macros for your class yet."))
+        return
+    end
+    local made, updated = 0, 0
+    for _, m in ipairs(list) do
+        local r = MakeMacro(m, true)
+        if not r then break end
+        if r == "created" then made = made + 1 else updated = updated + 1 end
+    end
+    if made + updated > 0 then
+        Print(string.format(T("Macros de ta classe : %d créées, %d mises à jour. Ouvre /macro (onglet de ton personnage) et glisse-les sur tes barres.",
+            "Your class macros: %d created, %d updated. Open /macro (your character's tab) and drag them to your bars."),
+            made, updated))
     end
 end
 
@@ -615,6 +864,8 @@ local function RouteCommand(arg)
         PrintReminders()
     elseif arg == "zones" or arg == "zone" then
         PrintZones()
+    elseif arg == "macros tout" or arg == "macros all" or arg == "macro tout" or arg == "macro all" then
+        MakeAllMacros()
     elseif arg == "macros" or arg == "macro" then
         ToggleRoute("macros")
     elseif arg == "on" or arg == "oui" or arg == "off" or arg == "non" then
@@ -668,4 +919,5 @@ On("UPDATE_MACROS", function() if win:IsShown() and current == "macros" then saf
 CQ.ToggleRoute, CQ.RouteCommand, CQ.PrintRouteReminders, CQ.PrintRouteZones = ToggleRoute, RouteCommand,
     function() PrintReminders() end, function() PrintZones() end
 CQ.RouteMakeMacro = function(i) MakeMacro((MACROS[ClassToken() or ""] or {})[i]) end
+CQ.MakeAllMacros = function() safe("macro", MakeAllMacros) safe("route", Refresh) end
 CQ.RouteMacroBody = function(i) return MacroBody((MACROS[ClassToken() or ""] or {})[i]) end

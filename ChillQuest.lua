@@ -22,6 +22,9 @@
 --   Rares.lua        alerte quand un monstre rare apparaît près de toi
 --   Buffs.lua        rappel des buffs de ta classe (et de l'arme), à cliquer pour les lancer
 --   Bars.lua         barres d'action : sorts d'un rang trop bas, nouveaux sorts absents des barres
+--   Abandon.lua      abandonner d'un coup les quêtes grises (avec confirmation)
+--   Thanks.lua       remercier (/merci) le joueur qui te donne un buff
+--   Fishing.lua      pêche au double-clic droit, son du bouchon renforcé
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -99,6 +102,9 @@ local defaults = {
     buffs = { on = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs (Buffs.lua)
     -- barres d'action à jour (Bars.lua) ; seen["Nom-Royaume"][sort] = true : sorts déjà vus (pas « nouveaux »)
     bars = { on = true, seen = {} },
+    abandon = { keep = {} },                     -- quêtes grises mises de côté : keep[numéro de quête] = true (Abandon.lua)
+    thanks = { on = true, group = false },       -- remerciement automatique des buffs reçus (Thanks.lua)
+    fishing = { on = true, sound = true },       -- pêche au double-clic droit, son du bouchon renforcé (Fishing.lua)
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 
