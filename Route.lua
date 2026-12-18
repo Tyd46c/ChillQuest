@@ -28,14 +28,10 @@ local SP = {
     counter    = { 2139, "Contresort", "Counterspell" },
     blink      = { 1953, "Transfert", "Blink" },
     iceBlock   = { 11958, "Bloc de glace", "Ice Block" },
+    iceBarrier = { 11426, "Barrière de glace", "Ice Barrier" },
     water      = { 5504, "Invocation d'eau", "Conjure Water" },
     food       = { 587, "Invocation de nourriture", "Conjure Food" },
 }
-
--- eau et nourriture invoquées (tous les rangs, numéros d'objet)
-local WATER = { 5350, 2288, 2136, 3772, 8077, 8078, 8079 }
-local FOOD = { 5349, 1113, 1114, 1487, 8075, 8076 }
-local LOW = 10                -- en dessous : « invoque-en avant de partir »
 
 ------------------------------------------------------------------ données : les rappels
 -- { premier niveau, dernier niveau, texte français, texte anglais, { sorts (clés de SP) pour les %s },
@@ -57,10 +53,7 @@ local REMIND = {
                   "New at level 30: %s replaces %s (more armor).", { "iceArmor", "frostArmor" } },
         { 5, 60, "Pas de baguette équipée : elle achève les monstres sans dépenser de mana.",
                  "No wand equipped: it finishes off monsters without spending mana.", nil, "wand" },
-        { 4, 60, "%s : seulement %s dans tes sacs, invoque-en avant de partir.",
-                 "%s: only %s in your bags, conjure some before you leave.", { "water" }, "water" },
-        { 6, 60, "%s : seulement %s dans tes sacs, invoque-en avant de partir.",
-                 "%s: only %s in your bags, conjure some before you leave.", { "food" }, "food" },
+        -- pas de rappel d'eau / nourriture invoquées : l'addon ForeverConsumables le fait déjà
         { 20, 20, "Niveau 20 : grand palier chez ton maître de classe (%s, entre autres).",
                   "Level 20: big step at your class trainer (%s, among others).", { "blizzard" } },
         { 20, 24, "%s : seulement sur des monstres bien groupés, sinon ils sortent de la zone.",
@@ -93,6 +86,8 @@ local MACROS = {
           false, "2e clic : annule le bloc", "2nd click: cancels the block" },
         { "M_EauNourriture", "M_WaterFood", "#showtooltip\n/cast [btn:1] %1; [btn:2] %2", { "water", "food" },
           false, "clic gauche : eau, clic droit : nourriture", "left-click: water, right-click: food" },
+        { "M_BarriereGlace", "M_IceBarrier", "#showtooltip %1\n/cast %1", { "iceBarrier" }, false,
+          "talent du niveau 40", "level 40 talent" },
     },
 }
 
@@ -160,18 +155,6 @@ local function Known(key)
 end
 
 ------------------------------------------------------------------ vérifications
--- nombre d'objets dans les sacs (tous les numéros de la liste) ; nil si le jeu ne sait pas répondre
-local function Count(ids)
-    local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
-    if not fn then return nil end
-    local n = 0
-    for _, id in ipairs(ids) do
-        local ok, c = pcall(fn, id)
-        if ok and type(c) == "number" then n = n + c end
-    end
-    return n
-end
-
 -- baguette : un mage ne peut mettre qu'une baguette dans l'emplacement à distance (18). nil : on ne sait pas
 local function HasWand()
     if not GetInventoryItemID then return nil end
@@ -180,17 +163,9 @@ local function HasWand()
     return id ~= nil
 end
 
-local function LowStock(ids)
-    local n = Count(ids)
-    if n and n < LOW then return true, "|cffffffff" .. n .. "|r" end
-    return false
-end
-
 -- clé -> function() : afficher le rappel ?, valeurs pour les %s
 local CHECKS = {
-    wand  = function() return HasWand() ~= true end,      -- on ne sait pas : on le rappelle, comme avant
-    water = function() return LowStock(WATER) end,
-    food  = function() return LowStock(FOOD) end,
+    wand = function() return HasWand() ~= true end,       -- on ne sait pas : on le rappelle, comme avant
 }
 
 ------------------------------------------------------------------ rappels
@@ -351,7 +326,7 @@ local function MakeMacro(m)
 end
 
 ------------------------------------------------------------------ la fenêtre
-local W, H = 500, 500
+local W, H = 500, 520
 local win = CreateFrame("Frame", "ChillQuestRoute", UIParent)
 win:SetSize(W, H)
 win:SetPoint("CENTER", 0, 40)
@@ -686,30 +661,6 @@ On("PLAYER_LEVEL_UP", function(level)
 end)
 On("ZONE_CHANGED_NEW_AREA", function() safe("route", Refresh) end)
 On("PLAYER_EQUIPMENT_CHANGED", function() if win:IsShown() and current == "level" then safe("route", Refresh) end end)
-On("BAG_UPDATE_DELAYED", function() if win:IsShown() and current == "level" then safe("route", Refresh) end end)
-
--- en quittant une auberge ou une ville (fin du repos) : rappels vérifiés (eau, nourriture...) s'ils
--- s'appliquent, au plus une fois toutes les 10 minutes
-local wasResting, lastLeave = nil, -1e9
-local function LeaveReminders()
-    local level = Level()
-    for _, r in ipairs(REMIND[ClassToken() or ""] or {}) do
-        if (r[6] == "water" or r[6] == "food") and level >= r[1] and level <= r[2] then
-            local show, text = Reminder(r)
-            if show then Print(T("Route : ", "Route: ") .. text) end
-        end
-    end
-end
-On("PLAYER_LOGIN", function() wasResting = IsResting and IsResting() and true or false end)
-On("PLAYER_UPDATE_RESTING", function()
-    if not (DB and IsResting) then return end
-    local now = IsResting() and true or false
-    if wasResting and not now and DB.route.remind and GetTime() - lastLeave > 600 then
-        lastLeave = GetTime()
-        safe("route", LeaveReminders)
-    end
-    wasResting = now
-end)
 On("SPELLS_CHANGED", function() if win:IsShown() and current == "macros" then safe("route", Refresh) end end)
 On("UPDATE_MACROS", function() if win:IsShown() and current == "macros" then safe("route", Refresh) end end)
 

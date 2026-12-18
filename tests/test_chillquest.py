@@ -3538,11 +3538,25 @@ class FeuilleDeRoute(Base):
         self.assertIn("mise à jour", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_repare_une_macro_sans_accents_de_mage_macros(self):
+        """L'ancien addon MageMacros créait « M_Frostbolt » sans accents (ne fait rien en jeu). La page la
+        retrouve par son nom anglais et « Refaire » la remet avec le nom du jeu, sans doublon."""
+        mage(self.jeu)
+        self.jeu.run("SIM.macros[1] = { name = 'M_Frostbolt', body = '#showtooltip Eclair de givre\\n/cast Eclair de givre', perChar = false }")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill route macros")
+        self.assertIn("déjà dans tes macros", texte_route(self.jeu))
+        self.jeu.run("SIM.ns.RouteMakeMacro(1)")
+        self.assertEqual(self.jeu.eval("#SIM.macros"), 1)
+        self.assertEqual(self.jeu.sim.macro("M_Frostbolt").body, "#showtooltip Éclair de givre\n/cast Éclair de givre")
+        self.sans_erreur()
+
     def test_macros_avec_les_noms_du_jeu(self):
         mage(self.jeu)
         self.jeu.run('SIM.spellNames[5504] = "Invocation d\'eau" SIM.spellNames[587] = "Invocation de nourriture"')
         self.jeu.connexion()
-        bodies = [self.jeu.eval("SIM.ns.RouteMacroBody(%d)" % i) for i in range(1, 12)]
+        bodies = [self.jeu.eval("SIM.ns.RouteMacroBody(%d)" % i) for i in range(1, 13)]
+        self.assertEqual(bodies[11], "#showtooltip Barrière de glace\n/cast Barrière de glace")
         self.assertEqual(bodies[1], "#showtooltip Éclair de givre(Rang 1)\n/cast Éclair de givre(Rang 1)")
         self.assertEqual(bodies[10], "#showtooltip\n/cast [btn:1] Invocation d'eau; [btn:2] Invocation de nourriture")
         self.assertIn("/cancelaura Bloc de glace", bodies[9])
@@ -3555,10 +3569,10 @@ class FeuilleDeRoute(Base):
             jeu = Jeu(langue=langue)
             mage(jeu)
             jeu.connexion()
-            for i in range(1, 12):
+            for i in range(1, 13):
                 jeu.run("SIM.ns.RouteMakeMacro(%d)" % i)
             with self.subTest(langue=langue):
-                self.assertEqual(jeu.eval("#SIM.macros"), 11)
+                self.assertEqual(jeu.eval("#SIM.macros"), 12)
                 self.sans_erreur(jeu)
 
     def test_macro_refusee_en_combat(self):
@@ -3606,37 +3620,12 @@ class FeuilleDeRoute(Base):
         self.assertNotIn("baguette", texte_route(self.jeu))
         self.sans_erreur()
 
-    def test_eau_et_nourriture_invoquees(self):
+    def test_pas_de_rappel_d_eau_doublon_de_forever_consumables(self):
+        """L'eau et la nourriture invoquées : l'addon ForeverConsumables s'en occupe (retiré le 18/12)."""
         mage(self.jeu, 30)
-        self.jeu.run("SIM.bags[8077] = 4 SIM.bags[1487] = 20")           # 4 eaux, 20 pains
-        self.jeu.connexion()
-        txt = self.ouvrir()
-        self.assertIn("|cffffd100Invocation d'eau|r : seulement |cffffffff4|r dans tes sacs", txt)
-        self.assertNotIn("Invocation de nourriture", txt)                # assez de nourriture
-        self.jeu.run("SIM.bags[8077] = 15")
-        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
-        self.assertNotIn("Invocation d'eau", texte_route(self.jeu))
-        self.sans_erreur()
-
-    def test_eau_rappelee_en_quittant_l_auberge(self):
-        mage(self.jeu, 30)
-        self.jeu.run("SIM.resting = true SIM.bags[8077] = 2 SIM.bags[1487] = 20")
-        self.jeu.connexion()
-        self.jeu.sim.clear_output()
-        self.jeu.sim.set_resting(False)
-        out = self.jeu.sortie()
-        self.assertIn("Route : |cffffd100Invocation d'eau|r : seulement |cffffffff2|r", out)
-        self.assertNotIn("nourriture", out)
-        # rentrer et ressortir tout de suite : pas de deuxième message
-        self.jeu.sim.clear_output()
-        self.jeu.sim.set_resting(True)
-        self.jeu.sim.set_resting(False)
-        self.assertEqual(self.jeu.sortie(), "")
-        self.sans_erreur()
-
-    def test_pas_de_rappel_d_eau_pour_le_guerrier(self):
         self.jeu.run("SIM.resting = true")
         self.jeu.connexion()
+        self.assertNotIn("dans tes sacs", self.ouvrir())
         self.jeu.sim.clear_output()
         self.jeu.sim.set_resting(False)
         self.assertNotIn("Route", self.jeu.sortie())
