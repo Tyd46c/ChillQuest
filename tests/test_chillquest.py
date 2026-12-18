@@ -5456,3 +5456,84 @@ class SacsNouveauxObjets(Base):
         self.jeu.run("ChillQuestBags.closeX:GetScript('OnClick')(ChillQuestBags.closeX)")
         self.assertGreaterEqual(self.jeu.eval("SIM.newCleared"), 1)
         self.sans_erreur()
+
+
+class SacsAuChoix(Base):
+    """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
+
+    def preparer(self):
+        self.jeu.run("SIM.slots[0] = {} SIM.slots[1] = {} SIM.slots[2] = {}")
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+
+    def cases(self):
+        return self.jeu.eval("ChillQuestBags.cqSlots")
+
+    def icone(self, sac):
+        return "SIM.ns.BagBar[%d]" % sac
+
+    def clic(self, sac, bouton="LeftButton", maj=False):
+        self.jeu.run("IsShiftKeyDown = function() return %s end" % ("true" if maj else "false"))
+        self.jeu.run("local b = %s b:GetScript('OnClick')(b, '%s')" % (self.icone(sac), bouton))
+
+    def test_une_icone_par_sac_pose(self):
+        self.preparer()
+        self.assertEqual(self.cases(), 48)
+        for sac in (0, 1, 2):
+            self.assertTrue(self.jeu.eval(self.icone(sac) + ":IsShown()"))
+        self.assertIsNone(self.jeu.eval(self.icone(3)))
+        self.sans_erreur()
+
+    def test_cacher_puis_reafficher_un_sac(self):
+        self.preparer()
+        self.clic(1)
+        self.assertEqual(self.cases(), 32)
+        self.assertTrue(self.db().bags.hidden[1])
+        self.clic(1)
+        self.assertEqual(self.cases(), 48)
+
+    def test_maj_clic_ce_sac_seulement_et_clic_droit_tous(self):
+        self.preparer()
+        self.clic(2, maj=True)
+        self.assertEqual(self.cases(), 16)
+        self.assertTrue(self.db().bags.hidden[0])
+        self.clic(0, bouton="RightButton")
+        self.assertEqual(self.cases(), 48)
+
+    def test_jamais_tout_cache(self):
+        self.preparer()
+        for sac in (0, 1, 2):
+            self.clic(sac)
+        self.assertEqual(self.cases(), 48)                  # le dernier caché : tout revient
+
+    def test_choix_garde_apres_reload(self):
+        self.preparer()
+        self.clic(1)
+        j2 = self.jeu.recharger()
+        j2.run("SIM.slots[0] = {} SIM.slots[1] = {} SIM.slots[2] = {}")
+        j2.connexion()
+        j2.run("OpenAllBags()")
+        self.assertEqual(j2.eval("ChillQuestBags.cqSlots"), 32)
+        self.sans_erreur(j2)
+
+    def test_places_libres_comptent_tous_les_sacs(self):
+        self.preparer()
+        self.clic(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBags.cqTotal"), 48)
+
+    def test_sac_cache_ne_recalcule_pas_tout(self):
+        self.preparer()
+        self.clic(1)
+        self.jeu.run("SIM.layouts = 0 local f = ChillQuestBags.SetSize ChillQuestBags.SetSize = function(...) SIM.layouts = SIM.layouts + 1 return f(...) end")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(self.jeu.eval("SIM.layouts"), 0)
+
+    def test_places_libres_sur_l_icone(self):
+        self.preparer()
+        self.jeu.run("SIM.slots[1][1] = { itemID = 2589, stackCount = 1 }")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(str(self.jeu.eval(self.icone(1) + ".free._text")), "15")
+        self.sans_erreur()
+
+    def db(self):
+        return self.jeu.db()

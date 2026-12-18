@@ -18,8 +18,10 @@ local T, SetL, Print, safe, On, Tip, TipHide = CQ.T, CQ.SetL, CQ.Print, CQ.safe,
 local DB
 CQ.UseDB(function(db) DB = db end)
 
-local SIZE, GAP, PAD, TOP, BOTTOM = 37, 4, 10, 62, 30
-local LAST = NUM_BAG_SLOTS or 4          -- sacs 0 (le sac à dos) à 4
+local SIZE, GAP, PAD, TOP, BOTTOM = 37, 4, 10, 86, 30
+-- sacs 0 (le sac à dos) à 4, puis le sac de composants d'artisanat (5) si le jeu en a un
+local LAST = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
+local REAGENT_BAG = (NUM_REAGENTBAG_SLOTS or 0) > 0 and (NUM_BAG_SLOTS or 4) + 1 or nil
 local Box = C_Container or {}
 
 local function Busy() return InCombatLockdown and InCombatLockdown() end
@@ -202,17 +204,19 @@ local function UpdateFooter()
     win.money:SetText(Money(GetMoney and GetMoney() or 0))
 end
 
+local UpdateBagBar                  -- (plus bas : les icônes des sacs)
 local function Refresh()
     if not win:IsShown() then return end
     for bag = 0, LAST do
         local list = buttons[bag]
-        if list then
+        if list and not DB.bags.hidden[bag] then                  -- un sac caché n'est pas remis à jour
             for slot = 1, NumSlots(bag) do
                 if list[slot] then UpdateButton(list[slot]) end
             end
         end
     end
     UpdateFooter()
+    if UpdateBagBar then UpdateBagBar() end
 end
 
 -- place les cases en grille, sac après sac ; crée celles qui manquent (jamais en combat)
@@ -220,11 +224,12 @@ local function Layout()
     if Busy() then pending = true return end
     pending = false
     local cols = math.max(4, DB.bags.columns or 10)
-    local n = 0
+    local n, all = 0, 0
     for bag = 0, LAST do
+        all = all + NumSlots(bag)
         local list = buttons[bag] or {}
         buttons[bag] = list
-        local count = NumSlots(bag)
+        local count = DB.bags.hidden[bag] and 0 or NumSlots(bag)      -- sac caché : ses cases aussi
         for slot = 1, math.max(count, #list) do
             local b = list[slot]
             if slot <= count then
@@ -238,13 +243,111 @@ local function Layout()
             end
         end
     end
-    win.cqSlots = n
+    win.cqSlots, win.cqAllSlots = n, all
     local rows = math.max(1, math.ceil(n / cols))
     local w = cols * (SIZE + GAP) - GAP
     area:SetSize(w, rows * (SIZE + GAP) - GAP)
     win:SetSize(w + 2 * PAD, TOP + rows * (SIZE + GAP) - GAP + BOTTOM)
     win:SetScale(DB.bags.scale or 1)
     Refresh()
+end
+
+------------------------------------------------------------------ choisir les sacs affichés
+-- une icône par sac posé : clic = afficher / cacher ce sac, Maj + clic = lui seul, clic droit = tous
+local bagBar = {}
+
+local function BagIcon(bag)
+    if bag == 0 then return "Interface\\Buttons\\Button-Backpack-Up" end
+    local inv = Box.ContainerIDToInventoryID and Box.ContainerIDToInventoryID(bag)
+    local tex = inv and GetInventoryItemTexture and GetInventoryItemTexture("player", inv)
+    return tex or "Interface\\Buttons\\Button-Backpack-Up"
+end
+
+local function BagName(bag)
+    local name = Box.GetBagName and Box.GetBagName(bag)
+    if type(name) == "string" and name ~= "" then return name end
+    if bag == 0 then return T("Sac à dos", "Backpack") end
+    if bag == REAGENT_BAG then return T("Sac de composants", "Reagent bag") end
+    return string.format(T("Sac %d", "Bag %d"), bag)
+end
+
+local function BagFree(bag)
+    if Box.GetContainerNumFreeSlots then return Box.GetContainerNumFreeSlots(bag) or 0 end
+    local free = 0
+    for slot = 1, NumSlots(bag) do if not SlotInfo(bag, slot) then free = free + 1 end end
+    return free
+end
+
+local function SetBags(fn)
+    if Busy() then Print(T("Pas en combat : les sacs se rangent après.", "Not in combat: bags are arranged afterwards.")) return end
+    fn()
+    local any = false                         -- jamais tout caché : au moins un sac reste visible
+    for bag = 0, LAST do if NumSlots(bag) > 0 and not DB.bags.hidden[bag] then any = true end end
+    if not any then DB.bags.hidden = {} end
+    Layout()
+end
+
+local function BagBtn(bag)
+    local b = CreateFrame("Button", nil, win)
+    b:SetSize(22, 22)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.free = b:CreateFontString(nil, "OVERLAY")                 -- places libres de ce sac, en petit
+    b.free:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    b.free:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    b.hl:SetBlendMode("ADD")
+    b:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            SetBags(function() DB.bags.hidden = {} end)
+        elseif IsShiftKeyDown and IsShiftKeyDown() then
+            SetBags(function()
+                DB.bags.hidden = {}
+                for other = 0, LAST do if other ~= bag then DB.bags.hidden[other] = true end end
+            end)
+        else
+            SetBags(function() DB.bags.hidden[bag] = (not DB.bags.hidden[bag]) or nil end)
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        Tip(self, BagName(bag), 1, 0.82, 0)
+        GameTooltip:AddLine(string.format(T("%d cases, %d libre(s)", "%d slots, %d free"), NumSlots(bag), BagFree(bag)), 1, 1, 1)
+        GameTooltip:AddLine(DB.bags.hidden[bag] and T("Caché", "Hidden") or T("Affiché", "Shown"),
+            DB.bags.hidden[bag] and 1 or 0.33, DB.bags.hidden[bag] and 0.33 or 1, 0.33)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(T("Clic : afficher / cacher ce sac", "Click: show / hide this bag"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(T("Maj + clic : ce sac seulement", "Shift + click: this bag only"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(T("Clic droit : tous les sacs", "Right-click: all bags"), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", TipHide)
+    return b
+end
+
+UpdateBagBar = function()
+    local x = 0
+    for bag = 0, LAST do
+        local b = bagBar[bag]
+        if NumSlots(bag) > 0 then
+            if not b then b = BagBtn(bag) bagBar[bag] = b end
+            b.icon:SetTexture(BagIcon(bag))
+            local shown = not DB.bags.hidden[bag]
+            b.icon:SetDesaturated(not shown)
+            b.icon:SetAlpha(shown and 1 or 0.4)
+            local free = BagFree(bag)
+            b.free:SetText(free)
+            b.free:SetTextColor(free == 0 and 1 or 1, free == 0 and 0.33 or 1, free == 0 and 0.33 or 1)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + 4 + x, -58)
+            b:Show()
+            x = x + 26
+        elseif b then
+            b:Hide()
+        end
+    end
 end
 
 searchBox:SetScript("OnTextChanged", function(self)
@@ -370,9 +473,10 @@ end)
 On("BAG_UPDATE_DELAYED", function()
     if not Active() then return end
     -- un sac posé ou retiré change le nombre de cases
+    -- (on compare au total de TOUS les sacs : un sac caché ne doit pas tout recalculer à chaque fois)
     local n = 0
     for bag = 0, LAST do n = n + NumSlots(bag) end
-    if n ~= win.cqSlots then Layout() else Refresh() end
+    if n ~= win.cqAllSlots then Layout() else Refresh() end
 end)
 On("BAG_CONTAINER_UPDATE", function() if Active() then Layout() end end)
 On("ITEM_LOCK_CHANGED", function(bag, slot)
@@ -439,4 +543,4 @@ local function NextColumns()
 end
 
 CQ.BagsCommand, CQ.ApplyBags, CQ.NextBagColumns = BagsCommand, ApplyBags, NextColumns
-CQ.BagsWindow, CQ.BagButtons = win, buttons
+CQ.BagsWindow, CQ.BagButtons, CQ.BagBar = win, buttons, bagBar
