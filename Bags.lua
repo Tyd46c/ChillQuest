@@ -327,7 +327,22 @@ win:SetScript("OnShow", function()
     Refresh()
 end)
 -- fermer notre fenêtre (X, Échap) ferme aussi les sacs du jeu, pour que les deux restent d'accord
+-- lueur « nouvel objet » du jeu : vue à l'ouverture, oubliée à la fermeture (plus besoin de survoler
+-- chaque case pour l'éteindre)
+local function ClearNewItems()
+    if C_NewItems and C_NewItems.ClearAll then pcall(C_NewItems.ClearAll) end
+    for _, list in pairs(buttons) do
+        for _, b in pairs(list) do
+            if b.NewItemTexture then b.NewItemTexture:Hide() end
+            if b.BattlepayItemTexture then b.BattlepayItemTexture:Hide() end
+            if b.flashAnim and b.flashAnim.Stop then b.flashAnim:Stop() end
+            if b.newitemglowAnim and b.newitemglowAnim.Stop then b.newitemglowAnim:Stop() end
+        end
+    end
+end
+
 win:SetScript("OnHide", function()
+    ClearNewItems()
     if syncing then return end
     searchBox:ClearFocus()
     if Active() and GameBagsOpen() and CloseAllBags then CloseAllBags() end

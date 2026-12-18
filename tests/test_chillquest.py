@@ -5446,3 +5446,13 @@ class Alertes(Base):
         self.jeu.cmd("/chill alertes")
         self.assertIn("photo au niveau gagné", self.jeu.sortie())
         self.sans_erreur()
+
+
+class SacsNouveauxObjets(Base):
+    def test_lueur_nouvel_objet_eteinte_a_la_fermeture(self):
+        self.jeu.run("SIM.newCleared = 0 C_NewItems = { ClearAll = function() SIM.newCleared = SIM.newCleared + 1 end }")
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.jeu.run("ChillQuestBags.closeX:GetScript('OnClick')(ChillQuestBags.closeX)")
+        self.assertGreaterEqual(self.jeu.eval("SIM.newCleared"), 1)
+        self.sans_erreur()
