@@ -10,7 +10,7 @@
 -- prend les deux. Le jeu cache parfois des valeurs (« secrètes ») : on les remplace par un texte.
 -- Si BugGrabber est encore chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
-local T, Print, On, MakeButton = CQ.T, CQ.Print, CQ.On, CQ.MakeButton
+local T, Print, MakeButton = CQ.T, CQ.Print, CQ.MakeButton
 local DB
 
 local MAX_KEPT = 60
@@ -26,7 +26,7 @@ local inside = false
 local Refresh                -- la fenêtre, plus bas
 
 local function Idle() return CQ.AddOnLoaded("!BugGrabber") end
-local function On_() return not DB or DB.bugs.on end
+local function Enabled() return not DB or DB.bugs.on end
 
 local function Clean(v, what)
     if v == nil then return nil end
@@ -79,7 +79,7 @@ local function Record(msg, stack, locals)
     if inside then return end                          -- une erreur pendant qu'on en range une : on laisse
     inside = true
     pcall(function()
-        if not On_() or Idle() then return end
+        if not Enabled() or Idle() then return end
         local now = GetTime()
         budget = math.min(MAX_PER_SEC, budget + (now - budgetAt) * MAX_PER_SEC)
         budgetAt = now
@@ -89,7 +89,10 @@ local function Record(msg, stack, locals)
         local e = { message = msg, stack = Cut(Clean(stack, T("pile", "stack")), STACK_LEN),
                     locals = Cut(Clean(locals, T("variables", "locals")), LOCALS_LEN), time = time() }
         e.addon = Culprit(msg, e.stack)
-        if not DB then early[#early + 1] = e return end
+        if not DB then
+            if #early < MAX_KEPT then early[#early + 1] = e end
+            return
+        end
         local kept, fresh = Store(e)
         if fresh then Notice(kept) end
         if Refresh then Refresh() end
@@ -103,9 +106,14 @@ if not Idle() then
     pcall(f.RegisterEvent, f, "SCRIPT_ERROR")          -- jeu récent ; un jeu plus ancien ne le connaît pas
     pcall(f.RegisterEvent, f, "ADDON_ACTION_BLOCKED")
     pcall(f.RegisterEvent, f, "ADDON_ACTION_FORBIDDEN")
+    pcall(f.RegisterEvent, f, "LUA_WARNING")           -- avertissements : fichier introuvable, valeur cachée...
     f:SetScript("OnEvent", function(_, event, a, b, c, d)
         if event == "SCRIPT_ERROR" then
             Record(b, c, d)                            -- type, texte, pile, variables
+        elseif event == "LUA_WARNING" then
+            local w = b
+            if w == nil then w = a end                 -- (type, texte) ou (texte) selon le jeu
+            if Clean(w, "") then Record("LUA_WARNING: " .. Clean(w, "")) end
         else
             local who = Clean(a, "addon") or "?"
             local what = Clean(b, T("fonction", "function")) or "?"

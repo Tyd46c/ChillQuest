@@ -27,7 +27,6 @@ local PING_CMD = SLASH_PING1 or "/ping"
 
 -- ordre des modificateurs dans les raccourcis du jeu : ALT-CTRL-SHIFT. « NONE » : boutons 3 à 5 seulement
 local MODIFIERS = { "ALT", "CTRL", "SHIFT", "ALT-CTRL", "ALT-SHIFT", "CTRL-SHIFT", "NONE" }
-local BUTTONS = { "LeftButton", "RightButton", "MiddleButton", "Button4", "Button5" }
 local BUTTON_KEYS = { LeftButton = "BUTTON1", RightButton = "BUTTON2", MiddleButton = "BUTTON3",
                       Button4 = "BUTTON4", Button5 = "BUTTON5" }
 local NEEDS_MODIFIER = { LeftButton = true, RightButton = true }    -- sans modificateur : casserait le clic

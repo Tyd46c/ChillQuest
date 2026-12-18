@@ -42,10 +42,16 @@ local function PoleEquipped()
     return sub == POLE
 end
 
+-- un numéro de sort caché par le jeu ne peut pas servir de clé : la lecture reste dans un pcall
+local function IsFishingSpell(id)
+    local ok, v = pcall(function() return FISHING[id] == true end)
+    return ok and v
+end
+
 local function IsFishing()
     if type(UnitChannelInfo) ~= "function" then return false end
     local ok, _, _, _, _, _, _, _, spell = pcall(UnitChannelInfo, "player")
-    return ok and FISHING[spell] == true
+    return ok and IsFishingSpell(spell)
 end
 
 local function CanCast()
@@ -117,10 +123,10 @@ events:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
 events:SetScript("OnEvent", function(_, event, a, _, spell)
     if event == "UNIT_SPELLCAST_CHANNEL_START" then
-        if FISHING[spell] and Active() then safe("pêche", Boost) end
+        if IsFishingSpell(spell) and Active() then safe("pêche", Boost) end
         return
     elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-        if FISHING[spell] then safe("pêche", Restore) end
+        if IsFishingSpell(spell) then safe("pêche", Restore) end
         return
     end
     if a ~= "RightButton" or not Active() or InCombatLockdown() then return end

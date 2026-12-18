@@ -122,7 +122,7 @@ local function Ask()
     StaticPopupDialogs.CHILLQUEST_ABANDON.text = string.format(
         T("Abandonner %d quête(s) grise(s) ?\n\n%s\n\nLes quêtes finies et celles mises de côté sont gardées.",
           "Abandon %d grey quest(s)?\n\n%s\n\nFinished quests and the ones set aside are kept."),
-        #list, table.concat(names, "\n"))
+        #list, table.concat(names, "\n")):gsub("%%", "%%%%")     -- le jeu repasse le texte dans string.format
     StaticPopup_Show("CHILLQUEST_ABANDON")
 end
 

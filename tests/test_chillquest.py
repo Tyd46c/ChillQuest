@@ -4713,6 +4713,16 @@ class AbandonDesQuetesGrises(Base):
         self.assertIn("de nouveau abandonnable", jeu.sortie())
         self.sans_erreur(jeu)
 
+    def test_titre_avec_pourcent(self):
+        """Le jeu repasse le texte de la fenêtre dans string.format : un « % » doit être doublé."""
+        self.jeu.run("SIM.quests = { { id = 7, title = 'Récolte à 100% garantie', level = 5 } }")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill abandon")
+        texte = self.jeu.eval("StaticPopupDialogs.CHILLQUEST_ABANDON.text")
+        self.assertIn("100%% garantie", texte)
+        self.jeu.eval("string.format(StaticPopupDialogs.CHILLQUEST_ABANDON.text)")   # ne plante pas
+        self.sans_erreur()
+
     def test_rien_a_abandonner(self):
         self.jeu.run("SIM.quests = { { id = 3, title = 'De mon niveau', level = 19 } }")
         self.jeu.connexion()

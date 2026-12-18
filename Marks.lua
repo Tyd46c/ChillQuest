@@ -11,7 +11,7 @@
 -- Si l'addon QuickMark Forever est encore chargé, cette barre reste cachée (pas de doublon) ; ses réglages
 -- (position, sens, taille) sont repris une fois.
 local ADDON, CQ = ...
-local T, SetL, Print, safe, On, Tip, TipHide = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On, CQ.Tip, CQ.TipHide
+local T, Print, safe, On, Tip, TipHide = CQ.T, CQ.Print, CQ.safe, CQ.On, CQ.Tip, CQ.TipHide
 local DB
 CQ.UseDB(function(db) DB = db end)
 
