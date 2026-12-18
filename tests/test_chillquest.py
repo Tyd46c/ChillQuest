@@ -5014,12 +5014,127 @@ class MacrosDeClasse(Base):
         self.sans_erreur()
 
 
+ERREUR_QUESTIE = "Interface/AddOns/Questie/Modules/Carte.lua:12: attempt to index a nil value"
+
+
+class AttrapeErreurs(Base):
+    """Les erreurs Lua de tous les addons, gardées, lisibles et copiables (idée de BugGrabber + BugSack)."""
+
+    def erreurs(self, jeu=None):
+        return (jeu or self.jeu).eval("#ChillQuestDB.bugs.list")
+
+    def test_erreur_d_un_autre_addon(self):
+        self.jeu.connexion()
+        self.jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "pile de Questie", "self = nil")
+        self.assertIn("Erreur Lua attrapée|r dans |cffffd100Questie|r", self.jeu.sortie())
+        self.assertEqual(self.erreurs(), 1)
+        self.jeu.run("SIM.clear_output()")
+        self.jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "pile de Questie", "self = nil")
+        self.assertEqual(self.erreurs(), 1)                   # la même : un compteur, pas un doublon
+        self.assertEqual(self.jeu.eval("ChillQuestDB.bugs.list[1].count"), 2)
+        self.assertNotIn("Erreur Lua", self.jeu.sortie())      # et pas de nouveau message
+        self.sans_erreur()
+
+    def test_ancien_jeu_et_actions_protegees(self):
+        self.jeu.connexion()
+        self.jeu.sim.lua_error("Interface\\AddOns\\Plater\\Plater.lua:5: boum")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.bugs.list[1].addon"), "Plater")
+        self.assertEqual(self.jeu.eval("#SIM.shownByGame"), 1)   # l'affichage du jeu garde la main
+        self.jeu.sim.fire("ADDON_ACTION_BLOCKED", "Truc", "CastSpellByName()")
+        self.jeu.sim.fire("ADDON_ACTION_BLOCKED", "Truc", "CastSpellByName()")
+        self.assertEqual(self.erreurs(), 2)
+        self.assertIn("action protégée refusée par le jeu (Truc)", self.jeu.eval("ChillQuestDB.bugs.list[2].message"))
+        self.sans_erreur()
+
+    def test_erreur_rattrapee_de_chillquest(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.safe('essai', function() error('Interface/AddOns/ChillQuest/Essai.lua:3: oups') end)")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.bugs.list[1].addon"), "ChillQuest")
+
+    def test_fenetre_et_releve_a_copier(self):
+        self.jeu.connexion()
+        self.jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "pile de Questie", "self = nil")
+        self.jeu.cmd("/chill erreurs")
+        self.assertTrue(self.jeu.eval("ChillQuestErrors:IsShown()"))
+        self.assertIn("cette session : 1 / 1", self.jeu.eval("ChillQuestErrors.title:GetText()"))
+        self.assertIn("attempt to index a nil value", self.jeu.eval("ChillQuestErrorsText:GetText()"))
+        self.jeu.sim.click("Tout copier")
+        releve = self.jeu.eval("ChillQuestErrorsText:GetText()")
+        self.assertTrue(releve.startswith("Relevé d'erreurs ChillQuest test - jeu 1.60.1 70291"), releve[:80])
+        self.assertIn("1 erreur(s)", releve)
+        self.assertIn("===== 1 / 1 =====", releve)
+        self.assertIn("pile de Questie", releve)
+        self.assertNotIn("|c", releve)                        # sans les codes de couleur du jeu
+        self.assertIn("Ctrl+C", self.jeu.eval("ChillQuestErrors.title:GetText()"))
+        self.jeu.sim.click("Tout effacer")
+        self.assertEqual(self.erreurs(), 0)
+        self.sans_erreur()
+
+    def test_gardees_apres_reload(self):
+        self.jeu.connexion()
+        self.jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "pile", "")
+        jeu = self.jeu.recharger()
+        jeu.connexion()
+        jeu.cmd("/chill erreurs")
+        self.assertIn("cette session : aucune", jeu.eval("ChillQuestErrors.title:GetText()"))
+        jeu.sim.click("Anciennes aussi")
+        self.assertIn("toutes les sessions : 1 / 1", jeu.eval("ChillQuestErrors.title:GetText()"))
+        jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "pile", "")   # revenue : comptée dans cette session
+        self.assertEqual(jeu.eval("ChillQuestDB.bugs.list[1].count"), 2)
+        self.assertIn("Erreur Lua attrapée", jeu.sortie())
+        self.sans_erreur(jeu)
+
+    def test_avalanche_et_limite(self):
+        self.jeu.connexion()
+        self.jeu.run("for i = 1, 40 do SIM.fire('SCRIPT_ERROR', 1, 'erreur numero ' .. i, '', '') end")
+        self.assertLessEqual(self.erreurs(), 10)              # 10 par seconde au plus
+        self.jeu.run("for i = 1, 100 do SIM.advance(1) SIM.fire('SCRIPT_ERROR', 1, 'autre ' .. i, '', '') end")
+        self.assertEqual(self.erreurs(), 60)                  # 60 gardées au plus
+        self.sans_erreur()
+
+    def test_valeurs_cachees(self):
+        self.jeu.connexion()
+        self.jeu.run("issecretvalue = function(v) return v == 'SECRET' end")
+        self.jeu.sim.fire("SCRIPT_ERROR", 1, "Interface/AddOns/Plater/a.lua:1: x", "SECRET", "")
+        self.assertIn("caché par le jeu", self.jeu.eval("ChillQuestDB.bugs.list[1].stack"))
+        self.sans_erreur()
+
+    def test_eteint_ou_buggrabber_charge(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill erreurs off")
+        self.jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "", "")
+        self.assertEqual(self.erreurs(), 0)
+        self.jeu.cmd("/chill erreurs on")
+        self.jeu.run("SIM.addons['!BugGrabber'] = true")
+        self.jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "", "")
+        self.assertEqual(self.erreurs(), 0)
+        self.jeu.cmd("/chill erreurs")
+        self.assertIn("BugGrabber est chargé", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_bouton_des_options_et_anglais(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Erreurs Lua (relevé)")
+        self.assertTrue(self.jeu.eval("ChillQuestErrors:IsShown()"))
+        jeu = Jeu(langue="enUS")
+        jeu.connexion()
+        jeu.sim.fire("SCRIPT_ERROR", 1, ERREUR_QUESTIE, "", "")
+        self.assertIn("Lua error caught|r in |cffffd100Questie|r", jeu.sortie())
+        jeu.cmd("/chill errors")
+        jeu.sim.click("Copy all")
+        self.assertTrue(jeu.eval("ChillQuestErrorsText:GetText()").startswith("ChillQuest test error report"))
+        self.sans_erreur(jeu)
+
+
 class CommandesDesNouveautes(Base):
     def test_commandes_sans_erreur(self):
         self.jeu.connexion()
         for c in ("/chill abandon", "/chill abandon liste", "/chill abandon garder 9", "/chill merci", "/chill merci",
                   "/chill merci groupe", "/chill peche", "/chill peche", "/chill peche son", "/chill macros",
-                  "/chill macros tout", "/chill route macros tout", "/chill aide", "/chill modules"):
+                  "/chill macros tout", "/chill route macros tout", "/chill aide", "/chill modules",
+                  "/chill erreurs", "/chill erreurs", "/chill erreurs toutes", "/chill erreurs effacer",
+                  "/chill bugs off", "/chill bugs on"):
             with self.subTest(commande=c):
                 self.jeu.cmd(c)
                 self.jeu.sim.advance(1)

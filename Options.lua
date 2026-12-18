@@ -107,6 +107,10 @@ local function Help()
          .. "|cffffd100peche|r - pêche au double-clic droit on/off (|cffffd100peche son|r : bouchon plus fort)",
          "|cffffd100thanks|r - thank players who buff you on/off (|cffffd100thanks group|r: also in a group)  |  "
          .. "|cffffd100fishing|r - right double-click fishing on/off (|cffffd100fishing sound|r: louder bobber)")
+    line("|cffffd100erreurs|r - les erreurs Lua de tous les addons (bouton « Tout copier » : le relevé à coller)  |  "
+         .. "|cffffd100erreurs toutes|r  |  |cffffd100erreurs effacer|r  |  |cffffd100erreurs off|r / |cffffd100on|r",
+         "|cffffd100errors|r - every addon's Lua errors (« Copy all » button: the report to paste)  |  "
+         .. "|cffffd100errors all|r  |  |cffffd100errors clear|r  |  |cffffd100errors off|r / |cffffd100on|r")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -407,6 +411,7 @@ local function BuildOptions()
     y = y - 26
     AddAction(X[1], y, W, "Créer mes macros de classe", "Create my class macros", function() CQ.MakeAllMacros() end)
     AddAction(X[2], y, W, "Quêtes grises (liste)", "Grey quests (list)", function() CQ.AbandonCommand("liste") end)
+    AddAction(X[3], y, W, "Erreurs Lua (relevé)", "Lua errors (report)", function() optFrame:Hide(); CQ.ErrorsCommand("") end)
     y = y - 38
     AddAction(X[1], y, W, "Positions par défaut", "Default positions", ResetPositions, 0.27, 0.27, 0.3)
     AddAction(X[2], y, W, "Écrire une idée", "Write an idea", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
@@ -488,6 +493,9 @@ local MODULES = {
     { "Pêche au double-clic", "Double-click fishing", "Canne en main : double-clic droit pour lancer et ramener.",
       "Pole in hand: right double-click to cast and reel in.",
       function() return DB.fishing.on end, function(v) DB.fishing.on = v end },
+    { "Attrape-erreurs Lua", "Lua error catcher", "Garde les erreurs de tous les addons, à lire et copier (/chill erreurs).",
+      "Keeps every addon's errors, to read and copy (/chill errors).",
+      function() return DB.bugs.on end, function(v) DB.bugs.on = v end },
     { "Bouton de la minicarte", "Minimap button", "Ouvre les options d'un clic.", "Opens the options in one click.",
       function() return DB.minimap.shown end, function(v) DB.minimap.shown = v; ApplyMinimapButton() end },
     { "Sons", "Sounds", "Les petits sons de l'addon.", "The addon's little sounds.",
@@ -754,6 +762,7 @@ Cmd("courrier mail", function()
     Print(T("Courrier : bouton « Tout prendre » ", "Mail: « Take all » button ") .. OnOff(DB.mail.on))
 end)
 Cmd("abandon abandonner", function(arg) CQ.AbandonCommand(arg) end)
+Cmd("erreurs erreur errors error bugs bug", function(arg) CQ.ErrorsCommand(arg) end)
 Cmd("merci thanks thank", function(arg) CQ.ThanksCommand(arg) end)
 Cmd("peche fishing fish", function(arg) CQ.FishingCommand(arg) end)
 Cmd("macros macro", function(arg)

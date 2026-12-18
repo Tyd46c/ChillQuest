@@ -1175,6 +1175,16 @@ function SIM.hover_icon(texture_part)
     error("bouton introuvable : " .. texture_part)
 end
 
+-- erreurs Lua (ancien jeu) : le gestionnaire d'erreurs ; SIM.lua_error(msg) = une erreur d'un addon
+SIM.shownByGame = {}
+local errorHandler = function(msg) table.insert(SIM.shownByGame, msg) end
+geterrorhandler = function() return errorHandler end
+seterrorhandler = function(fn) errorHandler = fn end
+function SIM.lua_error(msg) errorHandler(msg) end
+debugstack = function() return "Interface/AddOns/Test/pile.lua:1: in function <test>" end
+debuglocals = function() return "x = 1" end
+GetBuildInfo = function() return "1.60.1", "70291", "Dec 1 2026", 16001 end
+
 -- emotes (remerciements) : SIM.emotes = { "THANK Ami", ... } ; SIM.emoteRefused = le jeu refuse
 SIM.emotes = {}
 C_ChatInfo = {}

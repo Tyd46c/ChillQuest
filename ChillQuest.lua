@@ -2,6 +2,7 @@
 --
 -- Ce fichier est le cœur de l'addon : langue, réglages, messages, outils communs, événements,
 -- connexion. Les autres fichiers, chargés dans l'ordre de ChillQuest.toc :
+--   Errors.lua       attrape-erreurs : erreurs Lua de tous les addons, fenêtre /chill erreurs
 --   Quests.lua       rappel des quêtes à rendre, chaînes, bouton « prochaine quête », parcours TomTom,
 --                    mode lecture, copie d'une quête pour le programme ChillQuest Claude
 --   QuestMobs.lua    mobs de quête en évidence (plaque de nom, infobulle)
@@ -105,6 +106,8 @@ local defaults = {
     abandon = { keep = {} },                     -- quêtes grises mises de côté : keep[numéro de quête] = true (Abandon.lua)
     thanks = { on = true, group = false },       -- remerciement automatique des buffs reçus (Thanks.lua)
     fishing = { on = true, sound = true },       -- pêche au double-clic droit, son du bouchon renforcé (Fishing.lua)
+    -- attrape-erreurs (Errors.lua) : list = erreurs gardées { message, stack, locals, addon, count, session, time }
+    bugs = { on = true, list = {}, session = 0 },
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 
@@ -152,6 +155,7 @@ local function safe(name, fn, ...)
     if not ok and not errShown[name] then
         errShown[name] = true
         Print("|cffff5555" .. T("erreur", "error") .. " (" .. name .. ")|r " .. tostring(err))
+        if CQ.ReportError then CQ.ReportError(err) end      -- gardée aussi dans /chill erreurs (Errors.lua)
     end
     return ok
 end
