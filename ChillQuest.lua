@@ -233,7 +233,56 @@ local function MakeButton(parent, fr, en, w, r, g, b)
     btn.txt:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
     btn.txt:SetPoint("CENTER")
     if fr then SetL(btn.txt, fr, en) else btn.txt:SetText("") end
+    -- l'allure du jeu : liseré des infobulles, lueur de survol des boutons du jeu ; assombri au clic
+    local okB, edge = pcall(CreateFrame, "Frame", nil, btn, "BackdropTemplate")
+    if okB and edge and edge.SetBackdrop then
+        edge:SetPoint("TOPLEFT", -2, 2)
+        edge:SetPoint("BOTTOMRIGHT", 2, -2)
+        edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10 })
+        edge:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
+        btn.edge = edge
+    end
+    btn.hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    btn.hl:SetAllPoints()
+    btn.hl:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    btn.hl:SetBlendMode("ADD")
+    btn:HookScript("OnMouseDown", function(self) self.bg:SetAlpha(0.65) end)
+    btn:HookScript("OnMouseUp", function(self) self.bg:SetAlpha(1) end)
     return btn
+end
+
+-- habillage des fenêtres avec les pièces du jeu lui-même (celles de ses fenêtres de confirmation) : fond
+-- sombre du jeu, cadre doré, titre dans la police dorée du jeu, bouton de fermeture rouge (close = true).
+-- Le cadre est seulement un contour (pas de fond) : il ne recouvre pas les textes de la fenêtre.
+-- noHead : la fenêtre n'a pas de titre à mettre dans la police du jeu
+local function Skin(frame, close, noHead)
+    if frame.cqSkin then return end
+    frame.cqSkin = true
+    if frame.bg then
+        frame.bg:ClearAllPoints()
+        frame.bg:SetPoint("TOPLEFT", 4, -4)                     -- sous le cadre, sans dépasser des coins
+        frame.bg:SetPoint("BOTTOMRIGHT", -4, 4)
+        frame.bg:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background-Dark", true, true)
+        if frame.bg.SetHorizTile then frame.bg:SetHorizTile(true) frame.bg:SetVertTile(true) end
+        frame.bg:SetVertexColor(1, 1, 1, 0.95)
+    end
+    local ok, border = pcall(CreateFrame, "Frame", nil, frame, "BackdropTemplate")
+    if ok and border and border.SetBackdrop then
+        border:SetAllPoints()
+        border:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 24 })
+        frame.border = border
+    end
+    if not noHead and frame.title then                         -- grande police dorée du jeu sur les grandes fenêtres
+        local font = ((frame:GetWidth() or 0) >= 560) and GameFontNormalLarge or GameFontNormal
+        if font then frame.title:SetFontObject(font) end
+    end
+    if close then
+        local okX, x = pcall(CreateFrame, "Button", nil, frame, "UIPanelCloseButton")
+        if not (okX and x) then x = MakeButton(frame, "X", "X", 20, 0.45, 0.14, 0.14) end
+        x:SetPoint("TOPRIGHT", -2, -2)
+        x:SetScript("OnClick", function() frame:Hide() end)
+        frame.closeX = x
+    end
 end
 
 ------------------------------------------------------------------ message flottant (toast)
@@ -365,6 +414,6 @@ CQ.T, CQ.SetL, CQ.OnLanguage, CQ.SetLang, CQ.ClientLang = T, SetL, OnLanguage, S
 CQ.Lang = function() return LANG end
 CQ.defaults, CQ.Print, CQ.safe, CQ.Toast = defaults, Print, safe, Toast
 CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, TipHide, Money
-CQ.SavePos, CQ.ApplyPos, CQ.MakeButton = SavePos, ApplyPos, MakeButton
+CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin = SavePos, ApplyPos, MakeButton, Skin
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
 CQ.On, CQ.UseDB, CQ.AddOnLoaded = On, UseDB, AddOnLoaded

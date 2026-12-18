@@ -595,6 +595,7 @@ win.title:SetPoint("TOPLEFT", 12, -10)
 win.title:SetTextColor(1, 0.82, 0)
 win:Hide()
 table.insert(UISpecialFrames, "ChillQuestRoute")      -- Échap ferme la fenêtre
+CQ.Skin(win)                                           -- habillage commun (bouton Fermer en haut à droite)
 
 local function Text(parent, size, x, y, w)
     local fs = parent:CreateFontString(nil, "OVERLAY")

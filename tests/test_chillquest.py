@@ -4096,7 +4096,7 @@ class SacsDansUneFenetre(Base):
     def test_fermer_la_fenetre_ferme_les_sacs_du_jeu(self):
         self.jeu.connexion()
         self.jeu.run("OpenAllBags()")
-        self.jeu.sim.click("X")
+        self.jeu.run("ChillQuestBags.closeX:GetScript('OnClick')(ChillQuestBags.closeX)")   # le X du jeu
         self.assertFalse(self.ouverte())
         self.assertFalse(self.jeu.eval("IsBagOpen(0) ~= nil"))
         self.jeu.run("ToggleAllBags()")                        # et la touche rouvre du premier coup
@@ -5135,6 +5135,41 @@ class AttrapeErreurs(Base):
         jeu.sim.click("Copy all")
         self.assertTrue(jeu.eval("ChillQuestErrorsText:GetText()").startswith("ChillQuest test error report"))
         self.sans_erreur(jeu)
+
+
+class Habillage(Base):
+    """Toutes les fenêtres ont le même habillage ; les boutons s'éclairent au survol."""
+
+    FENETRES = ("ChillQuestOptions", "ChillQuestModules", "ChillQuestRoute", "ChillQuestBags", "ChillQuestErrors",
+                "ChillQuestCopy", "ChillQuestIdea", "ChillQuestBuildImport", "ChillQuestGroundTune",
+                "ChillQuestPlatesAsk")
+
+    def test_toutes_les_fenetres(self):
+        for nom in self.FENETRES:
+            with self.subTest(fenetre=nom):
+                self.assertTrue(self.jeu.eval("%s.cqSkin == true" % nom))
+
+    def test_les_x_ferment(self):
+        self.jeu.connexion()
+        for nom in ("ChillQuestOptions", "ChillQuestModules", "ChillQuestErrors"):
+            with self.subTest(fenetre=nom):
+                self.jeu.run("%s:Show() %s.closeX:GetScript('OnClick')(%s.closeX)" % (nom, nom, nom))
+                self.assertFalse(self.jeu.eval("%s:IsShown()" % nom))
+        self.sans_erreur()
+
+    def test_bouton_survol_et_clic(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.run("TEST_BTN = SIM.ns.MakeButton(UIParent, 'Essai', 'Test', 80, 0.2, 0.2, 0.24)")
+        b = "TEST_BTN"
+        self.assertEqual(self.jeu.eval(b + ".hl:GetTexture()"), "Interface\\Buttons\\UI-Common-MouseHilight")
+        self.assertIsNotNone(self.jeu.eval(b + ".edge"))
+        self.assertIsNotNone(self.jeu.eval("ChillQuestOptions.border"))
+        self.jeu.run(b + ":GetScript('OnMouseDown')(%s)" % b)
+        self.assertEqual(self.jeu.eval(b + ".bg:GetAlpha()"), 0.65)
+        self.jeu.run(b + ":GetScript('OnMouseUp')(%s)" % b)
+        self.assertEqual(self.jeu.eval(b + ".bg:GetAlpha()"), 1)
+        self.sans_erreur()
 
 
 class CommandesDesNouveautes(Base):

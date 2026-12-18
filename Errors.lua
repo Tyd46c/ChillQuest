@@ -167,6 +167,7 @@ win.title:SetPoint("TOPLEFT", 12, -10)
 win.title:SetTextColor(1, 0.82, 0)
 win:Hide()
 table.insert(UISpecialFrames, "ChillQuestErrors")
+CQ.Skin(win, true)
 
 local scroll = CreateFrame("ScrollFrame", "ChillQuestErrorsScroll", win, "UIPanelScrollFrameTemplate")
 scroll:SetPoint("TOPLEFT", 12, -34)

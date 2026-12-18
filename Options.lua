@@ -173,6 +173,7 @@ optFrame.title:SetTextColor(1, 0.82, 0)
 optFrame.title:SetText("ChillQuest - Options")
 optFrame:Hide()
 table.insert(UISpecialFrames, "ChillQuestOptions") -- Échap ferme la fenêtre
+CQ.Skin(optFrame, true)
 
 local COL = { 12, 320 }       -- bord gauche des deux colonnes
 local ROW_W = 296             -- largeur d'une ligne de réglage
@@ -522,6 +523,7 @@ modFrame.title:SetTextColor(1, 0.82, 0)
 SetL(modFrame.title, "ChillQuest - Modules (un clic : marche / arrêt)", "ChillQuest - Modules (one click: on / off)")
 modFrame:Hide()
 table.insert(UISpecialFrames, "ChillQuestModules")
+CQ.Skin(modFrame, true)
 
 local modRows = {}
 local function RefreshModules()

@@ -775,6 +775,7 @@ box:EnableMouse(true)
 box.bg = box:CreateTexture(nil, "BACKGROUND")
 box.bg:SetAllPoints()
 box.bg:SetColorTexture(0, 0, 0, 0.9)
+CQ.Skin(box, false, true)          -- sans bande de titre : les textes sont empilés depuis le haut
 -- un texte sur toute la largeur, sous « under » (ou en haut de la fenêtre)
 local function Label(text_fr, text_en, under, gap, size, r, g, b)
     local fs = box:CreateFontString(nil, "OVERLAY")

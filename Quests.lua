@@ -591,7 +591,9 @@ copyFrame.edit:SetFont(STANDARD_TEXT_FONT, 12, "")
 copyFrame.edit:SetPoint("TOPLEFT", 12, -30)
 copyFrame.edit:SetPoint("BOTTOMRIGHT", -12, 12)
 copyFrame.edit:SetTextColor(1, 1, 1)
+copyFrame.title:SetTextColor(1, 0.82, 0)
 copyFrame:Hide()
+CQ.Skin(copyFrame)
 
 local copyOrig = ""
 copyFrame.edit:SetScript("OnEscapePressed", function() copyFrame:Hide() end)

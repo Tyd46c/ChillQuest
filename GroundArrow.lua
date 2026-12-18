@@ -327,6 +327,7 @@ tune.hint:SetJustifyH("CENTER")
 tune.hint:SetTextColor(0.75, 0.75, 0.75)
 tune:Hide()
 table.insert(UISpecialFrames, "ChillQuestGroundTune")      -- Échap ferme le panneau
+CQ.Skin(tune, false, true)
 
 local function TuneButton(fr, en, x, y, r, g, b, fn)
     local btn = CreateFrame("Button", nil, tune)

@@ -51,6 +51,7 @@ win.bg:SetAllPoints()
 win.bg:SetColorTexture(0.05, 0.05, 0.07, 0.92)
 win:Hide()
 table.insert(UISpecialFrames, "ChillQuestBags")          -- Échap ferme la fenêtre
+CQ.Skin(win, true)                                       -- habillage du jeu, bouton de fermeture du jeu
 
 win:SetScript("OnDragStart", function(self) if not Busy() then self:StartMoving() end end)
 win:SetScript("OnDragStop", function(self)
@@ -64,12 +65,8 @@ win.title:SetTextColor(1, 0.82, 0)
 win.title:SetPoint("TOPLEFT", PAD, -9)
 SetL(win.title, "Sacs", "Bags")
 
-local close = CQ.MakeButton(win, "X", "X", 22, 0.5, 0.15, 0.15)
-close:SetPoint("TOPRIGHT", -PAD + 2, -6)
-close:SetScript("OnClick", function() win:Hide() end)
-
 local sortBtn = CQ.MakeButton(win, "Trier", "Sort", 60, 0.23, 0.44, 0.83)
-sortBtn:SetPoint("RIGHT", close, "LEFT", -6, 0)
+sortBtn:SetPoint("RIGHT", win.closeX, "LEFT", -2, 0)
 sortBtn:SetScript("OnEnter", function(self)
     Tip(self, T("Trier les sacs", "Sort the bags"), 1, 0.82, 0)
     GameTooltip:AddLine(T("Le tri du jeu : range et regroupe tes objets.", "The game's sort: tidies and stacks your items."), 1, 1, 1)
