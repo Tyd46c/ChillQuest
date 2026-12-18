@@ -1766,7 +1766,10 @@ class Langues(Base):
                   "/chill range frame", "/chill range frame", "/chill auto", "/chill auto", "/chill reminder",
                   "/chill reminder", "/chill sound", "/chill sound", "/chill lock", "/chill lock", "/chill reset",
                   "/chill language xx", "/chill unknown", "/chill route reminders", "/chill route zones",
-                  "/chill route off", "/chill route on", "/chill route", "/chill route macros"):
+                  "/chill route off", "/chill route on", "/chill marks", "/chill marks", "/chill marks horizontal",
+                  "/chill marks size 9", "/chill ping", "/chill ping ctrl right", "/chill ping bars", "/chill ping bars",
+                  "/chill ping off", "/chill ping on", "/chill ping nonsense", "/chill ping reset",
+                  "/chill route", "/chill route macros"):
             with self.subTest(commande=c):
                 jeu.cmd(c)
                 jeu.sim.advance(1)
@@ -3647,6 +3650,234 @@ class FeuilleDeRoute(Base):
         jeu.run("SIM.ns.RouteMakeMacro(1)")
         self.assertEqual(jeu.sim.macro("M_Frostbolt").body, "#showtooltip Frostbolt\n/cast Frostbolt")
         textes += "\n" + jeu.sortie()
+        self.assertEqual(francais(textes), [], "du francais en mode anglais")
+        self.sans_erreur(jeu)
+
+
+def attr(jeu, cadre, nom):
+    return jeu.eval("%s:GetAttribute(%r)" % (cadre, nom))
+
+
+class BarreDesMarques(Base):
+    """Les marques de cible (repris de QuickMark Forever) : boutons sécurisés du jeu."""
+
+    def test_barre_affichee_avec_les_reglages_par_defaut(self):
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("ChillQuestMarks:IsShown()"))
+        self.assertEqual(self.jeu.eval("(select(4, ChillQuestMarks:GetPoint(1)))"), -600)
+        w, h = self.jeu.eval("ChillQuestMarks:GetWidth()"), self.jeu.eval("ChillQuestMarks:GetHeight()")
+        self.assertGreater(h, w)                                         # verticale
+        self.sans_erreur()
+
+    def test_boutons_securises_des_marques(self):
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("ChillQuestMark8:IsProtected()"))
+        self.assertIn("UI-RaidTargetingIcon_8", self.jeu.eval("ChillQuestMark8.icon._texture"))
+        for nom, val in (("*type1", "raidtarget"), ("*marker1", 8), ("*action1", "toggle"), ("*unit1", "target"),
+                         ("*type2", "worldmarker"), ("*marker2", 8), ("*action2", "toggle")):
+            self.assertEqual(attr(self.jeu, "ChillQuestMark8", nom), val, nom)
+        self.assertEqual(attr(self.jeu, "ChillQuestMark5", "*marker2"), 7)        # lune au sol : marqueur 7
+        self.assertEqual(attr(self.jeu, "ChillQuestMarkClear", "action"), "clear")
+        self.assertEqual(attr(self.jeu, "ChillQuestMarkClear", "*type2"), "worldmarker")
+        self.assertEqual(attr(self.jeu, "ChillQuestMarkClear", "*action2"), "clear")
+        self.sans_erreur()
+
+    def test_infobulle_d_une_marque(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.tooltip = {} ChillQuestMark8._scripts.OnEnter(ChillQuestMark8)")
+        tip = self.jeu.eval("table.concat(SIM.tooltip, '\\n')")
+        self.assertIn("Tête de mort", tip)
+        self.assertIn("Clic droit : au sol", tip)
+        self.sans_erreur()
+
+    def test_horizontale_et_inversee(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill marques horizontal")
+        self.assertGreater(self.jeu.eval("ChillQuestMarks:GetWidth()"), self.jeu.eval("ChillQuestMarks:GetHeight()"))
+        premier = self.jeu.eval("(select(2, ChillQuestMark1:GetPoint(1)))")      # SetPoint("LEFT", x, 0)
+        self.jeu.cmd("/chill marques inverser")
+        self.assertTrue(self.jeu.db().marks.inverted)
+        self.assertGreater(self.jeu.eval("(select(2, ChillQuestMark1:GetPoint(1)))"), premier)   # étoile au bout
+        self.sans_erreur()
+
+    def test_rien_ne_bouge_en_combat(self):
+        self.jeu.connexion()
+        h = self.jeu.eval("ChillQuestMarks:GetHeight()")
+        self.jeu.run("SIM.combat = true")
+        self.jeu.cmd("/chill marques horizontal")
+        self.assertEqual(self.jeu.eval("ChillQuestMarks:GetHeight()"), h)
+        self.assertIn("sortie du combat", self.jeu.sortie())
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertLess(self.jeu.eval("ChillQuestMarks:GetHeight()"), h)
+        self.sans_erreur()
+
+    def test_options(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Barre des marques (tête de mort...)")
+        self.assertFalse(self.jeu.eval("ChillQuestMarks:IsShown()"))
+        self.assertFalse(self.jeu.db().marks.shown)
+        self.sans_erreur()
+
+    def test_quickmark_encore_charge_pas_de_doublon(self):
+        self.jeu.run("""
+            SIM.addons.QuickMarkForever = true
+            QuickMarkDB = { point = "TOP", relativePoint = "TOP", xOfs = 10, yOfs = -20, horizontal = true,
+                            scale = 1.5, bg_color_a = 0.5, hidden = false, inverted = false }
+        """)
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("ChillQuestMarks:IsShown()"))
+        m = self.jeu.db().marks
+        self.assertEqual((m.point, m.x, m.y, m.horizontal, m.scale, m.alpha), ("TOP", 10, -20, True, 1.5, 0.5))
+        self.assertTrue(m.imported)
+        self.sans_erreur()
+
+
+def boutons_du_jeu(jeu):
+    """Une barre d'action et le cadre du joueur, comme ceux du jeu (protégés)."""
+    jeu.run("""
+        ActionButton1 = CreateFrame("CheckButton", "ActionButton1", UIParent, "SecureActionButtonTemplate")
+        ActionButton1:SetAttribute("action", 1)
+        PlayerFrame = CreateFrame("Button", "PlayerFrame", UIParent, "SecureUnitButtonTemplate")
+        PlayerFrame:SetAttribute("unit", "player")
+    """)
+
+
+class PingsALaSouris(Base):
+    """Les pings Alt + clic (repris de PingAltClick)."""
+
+    def test_raccourci_et_mode_de_ping(self):
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "ALT-BUTTON1")
+        self.assertEqual(self.jeu.eval("SIM.cvars.pingMode"), "0")
+        self.assertEqual(self.jeu.eval("SIM.stateDrivers[ChillQuestPingHeader].cqping"),
+                         "[mod:alt,nomod:ctrl,nomod:shift] 1; 0")
+        self.sans_erreur()
+
+    def test_barres_d_action_et_cadres_d_unite_enveloppes(self):
+        boutons_du_jeu(self.jeu)
+        self.jeu.connexion()
+        for cadre in ("ActionButton1", "PlayerFrame"):
+            with self.subTest(cadre=cadre):
+                self.assertEqual(attr(self.jeu, cadre, "*type-cqping"), "macro")
+                self.assertEqual(attr(self.jeu, cadre, "*macrotext-cqping"), "/ping")
+                self.assertTrue(attr(self.jeu, cadre, "cqping-enabled"))
+                self.assertTrue(attr(self.jeu, cadre, "cqping-alt"))
+                self.assertEqual(attr(self.jeu, cadre, "cqping-button"), "LeftButton")
+        self.jeu.sim.advance(2)                                           # balayage des cadres (1 s après)
+        self.assertEqual(self.jeu.eval("#SIM.wraps"), 2)                  # pas les boutons des marques
+        self.assertEqual(attr(self.jeu, "ChillQuestPingHeader", "nunits"), 1)    # le cadre d'unité, pour le combat
+        self.sans_erreur()
+
+    def test_changer_de_combinaison(self):
+        boutons_du_jeu(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill ping ctrl droit")
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "CTRL-BUTTON2")
+        self.assertEqual(attr(self.jeu, "ActionButton1", "cqping-button"), "RightButton")
+        self.assertIsNone(attr(self.jeu, "ActionButton1", "cqping-alt"))
+        self.assertTrue(attr(self.jeu, "ActionButton1", "cqping-ctrl"))
+        self.assertIn("Ping avec : |cffffd100Ctrl + clic droit|r", self.jeu.sortie())
+        self.jeu.cmd("/chill ping aucun 4")
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "BUTTON4")
+        self.assertEqual(self.jeu.eval("SIM.stateDrivers[ChillQuestPingHeader].cqping"), "0")
+        self.sans_erreur()
+
+    def test_sans_modificateur_jamais_sur_le_clic_gauche(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill ping aucun gauche")
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "ALT-BUTTON1")
+        self.sans_erreur()
+
+    def test_desactiver(self):
+        boutons_du_jeu(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill ping off")
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "")
+        self.assertIsNone(attr(self.jeu, "ActionButton1", "cqping-enabled"))
+        self.assertIsNone(attr(self.jeu, "PlayerFrame", "cqping-enabled"))
+        self.jeu.cmd("/chill ping on")
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "ALT-BUTTON1")
+        self.sans_erreur()
+
+    def test_barres_d_action_seulement(self):
+        boutons_du_jeu(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill ping barres")
+        self.assertFalse(self.jeu.db().ping.actionBars)
+        self.assertIsNone(attr(self.jeu, "ActionButton1", "cqping-enabled"))
+        self.assertTrue(attr(self.jeu, "PlayerFrame", "cqping-enabled"))      # les cadres d'unité, toujours
+        self.sans_erreur()
+
+    def test_rien_de_protege_en_combat(self):
+        """En combat, tout changement attend la fin du combat (sinon ADDON_ACTION_BLOCKED)."""
+        boutons_du_jeu(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")       # comme le jeu : juste avant le verrou du combat
+        self.jeu.run("SIM.combat = true")
+        self.jeu.cmd("/chill ping ctrl gauche")
+        self.assertIn("sortie du combat", self.jeu.sortie())
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "ALT-BUTTON1")
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "CTRL-BUTTON1")
+        self.sans_erreur()
+
+    def test_cadre_d_unite_laisse_passer_le_clic_avec_alt(self):
+        """Hors combat, Alt tenu : le clic gauche traverse le cadre d'unité (le jeu fait le ping de l'unité)."""
+        boutons_du_jeu(self.jeu)
+        self.jeu.run("""
+            PlayerFrame._pass = {}
+            PlayerFrame.ShouldButtonPassThrough = function(self, b) return self._pass[b] == true end
+            PlayerFrame.SetPassThroughButtons = function(self, ...)
+                self._pass = {}
+                for _, b in ipairs({ ... }) do self._pass[b] = true end
+            end
+        """)
+        self.jeu.connexion()
+        self.jeu.run("IsAltKeyDown = function() return true end")
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 1)
+        self.assertTrue(self.jeu.eval("PlayerFrame._pass.LeftButton"))
+        self.jeu.run("IsAltKeyDown = function() return false end")
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 0)
+        self.assertFalse(self.jeu.eval("PlayerFrame._pass.LeftButton == true"))
+        self.sans_erreur()
+
+    def test_conflit_avec_un_raccourci_du_joueur(self):
+        self.jeu.run('SIM.keyBindings["ALT-BUTTON1"] = "TEST_ACTION" BINDING_NAME_TEST_ACTION = "Mon action"')
+        self.jeu.connexion()
+        self.jeu.run("SIM.overrides = {}")   # sans le nôtre, on voit celui du joueur
+        self.jeu.cmd("/chill ping")
+        self.assertIn("servait à « Mon action »", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_ligne_des_options_change_la_combinaison(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Ping avec")
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "CTRL-BUTTON1")
+        self.sans_erreur()
+
+    def test_pingaltclick_encore_charge_pas_de_doublon(self):
+        boutons_du_jeu(self.jeu)
+        self.jeu.run("SIM.addons.PingAltClick = true")
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.sim.override_keys("TOGGLEPINGLISTENER"), "")
+        self.assertIsNone(attr(self.jeu, "ActionButton1", "*type-cqping"))
+        self.jeu.cmd("/chill ping")
+        self.assertIn("PingAltClick est chargé", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.connexion()
+        jeu.cmd("/chill ping ctrl right")
+        jeu.cmd("/chill marks inverse")
+        jeu.run("SIM.tooltip = {} ChillQuestMark8._scripts.OnEnter(ChillQuestMark8)")
+        textes = jeu.sortie() + "\n" + jeu.eval("table.concat(SIM.tooltip, '\\n')")
+        self.assertIn("Ping with: |cffffd100Ctrl + right-click|r", textes)
+        self.assertIn("Skull", textes)
         self.assertEqual(francais(textes), [], "du francais en mode anglais")
         self.sans_erreur(jeu)
 

@@ -14,6 +14,8 @@
 --   Builds.lua       les builds de talents (données, rangées par classe)
 --   Talents.lua      guide de talents : prochain point à placer, cadre dans la fenêtre des talents
 --   Route.lua        feuille de route : rappels et zones pour ton niveau, build conseillé, macros
+--   Marks.lua        barre des marques de cible (tête de mort, lune...), sur la cible ou au sol
+--   Pings.lua        pings à la souris (Alt + clic) : monde, barres d'action, cadres d'unité
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -75,6 +77,11 @@ local defaults = {
     talents = { on = true, choice = {}, custom = {}, nextId = 1, log = {} },
     minimap = { shown = true, angle = 200 },     -- bouton de la minicarte (angle en degrés autour d'elle)
     route = { remind = true },  -- feuille de route : rappels et zones dans le tchat au passage de niveau
+    -- barre des marques de cible (Marks.lua) ; imported : réglages de QuickMark Forever déjà repris
+    marks = { shown = true, horizontal = false, inverted = false, scale = 1, alpha = 0.3,
+              point = "BOTTOM", x = -600, y = 85 },
+    -- pings à la souris (Pings.lua) : modificateur ALT / CTRL / SHIFT / ALT-CTRL... / NONE, bouton de souris
+    ping = { on = true, modifier = "ALT", button = "LeftButton", actionBars = true },
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 
@@ -260,6 +267,14 @@ local function DistanceTo(map, x, y)
     return math.sqrt(dx * dx + dy * dy)
 end
 
+-- un autre addon est-il chargé ? (pour ne pas faire en double ce qu'il fait déjà)
+local function AddOnLoaded(name)
+    local fn = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    if not fn then return false end
+    local ok, loaded = pcall(fn, name)
+    return ok and loaded and true or false
+end
+
 ------------------------------------------------------------------ événements
 -- Chaque module s'abonne avec CQ.On(événement, fonction) ; plusieurs modules peuvent suivre le même
 -- événement (dans l'ordre des fichiers). Une erreur dans l'un n'empêche pas les autres.
@@ -315,4 +330,4 @@ CQ.defaults, CQ.Print, CQ.safe, CQ.Toast = defaults, Print, safe, Toast
 CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide = FmtDur, TrendText, Tip, TipHide
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton = SavePos, ApplyPos, MakeButton
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
-CQ.On, CQ.UseDB = On, UseDB
+CQ.On, CQ.UseDB, CQ.AddOnLoaded = On, UseDB, AddOnLoaded

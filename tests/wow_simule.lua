@@ -169,7 +169,26 @@ function SIM.NewRegion(kind, name, parent)
 end
 
 function CreateFrame(kind, name, parent, template)
-    return SIM.NewRegion(kind or "Frame", name, parent)
+    local o = SIM.NewRegion(kind or "Frame", name, parent)
+    -- modele securise du jeu (SecureActionButtonTemplate, SecureHandlerStateTemplate...) : cadre protege
+    if type(template) == "string" and template:find("Secure") then o._protected = true end
+    return o
+end
+
+-- attributs (boutons securises) ; un cadre protege refuse les changements en combat, comme le jeu
+function M:SetAttribute(k, v)
+    if self._protected and SIM.combat then error("ADDON_ACTION_BLOCKED : SetAttribute en combat") end
+    self._attrs = self._attrs or {}
+    self._attrs[k] = v
+end
+function M:GetAttribute(k) return self._attrs and self._attrs[k] end
+function M:IsProtected() return self._protected == true end
+function M:IsObjectType(t) return self._type == t end
+function M:SetFrameRef(k, frame) self._refs = self._refs or {} self._refs[k] = frame end
+-- en-tete securise : enveloppe le OnClick d'un cadre (le code n'est pas execute ici, il est garde)
+function M:WrapScript(frame, script, pre)
+    SIM.wraps = SIM.wraps or {}
+    table.insert(SIM.wraps, { header = self, frame = frame, script = script, pre = pre })
 end
 
 ------------------------------------------------------------------ evenements, minuteries, commandes
@@ -877,6 +896,43 @@ CheckInteractDistance = function(unit, idx)
     local r = ({ [3] = 9.9, [2] = 11.11, [4] = 28 })[idx]
     if not r then return nil end
     return SIM.enemy.dist <= r
+end
+
+-- raccourcis : ceux du joueur (SIM.keyBindings[touche] = action) et les prioritaires des addons
+SIM.keyBindings = {}
+SIM.overrides = {}           -- [proprietaire] = { [touche] = action }
+SIM.stateDrivers = {}        -- [cadre] = { [etat] = condition }
+GetBindingAction = function(key)
+    for _, list in pairs(SIM.overrides) do if list[key] then return list[key] end end
+    return SIM.keyBindings[key] or ""
+end
+SetOverrideBinding = function(owner, prio, key, action)
+    if SIM.combat then error("ADDON_ACTION_BLOCKED : SetOverrideBinding en combat") end
+    SIM.overrides[owner] = SIM.overrides[owner] or {}
+    SIM.overrides[owner][key] = action
+end
+ClearOverrideBindings = function(owner)
+    if SIM.combat then error("ADDON_ACTION_BLOCKED : ClearOverrideBindings en combat") end
+    SIM.overrides[owner] = nil
+end
+RegisterStateDriver = function(frame, state, cond)
+    if SIM.combat then error("ADDON_ACTION_BLOCKED : RegisterStateDriver en combat") end
+    SIM.stateDrivers[frame] = SIM.stateDrivers[frame] or {}
+    SIM.stateDrivers[frame][state] = cond
+end
+EnumerateFrames = function(prev)
+    local i = 0
+    if prev then for j, f in ipairs(SIM.frames) do if f == prev then i = j break end end end
+    return SIM.frames[i + 1]
+end
+-- toutes les touches liees a une action par un addon (ex. "TOGGLEPINGLISTENER")
+function SIM.override_keys(action)
+    local out = {}
+    for _, list in pairs(SIM.overrides) do
+        for k, a in pairs(list) do if a == action then out[#out + 1] = k end end
+    end
+    table.sort(out)
+    return table.concat(out, ",")
 end
 
 -- equipement, repos, XP de repos

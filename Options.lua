@@ -72,6 +72,14 @@ local function Help()
          .. "|cffffd100route zones|r - dans le tchat  |  |cffffd100route macros|r  |  |cffffd100route off|r / |cffffd100on|r - rappels à chaque niveau",
          "|cffffd100route|r - route window (reminders, zones, build, macros)  |  |cffffd100route reminders|r, "
          .. "|cffffd100route zones|r - in the chat  |  |cffffd100route macros|r  |  |cffffd100route off|r / |cffffd100on|r - reminders on level up")
+    line("|cffffd100marques|r - barre des marques on/off (clic : sur la cible, clic droit : au sol)  |  |cffffd100marques|r "
+         .. "horizontal / vertical / inverser / taille 1.2 / fond 0.3 / reset",
+         "|cffffd100marks|r - mark bar on/off (click: on the target, right-click: on the ground)  |  |cffffd100marks|r "
+         .. "horizontal / vertical / invert / size 1.2 / background 0.3 / reset")
+    line("|cffffd100ping|r - pings à la souris (Alt + clic ; maintenu : la roue)  |  |cffffd100ping|r on / off / barres / "
+         .. "alt gauche / ctrl droit / aucun 4 / reset",
+         "|cffffd100ping|r - mouse pings (Alt + click; hold: the wheel)  |  |cffffd100ping|r on / off / bars / "
+         .. "alt left / ctrl right / none 4 / reset")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -96,10 +104,11 @@ end
 -- panneau des composants)
 local function ResetPositions()
     local d = CQ.defaults
-    for _, k in ipairs({ "clock", "nextq", "range", "corpseUi" }) do
+    for _, k in ipairs({ "clock", "nextq", "range", "corpseUi", "marks" }) do
         DB[k].point, DB[k].x, DB[k].y = d[k].point, d[k].x, d[k].y
     end
     DB.recipes.pos = nil
+    CQ.ApplyMarks()
     CQ.ApplyClock()
     CQ.ApplyNext()
     CQ.ApplyRange()
@@ -112,7 +121,7 @@ end
 -- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
 -- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(628, 628)
+optFrame:SetSize(628, 714)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -261,6 +270,15 @@ local function BuildOptions()
     y = y - 26
     AddToggle(1, y, "Horloge : XP de repos", "Clock: rested XP", function() return DB.clock.rested end,
         function(v) DB.clock.rested = v end)
+    y = y - 26
+    AddToggle(1, y, "Pings à la souris", "Mouse pings", function() return DB.ping.on end,
+        function(v) DB.ping.on = v; CQ.ApplyPings() end)
+    y = y - 26
+    AddRow(1, y, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
+        function() CQ.NextPingCombo() end)
+    y = y - 26
+    AddToggle(1, y, "Ping sur les barres d'action", "Ping on action bars", function() return DB.ping.actionBars end,
+        function(v) DB.ping.actionBars = v; CQ.ApplyPings() end)
 
     -- colonne de droite : les quêtes et les flèches
     y = -34
@@ -296,10 +314,22 @@ local function BuildOptions()
     -- réglage du jeu : sans plaque de nom, un mob de quête ne peut pas être mis en évidence
     AddToggle(2, y, "Plaques de nom de tous les ennemis", "Nameplates of all enemies", CQ.AllPlatesShown,
         function(v) CQ.SetAllPlates(v) end)
+    y = y - 26
+    AddToggle(2, y, "Barre des marques (tête de mort...)", "Mark bar (skull...)", function() return DB.marks.shown end,
+        function(v) DB.marks.shown = v; CQ.ApplyMarks() end)
+    y = y - 26
+    AddToggle(2, y, "Marques : barre horizontale", "Marks: horizontal bar", function() return DB.marks.horizontal end,
+        function(v) DB.marks.horizontal = v; CQ.ApplyMarks() end)
+    y = y - 26
+    AddToggle(2, y, "Marques : tête de mort en premier", "Marks: skull first", function() return DB.marks.inverted end,
+        function(v) DB.marks.inverted = v; CQ.ApplyMarks() end)
+    y = y - 26
+    AddStepper(2, y, "Marques : taille", "Marks: size", function() return DB.marks.scale end,
+        function(v) DB.marks.scale = v; CQ.ApplyMarks() end, 0.1, 0.5, 3)
 
     -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
     local W, X = 196, { 12, 216, 420 }
-    y = -404
+    y = -490
     Section(COL[1], y, "Dans le tchat (un clic) :", "In the chat (one click):")
     y = y - 20
     AddAction(X[1], y, W, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end)
@@ -499,6 +529,8 @@ Cmd("lecture reading read", function(arg)
 end)
 Cmd("quete quoi quest what", function() CQ.PrintQuestDetails() end)
 Cmd("route feuille roadmap", function(arg) CQ.RouteCommand(arg) end)
+Cmd("marques marque marks mark", function(arg) CQ.MarksCommand(arg) end)
+Cmd("ping pings", function(arg) CQ.PingCommand(arg) end)
 Cmd("mobs mob monstres", function(arg) CQ.MobsCommand(arg) end)
 Cmd("talents talent guide", function(arg, msg) CQ.TalentsCommand(arg, Rest(msg)) end)   -- un lien garde sa casse
 Cmd("idee idea", function(_, msg)
