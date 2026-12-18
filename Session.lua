@@ -407,19 +407,62 @@ copyBtn:SetScript("OnEnter", function(self)
 end)
 copyBtn:SetScript("OnLeave", TipHide)
 
--- bouton « Tchat » : cache / montre le tchat de WoW (équivalent de /tc). Il a besoin de l'addon
--- ToggleChatVisibility : sans lui, le bouton n'apparaît pas (vérifié à la connexion, tous les addons chargés).
+-- Cacher / montrer le tchat de WoW (repris de ToggleChatVisibility, de Tuxx) : toutes les fenêtres de tchat
+-- et leurs onglets. On note lesquelles étaient affichées pour remettre exactement les mêmes. Tant que le
+-- tchat est caché, une fenêtre que le jeu réaffiche est recachée aussitôt. Les messages de ChillQuest
+-- passent alors par la bande à l'écran. Si l'addon ToggleChatVisibility est encore chargé, on le laisse faire.
+local chatHooked = {}
+local function ChatFrames()
+    local list, i = {}, 1
+    while _G["ChatFrame" .. i] do list[i] = _G["ChatFrame" .. i] i = i + 1 end
+    return list
+end
+
+local function HideChat()
+    for i, frame in ipairs(ChatFrames()) do
+        if not chatHooked[frame] then
+            chatHooked[frame] = true
+            hooksecurefunc(frame, "Show", function(self) if DB and DB.chat.hidden then self:Hide() end end)
+        end
+        frame:Hide()
+        local tab = _G["ChatFrame" .. i .. "Tab"]
+        if tab then tab:Hide() end
+    end
+end
+
+local function ToggleChat()
+    if CQ.AddOnLoaded("ToggleChatVisibility") and type(ToggleChat_Toggle) == "function" then
+        ToggleChat_Toggle()
+        return
+    end
+    if not DB.chat.hidden then
+        local saved = {}
+        for i, frame in ipairs(ChatFrames()) do
+            local tab = _G["ChatFrame" .. i .. "Tab"]
+            saved[i] = { frame = frame:IsShown() and true or false, tab = tab and tab:IsShown() and true or false }
+        end
+        DB.chat.saved, DB.chat.hidden = saved, true
+        HideChat()
+    else
+        DB.chat.hidden = false
+        for i, frame in ipairs(ChatFrames()) do
+            local s = DB.chat.saved[i] or { frame = i == 1, tab = i == 1 }
+            local tab = _G["ChatFrame" .. i .. "Tab"]
+            frame:SetShown(s.frame)
+            if tab then tab:SetShown(s.tab) end
+        end
+    end
+end
+CQ.ToggleChat = function() safe("tchat", ToggleChat) end
+
+-- /tc et /togglechat, comme avant
+SLASH_CHILLQUESTTC1, SLASH_CHILLQUESTTC2 = "/tc", "/togglechat"
+SlashCmdList.CHILLQUESTTC = function() CQ.ToggleChat() end
+
 local chatBtn = MakeButton(clock, "Tchat", "Chat", 52, 0.5, 0.35, 0.7)
 chatBtn:SetHeight(16)
 chatBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
-chatBtn:SetScript("OnClick", function()
-    if type(ToggleChat_Toggle) == "function" then
-        safe("tchat", ToggleChat_Toggle)
-    else
-        Print("|cffff5555" .. T("L'addon ToggleChatVisibility n'est pas chargé", "The ToggleChatVisibility addon is not loaded")
-            .. "|r " .. T("(redémarre le jeu).", "(restart the game)."))
-    end
-end)
+chatBtn:SetScript("OnClick", function() CQ.ToggleChat() end)
 chatBtn:SetScript("OnEnter", function(self)
     Tip(self, T("Cacher / montrer le tchat de WoW", "Hide / show the WoW chat"))
     GameTooltip:AddLine(T("Équivalent de /tc", "Same as /tc"), 0.6, 0.6, 0.6)
@@ -434,7 +477,10 @@ On("PLAYER_LOGIN", function()
     S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))
     ApplyClock()
     RequestPlayed()
-    chatBtn:SetShown(type(ToggleChat_Toggle) == "function")
+    -- tchat caché à la dernière session : on le recache (les fenêtres arrivent un peu après la connexion)
+    if DB.chat.hidden and not CQ.AddOnLoaded("ToggleChatVisibility") then
+        C_Timer.After(2, function() if DB.chat.hidden then safe("tchat", HideChat) end end)
+    end
 end)
 
 On("PLAYER_ENTERING_WORLD", function() if DB then NoteZone() end end)

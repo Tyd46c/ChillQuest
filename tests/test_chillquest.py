@@ -3882,6 +3882,158 @@ class PingsALaSouris(Base):
         self.sans_erreur(jeu)
 
 
+def sacs_avec_du_gris(jeu, n=3):
+    jeu.run("""
+        SIM.player.money = 1000
+        for i = 1, %d do SIM.bag_item(0, i, 100 + i, "Os brisé " .. i, 0, 25, 2) end
+        SIM.bag_item(0, 20, 300, "Épée verte", 2, 500)        -- pas grise : on la garde
+        SIM.bag_item(1, 1, 301, "Pierre de foyer", 1, 0)
+        SIM.bag_item(1, 2, 302, "Gris sans valeur", 0, 0)      -- gris sans prix : invendable
+    """ % n)
+
+
+class ChezLeMarchand(Base):
+    """Réparer tout seul et vendre les objets gris (remplace AutoRepair et Scrap)."""
+
+    def test_reparation_automatique(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.money = 5000 SIM.repairCost = 1234")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("SIM.repaired"), 1234)
+        self.assertEqual(self.jeu.eval("SIM.player.money"), 5000 - 1234)
+        self.assertIn("Équipement réparé pour", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_pas_assez_d_argent(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.money = 100 SIM.repairCost = 1234")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("SIM.repaired"), 0)
+        self.assertIn("Pas assez d'argent", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_marchand_qui_ne_repare_pas(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.player.money = 5000 SIM.repairCost = 1234 SIM.merchantRepairs = false")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("SIM.repaired"), 0)
+        self.sans_erreur()
+
+    def test_vente_des_objets_gris(self):
+        self.jeu.connexion()
+        sacs_avec_du_gris(self.jeu)
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("table.concat(SIM.sold, ',')"), "101,102,103")
+        self.assertEqual(self.jeu.eval("SIM.player.money"), 1000 + 3 * 25 * 2)
+        self.assertIn("3 objet(s) gris vendu(s)", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_vente_par_paquets(self):
+        self.jeu.connexion()
+        sacs_avec_du_gris(self.jeu, 14)
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("#SIM.sold"), 10)
+        self.assertNotIn("vendu(s)", self.jeu.sortie())
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("#SIM.sold"), 14)
+        self.assertIn("14 objet(s) gris vendu(s)", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_marchand_ferme_on_arrete(self):
+        self.jeu.connexion()
+        sacs_avec_du_gris(self.jeu, 14)
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.jeu.sim.fire("MERCHANT_CLOSED")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("#SIM.sold"), 10)
+        self.sans_erreur()
+
+    def test_options_et_commande(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.sim.click("Marchand : vendre les objets gris")
+        self.assertFalse(self.jeu.db().merchant.sellJunk)
+        self.jeu.cmd("/chill marchand réparer")
+        self.assertFalse(self.jeu.db().merchant.repair)
+        sacs_avec_du_gris(self.jeu)
+        self.jeu.run("SIM.repairCost = 10")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("#SIM.sold"), 0)
+        self.assertEqual(self.jeu.eval("SIM.repaired"), 0)
+        self.sans_erreur()
+
+    def test_anciens_addons_encore_charges(self):
+        self.jeu.run("SIM.addons.Scrap = true SIM.addons.AutoRepair = true")
+        self.jeu.connexion()
+        sacs_avec_du_gris(self.jeu)
+        self.jeu.run("SIM.repairCost = 10")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("#SIM.sold"), 0)
+        self.assertEqual(self.jeu.eval("SIM.repaired"), 0)
+        self.sans_erreur()
+
+    def test_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.connexion()
+        sacs_avec_du_gris(jeu)
+        jeu.run("SIM.player.money = 5000 SIM.repairCost = 10")
+        jeu.sim.fire("MERCHANT_SHOW")
+        jeu.cmd("/chill merchant")
+        textes = jeu.sortie()
+        self.assertIn("Gear repaired for", textes)
+        self.assertIn("3 grey item(s) sold", textes)
+        self.assertEqual(francais(textes), [], "du francais en mode anglais")
+        self.sans_erreur(jeu)
+
+
+class CacherLeTchat(Base):
+    """Bouton Tchat et /tc (remplace ToggleChatVisibility)."""
+
+    def visibles(self, jeu=None):
+        j = jeu or self.jeu
+        return j.eval("(ChatFrame1:IsShown() and '1' or '-') .. (ChatFrame2:IsShown() and '2' or '-') .. "
+                      "(ChatFrame3:IsShown() and '3' or '-') .. (ChatFrame1Tab:IsShown() and 'a' or '-') .. "
+                      "(ChatFrame2Tab:IsShown() and 'b' or '-')")
+
+    def test_cacher_puis_remettre_pareil(self):
+        self.jeu.connexion()
+        self.assertEqual(self.visibles(), "1-3ab")
+        self.jeu.cmd("/tc")
+        self.assertEqual(self.visibles(), "-----")
+        self.assertTrue(self.jeu.db().chat.hidden)
+        self.jeu.cmd("/tc")
+        self.assertEqual(self.visibles(), "1-3ab")             # la fenêtre 2 reste cachée
+        self.sans_erreur()
+
+    def test_le_jeu_ne_le_rouvre_pas(self):
+        self.jeu.connexion()
+        self.jeu.sim.click("Tchat")
+        self.jeu.run("ChatFrame1:Show()")
+        self.assertFalse(self.jeu.eval("ChatFrame1:IsShown()"))
+        self.sans_erreur()
+
+    def test_messages_sur_la_bande_quand_le_tchat_est_cache(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill tchat")
+        self.jeu.cmd("/chill marchand")
+        self.assertIn("Chez le marchand", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_reste_cache_a_la_connexion_suivante(self):
+        self.jeu.run("ChillQuestDB = { chat = { hidden = true, saved = {} } }")
+        self.jeu.connexion()
+        self.jeu.sim.advance(3)
+        self.assertEqual(self.visibles(), "-----")
+        self.sans_erreur()
+
+    def test_bouton_toujours_la(self):
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("ChatFrame1 ~= nil"))
+        self.jeu.sim.click("Tchat")
+        self.assertNotIn("n'est pas chargé", self.jeu.sortie())
+        self.sans_erreur()
+
+
 class BuildsIcyVeins(Base):
     """Les vrais builds de Builds.lua (écrits par outils/builds_icyveins.py)."""
 

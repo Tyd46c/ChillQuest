@@ -22,4 +22,5 @@ Talents.lua
 Route.lua
 Marks.lua
 Pings.lua
+Merchant.lua
 Options.lua

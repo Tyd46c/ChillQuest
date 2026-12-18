@@ -39,6 +39,10 @@ function SIM.reset_world()
     SIM.rested = nil         -- XP de repos (GetXPExhaustion), nil = aucune
     SIM.macros = {}          -- { {name=, icon=, body=, perChar=} } : macros du joueur
     SIM.mapLevels = nil      -- [carte] = { min, max } : niveaux des zones ; nil = le jeu ne les donne pas (erreur)
+    SIM.slots = {}           -- [sac] = { [case] = { itemID=, stackCount=, quality=, hasNoValue= } }
+    SIM.repairCost = 0       -- prix de la réparation de tout l'équipement
+    SIM.merchantRepairs = true
+    SIM.repaired, SIM.sold = 0, {}
 end
 
 ------------------------------------------------------------------ cadres (frames)
@@ -544,9 +548,34 @@ C_Item.RequestLoadItemDataByID = function(id) SIM.itemLoads[id] = true end
 GetItemInfo = function(link)
     local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
     local it = id and SIM.items[id]
-    if it then return it.name, link, it.quality or 1 end
+    if it then return it.name, link, it.quality or 1, nil, nil, nil, nil, nil, nil, nil, it.price or 0 end
 end
 C_Item.GetItemInfo = GetItemInfo
+
+-- sacs et marchand
+C_Container = {}
+C_Container.GetContainerNumSlots = function(bag) return SIM.slots[bag] and 16 or 0 end
+C_Container.GetContainerItemInfo = function(bag, slot) return SIM.slots[bag] and SIM.slots[bag][slot] end
+C_Container.UseContainerItem = function(bag, slot)
+    local info = SIM.slots[bag] and SIM.slots[bag][slot]
+    if not info then return end
+    SIM.slots[bag][slot] = nil
+    table.insert(SIM.sold, info.itemID)
+    SIM.player.money = SIM.player.money + (SIM.items[info.itemID].price or 0) * (info.stackCount or 1)
+end
+-- range un objet dans un sac : SIM.bag_item(sac, case, numero, nom, qualite, prix, nombre)
+function SIM.bag_item(bag, slot, id, name, quality, price, count)
+    SIM.items[id] = { name = name, quality = quality, price = price }
+    SIM.slots[bag] = SIM.slots[bag] or {}
+    SIM.slots[bag][slot] = { itemID = id, stackCount = count or 1, quality = quality, hasNoValue = (price or 0) == 0 }
+end
+CanMerchantRepair = function() return SIM.merchantRepairs end
+GetRepairAllCost = function() return SIM.repairCost, SIM.repairCost > 0 end
+RepairAllItems = function(guild)
+    if guild then error("reparation avec la banque de guilde") end
+    SIM.player.money = SIM.player.money - SIM.repairCost
+    SIM.repaired, SIM.repairCost = SIM.repaired + SIM.repairCost, 0
+end
 
 C_TradeSkillUI = {}
 C_TradeSkillUI.GetRecipeSchematic = function(rid) return SIM.recipes[rid] end
@@ -562,6 +591,13 @@ SIM.cursor = { 0, 0 }
 GetCursorPosition = function() return SIM.cursor[1], SIM.cursor[2] end
 DEFAULT_CHAT_FRAME = SIM.NewRegion("ScrollingMessageFrame", "ChatFrame1")
 DEFAULT_CHAT_FRAME.AddMessage = function(self, m) table.insert(SIM.printed, m) end
+-- deux autres fenetres de tchat (la 2 cachee, comme un onglet pas selectionne) et leurs onglets
+ChatFrame1 = DEFAULT_CHAT_FRAME
+ChatFrame2 = SIM.NewRegion("ScrollingMessageFrame", "ChatFrame2")
+ChatFrame2._shown = false
+ChatFrame3 = SIM.NewRegion("ScrollingMessageFrame", "ChatFrame3")
+ChatFrame1Tab = SIM.NewRegion("Button", "ChatFrame1Tab")
+ChatFrame2Tab = SIM.NewRegion("Button", "ChatFrame2Tab")
 GameTooltip = SIM.NewRegion("GameTooltip", "GameTooltip")
 SIM.tooltip = {}                 -- lignes de la derniere infobulle affichee
 GameTooltip.SetOwner = function() SIM.tooltip = {} end

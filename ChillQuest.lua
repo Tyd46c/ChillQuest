@@ -16,6 +16,7 @@
 --   Route.lua        feuille de route : rappels et zones pour ton niveau, build conseillé, macros
 --   Marks.lua        barre des marques de cible (tête de mort, lune...), sur la cible ou au sol
 --   Pings.lua        pings à la souris (Alt + clic) : monde, barres d'action, cadres d'unité
+--   Merchant.lua     chez le marchand : réparation automatique, vente des objets gris
 --   Options.lua      fenêtre d'options, aide, commandes /chill
 -- Le jeu donne la même table à tous les fichiers de l'addon (CQ) : chacun y range ce dont les
 -- autres ont besoin. Rien n'est global, sauf les noms des cadres et la sauvegarde ChillQuestDB.
@@ -82,6 +83,10 @@ local defaults = {
               point = "BOTTOM", x = -600, y = 85 },
     -- pings à la souris (Pings.lua) : modificateur ALT / CTRL / SHIFT / ALT-CTRL... / NONE, bouton de souris
     ping = { on = true, modifier = "ALT", button = "LeftButton", actionBars = true },
+    -- chez le marchand (Merchant.lua) : réparer avec son argent, vendre les objets gris
+    merchant = { repair = true, sellJunk = true },
+    -- tchat de WoW caché (bouton Tchat, /tc) ; saved = fenêtres et onglets affichés avant de cacher
+    chat = { hidden = false, saved = {} },
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 

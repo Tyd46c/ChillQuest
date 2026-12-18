@@ -80,6 +80,10 @@ local function Help()
          .. "alt gauche / ctrl droit / aucun 4 / reset",
          "|cffffd100ping|r - mouse pings (Alt + click; hold: the wheel)  |  |cffffd100ping|r on / off / bars / "
          .. "alt left / ctrl right / none 4 / reset")
+    line("|cffffd100marchand|r - réparer tout seul / vendre les gris : où on en est  |  |cffffd100marchand|r "
+         .. "reparer / gris - marche ou arrêt  |  |cffffd100tchat|r (ou /tc) - cacher / montrer le tchat",
+         "|cffffd100merchant|r - auto repair / sell greys: current state  |  |cffffd100merchant|r "
+         .. "repair / grey - on or off  |  |cffffd100chat|r (or /tc) - hide / show the chat")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -121,7 +125,7 @@ end
 -- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
 -- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(628, 714)
+optFrame:SetSize(628, 740)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -279,6 +283,9 @@ local function BuildOptions()
     y = y - 26
     AddToggle(1, y, "Ping sur les barres d'action", "Ping on action bars", function() return DB.ping.actionBars end,
         function(v) DB.ping.actionBars = v; CQ.ApplyPings() end)
+    y = y - 26
+    AddToggle(1, y, "Marchand : réparer tout seul", "Merchant: auto repair", function() return DB.merchant.repair end,
+        function(v) DB.merchant.repair = v end)
 
     -- colonne de droite : les quêtes et les flèches
     y = -34
@@ -326,10 +333,13 @@ local function BuildOptions()
     y = y - 26
     AddStepper(2, y, "Marques : taille", "Marks: size", function() return DB.marks.scale end,
         function(v) DB.marks.scale = v; CQ.ApplyMarks() end, 0.1, 0.5, 3)
+    y = y - 26
+    AddToggle(2, y, "Marchand : vendre les objets gris", "Merchant: sell grey items", function() return DB.merchant.sellJunk end,
+        function(v) DB.merchant.sellJunk = v end)
 
     -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
     local W, X = 196, { 12, 216, 420 }
-    y = -490
+    y = -516
     Section(COL[1], y, "Dans le tchat (un clic) :", "In the chat (one click):")
     y = y - 20
     AddAction(X[1], y, W, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end)
@@ -531,6 +541,8 @@ Cmd("quete quoi quest what", function() CQ.PrintQuestDetails() end)
 Cmd("route feuille roadmap", function(arg) CQ.RouteCommand(arg) end)
 Cmd("marques marque marks mark", function(arg) CQ.MarksCommand(arg) end)
 Cmd("ping pings", function(arg) CQ.PingCommand(arg) end)
+Cmd("marchand merchant vendeur", function(arg) CQ.MerchantCommand(arg) end)
+Cmd("tchat chat", function() CQ.ToggleChat() end)
 Cmd("mobs mob monstres", function(arg) CQ.MobsCommand(arg) end)
 Cmd("talents talent guide", function(arg, msg) CQ.TalentsCommand(arg, Rest(msg)) end)   -- un lien garde sa casse
 Cmd("idee idea", function(_, msg)
