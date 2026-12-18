@@ -15,6 +15,9 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 - **Mort** : la flèche TomTom guide vers le corps, puis revient à la quête.
 - Mode lecture des quêtes, grande horloge et temps de jeu, cadre de portée de l'ennemi.
 - **Deux langues** : l'addon suit la langue du jeu ; un clic sur « FR / EN » de l'horloge (ou `/chill langue`) pour changer. Les commandes marchent dans les deux langues, avec ou sans accents.
+- **Petits services** : abandon des quêtes grises (`/chill abandon`), « merci » aux joueurs qui vous buffent, pêche au double-clic droit, macros de classe (`/chill macros`), alertes (usure, sacs presque pleins, munitions et réactifs : `/chill alertes`), photo à chaque niveau gagné, XP par heure et temps avant le prochain niveau sur l'horloge.
+- **Attrape-erreurs** (`/chill erreurs`) : les erreurs Lua de tous les addons, avec un bouton « Tout copier » pour envoyer le relevé.
+- **Tout se déplace** : chaque fenêtre et chaque cadre se glisse à la souris et garde sa place (le fil de messages : Alt + glisser).
 - **Tout à la souris** : roue dentée de l'horloge ou bouton de la minicarte pour les options (tous les réglages + bilan, quêtes à rendre, sorts, idées, aide en un clic).
 
 Commandes (facultatives) : `/chill aide` dans le jeu. Addons conseillés (facultatifs) : **Questie** (base des composants et positions) et **TomTom** (flèches).
@@ -41,12 +44,14 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 | [Recipes.lua](Recipes.lua) | origine des composants (fenêtre des métiers) |
 | [Builds.lua](Builds.lua) | les builds de talents (données : un talent = son numéro de sort et le rang visé) ; le bloc Icy Veins est écrit par [outils/builds_icyveins.py](outils/builds_icyveins.py) à partir de [outils/builds_icyveins.txt](outils/builds_icyveins.txt) |
 | [Talents.lua](Talents.lua) | guide de talents (prochain point, cadre dans la fenêtre des talents, export) |
+| [Errors.lua](Errors.lua) | attrape-erreurs Lua et relevé à copier |
+| [Abandon.lua](Abandon.lua) / [Thanks.lua](Thanks.lua) / [Fishing.lua](Fishing.lua) / [Alerts.lua](Alerts.lua) | quêtes grises, « merci », pêche, alertes et photo au niveau gagné |
 | [Options.lua](Options.lua) | fenêtre d'options, aide, commandes `/chill` |
 
 ## Sécurité
 
 - Le zip distribué ne contient **que des fichiers texte** : `ChillQuest.toc`, les fichiers `.lua` ci-dessus, `LISEZMOI.txt`, `README.txt`, `LICENSE.txt`. Aucun programme.
-- L'addon **n'envoie rien** : aucun message, ni tchat, ni courrier. Il enregistre uniquement vos réglages et ce qu'il a vu en jeu, sur votre ordinateur (`WTF\...\SavedVariables\ChillQuest.lua`).
+- L'addon **n'envoie aucun message** : ni tchat, ni courrier. Seuls l'émote « merci » quand on reçoit un buff (désactivable) et les pings lancés par le joueur se voient des autres. Il enregistre uniquement vos réglages et ce qu'il a vu en jeu, sur votre ordinateur (`WTF\...\SavedVariables\ChillQuest.lua`).
 - Chaque version publiée est accompagnée de son empreinte **SHA-256** pour vérifier le zip (`Get-FileHash` dans PowerShell).
 - Le zip est fabriqué par [outils/preparer_zip.py](outils/preparer_zip.py), qui refuse de le produire si un test échoue, si un fichier autre que du texte s'y glisse ou si le code contient une fonction d'envoi.
 
@@ -68,4 +73,4 @@ A comfort addon for relaxed questing on **WoW Forever**, in **English and French
 - Everything is reachable with the mouse: the clock's gear or the minimap button opens the options (all settings, plus one-click summary, quests to turn in, spells, ideas, help).
 - Commands (optional): `/chill help` in game. Optional addons: **Questie** and **TomTom**.
 - Install: copy the `ChillQuest` folder from the zip into `World of Warcraft\_forever_\Interface\AddOns\` with the game closed. Details in [README.txt](README.txt).
-- The zip only contains text files and the addon sends nothing anywhere.
+- The zip only contains text files and the addon sends no message anywhere; only the "thank" emote when buffed (can be turned off) and the pings you send yourself are seen by others.

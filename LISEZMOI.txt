@@ -135,9 +135,14 @@ Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
 - les idées que vous notez avec /chill idee.
 Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 
-Ce que ChillQuest envoie : RIEN. Il n'envoie aucun message à personne, ni dans le tchat,
-ni par courrier, ni ailleurs. (Si une future version ajoute un échange avec la guilde,
-cette notice le dira clairement, avec ce qui est échangé.)
+Ce que ChillQuest envoie : aucun message à personne, ni dans le tchat, ni par courrier,
+ni ailleurs. Deux choses seulement se voient par les autres joueurs, comme si vous les
+faisiez vous-même :
+- l'émote « merci » (/merci) quand un joueur vous donne un buff, hors combat, une fois
+  par joueur toutes les 10 minutes ; à couper avec /chill merci ou dans les modules ;
+- les pings, seulement quand vous les lancez vous-même (Alt + clic).
+(Si une future version ajoute un échange avec la guilde, cette notice le dira clairement,
+avec ce qui est échangé.)
 
 Le code est lisible par tous : ouvrez les fichiers .lua avec le Bloc-notes
 (ChillQuest.lua, le cœur de l'addon, liste ce que fait chaque fichier),

@@ -111,6 +111,10 @@ local function Help()
          .. "|cffffd100erreurs toutes|r  |  |cffffd100erreurs effacer|r  |  |cffffd100erreurs off|r / |cffffd100on|r",
          "|cffffd100errors|r - every addon's Lua errors (« Copy all » button: the report to paste)  |  "
          .. "|cffffd100errors all|r  |  |cffffd100errors clear|r  |  |cffffd100errors off|r / |cffffd100on|r")
+    line("|cffffd100alertes|r - usure, sacs pleins, munitions et réactifs, photo au niveau gagné "
+         .. "(|cffffd100alertes usure|r / |cffffd100sacs|r / |cffffd100reactifs|r / |cffffd100photo|r : on/off)",
+         "|cffffd100alerts|r - gear wear, full bags, ammo and reagents, level-up screenshot "
+         .. "(|cffffd100alerts durability|r / |cffffd100bags|r / |cffffd100reagents|r / |cffffd100screenshot|r: on/off)")
     line("|cffffd100quete|r - détail de la quête affichée (quoi faire, objectifs, chaîne)",
          "|cffffd100quest|r - details of the shown quest (what to do, objectives, chain)")
     line("|cffffd100idee|r [texte] - note une suggestion (ou bouton Idée de l'horloge)  |  |cffffd100idees|r - la liste  |  |cffffd100idee suppr|r N",
@@ -495,6 +499,21 @@ local MODULES = {
     { "Pêche au double-clic", "Double-click fishing", "Canne en main : double-clic droit pour lancer et ramener.",
       "Pole in hand: right double-click to cast and reel in.",
       function() return DB.fishing.on end, function(v) DB.fishing.on = v end },
+    { "Alerte d'usure", "Wear alert", "Prévient quand ton équipement est presque cassé.",
+      "Warns when your gear is almost broken.",
+      function() return DB.alerts.durability end, function(v) DB.alerts.durability = v end },
+    { "Alerte sacs pleins", "Full bags alert", "Prévient quand il reste 2 places ou moins dans tes sacs.",
+      "Warns when 2 slots or fewer are left in your bags.",
+      function() return DB.alerts.bags end, function(v) DB.alerts.bags = v end },
+    { "Munitions et réactifs", "Ammo and reagents", "Prévient quand il te reste peu de flèches, fragments, poudres...",
+      "Warns when you're low on arrows, shards, powders...",
+      function() return DB.alerts.reagents end, function(v) DB.alerts.reagents = v end },
+    { "Photo au niveau gagné", "Level-up screenshot", "Une capture d'écran à chaque niveau, en souvenir.",
+      "A screenshot on every level up, as a keepsake.",
+      function() return DB.alerts.shot end, function(v) DB.alerts.shot = v end },
+    { "XP par heure (horloge)", "XP per hour (clock)", "Ton rythme d'XP et le temps avant le prochain niveau.",
+      "Your XP pace and the time left to the next level.",
+      function() return DB.clock.xph end, function(v) DB.clock.xph = v end },
     { "Attrape-erreurs Lua", "Lua error catcher", "Garde les erreurs de tous les addons, à lire et copier (/chill erreurs).",
       "Keeps every addon's errors, to read and copy (/chill errors).",
       function() return DB.bugs.on end, function(v) DB.bugs.on = v end },
@@ -768,6 +787,7 @@ Cmd("abandon abandonner", function(arg) CQ.AbandonCommand(arg) end)
 Cmd("erreurs erreur errors error bugs bug", function(arg) CQ.ErrorsCommand(arg) end)
 Cmd("merci thanks thank", function(arg) CQ.ThanksCommand(arg) end)
 Cmd("peche fishing fish", function(arg) CQ.FishingCommand(arg) end)
+Cmd("alertes alerte alerts alert", function(arg) CQ.AlertsCommand(arg) end)
 Cmd("macros macro", function(arg)
     if arg == "" then CQ.RouteCommand("macros") else CQ.MakeAllMacros() end
 end)

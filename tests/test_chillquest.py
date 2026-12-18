@@ -5349,3 +5349,100 @@ class Ergonomie(Base):
         self.jeu.run("UIParent._w, UIParent._h = 1024, 768 ChillQuestOptions:Show() ChillQuestOptions:Hide()")
         self.jeu.run("UIParent._w, UIParent._h = 1920, 1080 ChillQuestOptions:Show()")
         self.assertEqual(self.jeu.eval("ChillQuestOptions:GetScale()"), 1)
+
+
+class Alertes(Base):
+    """Usure, sacs presque pleins, munitions et réactifs, photo au niveau gagné."""
+
+    def usure(self, cur):
+        self.jeu.run("SIM.durability[5] = { %d, 100 } SIM.durability[7] = { 90, 100 }" % cur)
+        self.jeu.sim.fire("UPDATE_INVENTORY_DURABILITY")
+
+    def test_usure_previent_une_fois_puis_apres_reparation(self):
+        self.jeu.connexion()
+        self.usure(15)
+        self.assertIn("Équipement usé (15 %)", self.jeu.sortie())
+        avant = self.jeu.sortie().count("Équipement usé")
+        self.usure(14)
+        self.assertEqual(self.jeu.sortie().count("Équipement usé"), avant)      # pas en boucle
+        self.usure(3)
+        self.assertIn("presque cassé (3 %)", self.jeu.sortie())
+        self.usure(100)                                                         # réparé
+        self.usure(18)
+        self.assertEqual(self.jeu.sortie().count("Équipement usé"), avant + 1)
+        self.sans_erreur()
+
+    def test_usure_eteinte(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill alertes usure")
+        self.usure(10)
+        self.assertNotIn("Équipement usé", self.jeu.sortie())
+
+    def test_sacs_presque_pleins_puis_pleins(self):
+        self.jeu.run("SIM.ns.FreeBagSlots = function() return SIM.free_test end SIM.free_test = 10")
+        self.jeu.connexion()
+        self.jeu.run("SIM.free_test = 2")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Sacs presque pleins : 2 place(s)", self.jeu.sortie())
+        self.jeu.run("SIM.free_test = 0")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Sacs pleins", self.jeu.sortie())
+        self.jeu.run("SIM.free_test = 1")                                      # 1 place libérée : pas de message
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(self.jeu.sortie().count("Sacs presque pleins"), 1)
+        self.sans_erreur()
+
+    def test_reactif_previent_seulement_si_deja_porte(self):
+        self.jeu.run("SIM.class = 'WARLOCK'")
+        self.jeu.connexion()
+        self.jeu.run("SIM.bags[6265] = 1")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertNotIn("Il te reste", self.jeu.sortie())                     # jamais eu de fragments
+        self.jeu.run("SIM.bags[6265] = 5")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.run("SIM.bags[6265] = 2")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Il te reste 2", self.jeu.sortie())
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(self.jeu.sortie().count("Il te reste"), 1)
+        self.sans_erreur()
+
+    def test_munitions_du_chasseur(self):
+        self.jeu.run("SIM.class = 'HUNTER' SIM.equipped[0] = 2512 SIM.ammo = 150")
+        self.jeu.connexion()
+        self.jeu.sim.fire("UNIT_INVENTORY_CHANGED", "player")
+        self.assertIn("Plus que 150 munitions", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_photo_au_niveau_gagne(self):
+        self.jeu.connexion()
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 21)
+        self.jeu.sim.advance(2)
+        self.assertEqual(self.jeu.eval("SIM.shots"), 1)
+        self.assertIn("Photo du niveau 21", self.jeu.sortie())
+        self.jeu.cmd("/chill alertes photo")
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 22)
+        self.jeu.sim.advance(2)
+        self.assertEqual(self.jeu.eval("SIM.shots"), 1)
+
+    def test_xp_par_heure_sur_l_horloge(self):
+        self.jeu.connexion()
+        self.jeu.sim.onupdate(1.1)
+        self.assertEqual(self.jeu.eval("ChillQuestClock.xph._text or ''"), "")     # trop tôt
+        self.jeu.run("SIM.player.xp = 400")                                       # +300 XP
+        self.jeu.sim.fire("PLAYER_XP_UPDATE", "player")
+        self.jeu.sim.advance(600)                                                  # 10 min
+        self.jeu.sim.onupdate(1.1)
+        txt = self.jeu.eval("ChillQuestClock.xph._text")
+        self.assertIn("XP/h", txt)
+        self.assertIn("niveau dans", txt)
+        rate, eta = self.jeu.eval("{SIM.ns.XpRate()}").values()
+        self.assertAlmostEqual(rate, 300 * 3600 / 610, delta=60)
+        self.assertGreater(eta, 0)
+        self.sans_erreur()
+
+    def test_commande_alertes_liste_l_etat(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill alertes")
+        self.assertIn("photo au niveau gagné", self.jeu.sortie())
+        self.sans_erreur()

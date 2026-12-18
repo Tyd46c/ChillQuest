@@ -1113,6 +1113,17 @@ end
 
 -- equipement, repos, XP de repos
 GetInventoryItemID = function(unit, slot) return SIM.equipped[slot] end
+-- usure : SIM.durability[emplacement] = { actuelle, max } ; munitions : SIM.ammo (emplacement 0)
+SIM.durability, SIM.ammo, SIM.shots, SIM.class = {}, nil, 0, nil
+GetInventoryItemDurability = function(slot) local d = SIM.durability[slot] if d then return d[1], d[2] end end
+GetInventorySlotInfo = function(name) if name == "AmmoSlot" then return 0 end return 1 end
+GetInventoryItemCount = function(unit, slot) if slot == 0 then return SIM.ammo or 0 end return 1 end
+Screenshot = function() SIM.shots = SIM.shots + 1 end
+local baseUnitClass = UnitClass
+UnitClass = function(u)
+    if SIM.class and (u == "player" or u == nil) then return SIM.class, SIM.class, 1 end
+    return baseUnitClass(u)
+end
 IsResting = function() return SIM.resting end
 GetXPExhaustion = function() return SIM.rested end
 function SIM.set_resting(v)

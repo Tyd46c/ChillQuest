@@ -32,4 +32,5 @@ Bars.lua
 Abandon.lua
 Thanks.lua
 Fishing.lua
+Alerts.lua
 Options.lua

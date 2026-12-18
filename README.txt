@@ -128,9 +128,13 @@ What ChillQuest saves, only on YOUR computer, in the file
 - the ideas you write with /chill idea.
 To erase everything: delete this file while the game is closed.
 
-What ChillQuest sends: NOTHING. It sends no message to anyone, not in chat, not by mail,
-nowhere else. (If a future version adds an exchange with the guild, this notice will say so
-clearly, with what is exchanged.)
+What ChillQuest sends: no message to anyone, not in chat, not by mail, nowhere else.
+Only two things can be seen by other players, as if you did them yourself:
+- the "thank" emote (/thank) when a player buffs you, out of combat, once per player every
+  10 minutes; turn it off with /chill thanks or in the modules;
+- pings, only when you send them yourself (Alt + click).
+(If a future version adds an exchange with the guild, this notice will say so clearly,
+with what is exchanged.)
 
 Anyone can read the code: open the .lua files with Notepad (ChillQuest.lua, the core of
 the addon, lists what each file does), or on GitHub, with the history of every change:

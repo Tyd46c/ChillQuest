@@ -5,7 +5,7 @@ Garde-fous, dans l'ordre (le moindre probleme arrete tout, aucun zip n'est produ
   1. tous les tests passent ;
   2. le zip ne contient que des fichiers texte autorises (.toc, .lua, .txt) ;
   3. le code ne contient ni fonction d'envoi (tchat, courrier, messages) ni execution de code cache,
-     sauf celles listees dans ENVOIS_AUTORISES (vide aujourd'hui : l'addon n'envoie rien) ;
+     sauf celles listees dans ENVOIS_AUTORISES (l'emote /merci, documentee dans les notices) ;
   4. une version deja publiee (notee dans distribution\\versions_publiees.txt apres l'envoi sur Discord)
      n'est jamais remplacee par un contenu different (changer ## Version).
 Le zip est reproductible : meme contenu -> meme empreinte SHA-256.
@@ -45,9 +45,12 @@ LIMITE_DISCORD = 2000                       # caracteres par message sur Discord
 
 # fonctions du jeu qui envoient quelque chose hors de l'addon, ou executent du code construit a la volee
 SURVEILLEES = ["SendChatMessage", "SendAddonMessage", "C_ChatInfo.SendAddonMessage", "BNSendWhisper",
-               "BNSendGameData", "SendMail", "C_Mail", "RunScript", "loadstring", "setfenv", "getfenv",
-               "RegisterAddonMessagePrefix", "C_ChatInfo.RegisterAddonMessagePrefix"]
-ENVOIS_AUTORISES = set()                    # a completer (et documenter dans LISEZMOI) si un jour necessaire
+               "BNSendGameData", "SendMail", "C_Mail.SendMail", "RunScript", "loadstring", "setfenv", "getfenv",
+               "RegisterAddonMessagePrefix", "C_ChatInfo.RegisterAddonMessagePrefix",
+               "DoEmote", "C_ChatInfo.PerformEmote"]
+# envois autorises, documentes dans LISEZMOI.txt / README.txt (« Ce que ChillQuest envoie ») :
+# l'emote /merci de Thanks.lua (desactivable), visible des joueurs proches
+ENVOIS_AUTORISES = {"DoEmote", "C_ChatInfo.PerformEmote"}
 
 
 def stop(msg):
@@ -98,6 +101,11 @@ def etape_code():
             with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
                 src += f.read() + "\n"
     trouves = sorted({m for m in SURVEILLEES if re.search(r"(?<![\w.])" + re.escape(m) + r"\b", src)})
+    # un envoi appele par son nom ecrit en texte (ex. _G["SendMail"], Api("SendMail")) : refuse aussi
+    caches = sorted({m.split(".")[-1] for m in SURVEILLEES if m.split(".")[-1].startswith(("Send", "BNSend"))
+                     and re.search(r"[\"']" + re.escape(m.split(".")[-1]) + r"[\"']", src)})
+    if caches:
+        stop("fonction d'envoi appelee par son nom (texte) dans le code : " + ", ".join(caches))
     interdits = [t for t in trouves if t not in ENVOIS_AUTORISES]
     if interdits:
         stop("fonction d'envoi ou d'execution non autorisee dans le code : " + ", ".join(interdits))

@@ -126,6 +126,9 @@ clock.sub:SetTextColor(0.85, 0.85, 0.85)
 clock.rest = clock:CreateFontString(nil, "OVERLAY")     -- XP de repos, entre l'heure et la ligne Session
 clock.rest:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 clock.rest:SetPoint("BOTTOM", 0, 21)
+clock.xph = clock:CreateFontString(nil, "OVERLAY")      -- XP par heure : une ligne de plus quand il y en a
+clock.xph:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+clock.xph:SetPoint("BOTTOM", 0, 35)
 
 -- XP de repos : nombre, part d'un niveau (en %), au repos (auberge, ville) ? nil au niveau max ou sans API
 local function Rested()
@@ -140,6 +143,34 @@ local function Rested()
     return r, math.floor(r * 100 / max + 0.5), resting
 end
 
+-- rythme d'XP de la session : XP par heure et secondes avant le prochain niveau (nil : trop tôt pour le dire,
+-- moins de 5 minutes ou rien gagné encore, ou niveau maximum)
+local function XpRate()
+    local dur = time() - S.start
+    if dur < 300 or S.xp <= 0 then return nil end
+    local cap = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+    if (UnitLevel("player") or 1) >= cap then return nil end
+    local perH = S.xp * 3600 / dur
+    local left = math.max(0, (UnitXPMax("player") or 0) - (UnitXP("player") or 0))
+    return perH, left * 3600 / perH
+end
+CQ.XpRate = XpRate
+
+-- 12345 -> « 12,3k » (« 12.3k » en anglais)
+local function Short(n)
+    if n < 1000 then return tostring(math.floor(n)) end
+    local s = string.format("%.1fk", n / 1000)
+    return T((s:gsub("%.", ",")), s)
+end
+
+-- « 1 h 05 » / « 42 min » : assez précis, et le texte ne change qu'une fois par minute
+local function Eta(sec)
+    local m = math.max(1, math.floor(sec / 60 + 0.5))
+    if m < 60 then return m .. " min" end
+    if m >= 6000 then return "99 h+" end
+    return string.format("%d h %02d", math.floor(m / 60), m % 60)
+end
+
 local function RestText()
     if not DB.clock.rested then return "" end
     local r, pct, resting = Rested()
@@ -147,6 +178,15 @@ local function RestText()
     local color = pct > 0 and "|cff66ccff" or "|cff999999"
     return color .. string.format(T("XP de repos : %d %%", "Rested XP: %d%%"), pct) .. "|r"
         .. (resting and ("  |cff55ff55" .. T("zZ au repos", "zZ resting") .. "|r") or "")
+end
+
+-- ligne du rythme d'XP, au-dessus de l'XP de repos ("" : rien à montrer, l'horloge garde sa taille)
+local function XphText()
+    if not DB.clock.xph then return "" end
+    local perH, eta = XpRate()
+    if not perH then return "" end
+    return "|cffffd100" .. string.format(T("%s XP/h · niveau dans %s", "%s XP/h · level in %s"),
+        Short(perH), Eta(eta)) .. "|r"
 end
 
 clock:SetScript("OnDragStart", function(self)
@@ -180,6 +220,12 @@ clock:SetScript("OnEnter", function(self)
             or T("Déconnecte-toi dans une auberge ou une capitale pour en gagner.", "Log out in an inn or a capital city to earn some."),
             0.6, 0.6, 0.6)
     end
+    local perH, eta = XpRate()
+    if perH then
+        GameTooltip:AddDoubleLine(T("XP par heure (session)", "XP per hour (session)"),
+            tostring(math.floor(perH)), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine(T("Prochain niveau, à ce rythme", "Next level, at this pace"), Eta(eta), 1, 1, 1, 1, 1, 1)
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(T("Clic droit : 12h / 24h", "Right-click: 12h / 24h"), 0.6, 0.6, 0.6)
     GameTooltip:AddLine(T("Glisser : déplacer (/chill verrou)", "Drag: move (/chill lock)"), 0.6, 0.6, 0.6)
@@ -190,7 +236,7 @@ clock:SetScript("OnLeave", TipHide)
 -- l'horloge se remet à jour une fois par seconde (seulement quand elle est affichée : le jeu n'appelle pas
 -- OnUpdate d'un cadre caché), et ne réécrit ses textes que quand ils changent (une fois par minute)
 local acc = 1
-local shownTime, shownSub, shownRest
+local shownTime, shownSub, shownRest, shownXph
 clock:SetScript("OnUpdate", function(self, el)
     acc = acc + el
     if acc < 1 or not DB then return end
@@ -206,10 +252,15 @@ clock:SetScript("OnUpdate", function(self, el)
         shownSub = sub
         self.sub:SetText(sub)
     end
-    local rest = RestText()
-    if rest ~= shownRest then
-        shownRest = rest
+    local rest, xph = RestText(), XphText()
+    if rest ~= shownRest or xph ~= shownXph then
+        shownRest, shownXph = rest, xph
         self.rest:SetText(rest)
+        self.xph:SetText(xph)
+        -- l'XP par heure prend la place de l'XP de repos si elle est absente ; sinon l'horloge grandit d'une ligne
+        self.xph:ClearAllPoints()
+        self.xph:SetPoint("BOTTOM", 0, rest == "" and 21 or 35)
+        self:SetHeight((rest ~= "" and xph ~= "") and 92 or 78)
     end
 end)
 

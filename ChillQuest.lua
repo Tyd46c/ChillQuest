@@ -63,7 +63,8 @@ local function OnLanguage(fn) langRefresh[#langRefresh + 1] = fn end
 local DATA_VERSION = 2      -- version des données de la sauvegarde (2 : version bilingue, 1.1.0)
 
 local defaults = {
-    clock  = { shown = true, locked = false, h24 = true, scale = 1, point = "TOP", x = 0, y = -24, rested = true },
+    clock  = { shown = true, locked = false, h24 = true, scale = 1, point = "TOP", x = 0, y = -24, rested = true,
+               xph = true },                                -- xph : XP par heure et temps avant le niveau
     nextq  = { shown = true, point = "TOP", x = 0, y = -110 },
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
@@ -109,6 +110,9 @@ local defaults = {
     -- attrape-erreurs (Errors.lua) : list = erreurs gardées { message, stack, locals, addon, count, session, time }
     bugs = { on = true, list = {}, session = 0 },
     pos = {},                                               -- places des cadres déplacés à la souris
+    -- alertes (Alerts.lua) : usure, sacs presque pleins, munitions et réactifs ; seen[objet] = déjà porté
+    -- (on ne prévient que pour un réactif que le joueur a déjà eu sur lui) ; shot = photo au niveau gagné
+    alerts = { durability = true, bags = true, reagents = true, shot = true, seen = {} },
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 
