@@ -260,7 +260,9 @@ end
 UpdateUnitClicks = function()
     if Busy() then return end
     if Off() or not (noModifier() or modifiersMatch()) then RestoreUnitClicks() return end
-    if GetTime() - lastScan > 5 then ScanFrames() end          -- cadres créés plus tard
+    -- cadres créés plus tard ; la fouille de toute l'interface est lourde : au plus toutes les 30 s ici
+    -- (connexion, changement de zone et de groupe la relancent déjà)
+    if GetTime() - lastScan > 30 then ScanFrames() end
     for frame in pairs(unitFrames) do
         if not clickDisabled[frame] then
             local prev = SetPassThrough(frame, cfg().button)

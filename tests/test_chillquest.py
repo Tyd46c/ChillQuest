@@ -4390,6 +4390,20 @@ class RappelDeBuffs(Base):
         self.assertFalse(self.montre())
         self.sans_erreur()
 
+    def test_n_ecoute_que_ses_propres_buffs(self):
+        """En groupe, les buffs des autres ne réveillent pas le rappel (UNIT_AURA filtré sur « player »)."""
+        self.jeu.run(self.MAGE)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.run("SIM.auras['Intelligence des Arcanes'] = true")
+        self.jeu.sim.fire("UNIT_AURA", "party1")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Intelligence des Arcanes")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Armure de givre")
+        self.sans_erreur()
+
     def test_smartbuff_encore_la(self):
         self.jeu.run(self.MAGE + " SIM.addons.SmartBuff = true")
         self.jeu.connexion()

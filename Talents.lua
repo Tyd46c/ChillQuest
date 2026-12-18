@@ -307,7 +307,8 @@ end
 -- tant qu'il est affiché : il disparaît avec le bouton (fenêtre fermée, autre onglet)
 glow:SetScript("OnUpdate", function(self)
     local b = self.btn
-    local ok, vis = pcall(function() return b and b:IsVisible() end)
+    if not b then HideGlow() return end
+    local ok, vis = pcall(b.IsVisible, b)        -- (sans fonction créée à chaque image)
     if not (ok and vis) then HideGlow() end
 end)
 

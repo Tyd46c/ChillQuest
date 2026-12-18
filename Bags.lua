@@ -36,10 +36,7 @@ local function Call(b, name, ...)
     if type(g) == "function" then return g(b, ...) end
 end
 
-local function Money(c)
-    if GetCoinTextureString then return GetCoinTextureString(c) end
-    return string.format("%d po %d pa %d pc", math.floor(c / 10000), math.floor(c / 100) % 100, c % 100)
-end
+local Money = CQ.Money
 
 ------------------------------------------------------------------ la fenêtre
 local win = CreateFrame("Frame", "ChillQuestBags", UIParent)
@@ -373,7 +370,7 @@ On("BAG_UPDATE_COOLDOWN", function()
     end
 end)
 On("QUEST_ACCEPTED", Refresh)
-On("UNIT_QUEST_LOG_CHANGED", Refresh)
+On("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then Refresh() end end)   -- pas les autres du groupe
 On("PLAYER_MONEY", function() if win:IsShown() then UpdateFooter() end end)
 
 ------------------------------------------------------------------ commande

@@ -175,6 +175,16 @@ local function FmtDur(sec)
     return string.format("%d min", m)
 end
 
+-- une somme en pièces de cuivre, avec les icônes du jeu (marchand, sacs, courrier)
+local function Money(c)
+    c = math.max(0, math.floor(c or 0))
+    if GetCoinTextureString then return GetCoinTextureString(c) end
+    local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    if g > 0 then return string.format(T("%d po %d pa %d pc", "%dg %ds %dc"), g, s, k) end
+    if s > 0 then return string.format(T("%d pa %d pc", "%ds %dc"), s, k) end
+    return string.format(T("%d pc", "%dc"), k)
+end
+
 -- tendance d'une distance : -1 = on se rapproche, 1 = on s'éloigne, nil = rien à dire
 local function TrendText(t)
     if t == -1 then return "|cff55ff55" .. T("plus près", "closer") .. "|r" end
@@ -341,7 +351,7 @@ end)
 CQ.T, CQ.SetL, CQ.OnLanguage, CQ.SetLang, CQ.ClientLang = T, SetL, OnLanguage, SetLang, ClientLang
 CQ.Lang = function() return LANG end
 CQ.defaults, CQ.Print, CQ.safe, CQ.Toast = defaults, Print, safe, Toast
-CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide = FmtDur, TrendText, Tip, TipHide
+CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, TipHide, Money
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton = SavePos, ApplyPos, MakeButton
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
 CQ.On, CQ.UseDB, CQ.AddOnLoaded = On, UseDB, AddOnLoaded

@@ -109,6 +109,14 @@ end
 function M:GetNumPoints() return self._points and #self._points or 0 end
 function M:RegisterEvent(e) self._events[e] = true end
 function M:UnregisterEvent(e) self._events[e] = nil end
+-- evenement d'unite : seulement pour ces unites (le 1er argument de l'evenement)
+function M:RegisterUnitEvent(e, ...)
+    self._events[e] = true
+    self._unitFilter = self._unitFilter or {}
+    local set = {}
+    for i = 1, select("#", ...) do set[select(i, ...)] = true end
+    self._unitFilter[e] = set
+end
 function M:UnregisterAllEvents() self._events = {} end
 function M:IsEventRegistered(e) return self._events[e] == true end
 function M:RegisterForDrag(...) self._drag = select("#", ...) > 0 end
@@ -204,7 +212,10 @@ end
 ------------------------------------------------------------------ evenements, minuteries, commandes
 function SIM.fire(event, ...)
     for _, f in ipairs(frames) do
-        if f._events[event] and f._scripts.OnEvent then f._scripts.OnEvent(f, event, ...) end
+        local filter = f._unitFilter and f._unitFilter[event]
+        if f._events[event] and f._scripts.OnEvent and (not filter or filter[(...)]) then
+            f._scripts.OnEvent(f, event, ...)
+        end
     end
 end
 

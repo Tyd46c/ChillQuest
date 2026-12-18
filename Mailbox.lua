@@ -42,10 +42,7 @@ local function ItemsLeft()
     return n
 end
 
-local function Money(c)
-    if GetCoinTextureString then return GetCoinTextureString(c) end
-    return string.format("%d po %d pa %d pc", math.floor(c / 10000), math.floor(c / 100) % 100, c % 100)
-end
+local Money = CQ.Money
 
 ------------------------------------------------------------------ tout prendre
 local running, cursor, startMoney, startItems, mailOpen = false, 0, 0, 0, false

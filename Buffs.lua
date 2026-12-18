@@ -177,7 +177,15 @@ local function Place()
 end
 
 On("PLAYER_LOGIN", function() Place() C_Timer.After(3, function() safe("buffs", Update) end) end)
-On("UNIT_AURA", function(unit) if unit == "player" then Soon() end end)
+-- UNIT_AURA arrive des centaines de fois par seconde en groupe (tous les joueurs, toutes les plaques) :
+-- un cadre à part qui ne l'écoute que pour toi
+local auraWatch = CreateFrame("Frame")
+if auraWatch.RegisterUnitEvent then
+    auraWatch:RegisterUnitEvent("UNIT_AURA", "player")
+else
+    auraWatch:RegisterEvent("UNIT_AURA")
+end
+auraWatch:SetScript("OnEvent", function(_, _, unit) if unit == "player" then Soon() end end)
 On("PLAYER_REGEN_DISABLED", function() holder:Hide() end)       -- dernier moment où le jeu le permet
 On("PLAYER_REGEN_ENABLED", Soon)
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_ALIVE",

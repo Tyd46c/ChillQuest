@@ -21,13 +21,9 @@ local function NoteZone()
     end
 end
 
+-- gain ou perte d'argent de la session, avec son signe
 local function Money(c)
-    local sign = c < 0 and "-" or "+"
-    c = math.abs(c)
-    if GetCoinTextureString then
-        return sign .. GetCoinTextureString(c)
-    end
-    return string.format(T("%s%d po %d pa %d pc", "%s%dg %ds %dc"), sign, c / 10000, (c % 10000) / 100, c % 100)
+    return (c < 0 and "-" or "+") .. CQ.Money(math.abs(c))
 end
 
 local function SummaryLines(s, dur, money)

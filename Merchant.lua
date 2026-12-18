@@ -13,13 +13,7 @@ local POOR = (Enum and Enum.ItemQuality and Enum.ItemQuality.Poor) or 0
 local BATCH, PAUSE = 10, 0.3
 local open = false                -- fenêtre du marchand ouverte
 
-local function Money(c)
-    if GetCoinTextureString then return GetCoinTextureString(c) end
-    local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
-    if g > 0 then return string.format("%d po %d pa %d pc", g, s, k) end
-    if s > 0 then return string.format("%d pa %d pc", s, k) end
-    return string.format("%d pc", k)
-end
+local Money = CQ.Money
 
 ------------------------------------------------------------------ réparation
 local function Repair()
