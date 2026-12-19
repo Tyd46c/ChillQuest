@@ -688,10 +688,14 @@ local function BuildOptions()
         "Your bags, the merchant and professions.")
     Heading(p, "Sacs", "Bags")
     Mod(p, "bags")
+    Toggle(p, "Sacs : rangés par groupes", "Bags: sorted by groups", function() return DB.bags.groups end,
+        function(v) DB.bags.groups = v; CQ.ApplyBags() end,
+        "OUI : Équipement, Consommables, Quêtes, Métiers, Divers, Gris, puis les places libres. NON : sac par sac. Aussi : bouton en haut de la fenêtre des sacs.",
+        "YES: Equipment, Consumables, Quests, Trade goods, Misc, Grey, then free slots. NO: bag by bag. Also: button at the top of the bag window.")
     Row(p, "Sacs : colonnes", "Bags: columns", function() return "|cffffd100" .. DB.bags.columns .. "|r" end,
         function() CQ.NextBagColumns() end,
-        "Un clic : le nombre de cases par ligne dans la fenêtre des sacs.",
-        "One click: the number of slots per row in the bag window.")
+        "Un clic : le nombre de cases par ligne dans la fenêtre des sacs (ou tirer le coin de la fenêtre).",
+        "One click: the number of slots per row in the bag window (or drag the window corner).")
     Stepper(p, "Sacs : taille", "Bags: size", function() return DB.bags.scale end,
         function(v) DB.bags.scale = v; CQ.ApplyBags() end, 0.05, 0.5, 2,
         "Plus petite ou plus grande (de 0,5 à 2).", "Smaller or bigger (from 0.5 to 2).")

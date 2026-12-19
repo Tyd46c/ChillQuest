@@ -111,7 +111,7 @@ local defaults = {
     chat = { hidden = false, saved = {} },
     -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position
     -- hidden[sac] = true : sac caché dans la fenêtre (icônes des sacs : clic, Maj + clic, clic droit)
-    bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120, hidden = {} },
+    bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120, hidden = {}, groups = true },
     mail = { on = true },                        -- bouton « Tout prendre » de la boîte aux lettres (Mailbox.lua)
     rares = { on = true, sound = true },         -- alerte monstre rare (Rares.lua)
     buffs = { on = true, tracking = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs et de détection (Buffs.lua)

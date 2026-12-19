@@ -131,10 +131,10 @@ local SLOTS = {
 local function ItemInfo(id)
     local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     if not (fn and id) then return end
-    local ok, name, _, quality, ilvl, _, _, _, _, loc, _, price, classID, subID = pcall(fn, id)
+    local ok, name, _, quality, ilvl, req, _, _, _, loc, _, price, classID, subID = pcall(fn, id)
     if ok and name then
         return { quality = quality or 0, ilvl = ilvl or 0, loc = loc or "", price = price or 0,
-                 class = classID, sub = subID }
+                 class = classID, sub = subID, req = req or 0 }
     end
 end
 
@@ -170,6 +170,26 @@ local function GearReason(info, it, class)
     if worn and it.ilvl < worn then
         return string.format(T("niveau %d, tu portes du %d", "item level %d, you wear %d"), it.ilvl, worn)
     end
+end
+
+-- pour les sacs : niveau d'objet d'une arme ou armure, et true si elle est meilleure que ce que tu portes
+-- au même endroit (ta classe peut la porter, ton niveau suffit, niveau d'objet plus haut que le plus
+-- faible porté là ; rien de porté : pas de flèche, pour ne pas en mettre partout)
+CQ.GearLevel = function(itemID)
+    local it = ItemInfo(itemID)
+    if not it or (it.class ~= ARMOR and it.class ~= WEAPON) or it.ilvl <= 1 then return nil end
+    local _, class = UnitClass("player")
+    local can = CAN[class]
+    local usable = true
+    if can and it.class == ARMOR and KNOWN_A[it.sub] then usable = can.a[it.sub] and true or false end
+    if can and it.class == WEAPON and KNOWN_W[it.sub] then usable = can.w[it.sub] and true or false end
+    if (it.req or 0) > (UnitLevel and UnitLevel("player") or 0) then usable = false end
+    local slots, better = SLOTS[it.loc], false
+    if usable and slots then
+        local worn = WornLevel(slots)
+        better = worn ~= nil and it.ilvl > worn
+    end
+    return it.ilvl, better
 end
 
 local function UselessGear()

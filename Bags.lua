@@ -1,6 +1,7 @@
 -- ChillQuest - tous les sacs dans une seule fenêtre : une recherche, un bouton « Trier », les places libres
--- et l'argent. Idée reprise de Baganator (plusmouse), écrite pour ChillQuest en beaucoup plus simple :
--- pas de catégories, pas de banque, pas d'inventaire des autres personnages.
+-- et l'argent. Idée reprise de Baganator (plusmouse), écrite pour ChillQuest en plus simple : rangement
+-- par groupes (ou sac par sac), infos sur les cases (couleur, niveau d'objet, flèche « mieux que porté »),
+-- la banque dans le même style chez le banquier ; pas d'inventaire des autres personnages.
 --
 -- Comment ça marche :
 --   * les cases sont les boutons d'objets du jeu (modèle ContainerFrameItemButtonTemplate) : clic droit pour
@@ -18,7 +19,8 @@ local T, SetL, Print, safe, On, Tip, TipHide = CQ.T, CQ.SetL, CQ.Print, CQ.safe,
 local DB
 CQ.UseDB(function(db) DB = db end)
 
-local SIZE, GAP, PAD, TOP, BOTTOM = 37, 4, 10, 86, 30
+local SIZE, GAP, PAD, TOP, BOTTOM = 37, 4, 10, 86, 40
+local BANK_TOP = 36                 -- la banque : pas de recherche ni d'icônes de sacs en haut
 -- sacs 0 (le sac à dos) à 4, puis le sac de composants d'artisanat (5) si le jeu en a un
 local LAST = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
 local REAGENT_BAG = (NUM_REAGENTBAG_SLOTS or 0) > 0 and (NUM_BAG_SLOTS or 4) + 1 or nil
@@ -90,34 +92,92 @@ SetL(searchBox.hint, "Rechercher...", "Search...")
 searchBox:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
 searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
-local area = CreateFrame("Frame", nil, win)
-area:SetPoint("TOPLEFT", PAD, -TOP)
+------------------------------------------------------------------ apparence des cases
+local HEAD = 16                     -- hauteur d'un titre de groupe
+-- couleur d'une qualité d'objet (gris, blanc, vert, bleu, violet, orange)
+local function QualityColor(q)
+    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    if c and c.r then return c.r, c.g, c.b end
+    local f = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
+    local t = f[q] or f[1]
+    return t[1], t[2], t[3]
+end
 
-win.free = win:CreateFontString(nil, "OVERLAY")
-win.free:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-win.free:SetPoint("BOTTOMLEFT", PAD, 10)
-win.money = win:CreateFontString(nil, "OVERLAY")
-win.money:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-win.money:SetPoint("BOTTOMRIGHT", -PAD, 10)
+------------------------------------------------------------------ rangement par groupes
+-- ordre des groupes dans la fenêtre ; « Places libres » toujours à la fin
+local GROUPS = {
+    { key = "quest", fr = "Quêtes", en = "Quests" },
+    { key = "gear",  fr = "Équipement", en = "Equipment" },
+    { key = "use",   fr = "Consommables", en = "Consumables" },
+    { key = "trade", fr = "Métiers", en = "Trade goods" },
+    { key = "misc",  fr = "Divers", en = "Miscellaneous" },
+    { key = "junk",  fr = "Gris (à vendre)", en = "Grey (to sell)" },
+    { key = "empty", fr = "Places libres", en = "Free slots" },
+}
+-- classes d'objets du jeu : 0 consommable, 2 arme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
+-- 9 recette, 11 carquois, 12 quête
+local function GroupOf(bag, slot, info)
+    if not info then return "empty" end
+    if info.quality == 0 then return "junk" end
+    local q = Box.GetContainerItemQuestInfo and Box.GetContainerItemQuestInfo(bag, slot)
+    local classID = info.itemID and C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(info.itemID))
+    if (type(q) == "table" and (q.isQuestItem or q.questID)) or classID == 12 then return "quest" end
+    if classID == 2 or classID == 4 then return "gear" end
+    if classID == 0 or classID == 6 or classID == 11 then return "use" end
+    if classID == 5 or classID == 7 or classID == 9 then return "trade" end
+    return "misc"
+end
 
 ------------------------------------------------------------------ les cases
-local parents, buttons = {}, {}     -- parents[sac] : cadre qui porte le numéro du sac ; buttons[sac][case]
+-- une « vue » = une fenêtre de cases (les sacs, la banque) : ses sacs, ses cases, ses titres de groupes
 local pending = false               -- remise en ordre à faire à la sortie du combat
 local search = ""
 
-local function BagParent(bag)
-    local p = parents[bag]
+local function NewView(frame, bagList, hasHidden, top)
+    local v = { win = frame, bagList = bagList, buttons = {}, parents = {}, headers = {}, hasHidden = hasHidden, top = top }
+    v.area = CreateFrame("Frame", nil, frame)
+    v.area:SetPoint("TOPLEFT", PAD, -top)
+    frame.free = frame:CreateFontString(nil, "OVERLAY")
+    frame.free:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    frame.free:SetPoint("BOTTOMLEFT", PAD, 10)
+    -- barre des places prises : verte, jaune puis rouge quand les sacs se remplissent
+    local bar = CreateFrame("StatusBar", nil, frame)
+    bar:SetPoint("BOTTOMLEFT", PAD, 29)
+    bar:SetPoint("BOTTOMRIGHT", -PAD, 29)
+    bar:SetHeight(4)
+    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    bar:SetMinMaxValues(0, 1)
+    bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+    bar.bg:SetAllPoints()
+    bar.bg:SetColorTexture(0, 0, 0, 0.5)
+    frame.fillBar = bar
+    return v
+end
+
+local function MainBags()
+    local list = {}
+    for bag = 0, LAST do list[#list + 1] = bag end
+    return list
+end
+local main = NewView(win, MainBags, true, TOP)
+local buttons = main.buttons        -- buttons[sac][case] (les sacs ; la banque a les siens)
+win.money = win:CreateFontString(nil, "OVERLAY")
+win.money:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+win.money:SetPoint("BOTTOMRIGHT", -PAD - 12, 10)
+
+local function BagParent(v, bag)
+    local p = v.parents[bag]
     if not p then
-        p = CreateFrame("Frame", nil, area)
+        p = CreateFrame("Frame", nil, v.area)
         p:SetID(bag)
-        p:SetAllPoints(area)
-        parents[bag] = p
+        p:SetAllPoints(v.area)
+        v.parents[bag] = p
     end
     return p
 end
 
-local function NewButton(bag, slot)
-    local parent = BagParent(bag)
+local function NewButton(v, bag, slot)
+    local parent = BagParent(v, bag)
     local ok, b = pcall(CreateFrame, "ItemButton", nil, parent, "ContainerFrameItemButtonTemplate")
     if not ok or not b then b = CreateFrame("Button", nil, parent, "ContainerFrameItemButtonTemplate") end
     b:SetID(slot)
@@ -125,6 +185,30 @@ local function NewButton(bag, slot)
     if not b.icon then                       -- (hors du jeu : le modèle n'apporte pas d'icône)
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetAllPoints()
+    end
+    -- case vide : le fond de case des sacs du jeu
+    b.cqEmpty = b:CreateTexture(nil, "BACKGROUND")
+    b.cqEmpty:SetAllPoints()
+    b.cqEmpty:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+    -- niveau d'objet (armes, armures) en haut à gauche, flèche verte si c'est mieux que ce que tu portes
+    b.cqLevel = b:CreateFontString(nil, "OVERLAY")
+    b.cqLevel:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    b.cqLevel:SetPoint("TOPLEFT", 2, -2)
+    b.cqUp = b:CreateTexture(nil, "OVERLAY")
+    b.cqUp:SetSize(14, 14)
+    b.cqUp:SetPoint("TOPRIGHT", -1, -1)
+    b.cqUp:SetTexture("Interface\\Buttons\\UI-MicroStream-Green")
+    b.cqUp:Hide()
+    -- bordure de la couleur de l'objet (si le modèle du jeu n'en dessine pas)
+    b.cqEdge = {}
+    local sides = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }
+    for i, pt in ipairs(sides) do
+        local e = b:CreateTexture(nil, "OVERLAY")
+        e:SetPoint(pt[1])
+        e:SetPoint(pt[2])
+        if i <= 2 then e:SetHeight(2) else e:SetWidth(2) end
+        e:Hide()
+        b.cqEdge[i] = e
     end
     return b
 end
@@ -160,7 +244,8 @@ local function UpdateButton(b)
     if not b.SetItemButtonTexture and not SetItemButtonTexture then b.icon:SetTexture(tex) end
     Call(b, "SetItemButtonQuality", info and info.quality, info and info.hyperlink)
     Call(b, "SetItemButtonCount", info and info.stackCount or 0)
-    Call(b, "SetItemButtonDesaturated", info and info.isLocked)
+    -- objet gris (à vendre) : en gris, comme un objet verrouillé
+    Call(b, "SetItemButtonDesaturated", info and (info.isLocked or info.quality == 0))
     if b.UpdateJunkItem then b:UpdateJunkItem(info and info.quality, info and info.hasNoValue) end
     if b.UpdateQuestItem and Box.GetContainerItemQuestInfo then
         local q = Box.GetContainerItemQuestInfo(bag, slot) or {}
@@ -177,6 +262,22 @@ local function UpdateButton(b)
         end
         b.BattlepayItemTexture:SetShown(shop)
     end
+    -- infos ajoutées par ChillQuest : fond de case vide, bordure de couleur, niveau d'objet, flèche verte
+    b.cqEmpty:SetShown(not info)
+    local q = info and info.quality
+    local tplBorder = type(b.IconBorder) == "table" and b.IconBorder.IsShown and b.IconBorder:IsShown()
+    local edge = q and q >= 2 and not tplBorder
+    local r, g, bl = QualityColor(q or 1)
+    for _, e in ipairs(b.cqEdge) do
+        if edge then e:SetColorTexture(r, g, bl, 0.9) end
+        e:SetShown(edge and true or false)
+    end
+    local lvl, up
+    if info and info.itemID and CQ.GearLevel then lvl, up = CQ.GearLevel(info.itemID) end
+    b.cqLevel:SetText(lvl and tostring(lvl) or "")
+    if lvl then b.cqLevel:SetTextColor(r, g, bl) end
+    b.cqUp:SetShown(up and true or false)
+    b.cqUpgrade = up and true or false
     local ok = Matches(info)
     b.cqMatch = ok
     b:SetAlpha(ok and 1 or 0.25)
@@ -184,82 +285,127 @@ local function UpdateButton(b)
 end
 
 -- places libres dans les sacs (aussi pour la boîte aux lettres)
+local function BagFreeSlots(bag)
+    if Box.GetContainerNumFreeSlots then return Box.GetContainerNumFreeSlots(bag) or 0 end
+    local free = 0
+    for slot = 1, NumSlots(bag) do if not SlotInfo(bag, slot) then free = free + 1 end end
+    return free
+end
 local function FreeBagSlots()
     local free = 0
-    for bag = 0, LAST do
-        if Box.GetContainerNumFreeSlots then
-            free = free + (Box.GetContainerNumFreeSlots(bag) or 0)
-        else
-            for slot = 1, NumSlots(bag) do if not SlotInfo(bag, slot) then free = free + 1 end end
-        end
-    end
+    for bag = 0, LAST do free = free + BagFreeSlots(bag) end
     return free
 end
 CQ.FreeBagSlots = FreeBagSlots
 
-local function UpdateFooter()
+local function UpdateFooter(v)
+    v = v or main
     local free, total = 0, 0
-    for bag = 0, LAST do
-        local n = NumSlots(bag)
-        total = total + n
-        if Box.GetContainerNumFreeSlots then
-            free = free + (Box.GetContainerNumFreeSlots(bag) or 0)
-        else
-            for slot = 1, n do if not SlotInfo(bag, slot) then free = free + 1 end end
-        end
+    for _, bag in ipairs(v.bagList()) do
+        total = total + NumSlots(bag)
+        free = free + BagFreeSlots(bag)
     end
-    win.cqFree, win.cqTotal = free, total
+    v.win.cqFree, v.win.cqTotal = free, total
     local color = free == 0 and "|cffff5555" or (free <= 4 and "|cffffd100" or "|cffffffff")
-    win.free:SetText(string.format(T("Places libres : %s%d|r / %d", "Free slots: %s%d|r / %d"), color, free, total))
-    win.money:SetText(Money(GetMoney and GetMoney() or 0))
+    v.win.free:SetText(string.format(T("Places libres : %s%d|r / %d", "Free slots: %s%d|r / %d"), color, free, total))
+    local used = total > 0 and (total - free) / total or 0
+    v.win.fillBar:SetValue(used)
+    if used < 0.75 then v.win.fillBar:SetStatusBarColor(0.2, 0.8, 0.2)
+    elseif used < 0.9 then v.win.fillBar:SetStatusBarColor(1, 0.82, 0)
+    else v.win.fillBar:SetStatusBarColor(1, 0.25, 0.25) end
+    if v.win.money then v.win.money:SetText(Money(GetMoney and GetMoney() or 0)) end
 end
 
 local UpdateBagBar                  -- (plus bas : les icônes des sacs)
-local function Refresh()
-    if not win:IsShown() then return end
-    for bag = 0, LAST do
-        local list = buttons[bag]
-        if list and not DB.bags.hidden[bag] then                  -- un sac caché n'est pas remis à jour
+local function Hidden(v, bag) return v.hasHidden and DB.bags.hidden[bag] end
+
+local function Refresh(v)
+    v = v or main
+    if not v.win:IsShown() then return end
+    for _, bag in ipairs(v.bagList()) do
+        local list = v.buttons[bag]
+        if list and not Hidden(v, bag) then                         -- un sac caché n'est pas remis à jour
             for slot = 1, NumSlots(bag) do
                 if list[slot] then UpdateButton(list[slot]) end
             end
         end
     end
-    UpdateFooter()
-    if UpdateBagBar then UpdateBagBar() end
+    UpdateFooter(v)
+    if v == main and UpdateBagBar then UpdateBagBar() end
 end
 
--- place les cases en grille, sac après sac ; crée celles qui manquent (jamais en combat)
-local function Layout()
+local function HeaderText(v, i)
+    local h = v.headers[i]
+    if not h then
+        h = v.area:CreateFontString(nil, "OVERLAY")
+        h:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+        h:SetTextColor(1, 0.82, 0)
+        h:SetJustifyH("LEFT")
+        v.headers[i] = h
+    end
+    return h
+end
+
+-- place les cases en grille (par groupes, ou sac après sac) ; crée celles qui manquent (jamais en combat)
+local function Layout(v)
+    v = v or main
     if Busy() then pending = true return end
-    pending = false
     local cols = math.max(4, DB.bags.columns or 10)
-    local n, all = 0, 0
-    for bag = 0, LAST do
-        all = all + NumSlots(bag)
-        local list = buttons[bag] or {}
-        buttons[bag] = list
-        local count = DB.bags.hidden[bag] and 0 or NumSlots(bag)      -- sac caché : ses cases aussi
+    local w = cols * (SIZE + GAP) - GAP
+    local order, all = {}, 0
+    for _, bag in ipairs(v.bagList()) do
+        local n = NumSlots(bag)
+        all = all + n
+        local list = v.buttons[bag] or {}
+        v.buttons[bag] = list
+        local count = Hidden(v, bag) and 0 or n                       -- sac caché : ses cases aussi
         for slot = 1, math.max(count, #list) do
             local b = list[slot]
             if slot <= count then
-                if not b then b = NewButton(bag, slot) list[slot] = b end
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", area, "TOPLEFT", (n % cols) * (SIZE + GAP), -math.floor(n / cols) * (SIZE + GAP))
+                if not b then b = NewButton(v, bag, slot) list[slot] = b end
+                order[#order + 1] = { b = b, g = DB.bags.groups and GroupOf(bag, slot, SlotInfo(bag, slot)) or "" }
                 b:Show()
-                n = n + 1
             elseif b then
                 b:Hide()
             end
         end
     end
-    win.cqSlots, win.cqAllSlots = n, all
-    local rows = math.max(1, math.ceil(n / cols))
-    local w = cols * (SIZE + GAP) - GAP
-    area:SetSize(w, rows * (SIZE + GAP) - GAP)
-    win:SetSize(w + 2 * PAD, TOP + rows * (SIZE + GAP) - GAP + BOTTOM)
-    win:SetScale(DB.bags.scale or 1)
-    Refresh()
+    local y, placed, hi = 0, 0, 0
+    local function Place(items, title)
+        if #items == 0 then return end
+        if title then
+            hi = hi + 1
+            local h = HeaderText(v, hi)
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", v.area, "TOPLEFT", 0, -y)
+            h:SetText(title .. " |cffaaaaaa(" .. #items .. ")|r")
+            h:Show()
+            y = y + HEAD
+        end
+        for k, it in ipairs(items) do
+            it.b:ClearAllPoints()
+            it.b:SetPoint("TOPLEFT", v.area, "TOPLEFT", ((k - 1) % cols) * (SIZE + GAP),
+                -(y + math.floor((k - 1) / cols) * (SIZE + GAP)))
+        end
+        y = y + math.ceil(#items / cols) * (SIZE + GAP) + (title and 4 or 0)
+        placed = placed + #items
+    end
+    if DB.bags.groups then
+        for _, g in ipairs(GROUPS) do
+            local items = {}
+            for _, it in ipairs(order) do if it.g == g.key then items[#items + 1] = it end end
+            Place(items, T(g.fr, g.en))
+        end
+    else
+        Place(order)
+    end
+    for i = hi + 1, #v.headers do v.headers[i]:Hide() end
+    local h = math.max(y - GAP, SIZE)
+    v.win.cqSlots, v.win.cqAllSlots = placed, all
+    v.area:SetSize(w, h)
+    v.win:SetSize(w + 2 * PAD, v.top + h + BOTTOM)
+    v.win:SetScale(DB.bags.scale or 1)
+    Refresh(v)
 end
 
 ------------------------------------------------------------------ choisir les sacs affichés
@@ -496,11 +642,79 @@ CQ.UpdateSwapBtn = function()
     swapBtn:SetShown((not Busy() and BetterBag()) and true or false)
 end
 
+local bankView                       -- (plus bas : la banque)
+local function RefreshAll()
+    Refresh(main)
+    if bankView then Refresh(bankView) end
+end
+local function LayoutAll()
+    Layout(main)
+    if bankView and bankView.win:IsShown() then Layout(bankView) end
+end
+
 searchBox:SetScript("OnTextChanged", function(self)
     search = self:GetText() or ""
     searchBox.hint:SetShown(search == "")
-    Refresh()
+    RefreshAll()
 end)
+
+-- « Par groupe » / « Par sac » : comment les cases sont rangées
+local groupBtn = CQ.MakeButton(win, nil, nil, 84, 0.27, 0.27, 0.3)
+groupBtn:SetPoint("RIGHT", sortBtn, "LEFT", -4, 0)
+local function GroupBtnText()
+    groupBtn.txt:SetText(DB and DB.bags.groups and T("Par sac", "By bag") or T("Par groupe", "By group"))
+end
+groupBtn:SetScript("OnClick", function()
+    if Busy() then Print(T("Pas en combat : les sacs se rangent après.", "Not in combat: bags are arranged afterwards.")) return end
+    DB.bags.groups = not DB.bags.groups
+    GroupBtnText()
+    LayoutAll()
+end)
+groupBtn:SetScript("OnEnter", function(self)
+    Tip(self, T("Rangement des cases", "How slots are arranged"), 1, 0.82, 0)
+    GameTooltip:AddLine(DB.bags.groups and T("Maintenant : par groupes (Équipement, Consommables, Quêtes...). Clic : sac par sac.",
+            "Now: by groups (Equipment, Consumables, Quests...). Click: bag by bag.")
+        or T("Maintenant : sac par sac. Clic : par groupes (Équipement, Consommables, Quêtes...).",
+            "Now: bag by bag. Click: by groups (Equipment, Consumables, Quests...)."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+groupBtn:SetScript("OnLeave", TipHide)
+CQ.OnLanguage(GroupBtnText)
+
+-- poignée en bas à droite : tirer pour mettre plus ou moins de cases par ligne
+local grip = CreateFrame("Button", nil, win)
+grip:SetSize(16, 16)
+grip:SetPoint("BOTTOMRIGHT", -3, 3)
+grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+grip:SetScript("OnMouseDown", function(self)
+    if Busy() then return end
+    self.x0, self.c0 = GetCursorPosition(), DB.bags.columns
+    -- fenêtre accrochée par la droite : elle s'élargit vers la gauche, donc on tire dans l'autre sens
+    local point = win:GetPoint()
+    self.dir = (type(point) == "string" and point:find("RIGHT")) and -1 or 1
+end)
+grip:SetScript("OnMouseUp", function(self)
+    self.x0 = nil
+    if DB then CQ.SavePos(win, DB.bags) end
+end)
+grip:SetScript("OnUpdate", function(self)
+    if not self.x0 or Busy() then return end
+    local x = GetCursorPosition()
+    local step = (SIZE + GAP) * win:GetEffectiveScale()
+    local c = math.max(4, math.min(24, self.c0 + math.floor((x - self.x0) * self.dir / step + 0.5)))
+    if c ~= DB.bags.columns then
+        DB.bags.columns = c
+        LayoutAll()
+    end
+end)
+grip:SetScript("OnEnter", function(self)
+    Tip(self, T("Largeur des sacs", "Bag width"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Tirer : plus ou moins de cases par ligne.", "Drag: more or fewer slots per row."), 1, 1, 1)
+    GameTooltip:Show()
+end)
+grip:SetScript("OnLeave", TipHide)
 
 sortBtn:SetScript("OnClick", function()
     if Busy() then
@@ -568,7 +782,8 @@ local function ApplyBags()
         end
     end
     CQ.ApplyPos(win, DB.bags)
-    Layout()
+    GroupBtnText()
+    LayoutAll()
     Sync()
 end
 
@@ -611,6 +826,100 @@ for _, name in ipairs({ "OpenAllBags", "CloseAllBags", "ToggleAllBags", "OpenBac
     if type(_G[name]) == "function" then hooksecurefunc(name, Hooked) end
 end
 
+------------------------------------------------------------------ la banque
+-- Chez le banquier : la banque s'ouvre dans une fenêtre du même style, à gauche des sacs. La fenêtre du
+-- jeu reste ouverte (sinon le jeu ferme la banque) mais devient invisible et minuscule, pour ne gêner
+-- aucun clic ; elle revient telle quelle quand ChillQuest ne s'occupe plus des sacs.
+local function BankBags()
+    local E = Enum and Enum.BagIndex
+    local list = {}
+    if E and E.CharacterBankTab_1 then                         -- banque par onglets (client récent)
+        for i = 1, 8 do
+            local id = E["CharacterBankTab_" .. i]
+            if id and NumSlots(id) > 0 then list[#list + 1] = id end
+        end
+    else                                                       -- banque classique : la banque + ses sacs
+        list[1] = (E and E.Bank) or BANK_CONTAINER or -1
+        local first = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1
+        for i = 0, (NUM_BANKBAGSLOTS or 7) - 1 do
+            if NumSlots(first + i) > 0 then list[#list + 1] = first + i end
+        end
+    end
+    return list
+end
+
+local bankWin = CreateFrame("Frame", "ChillQuestBank", UIParent)
+bankWin:SetFrameStrata("MEDIUM")
+bankWin:SetToplevel(true)
+bankWin:SetClampedToScreen(true)
+bankWin:EnableMouse(true)
+bankWin.bg = bankWin:CreateTexture(nil, "BACKGROUND")
+bankWin.bg:SetAllPoints()
+bankWin.bg:SetColorTexture(0.05, 0.05, 0.07, 0.92)
+bankWin:SetPoint("BOTTOMRIGHT", win, "BOTTOMLEFT", -8, 0)
+bankWin:Hide()
+table.insert(UISpecialFrames, "ChillQuestBank")
+CQ.Skin(bankWin, true)
+bankWin.title = bankWin:CreateFontString(nil, "OVERLAY")
+bankWin.title:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
+bankWin.title:SetTextColor(1, 0.82, 0)
+bankWin.title:SetPoint("TOPLEFT", PAD, -9)
+SetL(bankWin.title, "Banque", "Bank")
+local bankSort = CQ.MakeButton(bankWin, "Trier", "Sort", 60, 0.23, 0.44, 0.83)
+bankSort:SetPoint("RIGHT", bankWin.closeX, "LEFT", -2, 0)
+bankSort:SetScript("OnClick", function()
+    if Busy() then Print(T("Pas de tri en combat.", "No sorting in combat.")) return end
+    if Box.SortBankBags then Box.SortBankBags() end
+end)
+bankView = NewView(bankWin, BankBags, false, BANK_TOP)
+
+local gameBank = { muted = false }
+-- la fenêtre de banque du jeu : invisible et minuscule (on = true), ou remise comme avant
+local function MuteGameBank(on)
+    local f = BankFrame
+    if not f then return end
+    if on then
+        if not gameBank.muted then gameBank.scale = f:GetScale() end
+        f:SetAlpha(0)
+        f:SetScale(0.001)
+        gameBank.muted = true
+    elseif gameBank.muted then
+        f:SetAlpha(1)
+        f:SetScale(gameBank.scale or 1)
+        gameBank.muted = false
+    end
+end
+if BankFrame and BankFrame.HookScript then
+    BankFrame:HookScript("OnShow", function() if Active() then MuteGameBank(true) end end)
+end
+
+local bankClosing = false
+local function CloseBank()
+    local close = (C_Bank and C_Bank.CloseBankFrame) or CloseBankFrame
+    if close then pcall(close) end
+end
+bankWin:SetScript("OnHide", function()
+    ClearNewItems()
+    if not bankClosing then CloseBank() end
+end)
+bankWin:SetScript("OnShow", function() Refresh(bankView) end)
+
+On("BANKFRAME_OPENED", function()
+    if not Active() then return end
+    MuteGameBank(true)
+    bankWin:SetScale(DB.bags.scale or 1)
+    bankWin:Show()
+    Layout(bankView)
+end)
+On("BANKFRAME_CLOSED", function()
+    bankClosing = true
+    bankWin:Hide()
+    bankClosing = false
+    MuteGameBank(false)
+end)
+On("PLAYERBANKSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) end end)
+On("PLAYERBANKBAGSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) end end)
+
 ------------------------------------------------------------------ événements
 On("PLAYER_LOGIN", function() ApplyBags() end)
 On("PLAYER_REGEN_ENABLED", function()
@@ -620,14 +929,21 @@ On("BAG_UPDATE_DELAYED", function()
     if not Active() then return end
     -- un sac posé ou retiré change le nombre de cases
     -- (on compare au total de TOUS les sacs : un sac caché ne doit pas tout recalculer à chaque fois)
+    -- en groupes, un objet qui bouge peut changer de groupe : on replace tout (hors combat)
     local n = 0
     for bag = 0, LAST do n = n + NumSlots(bag) end
-    if n ~= win.cqAllSlots then Layout() else Refresh() end
+    if n ~= win.cqAllSlots or DB.bags.groups then Layout(main) else Refresh(main) end
+    if bankWin:IsShown() then
+        if DB.bags.groups then Layout(bankView) else Refresh(bankView) end
+    end
 end)
-On("BAG_CONTAINER_UPDATE", function() if Active() then Layout() end end)
+On("BAG_CONTAINER_UPDATE", function() if Active() then LayoutAll() end end)
 On("ITEM_LOCK_CHANGED", function(bag, slot)
-    if not (win:IsShown() and bag and slot and buttons[bag] and buttons[bag][slot]) then return end
-    UpdateButton(buttons[bag][slot])
+    if not (bag and slot) then return end
+    for _, v in ipairs({ main, bankView }) do
+        local b = v.win:IsShown() and v.buttons[bag] and v.buttons[bag][slot]
+        if b then UpdateButton(b) end
+    end
 end)
 On("BAG_UPDATE_COOLDOWN", function()
     if not win:IsShown() then return end
@@ -635,8 +951,9 @@ On("BAG_UPDATE_COOLDOWN", function()
         for slot, b in pairs(list) do if b:IsShown() then UpdateCooldown(b, bag, slot) end end
     end
 end)
-On("QUEST_ACCEPTED", Refresh)
-On("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then Refresh() end end)   -- pas les autres du groupe
+On("QUEST_ACCEPTED", function() RefreshAll() end)
+On("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then RefreshAll() end end)   -- pas les autres du groupe
+On("PLAYER_EQUIPMENT_CHANGED", function() RefreshAll() end)       -- la flèche « mieux que porté » change
 On("PLAYER_MONEY", function() if win:IsShown() then UpdateFooter() end end)
 CQ.OnLanguage(function() if win:IsShown() then UpdateFooter() end end)   -- aussi : réglage « pièces »
 
@@ -754,3 +1071,4 @@ end
 
 CQ.BagsCommand, CQ.ApplyBags, CQ.NextBagColumns = BagsCommand, ApplyBags, NextColumns
 CQ.BagsWindow, CQ.BagButtons, CQ.BagBar = win, buttons, bagBar
+CQ.BankWindow, CQ.BankButtons = bankWin, bankView.buttons
