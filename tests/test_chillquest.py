@@ -5690,6 +5690,16 @@ class Alertes(Base):
         self.assertIn("Eau invoquée : plus rien !", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_mage_minimum_reglable(self):
+        self.mage(eau=15)
+        self.jeu.connexion()
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertNotIn("Eau invoquée", self.jeu.sortie())
+        self.jeu.run("ChillQuestDB.alerts.waterMin = 20")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Eau invoquée : plus que 15.", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_mage_gemme_manquante(self):
         self.mage()
         self.jeu.connexion()

@@ -153,7 +153,7 @@ local GEMS = {                      -- { objet, sort qui l'invoque, nom fr, nom 
     { 8007, 10053, "Citrine de mana", "Mana Citrine" },
     { 8008, 10054, "Rubis de mana", "Mana Ruby" },
 }
-local SUPPLY_LOW = 10
+local SUPPLY_LOW = 10              -- seuil par défaut ; réglable : DB.alerts.waterMin / foodMin
 local supplyState = {}              -- supplyState.water / .food : "ok", "low", "empty" ; .gemCount : gemmes manquantes
 
 local function KnowsSpell(id)
@@ -185,7 +185,8 @@ local function MageSupplies()
         local n = CountAll(ids)
         if n > 0 then DB.alerts.seen[key] = true end
         if KnowsSpell(spell) or DB.alerts.seen[key] then
-            local state = (n == 0 and "empty") or (n < SUPPLY_LOW and "low") or "ok"
+            local min = DB.alerts[key .. "Min"] or SUPPLY_LOW
+            local state = (n == 0 and "empty") or (n < min and "low") or "ok"
             states[key] = state
             if state == "empty" then
                 lines[#lines + 1] = string.format(T("%s : plus rien !", "%s: none left!"), T(s[4], s[5]))

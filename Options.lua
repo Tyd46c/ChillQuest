@@ -656,6 +656,12 @@ local function BuildOptions()
     Mod(p, "bagsfull")
     Mod(p, "reagents")
     Mod(p, "mage")
+    Stepper(p, "Mage : eau invoquée, minimum", "Mage: conjured water, minimum", function() return DB.alerts.waterMin end,
+        function(v) DB.alerts.waterMin = v end, 5, 5, 80,
+        "Prévenir quand il te reste moins d'eau invoquée que ce nombre.", "Warn when you have less conjured water than this.")
+    Stepper(p, "Mage : nourriture invoquée, minimum", "Mage: conjured food, minimum", function() return DB.alerts.foodMin end,
+        function(v) DB.alerts.foodMin = v end, 5, 5, 80,
+        "Prévenir quand il te reste moins de nourriture invoquée que ce nombre.", "Warn when you have less conjured food than this.")
     Mod(p, "tracking")
     Mod(p, "low")
     Stepper(p, "Vie critique sous (%)", "Critical health below (%)", function() return DB.alerts.lowHealth end,

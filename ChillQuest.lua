@@ -113,7 +113,7 @@ local defaults = {
     pos = {},                                               -- places des cadres déplacés à la souris
     -- alertes (Alerts.lua) : usure, sacs presque pleins, munitions et réactifs ; seen[objet] = déjà porté
     -- (on ne prévient que pour un réactif que le joueur a déjà eu sur lui) ; shot = photo au niveau gagné
-    alerts = { durability = true, bags = true, reagents = true, shot = true, mage = true, low = true, lowHealth = 30, lowMana = 20, seen = {} },
+    alerts = { durability = true, bags = true, reagents = true, shot = true, mage = true, waterMin = 10, foodMin = 10, low = true, lowHealth = 30, lowMana = 20, seen = {} },
     -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
 }
 
