@@ -510,11 +510,65 @@ local function BuildOptions()
     ---------------------------------------------------------------- Général
     p = NewPage("general", "Général", "General", "La langue, les sons, et les petits plus de tous les jours.",
         "Language, sounds, and the little everyday extras.")
-    Row(p, "Langue / Language", "Langue / Language",
-        function() return "|cffffd100" .. (CQ.LANG_NAMES[CQ.Lang()] or CQ.Lang()) .. "|r" end,
-        function() SwitchLanguage(NextLanguage()) end,
-        "Un clic : la langue suivante (français, anglais, allemand, espagnol, italien, portugais, russe). Tous les textes de l'addon changent tout de suite.",
-        "One click: the next language (French, English, German, Spanish, Italian, Portuguese, Russian). Every text of the addon changes at once.")
+    -- langue : liste déroulante sous la ligne (« celle du jeu » + chaque langue, coche = le choix en cours)
+    local langList
+    local langRow = Row(p, "Langue / Language", "Langue / Language",
+        function() return "|cffffd100" .. (CQ.LANG_NAMES[CQ.Lang()] or CQ.Lang()) .. "|r  v" end,
+        function() if langList:IsShown() then langList:Hide() else langList:Open() end end,
+        "Un clic : la liste des langues (français, anglais, allemand, espagnol, italien, portugais). Tous les textes de l'addon changent tout de suite.",
+        "One click: the list of languages (French, English, German, Spanish, Italian, Portuguese). Every text of the addon changes at once.")
+    langList = CreateFrame("Frame", nil, langRow, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    langList:SetFrameStrata("DIALOG")
+    langList:SetPoint("TOPRIGHT", langRow, "BOTTOMRIGHT", 0, -2)
+    langList:SetWidth(200)
+    langList.bg = langList:CreateTexture(nil, "BACKGROUND")
+    langList.bg:SetAllPoints()
+    langList.bg:SetColorTexture(0.05, 0.05, 0.07, 0.97)
+    langList:EnableMouse(true)
+    langList:Hide()
+    langList.items = {}
+    local choices = { false }                 -- false = celle du jeu
+    for _, l in ipairs(CQ.LANGS) do choices[#choices + 1] = l end
+    for i, code in ipairs(choices) do
+        local name = code and (CQ.LANG_NAMES[code] or code)
+        local it = MakeButton(langList, name, name, 196, 0.15, 0.15, 0.18)
+        it:SetHeight(20)
+        it.txt:ClearAllPoints()
+        it.txt:SetPoint("LEFT", 8, 0)
+        it.code = code
+        if not code then
+            optRows[#optRows + 1] = { refresh = function()
+                local c = CQ.ClientLang()
+                it.txt:SetText(string.format(T("Celle du jeu (%s)", "Same as the game (%s)"), CQ.LANG_NAMES[c] or c))
+            end }
+        end
+        it:SetScript("OnClick", function()
+            langList:Hide()
+            SwitchLanguage(code or nil)
+            RefreshOptions()
+        end)
+        SetHelp(it, "Langue / Language", "Langue / Language", "Un clic : choisir cette langue.", "One click: choose this language.")
+        langList.items[i] = it
+    end
+    function langList:Open()
+        local y, cur = -2, DB.lang or false
+        for _, it in ipairs(self.items) do
+            -- le russe seulement sur un jeu en russe (la police des autres jeux n'a pas l'alphabet cyrillique)
+            local show = it.code ~= "ru" or CQ.ClientLang() == "ru" or cur == "ru"
+            it:SetShown(show)
+            if show then
+                it:ClearAllPoints()
+                it:SetPoint("TOPLEFT", 2, y)
+                y = y - 21
+                it.bg:SetColorTexture(it.code == cur and 0.55 or 0.15, it.code == cur and 0.42 or 0.15,
+                    it.code == cur and 0.08 or 0.18, 0.95)
+            end
+        end
+        self:SetHeight(-y + 2)
+        self:Show()
+    end
+    optFrame:HookScript("OnHide", function() langList:Hide() end)
+    langRow:HookScript("OnHide", function() langList:Hide() end)
     Mod(p, "sound")
     Mod(p, "minimap")
     Toggle(p, "Éléments à l'écran verrouillés", "On-screen elements locked", function() return DB.clock.locked end,

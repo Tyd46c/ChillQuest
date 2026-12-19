@@ -2045,16 +2045,18 @@ class Langues(Base):
     def test_bouton_langue_des_options(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill options")
-        self.jeu.sim.click("Langue / Language")
+        self.jeu.sim.click("Langue / Language")                    # liste déroulante des 7 langues
+        for nom in ("English", "Deutsch", "Português", "Celle du jeu (Français)"):
+            self.assertIsNotNone(self.jeu.sim.find_text(nom), nom)
+        self.jeu.sim.click("English")
         self.assertEqual(self.jeu.db().lang, "en")
         self.assertIsNotNone(self.jeu.sim.find_text("Sounds"))
         self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100English|r"))
-        self.jeu.sim.click("Langue / Language")                    # puis la suivante : allemand
+        self.jeu.sim.click("Langue / Language")
+        self.jeu.sim.click("Deutsch")
         self.assertEqual(self.jeu.db().lang, "de")
-        self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100Deutsch|r"))
-        for _ in range(4):                                           # es, it, pt, puis retour au français (pas le russe : police)
-            self.jeu.sim.click("Langue / Language")
-        self.assertEqual(self.jeu.db().lang, "fr")
+        self.jeu.sim.click("(Français)")                             # celle du jeu
+        self.assertIsNone(self.jeu.db().lang)
         self.assertIsNotNone(self.jeu.sim.find_text("Sons"))
         self.sans_erreur()
 
