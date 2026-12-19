@@ -1,6 +1,6 @@
 -- ChillQuest - rappel de buffs : hors combat, une icône apparaît quand un buff de ta classe manque ou va
 -- bientôt finir (mage : Intelligence des Arcanes, armure...), ou quand ton arme n'a plus son enchantement
--- (poisons du voleur, armes du chaman). Un clic sur l'icône le lance.
+-- (poisons du voleur, armes du chaman). Un clic sur l'icône le lance. Aussi : la détection (plantes,
 -- Idées de SmartBuff et de vanThosBuffReminder, écrites pour ChillQuest en simple (rien n'y est recopié) :
 -- seulement tes propres buffs, sans réglage par groupe, sans consommables.
 --   * un « groupe » = des buffs qui se remplacent (une seule armure de mage à la fois) : si l'un d'eux est
@@ -166,6 +166,68 @@ local function Need()
     end
 end
 
+------------------------------------------------------------------ détection (plantes, minerais...)
+-- Le jeu l'éteint à chaque mort. Si tu connais un sort de détection et qu'aucune n'est allumée, l'icône
+-- propose de la rallumer : la dernière que tu as utilisée, sinon la première de la liste que tu connais.
+local TRACKING = {
+    2383,   -- Découverte d'herbes (herboriste)
+    2580,   -- Découverte de gisements (mineur)
+    2481,   -- Découverte de trésors (nain)
+    1494,   -- Pistage des bêtes (chasseur)
+    19883,  -- Pistage des humanoïdes (chasseur)
+    19878, 19879, 19880, 19882, 19884, 19885, 5225,   -- autres pistages (chasseur ; druide en félin)
+}
+local IS_TRACK = {}
+for _, id in ipairs(TRACKING) do IS_TRACK[id] = true end
+
+-- la détection allumée : numéro du sort, ou true si on sait seulement qu'il y en a une ; false = aucune ;
+-- nil = le jeu ne permet pas de le savoir (on ne rappelle rien)
+local function ActiveTracking()
+    local mm = C_Minimap
+    if mm and mm.GetNumTrackingTypes and mm.GetTrackingInfo then
+        local okN, n = pcall(mm.GetNumTrackingTypes)
+        if okN and type(n) == "number" then
+            -- (le menu de la minicarte a aussi des suivis toujours allumés : banquier, réparateur... ; on ne
+            -- compte que nos sorts de détection, par numéro ou, si le jeu ne le donne pas, par nom)
+            local byName = {}
+            for _, id in ipairs(TRACKING) do
+                local name = SpellName(id)
+                if name then byName[name] = id end
+            end
+            for i = 1, n do
+                local ok, a, b, c, d, e, f = pcall(mm.GetTrackingInfo, i)
+                if ok then
+                    local name, active, spell
+                    if type(a) == "table" then name, active, spell = a.name, a.active, a.spellID
+                    else name, active, spell = a, c, f end
+                    if active then
+                        if spell and IS_TRACK[spell] then return spell end
+                        if name and byName[name] then return byName[name] end
+                    end
+                end
+            end
+            return false
+        end
+    end
+    if GetTrackingTexture then
+        local ok, tex = pcall(GetTrackingTexture)
+        if ok then return tex ~= nil and true or false end
+    end
+    return nil
+end
+
+local function TrackNeed()
+    if not (DB and DB.buffs.tracking) then return nil end
+    local active = ActiveTracking()
+    if type(active) == "number" then DB.buffs.lastTrack = active end    -- retenue pour la prochaine fois
+    if active ~= false then return nil end
+    local last = DB.buffs.lastTrack
+    if last and IsPlayerSpell(last) then return { spell = last, why = "track" } end
+    for _, id in ipairs(TRACKING) do
+        if IsPlayerSpell(id) then return { spell = id, why = "track" } end
+    end
+end
+
 local function Quiet()
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return true end
     if IsMounted and IsMounted() then return true end
@@ -218,6 +280,7 @@ local LABEL = {
     missing = { "Manque : %s", "Missing: %s" },
     soon = { "Bientôt fini : %s", "Running out: %s" },
     weapon = { "Arme : %s", "Weapon: %s" },
+    track = { "Détection éteinte : %s", "Tracking off: %s" },
 }
 
 local pending = false
@@ -227,7 +290,7 @@ local function Update()
     if not DB then return end
     if Busy() then pending = true return end
     pending = false
-    local need = Active() and not Quiet() and Need()
+    local need = not Quiet() and ((Active() and Need()) or TrackNeed())
     if nextCheck then                -- un buff passera sous les 60 s : on revient à ce moment-là
         recheck = recheck + 1
         local mine = recheck
@@ -285,7 +348,7 @@ On("PLAYER_REGEN_DISABLED", function() holder:Hide() end)       -- dernier momen
 On("PLAYER_REGEN_ENABLED", Soon)
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_ALIVE",
                      "PLAYER_UNGHOST", "PLAYER_DEAD", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST",
-                     "BAG_UPDATE_DELAYED" }) do
+                     "BAG_UPDATE_DELAYED", "MINIMAP_UPDATE_TRACKING" }) do
     On(e, Soon)
 end
 

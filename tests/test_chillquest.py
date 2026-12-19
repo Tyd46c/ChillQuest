@@ -4507,6 +4507,61 @@ class RappelDeBuffs(Base):
     def montre(self, jeu=None):
         return (jeu or self.jeu).eval("ChillQuestBuffs:IsShown()")
 
+    # détection (vu en jeu le 19/12 : pas de rappel quand la détection des plantes était éteinte)
+    HERBO = """
+        UnitClass = function() return "Guerrier", "WARRIOR", 1 end
+        SIM.spellNames = { [2383] = "Découverte d'herbes", [2580] = "Découverte de gisements" }
+        SIM.known = { [2383] = true }
+        SIM.track = {
+            { name = "Banquier", active = true },                                  -- toujours allumé : ne compte pas
+            { name = "Découverte d'herbes", active = false, spellID = 2383 },
+        }
+        C_Minimap = C_Minimap or {}
+        C_Minimap.GetNumTrackingTypes = function() return #SIM.track end
+        C_Minimap.GetTrackingInfo = function(i) return SIM.track[i] end
+    """
+
+    def test_detection_eteinte_rappelee(self):
+        self.jeu.run(self.HERBO)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertTrue(self.montre())
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Découverte d'herbes")
+        self.assertIn("Détection éteinte", self.jeu.eval("ChillQuestBuffButton.label._text"))
+        self.jeu.run("SIM.track[2].active = true")                                 # rallumée
+        self.jeu.sim.fire("MINIMAP_UPDATE_TRACKING")
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.montre())
+        self.jeu.run("SIM.track[2].active = false")                                # morte : le jeu l'éteint
+        self.jeu.sim.fire("PLAYER_ALIVE")
+        self.jeu.sim.advance(1)
+        self.assertTrue(self.montre())
+        self.sans_erreur()
+
+    def test_detection_par_nom_si_pas_de_numero(self):
+        self.jeu.run(self.HERBO)
+        self.jeu.run("SIM.track[2] = { name = \"Découverte d'herbes\", active = true }")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
+    def test_detection_rappel_eteint(self):
+        self.jeu.run(self.HERBO)
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.buffs.tracking = false SIM.ns.UpdateBuffs()")
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
+    def test_pas_de_detection_connue_pas_de_rappel(self):
+        self.jeu.run(self.HERBO)
+        self.jeu.run("SIM.known = {}")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
     def test_un_buff_manque(self):
         self.jeu.run(self.MAGE)
         self.jeu.connexion()

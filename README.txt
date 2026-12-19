@@ -28,7 +28,7 @@ WHAT THE ADDON DOES
 - "Hourglass" button: level and price of the next batch of spells, orange if you are short of
   money, green otherwise. Hover: the spells and their price. Right-click: short version.
   Shift-click: tooltip with 1 or 3 levels.
-  (Visit your class trainer once so that ChillQuest knows the spells.)
+  (Visit your class trainer once so that ChillQuest knows the spells: until then, the book shows
 - Talent guide: three leveling builds per class, one per specialization, taken from the
   Icy Veins guides (icy-veins.com/wow-forever) and credited to their authors.
   At each level: "Talent point to place: ..." in the chat, and in the talent window the next
@@ -76,7 +76,7 @@ WHAT THE ADDON DOES
 - Merchant: automatic repair and selling grey items. Mailbox: a "Take all" button.
 - Alert when a rare monster is in sight. Reminder of your class buffs that are missing or
   about to end (an icon to click). Spells of too low a rank on your action bars
-  (Shift + click updates them).
+  (Shift + click updates them). Herb, mineral, treasure or beast tracking turned off (the game
 - Alerts: equipment almost broken, bags almost full, ammo or reagents running low, and a
   screenshot when you gain a level. XP per hour on the clock.
   For mages: conjured water or food below 10, a missing mana gem, and a reminder when leaving

@@ -248,6 +248,9 @@ local MODULES = {
     { "Provisions du mage", "Mage supplies", "Mage : prévient quand l'eau ou la nourriture invoquée descend sous 10, quand il manque une gemme de mana, et en quittant une ville si tu es à court.",
       "Mage: warns when conjured water or food drops below 10, when a mana gem is missing, and when leaving a town if you're short.",
       function() return DB.alerts.mage end, function(v) DB.alerts.mage = v end, id = "mage" },
+    { "Rappel de détection", "Tracking reminder", "Si tu connais une détection (plantes, minerais, trésors, pistage) et qu'aucune n'est allumée, une icône la rallume d'un clic. Le jeu l'éteint à chaque mort.",
+      "If you know a tracking spell (herbs, minerals, treasure, beasts...) and none is on, an icon turns it back on in one click. The game turns it off every time you die.",
+      function() return DB.buffs.tracking end, function(v) DB.buffs.tracking = v if CQ.UpdateBuffs then CQ.UpdateBuffs() end end, id = "tracking" },
     { "Photo au niveau gagné", "Level-up screenshot", "Une capture d'écran à chaque niveau, en souvenir.",
       "A screenshot on every level up, as a keepsake.",
       function() return DB.alerts.shot end, function(v) DB.alerts.shot = v end, id = "shot" },
@@ -650,6 +653,7 @@ local function BuildOptions()
     Mod(p, "bagsfull")
     Mod(p, "reagents")
     Mod(p, "mage")
+    Mod(p, "tracking")
     Mod(p, "rares")
     Mod(p, "shot")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
