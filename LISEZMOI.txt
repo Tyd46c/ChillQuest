@@ -139,7 +139,7 @@ Ce que ChillQuest envoie : aucun message à personne, ni dans le tchat, ni par c
 ni ailleurs. Deux choses seulement se voient par les autres joueurs, comme si vous les
 faisiez vous-même :
 - l'émote « merci » (/merci) quand un joueur vous donne un buff, hors combat, une fois
-  par joueur toutes les 10 minutes ; à couper avec /chill merci ou dans les modules ;
+  par joueur toutes les 10 minutes ; à couper avec /chill merci ou dans les options (onglet Général) ;
 - les pings, seulement quand vous les lancez vous-même (Alt + clic).
 (Si une future version ajoute un échange avec la guilde, cette notice le dira clairement,
 avec ce qui est échangé.)

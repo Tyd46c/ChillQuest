@@ -155,11 +155,122 @@ local function ResetPositions()
     Print(T("Positions remises par défaut.", "Positions reset to default."))
 end
 
+------------------------------------------------------------------ les parties de l'addon (onglet « Tout »)
+-- Une ligne par partie de l'addon : id, nom, explication (bulle d'aide), lire l'état, le changer.
+-- Les onglets reprennent les mêmes lignes (même nom partout) ; l'onglet « Tout d'un coup d'œil » les montre toutes.
+local ApplyMinimapButton      -- (plus bas : le bouton de la minicarte)
+
+local MODULES = {
+    { "Horloge et boutons", "Clock and buttons", "L'horloge, le temps de jeu, les boutons dessous.",
+      "The clock, time played, the buttons below it.",
+      function() return DB.clock.shown end, function(v) DB.clock.shown = v; CQ.ApplyClock() end, id = "clock" },
+    { "Bouton prochaine quête", "Next quest button", "Le bouton qui montre la quête à faire ensuite.",
+      "The button showing the quest to do next.",
+      function() return DB.nextq.shown end, function(v) DB.nextq.shown = v; CQ.ApplyNext() end, id = "nextq" },
+    { "Rappel des quêtes à rendre", "Turn-in reminder", "Un message quand une quête est finie.",
+      "A message when a quest is complete.",
+      function() return DB.remind end, function(v) DB.remind = v end, id = "remind" },
+    { "Chaînes de quêtes", "Quest chains", "L'étape de la chaîne à chaque quête (ex. : étape 2 sur 5).",
+      "The chain step of each quest (e.g. step 2 of 5).",
+      function() return DB.chains end, function(v) DB.chains = v end, id = "chains" },
+    { "Mode lecture", "Reading mode", "Texte des quêtes plus grand.", "Bigger quest text.",
+      function() return DB.read.enabled end, function(v) DB.read.enabled = v end, id = "read" },
+    { "Parcours TomTom auto", "Automatic TomTom route",
+      "La flèche de l'addon TomTom montre tout seul le chemin de la quête suivie.",
+      "The TomTom addon's arrow shows the way to the tracked quest by itself.",
+      function() return DB.auto end, function(v) DB.auto = v end, id = "auto" },
+    { "Flèche vers le corps", "Corpse arrow", "À ta mort, une flèche vers ton corps.", "When you die, an arrow to your body.",
+      function() return DB.corpse ~= false end, function(v) DB.corpse = v end, id = "corpse" },
+    { "Flèche au sol / boussole", "Ground arrow / compass",
+      "La flèche TomTom posée sous ton personnage (ou fixe en bas de l'écran).",
+      "The TomTom arrow under your character (or fixed at the bottom of the screen).",
+      function() return DB.arrowFeet.on end, function(v) if v ~= DB.arrowFeet.on then CQ.GroundCommand("") end end,
+      id = "ground" },
+    { "Portée de l'ennemi", "Enemy range", "Un petit cadre avec la distance de ta cible.",
+      "A small frame with your target's distance.",
+      function() return DB.range.shown end, function(v) DB.range.shown = v; CQ.UpdateRange() end, id = "range" },
+    { "Mobs de quête en évidence", "Quest mobs highlighted", "Un cadre sur les monstres de tes quêtes.",
+      "A frame on the monsters of your quests.",
+      function() return DB.mobs.on end, function(v) DB.mobs.on = v; CQ.RefreshMobs() end, id = "mobs" },
+    { "Composants des métiers", "Profession reagents", "D'où viennent les composants (fenêtre des métiers).",
+      "Where reagents come from (professions window).",
+      function() return DB.recipes.shown end, function(v) DB.recipes.shown = v; safe("recettes", CQ.RenderRecipePanel) end,
+      id = "recipes" },
+    { "Guide de talents", "Talent guide", "Le prochain point de talent à placer brille dans l'arbre.",
+      "The next talent point to place glows in the tree.",
+      function() return DB.talents.on end, function(v) DB.talents.on = v; CQ.RefreshTalentGlow() end, id = "talents" },
+    { "Feuille de route : rappels", "Route: reminders", "À chaque niveau, un rappel de quoi faire et des zones conseillées.",
+      "On each level up, a reminder of what to do and the advised zones.",
+      function() return DB.route.remind end, function(v) DB.route.remind = v end, id = "route" },
+    { "Barre des marques", "Mark bar", "Tête de mort, lune, carré... sur la cible ou au sol.",
+      "Skull, moon, square... on the target or the ground.",
+      function() return DB.marks.shown end, function(v) DB.marks.shown = v; CQ.ApplyMarks() end, id = "marks" },
+    { "Pings à la souris", "Mouse pings", "Alt + clic pour montrer un endroit à ton groupe.",
+      "Alt + click to show a spot to your group.",
+      function() return DB.ping.on end, function(v) DB.ping.on = v; CQ.ApplyPings() end, id = "pings" },
+    { "Marchand : réparer", "Merchant: repair", "Répare tout seul avec ton argent chez un marchand.",
+      "Repairs by itself with your money at a merchant.",
+      function() return DB.merchant.repair end, function(v) DB.merchant.repair = v end, id = "repair" },
+    { "Marchand : vendre les gris", "Merchant: sell greys", "Vend tout seul les objets gris chez un marchand.",
+      "Sells grey items by itself at a merchant.",
+      function() return DB.merchant.sellJunk end, function(v) DB.merchant.sellJunk = v end, id = "junk" },
+    { "Sacs dans une seule fenêtre", "Bags in one window", "Tous tes sacs ensemble : recherche, tri, places libres, argent.",
+      "All your bags together: search, sort, free slots, money.",
+      function() return DB.bags.on end, function(v) DB.bags.on = v; CQ.ApplyBags() end, id = "bags" },
+    { "Courrier : tout prendre", "Mail: take all", "Un bouton à la boîte aux lettres : argent et objets d'un clic.",
+      "A mailbox button: money and items in one click.",
+      function() return DB.mail.on end, function(v) DB.mail.on = v end, id = "mail" },
+    { "Alerte monstre rare", "Rare monster alert", "Message et son quand un rare apparaît près de toi.",
+      "A message and a sound when a rare appears near you.",
+      function() return DB.rares.on end, function(v) DB.rares.on = v end, id = "rares" },
+    { "Rappel de buffs", "Buff reminder", "Hors combat, une icône à cliquer quand un buff de ta classe manque.",
+      "Out of combat, an icon to click when one of your class buffs is missing.",
+      function() return DB.buffs.on end, function(v) DB.buffs.on = v; CQ.UpdateBuffs() end, id = "buffs" },
+    { "Barres d'action à jour", "Action bars up to date", "Signale les sorts d'un rang trop bas et les nouveaux sorts absents des barres.",
+      "Points out spells at too low a rank and new spells missing from your bars.",
+      function() return DB.bars.on end, function(v) DB.bars.on = v; if CQ.RefreshBarsBtn then CQ.RefreshBarsBtn() end end,
+      id = "bars" },
+    { "Merci pour les buffs", "Thanks for buffs", "Un joueur te donne un buff : ton personnage le remercie (/merci).",
+      "A player gives you a buff: your character thanks them (/thank).",
+      function() return DB.thanks.on end, function(v) DB.thanks.on = v end, id = "thanks" },
+    { "Pêche au double-clic", "Double-click fishing", "Canne en main : double-clic droit pour lancer et ramener.",
+      "Pole in hand: right double-click to cast and reel in.",
+      function() return DB.fishing.on end, function(v) DB.fishing.on = v end, id = "fishing" },
+    { "Alerte d'usure", "Wear alert", "Prévient quand ton équipement est presque cassé.",
+      "Warns when your gear is almost broken.",
+      function() return DB.alerts.durability end, function(v) DB.alerts.durability = v end, id = "durability" },
+    { "Alerte sacs pleins", "Full bags alert", "Prévient quand il reste 2 places ou moins dans tes sacs.",
+      "Warns when 2 slots or fewer are left in your bags.",
+      function() return DB.alerts.bags end, function(v) DB.alerts.bags = v end, id = "bagsfull" },
+    { "Munitions et réactifs", "Ammo and reagents", "Prévient quand il te reste peu de flèches, fragments, poudres...",
+      "Warns when you're low on arrows, shards, powders...",
+      function() return DB.alerts.reagents end, function(v) DB.alerts.reagents = v end, id = "reagents" },
+    { "Photo au niveau gagné", "Level-up screenshot", "Une capture d'écran à chaque niveau, en souvenir.",
+      "A screenshot on every level up, as a keepsake.",
+      function() return DB.alerts.shot end, function(v) DB.alerts.shot = v end, id = "shot" },
+    { "XP par heure (horloge)", "XP per hour (clock)", "Ton rythme d'XP et le temps avant le prochain niveau, sous l'horloge.",
+      "Your XP pace and the time left to the next level, under the clock.",
+      function() return DB.clock.xph end, function(v) DB.clock.xph = v end, id = "xph" },
+    { "Attrape-erreurs Lua", "Lua error catcher", "Garde les erreurs de tous les addons, à lire et copier (/chill erreurs).",
+      "Keeps every addon's errors, to read and copy (/chill errors).",
+      function() return DB.bugs.on end, function(v) DB.bugs.on = v end, id = "bugs" },
+    { "Bouton de la minicarte", "Minimap button", "Ouvre ces options d'un clic, même l'horloge cachée.",
+      "Opens these options in one click, even with the clock hidden.",
+      function() return DB.minimap.shown end, function(v) DB.minimap.shown = v; ApplyMinimapButton() end, id = "minimap" },
+    { "Sons", "Sounds", "Les petits sons de l'addon (alertes, quête finie...).", "The addon's little sounds (alerts, quest done...).",
+      function() return DB.sound end, function(v) DB.sound = v end, id = "sound" },
+}
+CQ.MODULES = MODULES
+local MOD = {}
+for _, m in ipairs(MODULES) do MOD[m.id] = m end
+
 ------------------------------------------------------------------ fenêtre d'options (/chill)
--- Deux colonnes de réglages, puis des boutons pour tout ce qui s'affiche dans le tchat : plus besoin de
--- taper une commande. Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
+-- Une seule fenêtre à onglets, comme les options du jeu : à gauche les sujets, à droite les réglages du
+-- sujet choisi (chacun a sa bulle d'aide au survol), puis les boutons qui écrivent dans le tchat.
+-- Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
+local OPT_W, OPT_H = 680, 520
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
-optFrame:SetSize(628, 818)
+optFrame:SetSize(OPT_W, OPT_H)
 optFrame:SetPoint("CENTER", 0, 40)
 optFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 optFrame:EnableMouse(true)
@@ -180,65 +291,139 @@ optFrame:Hide()
 table.insert(UISpecialFrames, "ChillQuestOptions") -- Échap ferme la fenêtre
 CQ.Skin(optFrame, true)
 
-local COL = { 12, 320 }       -- bord gauche des deux colonnes
-local ROW_W = 296             -- largeur d'une ligne de réglage
+local TOP = -40                                 -- sous le titre
+local SIDE_X, SIDE_W = 14, 150                  -- liste des onglets, à gauche
+local PAGE_X = SIDE_X + SIDE_W + 12             -- début de la page, à droite
+local PAGE_W = OPT_W - PAGE_X - 14              -- largeur d'une ligne de réglage
+local HALF_W = math.floor((PAGE_W - 8) / 2)     -- largeur d'un bouton quand il y en a deux par ligne
 
 local optRows = {}
 local function RefreshOptions()
     for _, r in ipairs(optRows) do r.refresh() end
 end
 
--- titre de rubrique (jaune)
-local function Section(x, y, fr, en)
-    local fs = optFrame:CreateFontString(nil, "OVERLAY")
-    fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-    fs:SetTextColor(1, 0.82, 0)
-    fs:SetPoint("TOPLEFT", x + 2, y)
+local function YesNo(v)
+    return v and ("|cff55ff55" .. T("OUI", "YES") .. "|r") or ("|cffff5555" .. T("NON", "NO") .. "|r")
+end
+
+-- bulle d'aide au survol : le nom en doré, l'explication en blanc
+local function SetHelp(w, fr, en, tfr, ten)
+    if not tfr then return end
+    w:SetScript("OnEnter", function(self)
+        CQ.Tip(self, T(fr, en), 1, 0.82, 0, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(T(tfr, ten), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    w:SetScript("OnLeave", CQ.TipHide)
+end
+
+local function Label(parent, size, r, g, b)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    fs:SetTextColor(r, g, b)
+    return fs
+end
+
+-- une page par onglet ; p.y = où poser la ligne suivante, p.col = 1 si un bouton attend son voisin à droite
+local pages, tabs = {}, {}
+
+local function ShowTab(key)
+    local found = false
+    for _, p in ipairs(pages) do if p.key == key then found = true end end
+    if not found then key = pages[1].key end
+    for i, p in ipairs(pages) do
+        local on = p.key == key
+        p:SetShown(on)
+        if on then tabs[i].bg:SetColorTexture(0.55, 0.42, 0.08, 0.95) else tabs[i].bg:SetColorTexture(0.2, 0.2, 0.24, 0.9) end
+    end
+    optFrame.tab = key
+    if DB then DB.optTab = key end
+end
+
+local function NewPage(key, fr, en, dfr, den)
+    local p = CreateFrame("Frame", nil, optFrame)
+    p:SetPoint("TOPLEFT", PAGE_X, TOP)
+    p:SetSize(PAGE_W, OPT_H + TOP - 14)
+    p:Hide()
+    p.key = key
+    local h = Label(p, 13, 1, 0.82, 0)
+    h:SetPoint("TOPLEFT", 2, 0)
+    SetL(h, fr, en)
+    local d = Label(p, 11, 0.75, 0.75, 0.75)
+    d:SetPoint("TOPLEFT", 2, -18)
+    d:SetWidth(PAGE_W - 4)
+    d:SetJustifyH("LEFT")
+    SetL(d, dfr, den)
+    p.y, p.col = -40, 0
+    pages[#pages + 1] = p
+    local t = MakeButton(optFrame, fr, en, SIDE_W, 0.2, 0.2, 0.24)
+    t:SetPoint("TOPLEFT", SIDE_X, TOP - (#pages - 1) * 28)
+    t:SetScript("OnClick", function() ShowTab(key) end)
+    SetHelp(t, fr, en, dfr, den)
+    tabs[#tabs + 1] = t
+    return p
+end
+
+local function EndLine(p)
+    if p.col == 1 then p.y, p.col = p.y - 26, 0 end
+end
+
+-- petit titre doré dans une page
+local function Heading(p, fr, en)
+    EndLine(p)
+    p.y = p.y - 4
+    local fs = Label(p, 12, 1, 0.82, 0)
+    fs:SetPoint("TOPLEFT", 2, p.y)
     SetL(fs, fr, en)
+    p.y = p.y - 18
 end
 
 -- ligne cliquable : libellé à gauche, état à droite
-local function AddRow(col, y, fr, en, state, click)
-    local b = MakeButton(optFrame, fr, en, ROW_W, 0.2, 0.2, 0.24)
-    b:SetPoint("TOPLEFT", COL[col], y)
+local function Row(p, fr, en, state, click, tfr, ten, x, w)
+    EndLine(p)
+    local b = MakeButton(p, fr, en, w or PAGE_W, 0.2, 0.2, 0.24)
+    b:SetPoint("TOPLEFT", x or 0, p.y)
     b.txt:ClearAllPoints()
     b.txt:SetPoint("LEFT", 8, 0)
-    b.state = b:CreateFontString(nil, "OVERLAY")
-    b.state:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    b.state = Label(b, 12, 1, 1, 1)
     b.state:SetPoint("RIGHT", -8, 0)
     b.refresh = function() b.state:SetText(state()) end
     b:SetScript("OnClick", function() click() RefreshOptions() end)
+    SetHelp(b, fr, en, tfr, ten)
     optRows[#optRows + 1] = b
+    p.y = p.y - 26
     return b
 end
 
-local function AddToggle(col, y, fr, en, get, set)
-    return AddRow(col, y, fr, en,
-        function() return get() and ("|cff55ff55" .. T("OUI", "YES") .. "|r") or ("|cffff5555" .. T("NON", "NO") .. "|r") end,
-        function() set(not get()) end)
+local function Toggle(p, fr, en, get, set, tfr, ten)
+    return Row(p, fr, en, function() return YesNo(get()) end, function() set(not get()) end, tfr, ten)
 end
 
--- bouton d'action : le résultat s'affiche dans le tchat (comme la commande correspondante)
-local function AddAction(x, y, w, fr, en, fn, r, g, b)
-    local btn = MakeButton(optFrame, fr, en, w, r or 0.23, g or 0.44, b or 0.83)
-    btn:SetPoint("TOPLEFT", x, y)
-    btn:SetScript("OnClick", function() safe("options", fn) end)
-    return btn
+-- une partie de l'addon (même nom et même aide que dans l'onglet « Tout »)
+local function Mod(p, id)
+    local m = MOD[id]
+    return Toggle(p, m[1], m[2], m[5], function(v) safe("options", m[6], v) end, m[3], m[4])
 end
 
-local function AddStepper(col, y, fr, en, get, set, step, lo, hi)
-    local x = COL[col]
-    local fs = optFrame:CreateFontString(nil, "OVERLAY")
-    fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-    fs:SetPoint("TOPLEFT", x + 2, y - 5)
+-- réglage chiffré : - valeur +
+local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten)
+    EndLine(p)
+    local row = CreateFrame("Frame", nil, p)
+    row:SetSize(PAGE_W, 22)
+    row:SetPoint("TOPLEFT", 0, p.y)
+    row:EnableMouse(true)
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints()
+    row.bg:SetColorTexture(0.2, 0.2, 0.24, 0.45)
+    local fs = Label(row, 12, 1, 1, 1)
+    fs:SetPoint("LEFT", 8, 0)
     SetL(fs, fr, en)
-    local plus = MakeButton(optFrame, "+", "+", 30, 0.2, 0.2, 0.24)
-    plus:SetPoint("TOPLEFT", x + ROW_W - 30, y)
-    local val = optFrame:CreateFontString(nil, "OVERLAY")
-    val:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    local plus = MakeButton(row, "+", "+", 30, 0.2, 0.2, 0.24)
+    plus:SetPoint("RIGHT", 0, 0)
+    local val = Label(row, 12, 1, 0.82, 0)
     val:SetPoint("RIGHT", plus, "LEFT", -6, 0)
     val:SetWidth(40)
-    local minus = MakeButton(optFrame, "-", "-", 30, 0.2, 0.2, 0.24)
+    local minus = MakeButton(row, "-", "-", 30, 0.2, 0.2, 0.24)
     minus:SetPoint("RIGHT", val, "LEFT", -6, 0)
     local function change(d)
         local n = math.floor(((get() or 1) + d * step) * 100 + 0.5) / 100
@@ -247,7 +432,22 @@ local function AddStepper(col, y, fr, en, get, set, step, lo, hi)
     end
     plus:SetScript("OnClick", function() change(1) end)
     minus:SetScript("OnClick", function() change(-1) end)
+    SetHelp(row, fr, en, tfr, ten)
+    SetHelp(plus, fr, en, tfr, ten)
+    SetHelp(minus, fr, en, tfr, ten)
     optRows[#optRows + 1] = { refresh = function() val:SetText(string.format("%.2f", get() or 1)) end }
+    p.y = p.y - 26
+end
+
+-- bouton d'action, deux par ligne (wide = toute la largeur) ; le résultat s'affiche dans le tchat
+local function Action(p, fr, en, fn, tfr, ten, wide, r, g, b)
+    if wide then EndLine(p) end
+    local btn = MakeButton(p, fr, en, wide and PAGE_W or HALF_W, r or 0.23, g or 0.44, b or 0.83)
+    btn:SetPoint("TOPLEFT", (p.col == 1) and (HALF_W + 8) or 0, p.y)
+    btn:SetScript("OnClick", function() safe("options", fn) end)
+    SetHelp(btn, fr, en, tfr, ten)
+    if wide or p.col == 1 then p.y, p.col = p.y - 26, 0 else p.col = 1 end
+    return btn
 end
 
 -- choix de la langue : "fr", "en", ou nil = celle du jeu ; tout est réécrit tout de suite
@@ -263,340 +463,227 @@ local function SwitchLanguage(choice)
     end
 end
 
-local ApplyMinimapButton      -- (plus bas : le bouton de la minicarte)
+local function Hide(fn) return function() optFrame:Hide(); fn() end end
 
 local function BuildOptions()
     if optFrame.built then return end
     optFrame.built = true
-    -- colonne de gauche : ce qui est affiché
-    local y = -34
-    Section(COL[1], y, "Affichage", "Display")
-    y = y - 20
-    AddToggle(1, y, "Horloge affichée", "Show the clock", function() return DB.clock.shown end,
-        function(v) DB.clock.shown = v; CQ.ApplyClock() end)
-    y = y - 26
-    AddToggle(1, y, "Heure au format 24h", "24-hour time", function() return DB.clock.h24 end, function(v) DB.clock.h24 = v end)
-    y = y - 26
-    AddToggle(1, y, "Déplacement verrouillé", "Frames locked", function() return DB.clock.locked end,
-        function(v) DB.clock.locked = v end)
-    y = y - 26
-    AddStepper(1, y, "Taille de l'horloge", "Clock size", function() return DB.clock.scale end,
-        function(v) DB.clock.scale = v; CQ.ApplyClock() end, 0.25, 0.5, 3)
-    y = y - 30
-    AddToggle(1, y, "Bouton prochaine quête", "Next quest button", function() return DB.nextq.shown end,
-        function(v) DB.nextq.shown = v; CQ.ApplyNext() end)
-    y = y - 26
-    AddToggle(1, y, "Cadre portée de l'ennemi", "Enemy range frame", function() return DB.range.shown end,
-        function(v) DB.range.shown = v; CQ.UpdateRange() end)
-    y = y - 26
-    AddToggle(1, y, "Panneau des composants (métiers)", "Reagent panel (professions)", function() return DB.recipes.shown end,
-        function(v) DB.recipes.shown = v; safe("recettes", CQ.RenderRecipePanel) end)
-    y = y - 26
-    AddToggle(1, y, "Bouton de la minicarte", "Minimap button", function() return DB.minimap.shown end,
-        function(v) DB.minimap.shown = v; ApplyMinimapButton() end)
-    y = y - 26
-    AddToggle(1, y, "Sons", "Sounds", function() return DB.sound end, function(v) DB.sound = v end)
-    y = y - 26
-    AddRow(1, y, "Langue / Language", "Langue / Language",
-        function() return "|cffffd100" .. T("Français", "English") .. "|r" end,
-        function() SwitchLanguage(CQ.Lang() == "fr" and "en" or "fr") end)
-    y = y - 26
-    AddToggle(1, y, "Guide de talents", "Talent guide", function() return DB.talents.on end,
-        function(v) DB.talents.on = v; CQ.RefreshTalentGlow() end)
-    y = y - 26
-    AddToggle(1, y, "Route : rappels à chaque niveau", "Route: reminders on level up", function() return DB.route.remind end,
-        function(v) DB.route.remind = v end)
-    y = y - 26
-    AddToggle(1, y, "Horloge : XP de repos", "Clock: rested XP", function() return DB.clock.rested end,
-        function(v) DB.clock.rested = v end)
-    y = y - 26
-    AddToggle(1, y, "Pings à la souris", "Mouse pings", function() return DB.ping.on end,
-        function(v) DB.ping.on = v; CQ.ApplyPings() end)
-    y = y - 26
-    AddRow(1, y, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
-        function() CQ.NextPingCombo() end)
-    y = y - 26
-    AddToggle(1, y, "Ping sur les barres d'action", "Ping on action bars", function() return DB.ping.actionBars end,
-        function(v) DB.ping.actionBars = v; CQ.ApplyPings() end)
-    y = y - 26
-    AddToggle(1, y, "Marchand : réparer tout seul", "Merchant: auto repair", function() return DB.merchant.repair end,
-        function(v) DB.merchant.repair = v end)
-    y = y - 26
-    AddToggle(1, y, "Sacs : une seule fenêtre", "Bags: a single window", function() return DB.bags.on end,
-        function(v) DB.bags.on = v; CQ.ApplyBags() end)
+    local p
 
-    -- colonne de droite : les quêtes et les flèches
-    y = -34
-    Section(COL[2], y, "Quêtes et flèches", "Quests and arrows")
-    y = y - 20
-    AddToggle(2, y, "Rappel des quêtes à rendre", "Turn-in reminder", function() return DB.remind end, function(v) DB.remind = v end)
-    y = y - 26
-    AddToggle(2, y, "Étapes de chaînes de quêtes", "Quest chain steps", function() return DB.chains end, function(v) DB.chains = v end)
-    y = y - 26
-    AddToggle(2, y, "Mode lecture des quêtes", "Quest reading mode", function() return DB.read.enabled end,
-        function(v) DB.read.enabled = v end)
-    y = y - 26
-    AddStepper(2, y, "Taille du texte de quête", "Quest text size", function() return DB.read.scale end,
-        function(v) DB.read.scale = v end, 0.1, 1, 2)
-    y = y - 30
-    AddToggle(2, y, "Parcours TomTom auto", "Automatic TomTom route", function() return DB.auto end, function(v) DB.auto = v end)
-    y = y - 26
-    AddToggle(2, y, "Flèche vers le corps à la mort", "Corpse arrow when you die", function() return DB.corpse ~= false end,
-        function(v) DB.corpse = v end)
-    y = y - 26
-    AddToggle(2, y, "Flèche au sol / boussole fixe", "Ground arrow / fixed compass", function() return DB.arrowFeet.on end,
-        function(v) if v ~= DB.arrowFeet.on then CQ.GroundCommand("") end end)
-    y = y - 26
-    AddAction(COL[2], y, ROW_W, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
-        function() optFrame:Hide(); CQ.GroundCommand("regler") end)
-    y = y - 26
-    AddToggle(2, y, "Mobs de quête en évidence", "Highlight quest mobs", function() return DB.mobs.on end,
-        function(v) DB.mobs.on = v; CQ.RefreshMobs() end)
-    y = y - 26
-    AddToggle(2, y, "Mobs de quête : ligne d'infobulle", "Quest mobs: tooltip line", function() return DB.mobs.tip end,
-        function(v) DB.mobs.tip = v end)
-    y = y - 26
-    -- réglage du jeu : sans plaque de nom, un mob de quête ne peut pas être mis en évidence
-    AddToggle(2, y, "Plaques de nom de tous les ennemis", "Nameplates of all enemies", CQ.AllPlatesShown,
-        function(v) CQ.SetAllPlates(v) end)
-    y = y - 26
-    AddToggle(2, y, "Barre des marques (tête de mort...)", "Mark bar (skull...)", function() return DB.marks.shown end,
-        function(v) DB.marks.shown = v; CQ.ApplyMarks() end)
-    y = y - 26
-    AddToggle(2, y, "Marques : barre horizontale", "Marks: horizontal bar", function() return DB.marks.horizontal end,
-        function(v) DB.marks.horizontal = v; CQ.ApplyMarks() end)
-    y = y - 26
-    AddToggle(2, y, "Marques : tête de mort en premier", "Marks: skull first", function() return DB.marks.inverted end,
-        function(v) DB.marks.inverted = v; CQ.ApplyMarks() end)
-    y = y - 26
-    AddStepper(2, y, "Marques : taille", "Marks: size", function() return DB.marks.scale end,
-        function(v) DB.marks.scale = v; CQ.ApplyMarks() end, 0.1, 0.5, 3)
-    y = y - 26
-    AddToggle(2, y, "Marchand : vendre les objets gris", "Merchant: sell grey items", function() return DB.merchant.sellJunk end,
-        function(v) DB.merchant.sellJunk = v end)
-    y = y - 26
-    AddRow(2, y, "Sacs : colonnes", "Bags: columns", function() return "|cffffd100" .. DB.bags.columns .. "|r" end,
-        function() CQ.NextBagColumns() end)
-    y = y - 26
-    AddStepper(2, y, "Sacs : taille", "Bags: size", function() return DB.bags.scale end,
-        function(v) DB.bags.scale = v; CQ.ApplyBags() end, 0.05, 0.5, 2)
+    ---------------------------------------------------------------- Général
+    p = NewPage("general", "Général", "General", "La langue, les sons, et les petits plus de tous les jours.",
+        "Language, sounds, and the little everyday extras.")
+    Row(p, "Langue / Language", "Langue / Language", function() return "|cffffd100" .. T("Français", "English") .. "|r" end,
+        function() SwitchLanguage(CQ.Lang() == "fr" and "en" or "fr") end,
+        "Un clic : français ou anglais. Tous les textes de l'addon changent tout de suite.",
+        "One click: French or English. Every text of the addon changes at once.")
+    Mod(p, "sound")
+    Mod(p, "minimap")
+    Toggle(p, "Éléments à l'écran verrouillés", "On-screen elements locked", function() return DB.clock.locked end,
+        function(v) DB.clock.locked = v end,
+        "OUI : l'horloge, les marques, la portée, les buffs et les messages ne bougent plus quand on les tire. "
+            .. "Les fenêtres (comme celle-ci) se déplacent toujours.",
+        "YES: the clock, marks, range, buffs and messages no longer move when dragged. "
+            .. "Windows (like this one) can always be moved.")
+    Mod(p, "bugs")
+    Heading(p, "Petits plus", "Little extras")
+    Mod(p, "mail")
+    Mod(p, "thanks")
+    Mod(p, "fishing")
+    Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
+    Action(p, "Positions par défaut", "Default positions", ResetPositions,
+        "Remet chaque cadre de l'addon à sa place d'origine.", "Puts every frame of the addon back in its original place.",
+        false, 0.27, 0.27, 0.3)
+    Action(p, "Erreurs Lua (relevé)", "Lua errors (report)", Hide(function() CQ.ErrorsCommand("") end),
+        "La fenêtre des erreurs, avec « Tout copier » pour me les envoyer.", "The errors window, with « Copy all » to send them.")
+    Action(p, "Écrire une idée", "Write an idea", Hide(function() CQ.ToggleIdeaBox() end),
+        "Note une idée d'amélioration pour plus tard.", "Note an improvement idea for later.")
+    Action(p, "Mes idées", "My ideas", function() CQ.PrintIdeas() end,
+        "La liste de tes idées notées.", "The list of the ideas you noted.")
+    Action(p, "Aide (commandes)", "Help (commands)", Help,
+        "Toutes les commandes /chill, pour ceux qui préfèrent taper.", "Every /chill command, for those who prefer typing.")
 
-    -- en bas : tout ce qui s'affiche dans le tchat, à la souris (ce que faisaient les commandes)
-    local W, X = 196, { 12, 216, 420 }
-    y = -542
-    Section(COL[1], y, "Dans le tchat (un clic) :", "In the chat (one click):")
-    y = y - 20
-    AddAction(X[1], y, W, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end)
-    AddAction(X[2], y, W, "Dernière session", "Last session", function() CQ.PrintSummary(true) end)
-    AddAction(X[3], y, W, "Quêtes à rendre", "Quests to turn in", function() CQ.PrintReady() end)
-    y = y - 26
-    AddAction(X[1], y, W, "Sorts à apprendre", "Spells to learn", function() CQ.PrintLearnable(false, false) end)
-    AddAction(X[2], y, W, "Prochains sorts", "Next spells", function() CQ.PrintNextSpells() end)
-    AddAction(X[3], y, W, "Tous les sorts de la classe", "All class spells", function() CQ.PrintClassCatalog() end)
-    y = y - 26
-    AddAction(X[1], y, W, "Chaînes de quêtes", "Quest chains", function() CQ.PrintChains() end)
-    AddAction(X[2], y, W, "Mes idées", "My ideas", function() CQ.PrintIdeas() end)
-    AddAction(X[3], y, W, "Aide (commandes)", "Help (commands)", Help)
-    y = y - 26
-    AddAction(X[1], y, W, "Prochain talent", "Next talent", function() CQ.PrintTalents() end)
-    AddAction(X[2], y, W, "Changer de build", "Switch build", function() CQ.CycleBuild() end)
-    AddAction(X[3], y, W, "Liste des builds", "Build list", function() CQ.PrintTalentBuilds() end)
-    y = y - 26
-    AddAction(X[1], y, W, "Importer un build", "Import a build", function() optFrame:Hide(); CQ.ImportBuildBox() end)
-    AddAction(X[2], y, W, "Enregistrer mon arbre", "Save my tree", function() CQ.SaveTalentTree() end)
-    AddAction(X[3], y, W, "Exporter mon arbre", "Export my tree", function() optFrame:Hide(); CQ.ExportTalents() end)
-    y = y - 26
-    AddAction(X[1], y, W, "Feuille de route", "Route", function() optFrame:Hide(); CQ.ToggleRoute() end, 0.18, 0.49, 0.29)
-    AddAction(X[2], y, W, "Rappels de mon niveau", "Reminders for my level", function() CQ.PrintRouteReminders() end)
-    AddAction(X[3], y, W, "Zones pour mon niveau", "Zones for my level", function() CQ.PrintRouteZones() end)
-    y = y - 26
-    AddAction(X[1], y, W, "Modules (marche / arrêt)", "Modules (on / off)", function() optFrame:Hide(); CQ.ToggleModules() end,
-        0.18, 0.49, 0.29)
-    AddAction(X[2], y, W, "Ouvrir les sacs", "Open the bags", function() optFrame:Hide(); CQ.BagsCommand("") end)
-    AddAction(X[3], y, W, "Abandonner les quêtes grises", "Abandon grey quests", function() CQ.AbandonCommand("") end)
-    y = y - 26
-    AddAction(X[1], y, W, "Créer mes macros de classe", "Create my class macros", function() CQ.MakeAllMacros() end)
-    AddAction(X[2], y, W, "Quêtes grises (liste)", "Grey quests (list)", function() CQ.AbandonCommand("liste") end)
-    AddAction(X[3], y, W, "Erreurs Lua (relevé)", "Lua errors (report)", function() optFrame:Hide(); CQ.ErrorsCommand("") end)
-    y = y - 38
-    AddAction(X[1], y, W, "Positions par défaut", "Default positions", ResetPositions, 0.27, 0.27, 0.3)
-    AddAction(X[2], y, W, "Écrire une idée", "Write an idea", function() optFrame:Hide(); CQ.ToggleIdeaBox() end)
-    AddAction(X[3], y, W, "Fermer", "Close", function() optFrame:Hide() end, 0.18, 0.49, 0.29)
+    ---------------------------------------------------------------- Horloge
+    p = NewPage("clock", "Horloge", "Clock", "L'horloge en haut de l'écran et ce qu'elle affiche.",
+        "The clock at the top of the screen and what it shows.")
+    Mod(p, "clock")
+    Toggle(p, "Heure au format 24h", "24-hour time", function() return DB.clock.h24 end, function(v) DB.clock.h24 = v end,
+        "OUI : 14:30. NON : 2:30 PM.", "YES: 14:30. NO: 2:30 PM.")
+    Stepper(p, "Taille de l'horloge", "Clock size", function() return DB.clock.scale end,
+        function(v) DB.clock.scale = v; CQ.ApplyClock() end, 0.25, 0.5, 3,
+        "Plus petite ou plus grande (de 0,5 à 3).", "Smaller or bigger (from 0.5 to 3).")
+    Toggle(p, "XP de repos", "Rested XP", function() return DB.clock.rested end, function(v) DB.clock.rested = v end,
+        "Une ligne sous l'horloge : ton XP de repos (bonus quand tu t'es déconnecté à l'auberge).",
+        "A line under the clock: your rested XP (bonus after logging out at an inn).")
+    Mod(p, "xph")
+    Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
+    Action(p, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end,
+        "Temps joué, niveaux, quêtes et argent depuis la connexion.", "Time played, levels, quests and money since logging in.")
+    Action(p, "Dernière session", "Last session", function() CQ.PrintSummary(true) end,
+        "Le même bilan, pour ta session précédente.", "The same summary, for your previous session.")
+
+    ---------------------------------------------------------------- Quêtes et flèches
+    p = NewPage("quests", "Quêtes et flèches", "Quests and arrows", "Suivre tes quêtes et trouver ton chemin.",
+        "Follow your quests and find your way.")
+    Mod(p, "nextq")
+    Mod(p, "remind")
+    Mod(p, "chains")
+    Mod(p, "read")
+    Stepper(p, "Taille du texte de quête", "Quest text size", function() return DB.read.scale end,
+        function(v) DB.read.scale = v end, 0.1, 1, 2,
+        "En mode lecture : la taille du texte des quêtes (de 1 à 2).", "In reading mode: the quest text size (from 1 to 2).")
+    Mod(p, "auto")
+    Mod(p, "corpse")
+    Mod(p, "ground")
+    Action(p, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
+        Hide(function() CQ.GroundCommand("regler") end),
+        "Des boutons pour placer la flèche et choisir sa taille.", "Buttons to place the arrow and choose its size.", true)
+    Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
+    Action(p, "Quêtes à rendre", "Quests to turn in", function() CQ.PrintReady() end,
+        "Les quêtes finies de ton journal, à rendre.", "The completed quests in your log, to turn in.")
+    Action(p, "Où en sont mes chaînes", "My quest chains", function() CQ.PrintChains() end,
+        "Où tu en es dans chaque suite de quêtes.", "Where you are in each quest chain.")
+    Action(p, "Abandonner les quêtes grises", "Abandon grey quests", function() CQ.AbandonCommand("") end,
+        "Les quêtes trop faciles (grises) : l'addon demande avant d'abandonner.",
+        "Quests that are too easy (grey): the addon asks before abandoning.")
+    Action(p, "Quêtes grises (liste)", "Grey quests (list)", function() CQ.AbandonCommand("liste") end,
+        "Juste la liste des quêtes grises, sans rien abandonner.", "Just the list of grey quests, abandoning nothing.")
+
+    ---------------------------------------------------------------- Combat
+    p = NewPage("combat", "Combat", "Combat", "Repérer les monstres, marquer les cibles, rester buffé.",
+        "Spot monsters, mark targets, stay buffed.")
+    Mod(p, "mobs")
+    Toggle(p, "Mobs de quête : ligne d'infobulle", "Quest mobs: tooltip line", function() return DB.mobs.tip end,
+        function(v) DB.mobs.tip = v end,
+        "Au survol d'un monstre : pour quelle quête il compte.", "When hovering a monster: which quest it counts for.")
+    Toggle(p, "Plaques de nom de tous les ennemis", "Nameplates of all enemies", CQ.AllPlatesShown,
+        function(v) CQ.SetAllPlates(v) end,
+        "Réglage du jeu : le nom au-dessus de chaque ennemi. Sans lui, les mobs de quête ne peuvent pas être mis en évidence.",
+        "Game setting: the name above every enemy. Without it, quest mobs can't be highlighted.")
+    Mod(p, "range")
+    Mod(p, "marks")
+    Toggle(p, "Marques : barre horizontale", "Marks: horizontal bar", function() return DB.marks.horizontal end,
+        function(v) DB.marks.horizontal = v; CQ.ApplyMarks() end,
+        "OUI : les marques en ligne. NON : en colonne.", "YES: marks in a row. NO: in a column.")
+    Toggle(p, "Marques : tête de mort en premier", "Marks: skull first", function() return DB.marks.inverted end,
+        function(v) DB.marks.inverted = v; CQ.ApplyMarks() end,
+        "L'ordre des marques dans la barre.", "The order of the marks in the bar.")
+    Stepper(p, "Marques : taille", "Marks: size", function() return DB.marks.scale end,
+        function(v) DB.marks.scale = v; CQ.ApplyMarks() end, 0.1, 0.5, 3,
+        "Plus petite ou plus grande (de 0,5 à 3).", "Smaller or bigger (from 0.5 to 3).")
+    Mod(p, "buffs")
+    Mod(p, "pings")
+    Row(p, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
+        function() CQ.NextPingCombo() end,
+        "Un clic : change la touche à tenir avec le clic pour faire un ping.",
+        "One click: changes the key to hold with the click to ping.")
+    Toggle(p, "Ping sur les barres d'action", "Ping on action bars", function() return DB.ping.actionBars end,
+        function(v) DB.ping.actionBars = v; CQ.ApplyPings() end,
+        "Le ping marche aussi en cliquant sur un sort de tes barres (pour dire « je l'ai » / « il est prêt »).",
+        "Pings also work by clicking a spell on your bars (to say « I have it » / « it's ready »).")
+
+    ---------------------------------------------------------------- Sacs et marchand
+    p = NewPage("bags", "Sacs et marchand", "Bags and merchant", "Tes sacs, le marchand et les métiers.",
+        "Your bags, the merchant and professions.")
+    Heading(p, "Sacs", "Bags")
+    Mod(p, "bags")
+    Row(p, "Sacs : colonnes", "Bags: columns", function() return "|cffffd100" .. DB.bags.columns .. "|r" end,
+        function() CQ.NextBagColumns() end,
+        "Un clic : le nombre de cases par ligne dans la fenêtre des sacs.",
+        "One click: the number of slots per row in the bag window.")
+    Stepper(p, "Sacs : taille", "Bags: size", function() return DB.bags.scale end,
+        function(v) DB.bags.scale = v; CQ.ApplyBags() end, 0.05, 0.5, 2,
+        "Plus petite ou plus grande (de 0,5 à 2).", "Smaller or bigger (from 0.5 to 2).")
+    Action(p, "Ouvrir les sacs", "Open the bags", Hide(function() CQ.BagsCommand("") end),
+        "Ouvre la fenêtre des sacs.", "Opens the bag window.", true)
+    Heading(p, "Marchand", "Merchant")
+    Mod(p, "repair")
+    Mod(p, "junk")
+    Heading(p, "Métiers", "Professions")
+    Mod(p, "recipes")
+
+    ---------------------------------------------------------------- Progression
+    p = NewPage("progress", "Progression", "Progression", "Talents, sorts à apprendre, feuille de route et macros.",
+        "Talents, spells to learn, route and macros.")
+    Mod(p, "talents")
+    Mod(p, "route")
+    Mod(p, "bars")
+    Heading(p, "Feuille de route", "Route")
+    Action(p, "Feuille de route", "Route", Hide(function() CQ.ToggleRoute() end),
+        "La fenêtre : quoi faire à ton niveau, où aller, ton build.", "The window: what to do at your level, where to go, your build.",
+        false, 0.18, 0.49, 0.29)
+    Action(p, "Rappels de mon niveau", "Reminders for my level", function() CQ.PrintRouteReminders() end,
+        "Dans le tchat : les rappels pour ton niveau.", "In the chat: the reminders for your level.")
+    Action(p, "Zones pour mon niveau", "Zones for my level", function() CQ.PrintRouteZones() end,
+        "Dans le tchat : les zones conseillées pour ton niveau.", "In the chat: the zones advised for your level.")
+    Action(p, "Créer mes macros de classe", "Create my class macros", function() CQ.MakeAllMacros() end,
+        "Crée d'un coup les macros utiles de ta classe (hors combat).", "Creates your class's useful macros at once (out of combat).")
+    Heading(p, "Sorts", "Spells")
+    Action(p, "Sorts à apprendre", "Spells to learn", function() CQ.PrintLearnable(false, false) end,
+        "Ce que ton maître peut t'apprendre maintenant.", "What your trainer can teach you now.")
+    Action(p, "Prochains sorts", "Next spells", function() CQ.PrintNextSpells() end,
+        "Les sorts des prochains niveaux et leur prix.", "The spells of the next levels and their price.")
+    Action(p, "Tous les sorts de la classe", "All class spells", function() CQ.PrintClassCatalog() end,
+        "Tous les sorts de ta classe vus chez les maîtres, par niveau.", "Every class spell seen at trainers, by level.")
+    Heading(p, "Talents", "Talents")
+    Action(p, "Prochain talent", "Next talent", function() CQ.PrintTalents() end,
+        "Le prochain point à placer d'après ton build.", "The next point to place according to your build.")
+    Action(p, "Changer de build", "Switch build", function() CQ.CycleBuild() end,
+        "Passe au build suivant de ta classe.", "Switches to your class's next build.")
+    Action(p, "Liste des builds", "Build list", function() CQ.PrintTalentBuilds() end,
+        "Les builds connus pour ta classe.", "The known builds for your class.")
+    Action(p, "Importer un build", "Import a build", Hide(function() CQ.ImportBuildBox() end),
+        "Colle un lien du calculateur Icy Veins.", "Paste an Icy Veins calculator link.")
+    Action(p, "Enregistrer mon arbre", "Save my tree", function() CQ.SaveTalentTree() end,
+        "Garde l'arbre de ce personnage, pour tes autres personnages.", "Keeps this character's tree, for your other characters.")
+    Action(p, "Exporter mon arbre", "Export my tree", Hide(function() CQ.ExportTalents() end),
+        "Ton arbre en texte, à copier.", "Your tree as text, to copy.")
+
+    ---------------------------------------------------------------- Alertes
+    p = NewPage("alerts", "Alertes", "Alerts", "Être prévenu à temps : un message, un son, et un grand texte à l'écran.",
+        "Be warned in time: a message, a sound, and big text on the screen.")
+    Mod(p, "durability")
+    Mod(p, "bagsfull")
+    Mod(p, "reagents")
+    Mod(p, "rares")
+    Mod(p, "shot")
+    Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
+    Action(p, "État des alertes", "Alerts status", function() CQ.AlertsCommand("") end,
+        "Quelles alertes sont allumées.", "Which alerts are on.")
+
+    ---------------------------------------------------------------- Tout d'un coup d'œil (l'ancienne fenêtre des modules)
+    p = NewPage("all", "Tout d'un coup d'œil", "At a glance", "Chaque partie de l'addon : un clic l'allume ou l'éteint.",
+        "Every part of the addon: one click turns it on or off.")
+    local half = math.ceil(#MODULES / 2)
+    local y0 = p.y
+    for i, m in ipairs(MODULES) do
+        local col, row = (i <= half) and 0 or 1, (i <= half) and (i - 1) or (i - 1 - half)
+        p.y = y0 - row * 26
+        Row(p, m[1], m[2], function() return YesNo(m[5]()) end, function() safe("modules", m[6], not m[5]()) end,
+            m[3], m[4], col * (HALF_W + 8), HALF_W)
+    end
 end
 
-local function ToggleOptions()
-    if optFrame:IsShown() then optFrame:Hide() return end
+-- tab : l'onglet à montrer (sinon le dernier ouvert) ; la fenêtre ouverte sur un autre onglet y passe
+local function OpenOptions(tab)
     BuildOptions()
+    ShowTab(tab or (DB and DB.optTab) or "general")
     RefreshOptions()
     optFrame:Show()
 end
 
-CQ.OnLanguage(RefreshOptions)
-
------------------------------------------------------------------- fenêtre des modules (/chill modules)
--- Une ligne par partie de l'addon : un clic l'allume ou l'éteint. Les réglages fins restent dans les options.
-local MODULES = {
-    { "Horloge et boutons", "Clock and buttons", "L'horloge, le temps de jeu, les boutons dessous.",
-      "The clock, time played, the buttons below it.",
-      function() return DB.clock.shown end, function(v) DB.clock.shown = v; CQ.ApplyClock() end },
-    { "Bouton prochaine quête", "Next quest button", "Le bouton qui montre la quête à faire ensuite.",
-      "The button showing the quest to do next.",
-      function() return DB.nextq.shown end, function(v) DB.nextq.shown = v; CQ.ApplyNext() end },
-    { "Rappel des quêtes à rendre", "Turn-in reminder", "Un message quand une quête est finie.",
-      "A message when a quest is complete.",
-      function() return DB.remind end, function(v) DB.remind = v end },
-    { "Chaînes de quêtes", "Quest chains", "L'étape de la chaîne à chaque quête.", "The chain step of each quest.",
-      function() return DB.chains end, function(v) DB.chains = v end },
-    { "Mode lecture", "Reading mode", "Texte des quêtes plus grand.", "Bigger quest text.",
-      function() return DB.read.enabled end, function(v) DB.read.enabled = v end },
-    { "Parcours TomTom auto", "Automatic TomTom route", "La flèche TomTom suit la quête suivie.",
-      "The TomTom arrow follows the tracked quest.",
-      function() return DB.auto end, function(v) DB.auto = v end },
-    { "Flèche vers le corps", "Corpse arrow", "À ta mort, une flèche vers ton corps.", "When you die, an arrow to your body.",
-      function() return DB.corpse ~= false end, function(v) DB.corpse = v end },
-    { "Flèche au sol / boussole", "Ground arrow / compass", "La flèche TomTom sous ton personnage.",
-      "The TomTom arrow under your character.",
-      function() return DB.arrowFeet.on end, function(v) if v ~= DB.arrowFeet.on then CQ.GroundCommand("") end end },
-    { "Portée de l'ennemi", "Enemy range", "La distance de ta cible.", "Your target's distance.",
-      function() return DB.range.shown end, function(v) DB.range.shown = v; CQ.UpdateRange() end },
-    { "Mobs de quête en évidence", "Quest mobs highlighted", "Un cadre sur les monstres de tes quêtes.",
-      "A frame on the monsters of your quests.",
-      function() return DB.mobs.on end, function(v) DB.mobs.on = v; CQ.RefreshMobs() end },
-    { "Composants des métiers", "Profession reagents", "D'où viennent les composants (fenêtre des métiers).",
-      "Where reagents come from (professions window).",
-      function() return DB.recipes.shown end, function(v) DB.recipes.shown = v; safe("recettes", CQ.RenderRecipePanel) end },
-    { "Guide de talents", "Talent guide", "Le prochain point de talent à placer.", "The next talent point to place.",
-      function() return DB.talents.on end, function(v) DB.talents.on = v; CQ.RefreshTalentGlow() end },
-    { "Feuille de route : rappels", "Route: reminders", "Rappels et zones à chaque niveau.", "Reminders and zones on level up.",
-      function() return DB.route.remind end, function(v) DB.route.remind = v end },
-    { "Barre des marques", "Mark bar", "Tête de mort, lune, carré... sur la cible ou au sol.",
-      "Skull, moon, square... on the target or the ground.",
-      function() return DB.marks.shown end, function(v) DB.marks.shown = v; CQ.ApplyMarks() end },
-    { "Pings à la souris", "Mouse pings", "Alt + clic pour un ping.", "Alt + click for a ping.",
-      function() return DB.ping.on end, function(v) DB.ping.on = v; CQ.ApplyPings() end },
-    { "Marchand : réparer", "Merchant: repair", "Répare tout seul avec ton argent.", "Repairs by itself with your money.",
-      function() return DB.merchant.repair end, function(v) DB.merchant.repair = v end },
-    { "Marchand : vendre les gris", "Merchant: sell greys", "Vend tout seul les objets gris.", "Sells grey items by itself.",
-      function() return DB.merchant.sellJunk end, function(v) DB.merchant.sellJunk = v end },
-    { "Sacs dans une seule fenêtre", "Bags in one window", "Recherche, tri, places libres, argent.",
-      "Search, sort, free slots, money.",
-      function() return DB.bags.on end, function(v) DB.bags.on = v; CQ.ApplyBags() end },
-    { "Courrier : tout prendre", "Mail: take all", "Un bouton à la boîte aux lettres : argent et objets d'un clic.",
-      "A mailbox button: money and items in one click.",
-      function() return DB.mail.on end, function(v) DB.mail.on = v end },
-    { "Alerte monstre rare", "Rare monster alert", "Message et son quand un rare apparaît près de toi.",
-      "A message and a sound when a rare appears near you.",
-      function() return DB.rares.on end, function(v) DB.rares.on = v end },
-    { "Rappel de buffs", "Buff reminder", "Hors combat, une icône à cliquer quand un buff de ta classe manque.",
-      "Out of combat, an icon to click when one of your class buffs is missing.",
-      function() return DB.buffs.on end, function(v) DB.buffs.on = v; CQ.UpdateBuffs() end },
-    { "Barres d'action à jour", "Action bars up to date", "Sorts d'un rang trop bas, nouveaux sorts absents des barres.",
-      "Spells at too low a rank, new spells not on your bars.",
-      function() return DB.bars.on end, function(v) DB.bars.on = v; if CQ.RefreshBarsBtn then CQ.RefreshBarsBtn() end end },
-    { "Merci pour les buffs", "Thanks for buffs", "Un joueur te donne un buff : ton personnage le remercie (/merci).",
-      "A player gives you a buff: your character thanks them (/thank).",
-      function() return DB.thanks.on end, function(v) DB.thanks.on = v end },
-    { "Pêche au double-clic", "Double-click fishing", "Canne en main : double-clic droit pour lancer et ramener.",
-      "Pole in hand: right double-click to cast and reel in.",
-      function() return DB.fishing.on end, function(v) DB.fishing.on = v end },
-    { "Alerte d'usure", "Wear alert", "Prévient quand ton équipement est presque cassé.",
-      "Warns when your gear is almost broken.",
-      function() return DB.alerts.durability end, function(v) DB.alerts.durability = v end },
-    { "Alerte sacs pleins", "Full bags alert", "Prévient quand il reste 2 places ou moins dans tes sacs.",
-      "Warns when 2 slots or fewer are left in your bags.",
-      function() return DB.alerts.bags end, function(v) DB.alerts.bags = v end },
-    { "Munitions et réactifs", "Ammo and reagents", "Prévient quand il te reste peu de flèches, fragments, poudres...",
-      "Warns when you're low on arrows, shards, powders...",
-      function() return DB.alerts.reagents end, function(v) DB.alerts.reagents = v end },
-    { "Photo au niveau gagné", "Level-up screenshot", "Une capture d'écran à chaque niveau, en souvenir.",
-      "A screenshot on every level up, as a keepsake.",
-      function() return DB.alerts.shot end, function(v) DB.alerts.shot = v end },
-    { "XP par heure (horloge)", "XP per hour (clock)", "Ton rythme d'XP et le temps avant le prochain niveau.",
-      "Your XP pace and the time left to the next level.",
-      function() return DB.clock.xph end, function(v) DB.clock.xph = v end },
-    { "Attrape-erreurs Lua", "Lua error catcher", "Garde les erreurs de tous les addons, à lire et copier (/chill erreurs).",
-      "Keeps every addon's errors, to read and copy (/chill errors).",
-      function() return DB.bugs.on end, function(v) DB.bugs.on = v end },
-    { "Bouton de la minicarte", "Minimap button", "Ouvre les options d'un clic.", "Opens the options in one click.",
-      function() return DB.minimap.shown end, function(v) DB.minimap.shown = v; ApplyMinimapButton() end },
-    { "Sons", "Sounds", "Les petits sons de l'addon.", "The addon's little sounds.",
-      function() return DB.sound end, function(v) DB.sound = v end },
-}
-CQ.MODULES = MODULES
-
-local modFrame = CreateFrame("Frame", "ChillQuestModules", UIParent)
-modFrame:SetFrameStrata("FULLSCREEN_DIALOG")
-modFrame:SetPoint("CENTER", 0, 40)
-modFrame:EnableMouse(true)
-modFrame:SetMovable(true)
-modFrame:SetClampedToScreen(true)
-modFrame:RegisterForDrag("LeftButton")
-modFrame:SetScript("OnDragStart", function(self) self:StartMoving() end)
-modFrame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-modFrame.bg = modFrame:CreateTexture(nil, "BACKGROUND")
-modFrame.bg:SetAllPoints()
-modFrame.bg:SetColorTexture(0, 0, 0, 0.9)
-modFrame.title = modFrame:CreateFontString(nil, "OVERLAY")
-modFrame.title:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
-modFrame.title:SetPoint("TOP", 0, -10)
-modFrame.title:SetTextColor(1, 0.82, 0)
-SetL(modFrame.title, "ChillQuest - Modules (un clic : marche / arrêt)", "ChillQuest - Modules (one click: on / off)")
-modFrame:Hide()
-table.insert(UISpecialFrames, "ChillQuestModules")
-CQ.Skin(modFrame, true)
-
-local modRows = {}
-local function RefreshModules()
-    for _, b in ipairs(modRows) do b.refresh() end
-end
-
-local function BuildModules()
-    if modFrame.built then return end
-    modFrame.built = true
-    local half = math.ceil(#MODULES / 2)
-    for i, m in ipairs(MODULES) do
-        local col, row = (i <= half) and 1 or 2, (i <= half) and (i - 1) or (i - 1 - half)
-        local b = MakeButton(modFrame, m[1], m[2], ROW_W, 0.2, 0.2, 0.24)
-        b:SetPoint("TOPLEFT", COL[col], -36 - row * 26)
-        b.txt:ClearAllPoints()
-        b.txt:SetPoint("LEFT", 8, 0)
-        b.state = b:CreateFontString(nil, "OVERLAY")
-        b.state:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-        b.state:SetPoint("RIGHT", -8, 0)
-        b.refresh = function()
-            b.state:SetText(m[5]() and ("|cff55ff55" .. T("OUI", "YES") .. "|r") or ("|cffff5555" .. T("NON", "NO") .. "|r"))
-        end
-        b:SetScript("OnClick", function()
-            safe("modules", m[6], not m[5]())
-            RefreshModules()
-            RefreshOptions()
-        end)
-        b:SetScript("OnEnter", function(self)
-            CQ.Tip(self, T(m[1], m[2]), 1, 0.82, 0, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(T(m[3], m[4]), 1, 1, 1)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", CQ.TipHide)
-        modRows[#modRows + 1] = b
-    end
-    local y = -36 - half * 26 - 12
-    local opt = MakeButton(modFrame, "Réglages (options)", "Settings (options)", ROW_W, 0.23, 0.44, 0.83)
-    opt:SetPoint("TOPLEFT", COL[1], y)
-    opt:SetScript("OnClick", function() modFrame:Hide(); ToggleOptions() end)
-    local fermer = MakeButton(modFrame, "Fermer", "Close", ROW_W, 0.18, 0.49, 0.29)
-    fermer:SetPoint("TOPLEFT", COL[2], y)
-    fermer:SetScript("OnClick", function() modFrame:Hide() end)
-    modFrame:SetSize(628, -y + 34)
+local function ToggleOptions()
+    if optFrame:IsShown() then optFrame:Hide() return end
+    OpenOptions()
 end
 
 local function ToggleModules()
-    if modFrame:IsShown() then modFrame:Hide() return end
-    BuildModules()
-    RefreshModules()
-    modFrame:Show()
+    if optFrame:IsShown() and optFrame.tab == "all" then optFrame:Hide() return end
+    OpenOptions("all")
 end
-CQ.ToggleModules = ToggleModules
-CQ.OnLanguage(RefreshModules)
+CQ.ToggleModules, CQ.OpenOptions = ToggleModules, OpenOptions
+
+CQ.OnLanguage(RefreshOptions)
 
 ------------------------------------------------------------------ bouton de la minicarte
 -- Toujours à portée de souris, même l'horloge cachée : clic = options, clic droit = l'autre langue,

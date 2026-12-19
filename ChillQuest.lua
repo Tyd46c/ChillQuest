@@ -434,7 +434,12 @@ local function Movable(frame, key, alt)
     frame:RegisterForDrag("LeftButton")
     if alt then altMovables[#altMovables + 1] = frame else frame:EnableMouse(true) end
     if not frame:GetScript("OnDragStart") then
-        frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        frame:SetScript("OnDragStart", function(self)
+            -- « Éléments verrouillés » : les cadres posés sur l'écran ne bougent plus (les fenêtres, si)
+            local db = ChillQuestDB
+            if alt and type(db) == "table" and type(db.clock) == "table" and db.clock.locked then return end
+            self:StartMoving()
+        end)
     end
     if not frame:GetScript("OnDragStop") then
         frame:SetScript("OnDragStop", function(self)

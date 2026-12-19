@@ -1093,7 +1093,7 @@ class FlecheAuSol(Base):
     def test_options_fleche_au_sol(self):
         self.preparer()
         self.jeu.cmd("/chill options")
-        self.jeu.sim.click("Flèche au sol / boussole fixe")
+        self.jeu.sim.click("Flèche au sol / boussole")
         self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
         self.jeu.sim.click("OK")
         self.jeu.sim.click("Régler la flèche (sol / boussole)")
@@ -1844,7 +1844,7 @@ class Langues(Base):
         jeu.sim.fire("TRAINER_SHOW")
         jeu.sim.advance(6)
         jeu.cmd("/chill options")
-        self.assertIsNotNone(jeu.sim.find_text("Horloge affichée"))
+        self.assertIsNotNone(jeu.sim.find_text("Horloge et boutons"))
         jeu.cmd("/chill fleche regler")
         jeu.sim.open_professions()
         jeu.sim.select_recipe(1234)
@@ -1857,7 +1857,7 @@ class Langues(Base):
         self.assertEqual(jeu.db().lang, "en")
         self.assertIn("Language: English.", jeu.sortie())
         self.assertEqual(francais(textes_visibles(jeu)), [], "texte reste en francais apres /chill langue en")
-        self.assertIsNotNone(jeu.sim.find_text("Show the clock"))
+        self.assertIsNotNone(jeu.sim.find_text("Clock and buttons"))
         self.assertEqual(jeu.eval("ChillQuestGroundTune.title:GetText()"), "Ground arrow")
         jeu2 = jeu.recharger()
         jeu2.connexion()
@@ -2277,7 +2277,7 @@ class Boutons(Base):
             ("Sorts à apprendre", "Je ne connais pas encore les sorts de ton maître"),
             ("Prochains sorts", "Aucun prochain sort connu"),
             ("Tous les sorts de la classe", "Catalogue vide"),
-            ("Chaînes de quêtes", "Aucune chaîne détectée"),
+            ("Où en sont mes chaînes", "Aucune chaîne détectée"),
             ("Mes idées", "Aucune idée enregistrée"),
             ("Aide (commandes)", "commandes (/chill ou /cq) :"),
         ]
@@ -2292,9 +2292,9 @@ class Boutons(Base):
     def test_nouveaux_reglages_des_options(self):
         self.jeu.connexion()
         self.jeu.sim.click_icon("Gear_01")
-        self.jeu.sim.click("Panneau des composants (métiers)")
+        self.jeu.sim.click("Composants des métiers")
         self.assertFalse(self.jeu.db().recipes.shown)
-        self.jeu.sim.click("Flèche vers le corps à la mort")
+        self.jeu.sim.click("Flèche vers le corps")
         self.assertFalse(self.jeu.db().corpse)
         self.jeu.sim.click("Bouton de la minicarte")
         self.assertFalse(self.jeu.db().minimap.shown)
@@ -3361,7 +3361,7 @@ class XPDeRepos(Base):
         self.jeu.run("SIM.rested = 400")
         self.jeu.connexion()
         self.jeu.cmd("/chill")
-        self.jeu.sim.click("Horloge : XP de repos")
+        self.jeu.sim.click("XP de repos")
         self.assertFalse(self.jeu.db().clock.rested)
         self.assertEqual(self.ligne(), "")
         self.sans_erreur()
@@ -3715,7 +3715,7 @@ class BarreDesMarques(Base):
     def test_options(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill")
-        self.jeu.sim.click("Barre des marques (tête de mort...)")
+        self.jeu.sim.click("Barre des marques")
         self.assertFalse(self.jeu.eval("ChillQuestMarks:IsShown()"))
         self.assertFalse(self.jeu.db().marks.shown)
         self.sans_erreur()
@@ -3951,7 +3951,7 @@ class ChezLeMarchand(Base):
     def test_options_et_commande(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill")
-        self.jeu.sim.click("Marchand : vendre les objets gris")
+        self.jeu.sim.click("Marchand : vendre les gris")
         self.assertFalse(self.jeu.db().merchant.sellJunk)
         self.jeu.cmd("/chill marchand réparer")
         self.assertFalse(self.jeu.db().merchant.repair)
@@ -4177,7 +4177,8 @@ class FenetreDesModules(Base):
     def test_ouvrir_et_eteindre_un_module(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill modules")
-        self.assertTrue(self.jeu.eval("ChillQuestModules:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestOptions.tab"), "all")
         self.assertTrue(self.jeu.db().marks.shown)
         self.jeu.sim.click("Barre des marques")
         self.assertFalse(self.jeu.db().marks.shown)
@@ -4201,20 +4202,104 @@ class FenetreDesModules(Base):
         self.assertEqual(res, "")
         self.sans_erreur()
 
-    def test_bouton_dans_les_options(self):
+    def test_onglet_dans_les_options(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill")
-        self.jeu.sim.click("Modules (marche / arrêt)")
-        self.assertTrue(self.jeu.eval("ChillQuestModules:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestOptions.tab"), "general")
+        self.jeu.sim.click("Tout d'un coup d'œil")
+        self.assertEqual(self.jeu.eval("ChillQuestOptions.tab"), "all")
+        self.jeu.cmd("/chill modules")                                  # déjà sur cet onglet : ferme
         self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.jeu.cmd("/chill")                                          # rouvre sur le dernier onglet
+        self.assertEqual(self.jeu.eval("ChillQuestOptions.tab"), "all")
         self.sans_erreur()
 
     def test_textes_anglais(self):
         jeu = Jeu(langue="enUS")
         jeu.connexion()
         jeu.cmd("/chill modules")
-        self.assertIn("Modules (one click", jeu.eval("ChillQuestModules.title:GetText()"))
+        self.assertIsNotNone(jeu.sim.find_text("At a glance"))
         self.sans_erreur(jeu)
+
+
+class OngletsDesOptions(Base):
+    """Les options rangées par sujet : un onglet à la fois, chaque réglage expliqué au survol."""
+
+    def test_un_seul_onglet_visible(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        for nom in ("Horloge", "Combat", "Alertes", "Général"):
+            self.jeu.sim.click(nom)
+            n = self.jeu.eval("""(function() local n = 0
+                for _, f in ipairs(SIM.frames) do
+                    if f._parent == ChillQuestOptions and rawget(f, 'key') and f:IsShown() then n = n + 1 end
+                end return n end)()""")
+            self.assertEqual(n, 1, nom)
+        self.sans_erreur()
+
+    def test_chaque_reglage_a_une_aide(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        muets = self.jeu.eval("""(function() local out = {}
+            for _, f in ipairs(SIM.frames) do
+                local p = f._parent
+                while p and p ~= ChillQuestOptions do p = p._parent end
+                local t = rawget(f, 'txt')
+                if p and t and (t._text or '') ~= '' and not f._scripts.OnEnter then out[#out + 1] = t._text end
+            end return table.concat(out, ', ') end)()""")
+        self.assertEqual(muets, "")
+
+    def test_toutes_les_parties_sont_dans_un_onglet_a_theme(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        oublies = self.jeu.eval("""(function() local out = {}
+            for _, m in ipairs(SIM.ns.MODULES) do
+                local n = 0
+                for _, f in ipairs(SIM.frames) do
+                    local t = rawget(f, 'txt')
+                    if t and t._text == m[1] and f._parent and f._parent.key and f._parent.key ~= 'all' then n = n + 1 end
+                end
+                if n == 0 then out[#out + 1] = m[1] end
+            end return table.concat(out, ', ') end)()""")
+        self.assertEqual(oublies, "")
+
+    def test_pas_deux_boutons_du_meme_nom(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        doubles = self.jeu.eval("""(function() local vus, out = {}, {}
+            for _, f in ipairs(SIM.frames) do
+                local p, t = f._parent, rawget(f, 'txt')
+                if t and p and p.key and p.key ~= 'all' and (t._text or '') ~= '' and t._text ~= '+' and t._text ~= '-' then
+                    if vus[t._text] then out[#out + 1] = t._text end
+                    vus[t._text] = true
+                end
+            end return table.concat(out, ', ') end)()""")
+        self.assertEqual(doubles, "")
+
+    def test_moins_haute_qu_avant(self):
+        self.assertLessEqual(self.jeu.eval("ChillQuestOptions:GetHeight()"), 520)
+
+    def test_rien_ne_deborde_de_sa_page(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        bas = self.jeu.eval("""(function() local out = {}
+            for _, f in ipairs(SIM.frames) do
+                local p = f._parent
+                if p and p._parent == ChillQuestOptions and rawget(p, 'key') then
+                    local _, _, _, _, y = f:GetPoint(1)
+                    if y and (-y + f:GetHeight()) > p:GetHeight() then out[#out + 1] = p.key end
+                end
+            end return table.concat(out, ', ') end)()""")
+        self.assertEqual(bas, "")
+
+    def test_verrou_bloque_les_messages(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.clock.locked = true SIM.moved = nil "
+                     "local f = ChillQuestFeed f.StartMoving = function() SIM.moved = true end "
+                     "f:GetScript('OnDragStart')(f)")
+        self.assertIsNone(self.jeu.eval("SIM.moved"))
+        self.jeu.run("ChillQuestDB.clock.locked = false ChillQuestFeed:GetScript('OnDragStart')(ChillQuestFeed)")
+        self.assertTrue(self.jeu.eval("SIM.moved"))
 
 
 class CourrierToutPrendre(Base):
@@ -5140,7 +5225,7 @@ class AttrapeErreurs(Base):
 class Habillage(Base):
     """Toutes les fenêtres ont le même habillage ; les boutons s'éclairent au survol."""
 
-    FENETRES = ("ChillQuestOptions", "ChillQuestModules", "ChillQuestRoute", "ChillQuestBags", "ChillQuestErrors",
+    FENETRES = ("ChillQuestOptions", "ChillQuestRoute", "ChillQuestBags", "ChillQuestErrors",
                 "ChillQuestCopy", "ChillQuestIdea", "ChillQuestBuildImport", "ChillQuestGroundTune",
                 "ChillQuestPlatesAsk")
 
@@ -5151,7 +5236,7 @@ class Habillage(Base):
 
     def test_les_x_ferment(self):
         self.jeu.connexion()
-        for nom in ("ChillQuestOptions", "ChillQuestModules", "ChillQuestErrors"):
+        for nom in ("ChillQuestOptions", "ChillQuestErrors"):
             with self.subTest(fenetre=nom):
                 self.jeu.run("%s:Show() %s.closeX:GetScript('OnClick')(%s.closeX)" % (nom, nom, nom))
                 self.assertFalse(self.jeu.eval("%s:IsShown()" % nom))
@@ -5208,7 +5293,7 @@ class ToutSeDeplace(Base):
     def test_tous_les_cadres_ont_une_poignee(self):
         self.jeu.connexion()
         for nom in ("ChillQuestFeed", "ChillQuestCopy", "ChillQuestIdea", "ChillQuestBuildImport",
-                    "ChillQuestPlatesAsk", "ChillQuestOptions", "ChillQuestModules", "ChillQuestRoute",
+                    "ChillQuestPlatesAsk", "ChillQuestOptions", "ChillQuestRoute",
                     "ChillQuestErrors", "ChillQuestBags", "ChillQuestClock", "ChillQuestNext",
                     "ChillQuestRange", "ChillQuestCorpse", "ChillQuestMarks"):
             self.assertTrue(self.jeu.eval("%s:IsMovable() and %s:GetScript('OnDragStart') ~= nil" % (nom, nom)), nom)
@@ -5245,7 +5330,7 @@ class ToutSeDeplace(Base):
         return self.jeu.db()
 
 
-FENETRES = ("ChillQuestOptions", "ChillQuestModules", "ChillQuestRoute", "ChillQuestErrors", "ChillQuestBags",
+FENETRES = ("ChillQuestOptions", "ChillQuestRoute", "ChillQuestErrors", "ChillQuestBags",
             "ChillQuestCopy", "ChillQuestIdea", "ChillQuestBuildImport", "ChillQuestPlatesAsk",
             "ChillQuestGroundTune")
 
