@@ -128,6 +128,22 @@ local function GroupOf(bag, slot, info)
     return "misc"
 end
 
+------------------------------------------------------------------ ordre d'affichage
+-- l'ordre des cases à l'écran (les objets ne bougent pas dans les sacs : seulement leur place dans la
+-- fenêtre) ; « Trier » reste le tri du jeu, qui range vraiment les sacs
+local ORDERS = {
+    { "bag",     "Ordre des sacs", "Bag order" },
+    { "name",    "Nom (A à Z)", "Name (A to Z)" },
+    { "count",   "Quantité", "Quantity" },
+    { "value",   "Valeur", "Value" },
+    { "quality", "Qualité", "Quality" },
+    { "ilvl",    "Niveau d'objet", "Item level" },
+}
+local function OrderName(key)
+    for _, o in ipairs(ORDERS) do if o[1] == key then return T(o[2], o[3]) end end
+    return T(ORDERS[1][2], ORDERS[1][3])
+end
+
 ------------------------------------------------------------------ les cases
 -- une « vue » = une fenêtre de cases (les sacs, la banque) : ses sacs, ses cases, ses titres de groupes
 local pending = false               -- remise en ordre à faire à la sortie du combat
@@ -199,6 +215,22 @@ local function NewButton(v, bag, slot)
     b.cqUp:SetPoint("TOPRIGHT", -1, -1)
     b.cqUp:SetTexture("Interface\\Buttons\\UI-MicroStream-Green")
     b.cqUp:Hide()
+    -- cadenas : objet verrouillé (jamais vendu par ChillQuest, ni d'un clic droit chez le marchand)
+    b.cqLock = b:CreateTexture(nil, "OVERLAY")
+    b.cqLock:SetSize(14, 14)
+    b.cqLock:SetPoint("BOTTOMLEFT", 1, 1)
+    b.cqLock:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
+    b.cqLock:Hide()
+    -- garde : un cadre posé sur la case, qui prend le clic à sa place (mode « verrouiller », ou objet
+    -- verrouillé chez le marchand) ; la case du jeu n'est jamais modifiée
+    b.cqGuard = CreateFrame("Button", nil, b)
+    b.cqGuard:SetAllPoints()
+    b.cqGuard:SetFrameLevel(b:GetFrameLevel() + 5)
+    b.cqGuard:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.cqGuard:SetScript("OnClick", function() CQ.GuardClick(b) end)
+    b.cqGuard:SetScript("OnEnter", function(self) CQ.GuardTip(self, b) end)
+    b.cqGuard:SetScript("OnLeave", TipHide)
+    b.cqGuard:Hide()
     -- bordure de la couleur de l'objet (si le modèle du jeu n'en dessine pas)
     b.cqEdge = {}
     local sides = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }
@@ -232,6 +264,36 @@ local function UpdateCooldown(b, bag, slot)
     if not (b.Cooldown and Box.GetContainerItemCooldown and CooldownFrame_Set) then return end
     local start, duration, enable = Box.GetContainerItemCooldown(bag, slot)
     CooldownFrame_Set(b.Cooldown, start, duration, enable)
+end
+
+-- objets verrouillés : par numéro d'objet (toutes les copies), gardés pour tous les personnages du compte
+CQ.IsKept = function(itemID) return itemID ~= nil and DB ~= nil and DB.bags.locked ~= nil and DB.bags.locked[itemID] == true end
+CQ.lockMode, CQ.merchantOpen = false, false
+local RefreshAllLater                                   -- (plus bas)
+CQ.GuardClick = function(b)
+    local info = b.cqInfo
+    if not (info and info.itemID) then return end
+    if CQ.lockMode then
+        DB.bags.locked = DB.bags.locked or {}
+        DB.bags.locked[info.itemID] = (not DB.bags.locked[info.itemID]) or nil
+        Print(string.format(DB.bags.locked[info.itemID] and T("Verrouillé (jamais vendu) : %s", "Locked (never sold): %s")
+            or T("Déverrouillé : %s", "Unlocked: %s"), info.hyperlink or "?"))
+        if RefreshAllLater then RefreshAllLater() end
+    else
+        Print(string.format(T("%s est verrouillé : pas de vente. Cadenas en haut des sacs pour le déverrouiller.",
+            "%s is locked: no selling. Padlock at the top of the bags to unlock it."), info.hyperlink or "?"))
+    end
+end
+CQ.GuardTip = function(self, b)
+    local info = b.cqInfo
+    Tip(self, info and info.hyperlink or "?", 1, 0.82, 0)
+    if CQ.lockMode then
+        GameTooltip:AddLine(CQ.IsKept(info and info.itemID) and T("Clic : déverrouiller", "Click: unlock")
+            or T("Clic : verrouiller (jamais vendu)", "Click: lock (never sold)"), 1, 1, 1)
+    else
+        GameTooltip:AddLine(T("Verrouillé : ChillQuest ne le vend jamais.", "Locked: ChillQuest never sells it."), 1, 1, 1)
+    end
+    GameTooltip:Show()
 end
 
 local function UpdateButton(b)
@@ -284,6 +346,9 @@ local function UpdateButton(b)
     if lvl then b.cqLevel:SetTextColor(r, g, bl) end
     b.cqUp:SetShown(up and true or false)
     b.cqUpgrade = up and true or false
+    local kept = info and CQ.IsKept(info.itemID) or false
+    b.cqLock:SetShown(kept)
+    b.cqGuard:SetShown(info ~= nil and (CQ.lockMode or (kept and CQ.merchantOpen)) or false)
     local ok = Matches(info)
     b.cqMatch = ok
     b:SetAlpha(ok and 1 or 0.25)
@@ -354,14 +419,50 @@ end
 
 -- le groupe de chaque case visible, à la suite : s'il n'a pas changé, inutile de tout replacer
 local function GroupSig(v)
-    if not DB.bags.groups then return "" end
+    local sorted = (DB.bags.sort or "bag") ~= "bag"
+    if not DB.bags.groups and not sorted then return "" end
     local parts = {}
     for _, bag in ipairs(v.bagList()) do
         if not Hidden(v, bag) then
-            for slot = 1, NumSlots(bag) do parts[#parts + 1] = GroupOf(bag, slot, SlotInfo(bag, slot)) end
+            for slot = 1, NumSlots(bag) do
+                local info = SlotInfo(bag, slot)
+                local p = DB.bags.groups and GroupOf(bag, slot, info) or ""
+                if sorted then p = p .. ":" .. tostring(info and info.itemID or 0) .. ":" .. tostring(info and info.stackCount or 0) end
+                parts[#parts + 1] = p
+            end
         end
     end
     return table.concat(parts, ",")
+end
+
+-- valeur de tri d'une case selon l'ordre choisi ; les cases vides toujours à la fin
+local function SortKeys(it)
+    local info = it.info
+    if not info then return end
+    local name, _, quality, ilvl, _, _, _, _, _, _, price
+    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if fn then name, _, quality, ilvl, _, _, _, _, _, _, price = fn(info.hyperlink or info.itemID) end
+    it.name = (CQ.Fold or string.lower)(name or ItemName(info))
+    it.count = info.stackCount or 1
+    it.value = (price or 0) * it.count
+    it.quality = info.quality or quality or 0
+    it.ilvl = ilvl or 0
+end
+local function SortItems(items)
+    local mode = DB.bags.sort or "bag"
+    if mode == "bag" then return end
+    for _, it in ipairs(items) do SortKeys(it) end
+    table.sort(items, function(a, b)
+        if (a.info == nil) ~= (b.info == nil) then return a.info ~= nil end      -- vides à la fin
+        if a.info and b.info then
+            if mode ~= "name" then
+                local ka, kb = a[mode] or 0, b[mode] or 0
+                if ka ~= kb then return ka > kb end                              -- le plus grand d'abord
+            end
+            if a.name ~= b.name then return a.name < b.name end
+        end
+        return a.i < b.i
+    end)
 end
 
 -- place les cases en grille (par groupes, ou sac après sac) ; crée celles qui manquent (jamais en combat)
@@ -381,7 +482,8 @@ local function Layout(v)
             local b = list[slot]
             if slot <= count then
                 if not b then b = NewButton(v, bag, slot) list[slot] = b end
-                order[#order + 1] = { b = b, g = DB.bags.groups and GroupOf(bag, slot, SlotInfo(bag, slot)) or "" }
+                local info = SlotInfo(bag, slot)
+                order[#order + 1] = { b = b, info = info, i = #order + 1, g = DB.bags.groups and GroupOf(bag, slot, info) or "" }
                 b:Show()
             elseif b then
                 b:Hide()
@@ -391,6 +493,7 @@ local function Layout(v)
     local y, placed, hi = 0, 0, 0
     local function Place(items, title)
         if #items == 0 then return end
+        SortItems(items)
         if title then
             hi = hi + 1
             local h = HeaderText(v, hi)
@@ -700,6 +803,95 @@ end)
 groupBtn:SetScript("OnLeave", TipHide)
 CQ.OnLanguage(GroupBtnText)
 
+RefreshAllLater = RefreshAll
+
+-- cadenas : mode « verrouiller » (un clic sur un objet le verrouille ou le déverrouille)
+local lockBtn = CreateFrame("Button", nil, win)
+lockBtn:SetSize(22, 22)
+lockBtn:SetPoint("RIGHT", groupBtn, "LEFT", -136, 0)
+lockBtn.icon = lockBtn:CreateTexture(nil, "ARTWORK")
+lockBtn.icon:SetAllPoints()
+lockBtn.icon:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
+lockBtn.hl = lockBtn:CreateTexture(nil, "HIGHLIGHT")
+lockBtn.hl:SetAllPoints()
+lockBtn.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+lockBtn.hl:SetBlendMode("ADD")
+local function LockBtnLook()
+    lockBtn.icon:SetVertexColor(1, CQ.lockMode and 0.82 or 1, CQ.lockMode and 0 or 1)
+    lockBtn.icon:SetDesaturated(not CQ.lockMode)
+end
+lockBtn:SetScript("OnClick", function()
+    CQ.lockMode = not CQ.lockMode
+    LockBtnLook()
+    Print(CQ.lockMode and T("Verrouillage : clique sur les objets à garder (jamais vendus). Recliquer le cadenas pour finir.",
+            "Locking: click the items to keep (never sold). Click the padlock again to finish.")
+        or T("Verrouillage terminé.", "Locking done."))
+    RefreshAll()
+end)
+lockBtn:SetScript("OnEnter", function(self)
+    Tip(self, T("Verrouiller des objets", "Lock items"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Un objet verrouillé n'est jamais vendu par ChillQuest (gris, équipement inutile) et un clic droit chez le marchand ne le vend pas.",
+        "A locked item is never sold by ChillQuest (grey, useless gear), and right-clicking it at a merchant doesn't sell it."), 1, 1, 1, true)
+    GameTooltip:AddLine(T("Clic : choisir les objets (cadenas doré), puis recliquer pour finir.",
+        "Click: pick the items (gold padlock), then click again to finish."), 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+end)
+lockBtn:SetScript("OnLeave", TipHide)
+win:HookScript("OnHide", function()
+    if CQ.lockMode then CQ.lockMode = false LockBtnLook() end
+end)
+LockBtnLook()
+On("MERCHANT_SHOW", function() CQ.merchantOpen = true RefreshAll() end)
+On("MERCHANT_CLOSED", function() CQ.merchantOpen = false RefreshAll() end)
+
+-- « Ordre : ... » : liste déroulante de l'ordre d'affichage
+local orderBtn = CQ.MakeButton(win, nil, nil, 128, 0.27, 0.27, 0.3)
+orderBtn:SetPoint("RIGHT", groupBtn, "LEFT", -4, 0)
+local orderList = CreateFrame("Frame", nil, orderBtn)
+orderList:SetPoint("TOPLEFT", orderBtn, "BOTTOMLEFT", 0, -2)
+orderList:SetSize(132, #ORDERS * 21 + 4)
+orderList.bg = orderList:CreateTexture(nil, "BACKGROUND")
+orderList.bg:SetAllPoints()
+orderList.bg:SetColorTexture(0.05, 0.05, 0.07, 0.97)
+orderList:EnableMouse(true)
+orderList:Hide()
+local function OrderBtnText()
+    orderBtn.txt:SetText(OrderName(DB and DB.bags.sort) .. "  v")
+end
+orderList.items = {}
+for i, o in ipairs(ORDERS) do
+    local it = CQ.MakeButton(orderList, o[2], o[3], 128, 0.15, 0.15, 0.18)
+    it:SetHeight(20)
+    it:SetPoint("TOPLEFT", 2, -2 - (i - 1) * 21)
+    it.key = o[1]
+    it:SetScript("OnClick", function()
+        orderList:Hide()
+        if Busy() then Print(T("Pas en combat : les sacs se rangent après.", "Not in combat: bags are arranged afterwards.")) return end
+        DB.bags.sort = o[1]
+        OrderBtnText()
+        LayoutAll()
+    end)
+    orderList.items[i] = it
+end
+orderBtn:SetScript("OnClick", function()
+    if orderList:IsShown() then orderList:Hide() return end
+    for _, it in ipairs(orderList.items) do
+        local on = it.key == (DB.bags.sort or "bag")
+        it.bg:SetColorTexture(on and 0.55 or 0.15, on and 0.42 or 0.15, on and 0.08 or 0.18, 0.95)
+    end
+    orderList:SetFrameLevel(win:GetFrameLevel() + 50)
+    orderList:Show()
+end)
+orderBtn:SetScript("OnEnter", function(self)
+    Tip(self, T("Ordre des objets", "Item order"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Comment ranger les cases dans la fenêtre : nom, quantité, valeur, qualité, niveau d'objet. Les objets ne bougent pas dans tes sacs.",
+        "How to order the slots in the window: name, quantity, value, quality, item level. Items don't move in your bags."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+orderBtn:SetScript("OnLeave", TipHide)
+win:HookScript("OnHide", function() orderList:Hide() end)
+CQ.OnLanguage(OrderBtnText)
+
 -- poignée en bas à droite : tirer pour mettre plus ou moins de cases par ligne
 local grip = CreateFrame("Button", nil, win)
 grip:SetSize(16, 16)
@@ -722,7 +914,7 @@ grip:SetScript("OnUpdate", function(self)
     if not self.x0 or Busy() then return end
     local x = GetCursorPosition()
     local step = (SIZE + GAP) * win:GetEffectiveScale()
-    local c = math.max(6, math.min(24, self.c0 + math.floor((x - self.x0) * self.dir / step + 0.5)))
+    local c = math.max(8, math.min(24, self.c0 + math.floor((x - self.x0) * self.dir / step + 0.5)))
     if c ~= DB.bags.columns then
         DB.bags.columns = c
         LayoutAll()
@@ -802,6 +994,7 @@ local function ApplyBags()
     end
     CQ.ApplyPos(win, DB.bags)
     GroupBtnText()
+    OrderBtnText()
     LayoutAll()
     Sync()
 end

@@ -51,7 +51,8 @@ local function Junk()
     for bag = 0, (NUM_BAG_SLOTS or 4) do
         for slot = 1, NumSlots(bag) do
             local info = SlotInfo(bag, slot)
-            if info and info.quality == POOR and not info.hasNoValue and not info.isLocked then
+            if info and info.quality == POOR and not info.hasNoValue and not info.isLocked
+                and not (CQ.IsKept and CQ.IsKept(info.itemID)) then                -- verrouillé dans les sacs
                 local price = Price(info)
                 if price > 0 then list[#list + 1] = { bag = bag, slot = slot, value = price * (info.stackCount or 1) } end
             end
@@ -155,6 +156,7 @@ local function GearReason(info, it, class)
     if not (info.isBound and it.price > 0 and it.quality <= UNCOMMON and not info.hasNoValue) then return end
     if it.class ~= ARMOR and it.class ~= WEAPON then return end
     if DB.merchant.keep and DB.merchant.keep[info.itemID] then return end
+    if CQ.IsKept and CQ.IsKept(info.itemID) then return end              -- verrouillé dans les sacs
     local can = CAN[class]
     if can then
         if it.class == ARMOR and KNOWN_A[it.sub] and not can.a[it.sub] then

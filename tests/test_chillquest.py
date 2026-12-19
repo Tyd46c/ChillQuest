@@ -4414,6 +4414,48 @@ class SacsRefaits(Base):
         self.assertEqual(self.jeu.db().bags.columns, 12)              # accrochée à droite : tirer à gauche élargit
         self.sans_erreur()
 
+    def test_ordre_d_affichage(self):
+        def prep(jeu):
+            sacs_remplis(jeu)
+            jeu.run("SIM.db_bags_columns = 10")
+        self.ouvrir(prep)
+        self.jeu.run("ChillQuestDB.bags.groups = false")
+        pos = lambda s, c: self.jeu.eval("(select(4, SIM.ns.BagButtons[%d][%d]:GetPoint()))" % (s, c))
+        self.jeu.sim.click("Ordre des sacs  v")
+        self.jeu.sim.click("Nom (A à Z)")
+        self.assertEqual(self.jeu.db().bags.sort, "name")
+        # Épée courte, Pain de seigle, Potion de soins : dans l'ordre alphabétique
+        self.assertEqual([pos(0, 2), pos(0, 1), pos(1, 3)], [0, 41, 82])
+        self.jeu.sim.click("Nom (A à Z)  v")
+        self.jeu.sim.click("Quantité")                                 # 4 pains, 2 potions, 1 épée
+        self.assertEqual([pos(0, 1), pos(1, 3), pos(0, 2)], [0, 41, 82])
+        self.jeu.sim.click("Quantité  v")
+        self.jeu.sim.click("Valeur")                                   # épée 300, pains 4x5, potions 2x20
+        self.assertEqual([pos(0, 2), pos(1, 3), pos(0, 1)], [0, 41, 82])
+        self.assertIsNotNone(self.jeu.sim.find_text("Valeur  v"))
+        self.sans_erreur()
+
+    def test_verrouiller_un_objet(self):
+        def prep(jeu):
+            sacs_remplis(jeu)
+            jeu.run("SIM.bag_item(1, 5, 204, 'Os brisé', 0, 1, 1)  SIM.bag_item(1, 6, 206, 'Dent cassée', 0, 2, 1)")
+        self.ouvrir(prep)
+        self.jeu.sim.click_icon("LockButton")                         # mode « verrouiller »
+        self.assertTrue(self.jeu.eval("SIM.ns.BagButtons[1][5].cqGuard:IsShown()"))
+        self.jeu.run("local g = SIM.ns.BagButtons[1][5].cqGuard g:GetScript('OnClick')(g, 'LeftButton')")
+        self.assertTrue(self.jeu.db().bags.locked[204])
+        self.assertIn("Verrouillé (jamais vendu)", self.jeu.sortie())
+        self.jeu.sim.click_icon("LockButton")                         # fini
+        self.assertFalse(self.jeu.eval("SIM.ns.BagButtons[0][1].cqGuard:IsShown()"))
+        self.assertTrue(self.jeu.eval("SIM.ns.BagButtons[1][5].cqLock:IsShown()"))   # cadenas sur la case
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.jeu.sim.advance(3)
+        sold = list(self.jeu.eval("SIM.sold").values())
+        self.assertIn(206, sold)                                       # l'autre gris est vendu
+        self.assertNotIn(204, sold)                                    # le verrouillé, jamais
+        self.assertTrue(self.jeu.eval("SIM.ns.BagButtons[1][5].cqGuard:IsShown()"))  # clic droit bloqué
+        self.sans_erreur()
+
     def test_la_banque(self):
         def prep(jeu):
             sacs_remplis(jeu)
