@@ -108,14 +108,18 @@ local defaults = {
     -- chez le marchand (Merchant.lua) : réparer avec son argent, vendre les objets gris
     merchant = { repair = true, sellJunk = true, sellGear = true, keep = {} },
     -- tchat de WoW caché (bouton Tchat, /tc) ; saved = fenêtres et onglets affichés avant de cacher
-    chat = { hidden = false, saved = {} },
+    -- confort du tchat (Chat.lua) : bouton copier, liens web, couleurs de classe, canaux courts, heure,
+    -- flèches sans Alt, Maj + molette, 1000 lignes gardées ; fontSize 0 = taille réglée dans le jeu
+    chat = { hidden = false, saved = {}, copy = true, urls = true, classColors = true, short = true, time = true,
+             arrows = true, scroll = true, lines = true, fontSize = 0 },
     -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position
     -- hidden[sac] = true : sac caché dans la fenêtre (icônes des sacs : clic, Maj + clic, clic droit)
-    bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120, hidden = {}, groups = true, sort = "bag",
+    bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120, hidden = {}, groups = true, special = true, sort = "bag",
              locked = {} },                 -- locked[numéro d'objet] = true : jamais vendu
     mail = { on = true },                        -- bouton « Tout prendre » de la boîte aux lettres (Mailbox.lua)
     rares = { on = true, sound = true },         -- alerte monstre rare (Rares.lua)
     buffs = { on = true, tracking = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs et de détection (Buffs.lua)
+    decurse = { on = true, scale = 1, pets = true, sound = true },                                -- dissipation du groupe (Decurse.lua)
     -- barres d'action à jour (Bars.lua) ; seen["Nom-Royaume"][sort] = true : sorts déjà vus (pas « nouveaux »)
     bars = { on = true, seen = {} },
     abandon = { keep = {} },                     -- quêtes grises mises de côté : keep[numéro de quête] = true (Abandon.lua)
@@ -126,7 +130,7 @@ local defaults = {
     pos = {},                                               -- places des cadres déplacés à la souris
     -- alertes (Alerts.lua) : usure, sacs presque pleins, munitions et réactifs ; seen[objet] = déjà porté
     -- (on ne prévient que pour un réactif que le joueur a déjà eu sur lui) ; shot = photo au niveau gagné
-    alerts = { durability = true, bags = true, reagents = true, shot = true, mage = true, waterMin = 10, foodMin = 10, low = true, lowHealth = 30, lowMana = 20, seen = {} },
+    alerts = { durability = true, bags = true, reagents = true, shot = true, mage = true, waterMin = 10, foodMin = 10, low = true, lowHealth = 30, lowMana = 20, debuffs = true, seen = {} },
     -- lang : "fr", "en", "de", "es", "it", "pt", "ru", ou absent = langue du jeu (/chill langue)
 }
 

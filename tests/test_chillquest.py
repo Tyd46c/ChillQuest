@@ -6403,3 +6403,174 @@ class SacsAuChoix(Base):
 
     def db(self):
         return self.jeu.db()
+
+
+class DissipationDuGroupe(Base):
+    """Un carré par membre du groupe ; un clic lance le sort qui retire le debuff (idée de Decursive)."""
+
+    MAGE = """
+        UnitClass = function() return "Mage", "MAGE", 8 end
+        SIM.spellNames = { [475] = "Délivrance de la malédiction mineure" }
+        SIM.known = { [475] = true }
+    """
+
+    def test_mage_le_sort_sur_les_deux_clics(self):
+        self.jeu.run(self.MAGE)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertTrue(self.jeu.eval("ChillQuestDecurse:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse2:GetAttribute('unit')"), "party1")
+        for n in (1, 2):
+            self.assertEqual(self.jeu.eval("ChillQuestDecurse2:GetAttribute('type%d')" % n), "macro")
+            self.assertEqual(self.jeu.eval("ChillQuestDecurse2:GetAttribute('macrotext%d')" % n),
+                             "/cast [@party1,help,nodead] Délivrance de la malédiction mineure")
+        self.sans_erreur()
+
+    def test_sans_sort_pas_de_carres(self):
+        self.jeu.connexion()                       # guerrier : rien à retirer
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.jeu.eval("ChillQuestDecurse:IsShown()"))
+        self.sans_erreur()
+
+    def test_eteint_par_l_option(self):
+        self.jeu.run(self.MAGE)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.run("ChillQuestDB.decurse.on = false SIM.ns.UpdateDecurse()")
+        self.assertFalse(self.jeu.eval("ChillQuestDecurse:IsShown()"))
+        self.sans_erreur()
+
+    def test_pas_reglé_en_combat(self):
+        self.jeu.run(self.MAGE)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.run("SIM.known[475] = nil SIM.combat = true")
+        self.jeu.sim.fire("SPELLS_CHANGED")
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse1:GetAttribute('type1')"), "macro")   # inchangé
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertIsNone(self.jeu.eval("ChillQuestDecurse1:GetAttribute('type1')"))
+        self.sans_erreur()
+
+    def test_raid_quarante_carres_et_familiers_dessous(self):
+        self.jeu.run(self.MAGE + " IsInRaid = function() return true end")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse1:GetAttribute('unit')"), "raid1")
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse40:GetAttribute('unit')"), "raid40")
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse41:GetAttribute('unit')"), "raidpet1")
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse41:GetAttribute('macrotext1')"),
+                         "/cast [@raidpet1,help,nodead] Délivrance de la malédiction mineure")
+        # le familier n° 1 est sous le joueur n° 1, après les 4 lignes du raid
+        self.assertEqual(self.jeu.eval("select(5, ChillQuestDecurse41:GetPoint(1))"), -4 * 33)
+        self.sans_erreur()
+
+    def test_groupe_familiers_et_option(self):
+        self.jeu.run(self.MAGE)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse41:GetAttribute('unit')"), "pet")
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse42:GetAttribute('unit')"), "partypet1")
+        self.assertIsNone(self.jeu.eval("ChillQuestDecurse6:GetAttribute('unit')"))     # pas de 6e en groupe
+        self.jeu.run("ChillQuestDB.decurse.pets = false SIM.ns.UpdateDecurse()")
+        self.assertIsNone(self.jeu.eval("ChillQuestDecurse41:GetAttribute('unit')"))
+        self.assertIsNone(self.jeu.eval("ChillQuestDecurse41:GetAttribute('type1')"))
+        self.sans_erreur()
+
+    def test_hors_de_portee_croix(self):
+        self.jeu.run(self.MAGE + """
+            IsSpellInRange = function(name, unit) if unit == "party1" then return 0 end if unit == "party2" then return 1 end end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.run("SIM.onupdate(0.6)")
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse2.range:GetAlpha()"), 1)    # party1 : trop loin
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse3.range:GetAlpha()"), 0)    # party2 : à portée
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse4.range:GetAlpha()"), 0)    # party3 : le jeu ne dit rien
+        self.assertEqual(self.jeu.eval("ChillQuestDecurse1.range:GetAlpha()"), 0)    # toi : jamais
+        self.sans_erreur()
+
+    def test_son_quand_un_allie_est_maudit(self):
+        self.jeu.run(self.MAGE + """
+            SIM.curse = {}
+            local baseExists = UnitExists
+            UnitExists = function(u) return u == "party1" or baseExists(u) end
+            C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+                if SIM.curse[unit] and i == 1 then return { name = "Malédiction", dispelName = "Curse", isHarmful = true } end
+            end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.sim.fire("UNIT_AURA", "party1")                   # rien : état de départ
+        avant = self.jeu.eval("SIM.sounds")
+        self.jeu.run("SIM.curse.party1 = true")
+        self.jeu.sim.fire("UNIT_AURA", "party1")
+        self.assertEqual(self.jeu.eval("SIM.sounds"), avant + 1)
+        self.jeu.sim.fire("UNIT_AURA", "party1")                   # toujours maudit : pas de nouveau son
+        self.assertEqual(self.jeu.eval("SIM.sounds"), avant + 1)
+        self.jeu.run("ChillQuestDB.alerts.debuffs = false SIM.curse.player = true")   # toi : l'alerte de debuffs s'en charge
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.assertEqual(self.jeu.eval("SIM.sounds"), avant + 1)
+        self.sans_erreur()
+
+
+class ConfortDuTchat(Base):
+    """Copier le tchat, liens web, canaux courts... (idées de Prat)."""
+
+    PREP = """
+        SIM.filters = {}
+        ChatFrame_AddMessageEventFilter = function(e, fn) SIM.filters[e] = fn end
+        SIM.secret = {}
+        issecretvalue = function(v) return SIM.secret[v] == true end
+    """
+
+    def test_lien_web_et_message_cache(self):
+        self.jeu.run(self.PREP)
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        r = self.jeu.eval("""(function()
+            local f = SIM.filters['CHAT_MSG_SAY']
+            local _, msg = f(ChatFrame1, 'CHAT_MSG_SAY', 'va voir https://exemple.fr/page ok', 'Bob')
+            return msg end)()""")
+        self.assertEqual(r, "va voir |cff66bbff|Hurl:https://exemple.fr/page|h[https://exemple.fr/page]|h|r ok")
+        # un message sans lien : rien ne change
+        self.assertIsNone(self.jeu.eval("select(2, SIM.filters['CHAT_MSG_SAY'](ChatFrame1, 'CHAT_MSG_SAY', 'salut', 'Bob'))"))
+        # un message caché par le jeu : jamais touché
+        self.jeu.run("SIM.secret['www.cache.fr'] = true")
+        self.assertIsNone(self.jeu.eval("select(2, SIM.filters['CHAT_MSG_SAY'](ChatFrame1, 'CHAT_MSG_SAY', 'www.cache.fr', 'Bob'))"))
+        self.sans_erreur()
+
+    def test_canal_court(self):
+        self.jeu.run(self.PREP)
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        canal = self.jeu.eval("select(5, SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'bonjour', 'Bob', '', '1. Général - Hurlevent'))")
+        self.assertEqual(canal, "G")
+        self.assertEqual(self.jeu.eval("(select(2, SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'bonjour', 'Bob', '', '2. Commerce - Hurlevent')))"), "bonjour")
+        self.jeu.run("ChillQuestDB.chat.short = false")
+        self.assertIsNone(self.jeu.eval("select(5, SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'bonjour', 'Bob', '', '1. Général - Hurlevent'))"))
+        self.sans_erreur()
+
+    def test_copier_le_tchat(self):
+        self.jeu.run(self.PREP + """
+            ChatFrame1 = ChatFrame1 or CreateFrame("Frame", "ChatFrame1", UIParent)
+            SIM.lignes = { "|cffff0000[Guilde]|r Bob : salut", "secret", "|Hitem:25|h[Épée]|h" }
+            SIM.secret["secret"] = true
+            ChatFrame1.GetNumMessages = function() return #SIM.lignes end
+            ChatFrame1.GetMessageInfo = function(_, i) return SIM.lignes[i] end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("SIM.ns.CopyChat(ChatFrame1)")
+        texte = self.jeu.eval("ChillQuestChatCopyText:GetText()")
+        self.assertEqual(texte, "[Guilde] Bob : salut\n(message caché par le jeu)\n[Épée]")
+        self.assertTrue(self.jeu.eval("ChillQuestChatCopy:IsShown()"))
+        self.sans_erreur()
+
+    def test_prat_charge_rien_ne_change(self):
+        self.jeu.run(self.PREP + " SIM.addons['Prat-3.0'] = true")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.assertIsNone(self.jeu.eval("SIM.filters['CHAT_MSG_SAY']"))
+        self.sans_erreur()

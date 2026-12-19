@@ -1,0 +1,7 @@
+**Nouveautés : dissipation du groupe et confort du tchat**
+- **Dissipation du groupe** (comme Decursive) : un carré par membre du groupe ou du raid, et leurs familiers. Il s'allume à la couleur du debuff quand vous pouvez le retirer, **un clic lance le bon sort**. Croix rouge si le joueur est trop loin, son quand un allié est touché.
+- **Tchat** (comme Prat) : bouton pour **copier** le texte d'une fenêtre, **liens web** cliquables, noms en couleur de classe, canaux courts ([G]), heure, taille de police, flèches sans Alt.
+- **Alerte de debuffs** : poison, maladie, malédiction ou magie sur vous, et si votre classe peut le retirer.
+- **Sacs** : cadenas plus lisible, bourse d'herbes et carquois à part, places réservées comptées à part, gris invendables rangés dans Divers, clic droit qui ouvre enfin les caisses et commandes d'artisanat.
+- Relevé d'erreurs : « Tout copier » réparé.
+Decursive ou Prat encore installés ? ChillQuest les laisse faire : désactivez-les pour essayer.

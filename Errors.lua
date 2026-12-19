@@ -49,8 +49,8 @@ local function Notice(e)
     if lastNotice[e.message] and now - lastNotice[e.message] < 60 then return end
     if now - noticeAt < 5 then return end
     lastNotice[e.message], noticeAt = now, now
-    Print(string.format(T("|cffff9933Erreur Lua attrapée|r dans |cffffd100%s|r (|cffffd100/chill erreurs|r pour la lire).",
-        "|cffff9933Lua error caught|r in |cffffd100%s|r (|cffffd100/chill errors|r to read it)."), e.addon))
+    Print(string.format(T("|cffff9933Erreur Lua attrapée|r dans |cffffd100%s|r (|cffffd100/chill erreurs|r pour la lire, |cffffd100/reload|r pour l'écrire sur le disque).",
+        "|cffff9933Lua error caught|r in |cffffd100%s|r (|cffffd100/chill errors|r to read it, |cffffd100/reload|r to write it to disk)."), e.addon))
 end
 
 local function Store(e)
@@ -178,8 +178,26 @@ box:SetAutoFocus(false)
 box:SetFontObject(ChatFontNormal)
 box:SetWidth(570)
 box:SetScript("OnEscapePressed", function(self) self:ClearFocus() win:Hide() end)
+-- lecture seule : une touche tapée remet le texte affiché (et pas la vue d'une seule erreur, sinon le relevé
+-- complet disparaissait) ; en mode relevé, tout reste sélectionné même après un clic dans le texte
+local shownText, reportMode = "", false
+local function SetBox(text)
+    shownText = text
+    box:SetText(text)
+end
 box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-box:SetScript("OnTextChanged", function(self, user) if user then Refresh() end end)   -- lecture seule
+box:SetScript("OnMouseUp", function(self) if reportMode then self:HighlightText() end end)
+box:SetScript("OnTextChanged", function(self, user)
+    if user and self:GetText() ~= shownText then
+        self:SetText(shownText)
+        if reportMode then self:HighlightText() end
+    end
+end)
+box:SetScript("OnKeyUp", function(self, key)
+    if reportMode and key == "C" and IsControlKeyDown and IsControlKeyDown() then
+        win.title:SetText(T("Copié ! Colle-le où tu veux (Ctrl+V).", "Copied! Paste it anywhere (Ctrl+V)."))
+    end
+end)
 scroll:SetScrollChild(box)
 
 local index, allSessions = 0, false
@@ -203,16 +221,17 @@ end
 
 Refresh = function()
     if not win:IsShown() then return end
+    reportMode = false
     local list = Shown()
     if index > #list then index = #list end
     if index < 1 and #list > 0 then index = #list end
     local where = allSessions and T("toutes les sessions", "all sessions") or T("cette session", "this session")
     if #list == 0 then
         win.title:SetText(string.format(T("Erreurs Lua - %s : aucune", "Lua errors - %s: none"), where))
-        box:SetText(T("Aucune erreur. Tant mieux !", "No errors. Good!"))
+        SetBox(T("Aucune erreur. Tant mieux !", "No errors. Good!"))
     else
         win.title:SetText(string.format(T("Erreurs Lua - %s : %d / %d", "Lua errors - %s: %d / %d"), where, index, #list))
-        box:SetText(Text(list[index]))
+        SetBox(Text(list[index]))
     end
     box:SetCursorPosition(0)
     win.allBtn.txt:SetText(allSessions and T("Cette session", "This session") or T("Tout voir", "Show all"))
@@ -237,9 +256,15 @@ end
 local function CopyAll()
     win.title:SetText(T("Relevé complet : Ctrl+C pour le copier, puis colle-le où tu veux (Ctrl+V)",
         "Full report: Ctrl+C to copy it, then paste it anywhere (Ctrl+V)"))
-    box:SetText(Report())
+    reportMode = true
+    SetBox(Report())
+    box:SetCursorPosition(0)
     box:SetFocus()
     box:HighlightText()
+    -- le jeu place parfois le texte une image plus tard : on resélectionne tout juste après
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function() if reportMode then box:SetFocus() box:HighlightText() end end)
+    end
 end
 
 local function Btn(fr, en, x, fn, r, g, b)

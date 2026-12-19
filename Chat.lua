@@ -1,0 +1,323 @@
+-- ChillQuest - confort du tchat : copier le texte d'une fenêtre de tchat, liens web cliquables, noms en
+-- couleur de classe, canaux courts, heure devant les messages, taille de police, flèches du clavier sans
+-- Alt, plus de lignes gardées, Maj + molette pour aller tout en haut / en bas.
+-- Idées de Prat (modules CopyChat, UrlCopy, ChannelNames, Timestamps, Font, Editbox, Scrollback, Scroll),
+-- écrites pour ChillQuest en simple : rien n'y est recopié.
+--   * en combat ou en instance, le jeu cache parfois le texte des messages (valeurs « secrètes ») : un
+--     message caché n'est JAMAIS touché ni lu (il s'affiche normalement ; « message caché » dans la copie) ;
+--   * l'heure et les couleurs de classe passent par les réglages du jeu (rien n'est réécrit) ;
+--   * les canaux courts : seul le nom du canal (« 1. Général - Hurlevent ») est remplacé par son
+--     initiale [G] ; le message lui-même n'est pas modifié ;
+--   * liens web : l'adresse devient un lien bleu ; un clic ouvre une petite fenêtre pour la copier.
+-- Si Prat est chargé, ChillQuest lui laisse le tchat.
+local ADDON, CQ = ...
+local T, Print, On, Tip, TipHide, safe = CQ.T, CQ.Print, CQ.On, CQ.Tip, CQ.TipHide, CQ.safe
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+local function Plain(v)
+    if issecretvalue and issecretvalue(v) then return false end
+    if canaccessvalue and not canaccessvalue(v) then return false end
+    return true
+end
+
+local function Deferred() return CQ.AddOnLoaded("Prat-3.0") or CQ.AddOnLoaded("Prat") end
+local function On_(key) return DB ~= nil and DB.chat[key] and not Deferred() end
+
+local function Frames()
+    local out = {}
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        local f = _G["ChatFrame" .. i]
+        if f then out[#out + 1] = f end
+    end
+    return out
+end
+
+local function GetCVarValue(name)
+    if C_CVar and C_CVar.GetCVar then return C_CVar.GetCVar(name) end
+    if GetCVar then return GetCVar(name) end
+end
+local function SetCVarValue(name, value)
+    if C_CVar and C_CVar.SetCVar then return pcall(C_CVar.SetCVar, name, value) end
+    if SetCVar then return pcall(SetCVar, name, value) end
+end
+
+------------------------------------------------------------------ fenêtre de copie (tchat, lien web)
+local copy = CreateFrame("Frame", "ChillQuestChatCopy", UIParent)
+copy:SetSize(640, 420)
+copy:SetPoint("CENTER")
+copy:SetFrameStrata("FULLSCREEN_DIALOG")
+copy:EnableMouse(true)
+copy:Hide()
+if CQ.Movable then CQ.Movable(copy, "chatCopy") end
+copy.bg = copy:CreateTexture(nil, "BACKGROUND")
+copy.bg:SetAllPoints()
+copy.bg:SetColorTexture(0, 0, 0, 0.92)
+copy.title = copy:CreateFontString(nil, "OVERLAY")
+copy.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+copy.title:SetPoint("TOPLEFT", 12, -10)
+copy.title:SetTextColor(1, 0.82, 0)
+if CQ.Skin then CQ.Skin(copy, true) end
+table.insert(UISpecialFrames, "ChillQuestChatCopy")
+local scroll = CreateFrame("ScrollFrame", "ChillQuestChatCopyScroll", copy, "UIPanelScrollFrameTemplate")
+scroll:SetPoint("TOPLEFT", 12, -34)
+scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+local box = CreateFrame("EditBox", "ChillQuestChatCopyText", scroll)
+box:SetMultiLine(true)
+box:SetAutoFocus(false)
+box:SetFontObject(ChatFontNormal)
+box:SetWidth(590)
+scroll:SetScrollChild(box)
+local shown = ""
+box:SetScript("OnEscapePressed", function() copy:Hide() end)
+box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+box:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+box:SetScript("OnTextChanged", function(self, user)           -- lecture seule
+    if user and self:GetText() ~= shown then self:SetText(shown) self:HighlightText() end
+end)
+box:SetScript("OnKeyUp", function(_, key)
+    if key == "C" and IsControlKeyDown and IsControlKeyDown() then
+        copy.title:SetText(T("Copié ! Colle-le où tu veux (Ctrl+V).", "Copied! Paste it anywhere (Ctrl+V)."))
+    end
+end)
+
+local function ShowCopy(title, text, toBottom)
+    copy.title:SetText(title)
+    shown = text
+    box:SetText(text)
+    copy:Show()
+    box:SetFocus()
+    box:HighlightText()
+    if toBottom then C_Timer.After(0, function() scroll:SetVerticalScroll(scroll:GetVerticalScrollRange()) end) end
+end
+
+-- texte d'une ligne de tchat sans couleurs ni icônes ; les liens gardent leur texte [Épée...]
+local function Clean(s)
+    s = s:gsub("|T.-|t", ""):gsub("|A.-|a", "")
+    s = s:gsub("|H.-|h(.-)|h", "%1")
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", "")
+    s = s:gsub("|K.-|k", "?")                    -- noms Battle.net : protégés par le jeu
+    return s
+end
+
+local function CopyChat(frame)
+    local lines = {}
+    local n = frame.GetNumMessages and frame:GetNumMessages() or 0
+    for i = 1, n do
+        local ok, msg = pcall(frame.GetMessageInfo, frame, i)
+        if ok and Plain(msg) and type(msg) == "string" then
+            local okc, text = pcall(Clean, msg)
+            lines[#lines + 1] = okc and text or "?"
+        else
+            lines[#lines + 1] = T("(message caché par le jeu)", "(message hidden by the game)")
+        end
+    end
+    local name = (frame.name or (frame.GetName and frame:GetName())) or ""
+    local tab = _G[(frame:GetName() or "") .. "Tab"]
+    if tab and tab.GetText and Plain(tab:GetText()) and tab:GetText() then name = tab:GetText() end
+    ShowCopy(string.format(T("Tchat « %s » : Ctrl+C pour copier (Échap = fermer)", "Chat « %s »: Ctrl+C to copy (Esc = close)"), name),
+        table.concat(lines, "\n"), true)
+end
+
+-- petit bouton « copier » en haut à droite de chaque fenêtre de tchat (visible au survol)
+local copyButtons = {}
+local function CopyButton(frame)
+    if copyButtons[frame] then return copyButtons[frame] end
+    local b = CreateFrame("Button", nil, frame)
+    b:SetSize(20, 20)
+    b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 2, 2)
+    b:SetFrameLevel(frame:GetFrameLevel() + 10)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexture("Interface\\Buttons\\UI-GuildButton-PublicNote-Up")
+    b:SetAlpha(0.25)
+    b:SetScript("OnClick", function() safe("copier le tchat", CopyChat, frame) end)
+    b:SetScript("OnEnter", function(self)
+        self:SetAlpha(1)
+        Tip(self, T("Copier ce tchat", "Copy this chat"), 1, 0.82, 0)
+        GameTooltip:AddLine(T("Ouvre le texte de la fenêtre, prêt à copier (Ctrl+C).", "Opens the window's text, ready to copy (Ctrl+C)."), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self:SetAlpha(0.25) TipHide() end)
+    copyButtons[frame] = b
+    return b
+end
+
+------------------------------------------------------------------ liens web
+local URL_PATTERNS = {
+    "(https?://[%w%-%._~:/%?#%[%]@!%$&'%(%)%*%+,;=%%]+)",
+    "(www%.[%w%-]+%.[%w%-%._~:/%?#%[%]@!%$&'%(%)%*%+,;=%%]+)",
+}
+local function Linkify(msg)
+    if not msg:find("http", 1, true) and not msg:find("www.", 1, true) then return nil end
+    local changed = false
+    for _, pat in ipairs(URL_PATTERNS) do
+        msg = msg:gsub(pat, function(url)
+            if url:find("|", 1, true) then return url end
+            changed = true
+            return "|cff66bbff|Hurl:" .. url .. "|h[" .. url .. "]|h|r"
+        end)
+        if changed then break end                  -- (www. déjà pris dans http://www.)
+    end
+    return changed and msg or nil
+end
+
+local URL_EVENTS = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY",
+    "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_INSTANCE_CHAT",
+    "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_CHANNEL",
+    "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM" }
+
+local function UrlFilter(_, event, msg, ...)
+    if not On_("urls") or not Plain(msg) or type(msg) ~= "string" then return false end
+    local ok, linked = pcall(Linkify, msg)
+    if ok and linked then return false, linked, ... end
+    return false
+end
+
+-- canaux courts : « 1. Général - Hurlevent » -> « G » (le nom seul, jamais le message)
+local function ShortChannel(name)
+    local base = name:gsub("^%d+%.%s*", ""):gsub("%s*%-.*$", "")
+    local first = base:match("^[%z\1-\127\194-\244][\128-\191]*")
+    return first and first:upper() or nil
+end
+
+local function ChannelFilter(_, event, msg, author, lang, channel, ...)
+    local okUrl, linked
+    if On_("urls") and Plain(msg) and type(msg) == "string" then okUrl, linked = pcall(Linkify, msg) end
+    local short
+    if On_("short") and Plain(channel) and type(channel) == "string" and channel ~= "" then
+        local ok, s = pcall(ShortChannel, channel)
+        if ok then short = s end
+    end
+    if not (okUrl and linked) and not short then return false end
+    return false, (okUrl and linked) or msg, author, lang, short or channel, ...
+end
+
+-- clic sur un lien web : la fenêtre de copie (les autres liens vont au jeu, comme avant)
+local function HookLinks()
+    if not ItemRefTooltip or ItemRefTooltip.cqUrlHooked then return end
+    local original = ItemRefTooltip.SetHyperlink
+    if type(original) ~= "function" then return end
+    ItemRefTooltip.cqUrlHooked = true
+    ItemRefTooltip.SetHyperlink = function(self, link, ...)
+        if type(link) == "string" and link:sub(1, 4) == "url:" then
+            ShowCopy(T("Lien web : Ctrl+C pour le copier, puis colle-le dans ton navigateur",
+                "Web link: Ctrl+C to copy it, then paste it in your browser"), link:sub(5))
+            return
+        end
+        return original(self, link, ...)
+    end
+end
+
+------------------------------------------------------------------ réglages du jeu et confort de frappe
+local TIME_FORMAT = "%H:%M "
+
+local function ApplyTimestamps()
+    if Deferred() then return end
+    local cur = GetCVarValue("showTimestamps")
+    if DB.chat.time then
+        if cur ~= TIME_FORMAT then
+            if cur and cur ~= "none" and DB.chat.timeBefore == nil then DB.chat.timeBefore = cur end
+            SetCVarValue("showTimestamps", TIME_FORMAT)
+        end
+    elseif cur == TIME_FORMAT then
+        SetCVarValue("showTimestamps", DB.chat.timeBefore or "none")
+    end
+end
+
+local function ApplyClassColors()
+    if Deferred() or GetCVarValue("chatClassColorOverride") == nil then return end
+    -- 0 : le jeu colore les noms selon la classe ; 1 : couleur du canal
+    SetCVarValue("chatClassColorOverride", DB.chat.classColors and "0" or "1")
+end
+
+local function ApplyFont(frame)
+    local size = DB.chat.fontSize or 0
+    if size <= 0 then return end
+    if FCF_SetChatWindowFontSize then
+        if pcall(FCF_SetChatWindowFontSize, nil, frame, size) then return end
+    end
+    local font, _, flags = frame:GetFont()
+    if font then frame:SetFont(font, size, flags) end
+end
+
+local scrollHooked = {}
+local function ApplyFrame(frame)
+    if Deferred() then return end
+    local b = CopyButton(frame)
+    b:SetShown(DB.chat.copy and true or false)
+    ApplyFont(frame)
+    local edit = _G[(frame:GetName() or "") .. "EditBox"]
+    if edit and edit.SetAltArrowKeyMode then pcall(edit.SetAltArrowKeyMode, edit, not DB.chat.arrows) end
+    local maxLines = frame.GetMaxLines and frame:GetMaxLines()
+    if DB.chat.lines and frame.SetMaxLines and type(maxLines) == "number" and maxLines < 1000 then
+        pcall(frame.SetMaxLines, frame, 1000)                -- (vide la fenêtre : fait à la connexion)
+    end
+    if not scrollHooked[frame] and frame.HookScript then
+        scrollHooked[frame] = true
+        frame:HookScript("OnMouseWheel", function(self, delta)
+            if not On_("scroll") or not (IsShiftKeyDown and IsShiftKeyDown()) then return end
+            if delta > 0 then if self.ScrollToTop then self:ScrollToTop() end
+            elseif self.ScrollToBottom then self:ScrollToBottom() end
+        end)
+    end
+end
+
+local filtersOn = false
+local function ApplyAll()
+    if not DB or Deferred() then return end
+    for _, f in ipairs(Frames()) do safe("tchat", ApplyFrame, f) end
+    safe("tchat", ApplyTimestamps)
+    safe("tchat", ApplyClassColors)
+    if not filtersOn and ChatFrame_AddMessageEventFilter then
+        filtersOn = true
+        for _, e in ipairs(URL_EVENTS) do
+            if e ~= "CHAT_MSG_CHANNEL" then ChatFrame_AddMessageEventFilter(e, UrlFilter) end
+        end
+        ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", ChannelFilter)
+        HookLinks()
+    end
+end
+
+On("PLAYER_LOGIN", function() C_Timer.After(1, ApplyAll) end)
+On("UPDATE_CHAT_WINDOWS", function() if DB then ApplyAll() end end)
+
+-- /chill tchat [copier | liens | couleurs | canaux | heure | fleches | molette | lignes | taille N]
+local KEYS = {
+    copier = "copy", copy = "copy", liens = "urls", links = "urls", urls = "urls",
+    couleurs = "classColors", colors = "classColors", canaux = "short", channels = "short",
+    heure = "time", time = "time", fleches = "arrows", arrows = "arrows", molette = "scroll", scroll = "scroll",
+    lignes = "lines", lines = "lines",
+}
+local NAMES = {
+    { "copy", "bouton copier", "copy button" }, { "urls", "liens web", "web links" },
+    { "classColors", "noms en couleur de classe", "names in class colours" }, { "short", "canaux courts", "short channels" },
+    { "time", "heure devant les messages", "time before messages" }, { "arrows", "flèches sans Alt", "arrows without Alt" },
+    { "scroll", "Maj + molette", "Shift + wheel" }, { "lines", "1000 lignes gardées", "1000 lines kept" },
+}
+local function ChatCommand(arg)
+    arg = arg or ""
+    local word, num = arg:match("^(%S*)%s*(.-)$")
+    num = tonumber(num)
+    if Deferred() then
+        Print(T("Prat est chargé : ChillQuest lui laisse le tchat.", "Prat is loaded: ChillQuest leaves the chat to it."))
+        return
+    end
+    if (word == "taille" or word == "size") and num then
+        DB.chat.fontSize = math.max(0, math.min(32, math.floor(num)))
+    elseif KEYS[word] then
+        DB.chat[KEYS[word]] = not DB.chat[KEYS[word]]
+    elseif word ~= "" then
+        Print(T("Tchat : /chill tchat [copier | liens | couleurs | canaux | heure | fleches | molette | lignes | taille N]",
+            "Chat: /chill chat [copy | links | colors | channels | time | arrows | scroll | lines | size N]"))
+    end
+    ApplyAll()
+    for _, n in ipairs(NAMES) do
+        Print(string.format("  %s : %s", T(n[2], n[3]),
+            DB.chat[n[1]] and ("|cff55ff55" .. T("oui", "on") .. "|r") or ("|cffff5555" .. T("non", "off") .. "|r")))
+    end
+    Print(string.format("  %s : %s", T("taille de police", "font size"),
+        (DB.chat.fontSize or 0) > 0 and tostring(DB.chat.fontSize) or T("celle du jeu", "the game's")))
+end
+
+CQ.ChatCommand, CQ.ApplyChat, CQ.CopyChat = ChatCommand, ApplyAll, CopyChat

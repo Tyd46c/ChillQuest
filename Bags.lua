@@ -112,13 +112,55 @@ local GROUPS = {
     { "trade", "Métiers", "Trade goods" },
     { "misc", "Divers", "Miscellaneous" },
     { "junk", "Gris (à vendre)", "Grey (to sell)" },
+    { "special", "Sacs spéciaux (herbes, munitions...)", "Special bags (herbs, ammo...)" },
     { "empty", "Places libres", "Free slots" },
+    { "reserved", "Places réservées (composants, munitions...)", "Reserved slots (reagents, ammo...)" },
 }
+-- sac qui ne prend que certains objets : sac de composants d'artisanat, carquois, sac d'âmes, d'herbes...
+-- (le jeu donne sa « famille » : 0 = sac ordinaire)
+local function SpecialBag(bag)
+    if REAGENT_BAG and bag == REAGENT_BAG then return true end
+    if bag == 0 or not Box.GetContainerNumFreeSlots then return false end
+    local _, family = Box.GetContainerNumFreeSlots(bag)
+    return type(family) == "number" and family ~= 0
+end
+-- titre des groupes « sacs spéciaux » et « places réservées » : le nom du sac (Bourse d'herbes...) et ce
+-- qu'il accepte, plutôt qu'un intitulé général
+local FAMILY_TEXT = {
+    [1] = { "flèches seulement", "arrows only" }, [2] = { "balles seulement", "bullets only" },
+    [4] = { "fragments d'âme seulement", "soul shards only" }, [8] = { "cuir seulement", "leather only" },
+    [32] = { "herbes seulement", "herbs only" }, [64] = { "enchantement seulement", "enchanting only" },
+    [128] = { "ingénierie seulement", "engineering only" }, [1024] = { "minerais seulement", "ore only" },
+}
+local function SpecialTitle(group, items)
+    local names, seen, only = {}, {}, nil
+    for _, it in ipairs(items) do
+        local bag = it.b and it.b.GetParent and it.b:GetParent() and it.b:GetParent():GetID()
+        if bag and not seen[bag] then
+            seen[bag] = true
+            local name = Box.GetBagName and Box.GetBagName(bag)
+            names[#names + 1] = (type(name) == "string" and name ~= "") and name or string.format(T("Sac %d", "Bag %d"), bag)
+            local _, family = Box.GetContainerNumFreeSlots and Box.GetContainerNumFreeSlots(bag)
+            local f = FAMILY_TEXT[family]
+            only = (only == nil) and (f and T(f[1], f[2]) or false) or (only == (f and T(f[1], f[2])) and only or false)
+        end
+    end
+    local bags = table.concat(names, ", ")
+    if group == "special" then return bags end
+    if only then return string.format(T("%s : places libres (%s)", "%s: free slots (%s)"), bags, only) end
+    return string.format(T("%s : places libres (objets acceptés par le sac)", "%s: free slots (items the bag accepts)"), bags)
+end
 -- classes d'objets du jeu : 0 consommable, 2 arme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
 -- 9 recette, 11 carquois, 12 quête
 local function GroupOf(bag, slot, info)
-    if not info then return "empty" end
-    if info.quality == 0 then return "junk" end
+    if not info then return SpecialBag(bag) and "reserved" or "empty" end
+    if DB and DB.bags.special and SpecialBag(bag) then return "special" end   -- option « sacs spéciaux à part »
+    if info.quality == 0 then
+        -- un objet gris que le marchand ne reprend pas (prix 0) n'est pas « à vendre » : il va dans Divers
+        local price = info.itemID and C_Item and C_Item.GetItemInfo and select(11, C_Item.GetItemInfo(info.itemID))
+        if price ~= 0 then return "junk" end
+        return "misc"
+    end
     local q = Box.GetContainerItemQuestInfo and Box.GetContainerItemQuestInfo(bag, slot)
     local classID = info.itemID and C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(info.itemID))
     if (type(q) == "table" and (q.isQuestItem or q.questID)) or classID == 12 then return "quest" end
@@ -192,6 +234,70 @@ local function BagParent(v, bag)
     return p
 end
 
+-- clic droit par un bouton sécurisé du jeu (« utiliser l'objet sac case ») : une case créée par un addon
+-- fait son clic au nom de l'addon, et pour certains objets (caisse à remplir...) le jeu refuse alors
+-- l'utilisation (vu en jeu le 19/12 : UseContainerItem refusé). Un SEUL bouton sécurisé, à part (enfant
+-- de l'écran, pas de la fenêtre : sinon elle ne pourrait plus s'ouvrir ni se fermer en combat), vient se
+-- poser sur la case survolée, hors combat seulement. Il ne prend que le clic droit ; le clic gauche
+-- (prendre, glisser, Maj + clic) et le survol passent à la case dessous. Il s'efface à l'entrée en
+-- combat : le clic droit redevient celui de la case. Pas sur une case gardée (cadenas chez le marchand,
+-- mode verrouiller) ni sur la grande case de la banque (n° de sac négatif, que le jeu ne comprend pas ici).
+local use
+do
+    local ok, f = pcall(CreateFrame, "Button", "ChillQuestBagsUse", UIParent, "SecureActionButtonTemplate")
+    if ok and f and f.SetPassThroughButtons then
+        use = f
+        use:SetFrameStrata("DIALOG")
+        -- le jeu fait agir les boutons sécurisés à l'appui (réglage ActionButtonUseKeyDown) : on écoute
+        -- l'appui et le relâchement, et on lui dit d'agir au relâchement, comme un clic droit normal
+        -- (vu en jeu le 19/12 : avec le relâchement seul, le clic droit ne faisait rien)
+        use:RegisterForClicks("RightButtonUp", "RightButtonDown")
+        use:SetAttribute("useOnKeyDown", false)
+        use:SetPassThroughButtons("LeftButton", "MiddleButton", "Button4", "Button5")
+        use:SetAttribute("type2", "item")
+        -- le survol arrive à ce bouton : on montre l'infobulle de la case dessous, comme si on la survolait
+        use:SetScript("OnEnter", function(self)
+            local b = self.owner
+            local fn = b and b:GetScript("OnEnter")
+            if fn then fn(b) end
+        end)
+        use:SetScript("OnLeave", function(self)
+            local b = self.owner
+            local fn = b and b:GetScript("OnLeave")
+            if fn then fn(b) else GameTooltip:Hide() end
+            if not Busy() then self:Hide() self.owner = nil end
+        end)
+        use:Hide()
+    elseif ok and f then
+        f:Hide()
+    end
+end
+
+CQ.PlaceUse = function(b)
+    if not use or Busy() then return end
+    local bag, slot = b:GetParent():GetID(), b:GetID()
+    if bag < 0 or not b.cqInfo or (b.cqGuard and b.cqGuard:IsShown()) then use:Hide() return end
+    local l, bt, w, h = b:GetLeft(), b:GetBottom(), b:GetWidth(), b:GetHeight()
+    if not (l and bt) then return end
+    -- coordonnées à l'écran, sans s'accrocher à la case (elle resterait sinon liée au bouton sécurisé)
+    local k = b:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    use:ClearAllPoints()
+    use:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * k, bt * k)
+    use:SetSize(w * k, h * k)
+    use:SetAttribute("item", bag .. " " .. slot)
+    use.owner = b
+    use:Show()
+end
+CQ.LeaveUse = function(b)
+    -- la case « perd » la souris quand le bouton se pose dessus : on ne le cache pas pour autant
+    if use and use.owner == b and not Busy() and not use:IsMouseOver() then use:Hide() use.owner = nil end
+end
+On("PLAYER_REGEN_DISABLED", function()       -- dernier moment où on peut encore le cacher
+    if use then use:Hide() use.owner = nil end
+end)
+-- la fenêtre des sacs ou de la banque se ferme : le bouton s'en va avec (hors combat)
+CQ.HideUse = function() if use and not Busy() then use:Hide() use.owner = nil end end
+
 local function NewButton(v, bag, slot)
     local parent = BagParent(v, bag)
     local ok, b = pcall(CreateFrame, "ItemButton", nil, parent, "ContainerFrameItemButtonTemplate")
@@ -216,10 +322,16 @@ local function NewButton(v, bag, slot)
     b.cqUp:SetTexture("Interface\\Buttons\\UI-MicroStream-Green")
     b.cqUp:Hide()
     -- cadenas : objet verrouillé (jamais vendu par ChillQuest, ni d'un clic droit chez le marchand)
-    b.cqLock = b:CreateTexture(nil, "OVERLAY")
-    b.cqLock:SetPoint("TOPLEFT", 3, -3)              -- toute la case, à moitié transparent : l'objet reste visible
-    b.cqLock:SetPoint("BOTTOMRIGHT", -3, 3)
-    b.cqLock:SetAlpha(0.55)
+    -- petit badge net en bas à gauche (seul coin libre : niveau, flèche et quantité prennent les autres),
+    -- sur un fond sombre pour qu'il se détache de n'importe quelle icône
+    b.cqLockBg = b:CreateTexture(nil, "OVERLAY", nil, 6)
+    b.cqLockBg:SetSize(16, 16)
+    b.cqLockBg:SetPoint("BOTTOMLEFT", 1, 1)
+    b.cqLockBg:SetColorTexture(0, 0, 0, 0.85)
+    b.cqLockBg:Hide()
+    b.cqLock = b:CreateTexture(nil, "OVERLAY", nil, 7)
+    b.cqLock:SetSize(16, 16)
+    b.cqLock:SetPoint("CENTER", b.cqLockBg, "CENTER", 0, 0)
     b.cqLock:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
     b.cqLock:SetTexCoord(0.22, 0.78, 0.22, 0.78)  -- l'image a beaucoup de vide autour : on ne garde que le cadenas
     b.cqLock:Hide()
@@ -233,6 +345,8 @@ local function NewButton(v, bag, slot)
     b.cqGuard:SetScript("OnEnter", function(self) CQ.GuardTip(self, b) end)
     b.cqGuard:SetScript("OnLeave", TipHide)
     b.cqGuard:Hide()
+    b:HookScript("OnEnter", function(self) CQ.PlaceUse(self) end)
+    b:HookScript("OnLeave", function(self) CQ.LeaveUse(self) end)
     -- bordure de la couleur de l'objet (si le modèle du jeu n'en dessine pas)
     b.cqEdge = {}
     local sides = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }
@@ -350,6 +464,7 @@ local function UpdateButton(b)
     b.cqUpgrade = up and true or false
     local kept = info and CQ.IsKept(info.itemID) or false
     b.cqLock:SetShown(kept)
+    b.cqLockBg:SetShown(kept)
     b.cqGuard:SetShown(info ~= nil and (CQ.lockMode or (kept and CQ.merchantOpen)) or false)
     local ok = Matches(info)
     b.cqMatch = ok
@@ -364,23 +479,28 @@ local function BagFreeSlots(bag)
     for slot = 1, NumSlots(bag) do if not SlotInfo(bag, slot) then free = free + 1 end end
     return free
 end
+-- seulement les places qui prennent n'importe quel objet (pas celles d'un sac de composants, d'un carquois...)
 local function FreeBagSlots()
     local free = 0
-    for bag = 0, LAST do free = free + BagFreeSlots(bag) end
+    for bag = 0, LAST do if not SpecialBag(bag) then free = free + BagFreeSlots(bag) end end
     return free
 end
 CQ.FreeBagSlots = FreeBagSlots
 
 local function UpdateFooter(v)
     v = v or main
-    local free, total = 0, 0
+    local free, total, reserved = 0, 0, 0
     for _, bag in ipairs(v.bagList()) do
         total = total + NumSlots(bag)
-        free = free + BagFreeSlots(bag)
+        if SpecialBag(bag) then reserved = reserved + BagFreeSlots(bag) else free = free + BagFreeSlots(bag) end
     end
-    v.win.cqFree, v.win.cqTotal = free, total
+    v.win.cqFree, v.win.cqTotal, v.win.cqReserved = free, total, reserved
     local color = free == 0 and "|cffff5555" or (free <= 4 and "|cffffd100" or "|cffffffff")
-    v.win.free:SetText(string.format(T("Places libres : %s%d|r / %d", "Free slots: %s%d|r / %d"), color, free, total))
+    local text = string.format(T("Places libres : %s%d|r / %d", "Free slots: %s%d|r / %d"), color, free, total)
+    if reserved > 0 then
+        text = text .. string.format(T(" |cff999999(+%d réservées)|r", " |cff999999(+%d reserved)|r"), reserved)
+    end
+    v.win.free:SetText(text)
     local used = total > 0 and (total - free) / total or 0
     v.win.fillBar:SetValue(used)
     if used < 0.75 then v.win.fillBar:SetStatusBarColor(0.2, 0.8, 0.2)
@@ -517,7 +637,9 @@ local function Layout(v)
         for _, g in ipairs(GROUPS) do
             local items = {}
             for _, it in ipairs(order) do if it.g == g[1] then items[#items + 1] = it end end
-            Place(items, T(g[2], g[3]))
+            local title = T(g[2], g[3])
+            if (g[1] == "special" or g[1] == "reserved") and #items > 0 then title = SpecialTitle(g[1], items) end
+            Place(items, title)
         end
     else
         Place(order)
@@ -1025,6 +1147,7 @@ end
 
 win:SetScript("OnHide", function()
     ClearNewItems()
+    CQ.HideUse()
     if syncing then return end
     searchBox:ClearFocus()
     if Active() and GameBagsOpen() and CloseAllBags then CloseAllBags() end
@@ -1114,6 +1237,7 @@ local function CloseBank()
 end
 bankWin:SetScript("OnHide", function()
     ClearNewItems()
+    CQ.HideUse()
     if not bankClosing then CloseBank() end
 end)
 bankWin:SetScript("OnShow", function() Refresh(bankView) end)
@@ -1227,6 +1351,27 @@ local function DebugBags()
         .. " / " .. tostring(GetBuildInfo and select(1, GetBuildInfo())) }
     if empty then DescribeButton(empty, "CASE VIDE", out) end
     if full then DescribeButton(full, "CASE PLEINE", out) end
+    -- chaque sac (famille : 0 ordinaire, 32 herbes...) et les objets de métier : famille, composant d'artisanat ?
+    out[#out + 1] = "SACS (n° nom libres/places famille)"
+    for bag = 0, LAST do
+        local free, family
+        if Box.GetContainerNumFreeSlots then free, family = Box.GetContainerNumFreeSlots(bag) end
+        out[#out + 1] = string.format("  %d %s %s/%d fam=%s%s", bag, tostring(Box.GetBagName and Box.GetBagName(bag)),
+            tostring(free), NumSlots(bag), tostring(family), bag == REAGENT_BAG and " (emplacement composants)" or "")
+    end
+    out[#out + 1] = "OBJETS DE MÉTIER (sac:case nom famille composant?)"
+    for bag = 0, LAST do
+        for slot = 1, NumSlots(bag) do
+            local info = SlotInfo(bag, slot)
+            if info and info.itemID and (bag == REAGENT_BAG or GroupOf(bag, slot, info) == "trade") then
+                local fam = C_Item and C_Item.GetItemFamily and C_Item.GetItemFamily(info.itemID)
+                local reagent = C_Item and C_Item.GetItemInfo and select(17, C_Item.GetItemInfo(info.itemID))
+                local name = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(info.itemID)
+                out[#out + 1] = string.format("  %d:%d %s (%d) fam=%s composant=%s", bag, slot, tostring(name),
+                    info.itemID, tostring(fam), tostring(reagent))
+            end
+        end
+    end
     DB.bagsDebug = out
     for _, l in ipairs(out) do Print(l) end
     Print(T("|cffffd100C'est noté. Tape /reload pour l'enregistrer.|r",

@@ -447,6 +447,91 @@ On("PLAYER_ENTERING_WORLD", function() CQ.safe("vie basse", CheckLow) end)
 On("PLAYER_DEAD", function() CQ.safe("vie basse", CheckLow) end)
 On("PLAYER_ALIVE", function() CQ.safe("vie basse", CheckLow) end)
 
+------------------------------------------------------------------ debuffs qu'on peut retirer
+-- Un poison, une maladie, une malédiction ou un effet magique arrive sur toi : message, son et grand
+-- texte, avec le type (couleur du jeu) et « tu peux le retirer » si ta classe le sait. Un seul rappel
+-- par debuff toutes les 20 s (les mobs qui empoisonnent à chaque coup ne font pas sonner en boucle).
+-- Le jeu peut cacher ces informations (valeurs « secrètes », en combat surtout) : on ne dit alors rien.
+local DEBUFF_AGAIN = 20
+local DEBUFF_SETTLE = 5            -- secondes de calme après un écran de chargement
+local debuffSeen, debuffQuiet = {}, 0
+local debuffDone, debuffCount = {}, 0   -- [auraInstanceID] = déjà annoncé
+local DISPEL_NAMES = {
+    Magic = { "Magie", "Magic" }, Curse = { "Malédiction", "Curse" },
+    Disease = { "Maladie", "Disease" }, Poison = { "Poison", "Poison" },
+}
+local DISPEL_COLORS = {            -- si le jeu ne donne pas DebuffTypeColor
+    Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 },
+}
+local CAN_DISPEL = {               -- ce que chaque classe sait retirer sur elle-même (sorts de base)
+    PALADIN = { Magic = true, Poison = true, Disease = true },
+    PRIEST = { Magic = true, Disease = true },
+    DRUID = { Curse = true, Poison = true },
+    MAGE = { Curse = true },
+    SHAMAN = { Poison = true, Disease = true },
+}
+
+local function Plain(v)
+    if issecretvalue and issecretvalue(v) then return false end
+    if canaccessvalue and not canaccessvalue(v) then return false end
+    return true
+end
+
+local function ConsiderDebuff(aura)
+    if type(aura) ~= "table" then return end
+    local harmful, kind, name = aura.isHarmful, aura.dispelName, aura.name
+    if not (Plain(harmful) and harmful == true) then return end
+    if not (Plain(kind) and type(kind) == "string" and DISPEL_NAMES[kind]) then return end
+    if not (Plain(name) and type(name) == "string" and name ~= "") then return end
+    local now = GetTime()
+    local id = aura.auraInstanceID
+    if not (Plain(id) and type(id) == "number") then id = nil end
+    if id and debuffDone[id] then return end                          -- déjà annoncé (lecture directe)
+    if debuffSeen[name] and now - debuffSeen[name] < DEBUFF_AGAIN then return end
+    debuffSeen[name] = now
+    if id then
+        debuffCount = debuffCount + 1
+        if debuffCount > 200 then debuffDone, debuffCount = {}, 1 end
+        debuffDone[id] = true
+    end
+    local c = (DebuffTypeColor and DebuffTypeColor[kind]) or nil
+    local r, g, b
+    if c and c.r then r, g, b = c.r, c.g, c.b else r, g, b = unpack(DISPEL_COLORS[kind]) end
+    local label = string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, T(DISPEL_NAMES[kind][1], DISPEL_NAMES[kind][2]))
+    local msg = string.format("%s : %s", label, name)
+    local _, class = UnitClass("player")
+    if CAN_DISPEL[class] and CAN_DISPEL[class][kind] then
+        msg = msg .. T(" (tu peux le retirer)", " (you can remove it)")
+    end
+    Say(msg)
+end
+
+local debuffWatch = CreateFrame("Frame")
+if debuffWatch.RegisterUnitEvent then debuffWatch:RegisterUnitEvent("UNIT_AURA", "player") else debuffWatch:RegisterEvent("UNIT_AURA") end
+debuffWatch:SetScript("OnEvent", function(_, _, unit, info)
+    if unit ~= "player" or not (DB and DB.alerts.debuffs) or GetTime() < debuffQuiet then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    -- l'événement dit ce qui vient d'arriver ; en combat, le jeu le cache souvent (valeurs « secrètes ») :
+    -- on lit alors directement tes debuffs (chacun n'est annoncé qu'une fois)
+    local full, added
+    if type(info) == "table" and Plain(info) then
+        local ok, f, a = pcall(function() return info.isFullUpdate, info.addedAuras end)
+        if ok then full, added = f, a end
+    end
+    if Plain(full) and full == true then return end                   -- tout recompté : rien de nouveau
+    if Plain(added) and type(added) == "table" then
+        for _, aura in ipairs(added) do pcall(ConsiderDebuff, aura) end
+        return
+    end
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
+    for i = 1, 40 do
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HARMFUL")
+        if not ok or not Plain(aura) or type(aura) ~= "table" then break end
+        pcall(ConsiderDebuff, aura)
+    end
+end)
+On("PLAYER_ENTERING_WORLD", function() debuffQuiet = GetTime() + DEBUFF_SETTLE end)
+
 ------------------------------------------------------------------ commande /chill alertes
 local KEYS = {
     usure = "durability", durability = "durability", reparer = "durability",
@@ -455,14 +540,16 @@ local KEYS = {
     photo = "shot", screenshot = "shot", shot = "shot",
     mage = "mage", eau = "mage", water = "mage", gemmes = "mage", gems = "mage",
     vie = "low", mana = "low", health = "low", low = "low", critique = "low",
+    debuffs = "debuffs", debuff = "debuffs", poison = "debuffs",
 }
 local NAMES = {
     durability = { "usure de l'équipement", "gear wear" }, bags = { "sacs presque pleins", "bags almost full" },
     reagents = { "munitions et réactifs", "ammo and reagents" }, shot = { "photo au niveau gagné", "level-up screenshot" },
     mage = { "provisions du mage (eau, nourriture, gemmes)", "mage supplies (water, food, gems)" },
     low = { "vie et mana critiques (voyants qui clignotent)", "critical health and mana (flashing lights)" },
+    debuffs = { "debuffs (poison, maladie, malédiction, magie)", "debuffs (poison, disease, curse, magic)" },
 }
-local ORDER = { "durability", "bags", "reagents", "mage", "low", "shot" }
+local ORDER = { "durability", "bags", "reagents", "mage", "low", "debuffs", "shot" }
 
 local function AlertsCommand(arg)
     local key = KEYS[(arg or ""):lower()]
@@ -477,8 +564,8 @@ local function AlertsCommand(arg)
         if key == "mage" then supplyState = {} end
         if key == "low" then CheckLow() end
     elseif arg and arg ~= "" then
-        Print(T("Alertes : /chill alertes [usure | sacs | reactifs | mage | vie | photo] (allume ou éteint).",
-            "Alerts: /chill alerts [durability | bags | reagents | mage | health | screenshot] (turns on or off)."))
+        Print(T("Alertes : /chill alertes [usure | sacs | reactifs | mage | vie | debuffs | photo] (allume ou éteint).",
+            "Alerts: /chill alerts [durability | bags | reagents | mage | health | debuffs | screenshot] (turns on or off)."))
     end
     for _, k in ipairs(ORDER) do
         Print(string.format("  %s : %s", T(NAMES[k][1], NAMES[k][2]),

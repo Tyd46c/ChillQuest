@@ -88,7 +88,9 @@ CE QUE FAIT L'ADDON
   pouvez pas l'utiliser. Cadenas en haut : verrouiller des objets (jamais vendus, même d'un clic
   droit chez le marchand). Bouton « Sac plus grand ! » pour changer de sac ; un sac glissé sur une
   icône la remplace. La poignée du coin élargit la fenêtre. Chez le banquier, la banque s'ouvre
-  dans le même style, à côté. (/chill sacs)
+  dans le même style, à côté. Les sacs spéciaux (bourse d'herbes, carquois...) ont leur groupe,
+  et leurs places libres sont comptées à part (« +5 réservées »). Le clic droit ouvre aussi les
+  objets que le jeu réserve à son interface (caisses, commandes d'artisanat). (/chill sacs)
 - Marchand : réparation automatique et vente des objets gris. Une petite fenêtre propose aussi
   les armes et armures liées dont vous n'avez plus besoin (votre classe ne peut pas les porter,
   ou plus faibles que ce que vous portez) : rien n'est vendu sans votre clic sur « Vendre »,
@@ -105,18 +107,28 @@ CE QUE FAIT L'ADDON
   Vie ou mana critique : un voyant clignote à côté de votre portrait, comme dans une voiture
   (potion rouge : vie, potion bleue : mana ; seuils dans l'onglet Alertes, Alt + glisser pour
   le déplacer).
+  Debuffs : un poison, une maladie, une malédiction ou un effet magique vous touche : un
+  message le dit, et précise si votre classe peut le retirer.
+- Dissipation du groupe (comme Decursive) : un carré par membre du groupe ou du raid, et leurs
+  familiers ; il s'allume à la couleur du debuff quand vous pouvez le retirer, et un clic lance le
+  bon sort. Croix rouge si le joueur est trop loin, son quand un allié est touché.
+  (/chill dissipation, Alt + glisser pour déplacer)
+- Tchat (comme Prat) : bouton pour copier le texte d'une fenêtre, liens web cliquables, noms en
+  couleur de classe, canaux courts ([G] au lieu de [1. Général - Hurlevent]), heure devant les
+  messages, taille de police, flèches sans Alt, Maj + molette. Les messages que le jeu cache
+  ne sont jamais touchés. (/chill tchat)
 - Quêtes grises abandonnées d'un clic, « merci » automatique quand on vous donne un buff,
   pêche au double-clic droit, tchat caché ou affiché avec /tc.
 - Attrape-erreurs Lua : les erreurs sont gardées, et « Tout copier » donne un relevé à
   coller pour signaler un bug (/chill erreurs). Il se met en veille si BugGrabber est installé.
 - Si vous gardez un ancien addon qui fait la même chose (Baganator, Postal, RareScanner,
-  BugGrabber...), le module de ChillQuest se met en veille de lui-même : pas de doublon.
+  BugGrabber, Decursive, Prat...), le module de ChillQuest se met en veille de lui-même : pas de doublon.
 - Tout ce qui appartient à ChillQuest se déplace à la souris (le fil de messages : Alt +
   glisser).
 - Tout se fait à la souris, sans taper de commande :
     roue dentée en haut à droite de l'horloge, ou bouton ChillQuest de la minicarte : les options.
     Elles sont rangées par onglets (Général, Horloge, Quêtes et flèches, Combat, Sacs et
-    marchand, Progression, Alertes, Tout d'un coup d'œil, Raccourcis). Passez la souris sur un
+    marchand, Progression, Alertes, Tchat, Tout d'un coup d'œil, Raccourcis). Passez la souris sur un
     réglage pour savoir ce qu'il fait. Chaque module s'allume ou s'éteint d'un clic.
     L'onglet « Raccourcis » rappelle tous les clics et touches de ChillQuest.
     « FR » en haut à gauche de l'horloge (ou clic droit sur le bouton de la minicarte) : changer

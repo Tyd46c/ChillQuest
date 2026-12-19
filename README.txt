@@ -79,7 +79,9 @@ WHAT THE ADDON DOES
   level, a green arrow if it beats what you wear, red if you can't use it. Padlock at the top: lock
   items (never sold, not even with a right-click at a merchant). "Bigger bag!" button to swap
   bags; a bag dragged onto an icon replaces it. The corner grip widens the window. At the banker,
-  the bank opens in the same style, next to it. (/chill bags)
+  the bank opens in the same style, next to it. Special bags (herb pouch, quiver...) get their
+  own group, and their free slots are counted apart ("+5 reserved"). Right-click also opens the
+  items the game keeps for its own interface (crates, crafting orders). (/chill bags)
 - Merchant: automatic repair and selling grey items. A small window also offers the bound
   weapons and armor you no longer need (your class can't wear them, or weaker than what you
   wear): nothing is sold until you click "Sell", never a blue item or better. Clicking a line
@@ -94,18 +96,26 @@ WHAT THE ADDON DOES
   a town if you're short.
   Critical health or mana: a warning light flashes next to your portrait, like in a car (red
   potion: health, blue potion: mana; thresholds in the Alerts tab, Alt + drag to move it).
+  Debuffs: a poison, disease, curse or magic effect hits you: a message says so, and whether
+  your class can remove it.
+- Group dispel (like Decursive): one square per group or raid member, and their pets; it lights
+  up in the debuff's colour when you can remove it, and a click casts the right spell. Red cross
+  if the player is too far, a sound when an ally is hit. (/chill dispel, Alt + drag to move)
+- Chat (like Prat): a button to copy a window's text, clickable web links, names in class
+  colours, short channels ([G] instead of [1. General - Stormwind]), time before messages, font
+  size, arrows without Alt, Shift + wheel. Messages the game hides are never touched. (/chill chat)
 - Grey quests abandoned in one click, automatic "thank" when someone buffs you, right
   double-click fishing, chat hidden or shown with /tc.
 - Lua error catcher: errors are kept, and "Copy all" gives a report to paste when reporting
   a bug (/chill errors). It goes dormant if BugGrabber is installed.
 - If you keep an older addon that does the same thing (Baganator, Postal, RareScanner,
-  BugGrabber...), the ChillQuest module goes dormant by itself: no duplicates.
+  BugGrabber, Decursive, Prat...), the ChillQuest module goes dormant by itself: no duplicates.
 - Everything that belongs to ChillQuest can be moved with the mouse (the message feed:
   Alt + drag).
 - Everything can be done with the mouse, without typing commands:
     gear at the top right of the clock, or the ChillQuest minimap button: the options.
     They are sorted in tabs (General, Clock, Quests and arrows, Combat, Bags and merchant,
-    Progression, Alerts, At a glance, Shortcuts). Hover a setting to see what it does. Each
+    Progression, Alerts, Chat, At a glance, Shortcuts). Hover a setting to see what it does. Each
     module is turned on or off in one click. The "Shortcuts" tab lists every click and key
     of ChillQuest.
     "EN" at the top left of the clock (or right-click on the minimap button): switch language.

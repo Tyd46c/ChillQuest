@@ -231,6 +231,9 @@ local MODULES = {
     { "Rappel de buffs", "Buff reminder", "Hors combat, une icône à cliquer quand un buff de ta classe manque.",
       "Out of combat, an icon to click when one of your class buffs is missing.",
       function() return DB.buffs.on end, function(v) DB.buffs.on = v; CQ.UpdateBuffs() end, id = "buffs" },
+    { "Dissipation du groupe", "Group dispel", "Un carré par membre du groupe, qui s'allume quand tu peux retirer son debuff : un clic lance le bon sort. Alt + glisser pour le déplacer.",
+      "One square per group member, lit when you can remove their debuff: a click casts the right spell. Alt + drag to move it.",
+      function() return DB.decurse.on end, function(v) DB.decurse.on = v; CQ.UpdateDecurse() end, id = "decurse" },
     { "Barres d'action à jour", "Action bars up to date", "Signale les sorts d'un rang trop bas et les nouveaux sorts absents des barres.",
       "Points out spells at too low a rank and new spells missing from your bars.",
       function() return DB.bars.on end, function(v) DB.bars.on = v; if CQ.RefreshBarsBtn then CQ.RefreshBarsBtn() end end,
@@ -259,6 +262,9 @@ local MODULES = {
     { "Vie et mana critiques", "Critical health and mana", "Un voyant clignote à côté de ton portrait, comme dans une voiture : potion rouge = vie basse, potion bleue = mana basse. Alt + glisser pour le déplacer.",
       "A warning light flashes next to your portrait, like in a car: red potion = low health, blue potion = low mana. Alt + drag to move it.",
       function() return DB.alerts.low end, function(v) DB.alerts.low = v if CQ.CheckLow then CQ.CheckLow() end end, id = "low" },
+    { "Alerte de debuffs", "Debuff alert", "Prévient quand un poison, une maladie, une malédiction ou un effet magique t'atteint, et dit si ta classe peut le retirer.",
+      "Warns when a poison, disease, curse or magic effect hits you, and says if your class can remove it.",
+      function() return DB.alerts.debuffs end, function(v) DB.alerts.debuffs = v end, id = "debuffs" },
     { "Photo au niveau gagné", "Level-up screenshot", "Une capture d'écran à chaque niveau, en souvenir.",
       "A screenshot on every level up, as a keepsake.",
       function() return DB.alerts.shot end, function(v) DB.alerts.shot = v end, id = "shot" },
@@ -673,6 +679,16 @@ local function BuildOptions()
         function(v) DB.marks.scale = v; CQ.ApplyMarks() end, 0.1, 0.5, 3,
         "Plus petite ou plus grande (de 0,5 à 3).", "Smaller or bigger (from 0.5 to 3).")
     Mod(p, "buffs")
+    Mod(p, "debuffs")
+    Mod(p, "decurse")
+    Toggle(p, "Dissipation : familiers", "Dispel: pets", function() return DB.decurse.pets end,
+        function(v) DB.decurse.pets = v; CQ.UpdateDecurse() end,
+        "Une ligne de carrés pour les familiers (chasseur, démoniste...), chacun sous son maître.",
+        "A row of squares for pets (hunter, warlock...), each under its owner.")
+    Toggle(p, "Dissipation : son", "Dispel: sound", function() return DB.decurse.sound end,
+        function(v) DB.decurse.sound = v end,
+        "Un son quand un membre du groupe reçoit un debuff que tu peux retirer.",
+        "A sound when a group member gets a debuff you can remove.")
     Mod(p, "pings")
     Row(p, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
         function() CQ.NextPingCombo() end,
@@ -692,6 +708,10 @@ local function BuildOptions()
         function(v) DB.bags.groups = v; CQ.ApplyBags() end,
         "OUI : Équipement, Consommables, Quêtes, Métiers, Divers, Gris, puis les places libres. NON : sac par sac. Aussi : bouton en haut de la fenêtre des sacs.",
         "YES: Equipment, Consumables, Quests, Trade goods, Misc, Grey, then free slots. NO: bag by bag. Also: button at the top of the bag window.")
+    Toggle(p, "Sacs : sacs spéciaux à part", "Bags: special bags apart", function() return DB.bags.special end,
+        function(v) DB.bags.special = v; CQ.ApplyBags() end,
+        "OUI : le contenu d'une bourse d'herbes, d'un carquois, d'un sac d'âmes... forme son propre groupe. NON : mêlé aux autres groupes.",
+        "YES: the contents of an herb pouch, quiver, soul bag... get their own group. NO: mixed into the other groups.")
     Row(p, "Sacs : colonnes", "Bags: columns", function() return "|cffffd100" .. DB.bags.columns .. "|r" end,
         function() CQ.NextBagColumns() end,
         "Un clic : le nombre de cases par ligne dans la fenêtre des sacs (ou tirer le coin de la fenêtre).",
@@ -771,6 +791,33 @@ local function BuildOptions()
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "État des alertes", "Alerts status", function() CQ.AlertsCommand("") end,
         "Quelles alertes sont allumées.", "Which alerts are on.")
+
+    ---------------------------------------------------------------- Tchat
+    p = NewPage("chat", "Tchat", "Chat", "Copier, liens web, couleurs, canaux courts, heure (si Prat est chargé, il garde la main).",
+        "Copy, web links, colours, short channels, time (if Prat is loaded, it stays in charge).")
+    local function ChatToggle(key, fr, en, tfr, ten)
+        Toggle(p, fr, en, function() return DB.chat[key] end, function(v) DB.chat[key] = v; CQ.ApplyChat() end, tfr, ten)
+    end
+    ChatToggle("copy", "Bouton copier", "Copy button", "Une petite icône en haut à droite de chaque fenêtre de tchat : son texte, prêt à copier.",
+        "A small icon at the top right of each chat window: its text, ready to copy.")
+    ChatToggle("urls", "Liens web cliquables", "Clickable web links", "Les adresses web deviennent des liens bleus : un clic pour les copier.",
+        "Web addresses become blue links: one click to copy them.")
+    ChatToggle("classColors", "Noms en couleur de classe", "Names in class colours", "Réglage du jeu : le nom des joueurs dans la couleur de leur classe.",
+        "Game setting: player names in their class colour.")
+    ChatToggle("short", "Canaux courts", "Short channels", "[1. Général - Hurlevent] devient [G] (les nouveaux messages).",
+        "[1. General - Stormwind] becomes [G] (new messages).")
+    ChatToggle("time", "Heure devant les messages", "Time before messages", "Réglage du jeu : l'heure (14:05) devant chaque message.",
+        "Game setting: the time (14:05) before each message.")
+    ChatToggle("arrows", "Flèches sans Alt", "Arrows without Alt", "Dans la zone de saisie, les flèches déplacent le curseur et rappellent tes messages, sans tenir Alt.",
+        "In the input box, arrows move the cursor and recall your messages, without holding Alt.")
+    ChatToggle("scroll", "Maj + molette", "Shift + wheel", "Maj + molette : tout en haut ou tout en bas du tchat.",
+        "Shift + wheel: to the very top or bottom of the chat.")
+    ChatToggle("lines", "Garder 1000 lignes", "Keep 1000 lines", "Plus de messages gardés pour remonter le tchat (à la prochaine connexion).",
+        "More messages kept to scroll back (from the next login).")
+    Stepper(p, "Taille de police du tchat", "Chat font size", function() return DB.chat.fontSize end,
+        function(v) DB.chat.fontSize = v; CQ.ApplyChat() end, 1, 0, 32,
+        "0 : la taille réglée dans le jeu. Sinon, la taille de toutes les fenêtres de tchat.",
+        "0: the size set in the game. Otherwise, the size of every chat window.")
 
     ---------------------------------------------------------------- Tout d'un coup d'œil (l'ancienne fenêtre des modules)
     p = NewPage("all", "Tout d'un coup d'œil", "At a glance", "Chaque partie de l'addon : un clic l'allume ou l'éteint.",
@@ -1005,6 +1052,8 @@ Cmd("portee range", function(arg)
     end
 end)
 Cmd("fleche arrow", function(arg) CQ.GroundCommand(arg) end)
+Cmd("dissipation dispel decurse decursive", function(arg) CQ.DecurseCommand(arg) end)
+Cmd("tchat chat", function(arg) CQ.ChatCommand(arg) end)
 Cmd("rendre turnin ready", function() CQ.PrintReady() end)
 Cmd("sorts sort maitre spells spell trainer", function(arg)
     if arg == "tous" or arg == "tout" or arg == "classe" or arg == "all" or arg == "class" then
