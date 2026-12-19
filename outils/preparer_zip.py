@@ -156,7 +156,7 @@ def message_discord(ver, empreinte, mise_a_jour):
         lignes.append("Mise à jour : jeu fermé, remplacez le dossier ChillQuest dans AddOns par celui du zip "
                       "(vos réglages sont conservés).")
     lignes += [
-        "Le zip ne contient que des fichiers texte (%d : .toc, .lua, .txt). "
+        "Le zip ne contient que des fichiers texte (%d : .toc, .lua, .txt, .xml). "
         "Installation et sécurité : voir LISEZMOI.txt." % len(FICHIERS),
         "In English: README.txt in the zip, and /chill language en in game.",
         "Code source lisible : https://github.com/Tyd46c/ChillQuest",
