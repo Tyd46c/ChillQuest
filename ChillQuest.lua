@@ -80,6 +80,7 @@ local defaults = {
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
     recipes = { shown = true, size = 12, alpha = 0.8 },
+    coinIcons = true,   -- argent avec les pièces dessinées (false = « 12 po 3 pa 4 pc »)
     nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)
     corpse = true,      -- mort : la flèche TomTom guide vers le corps (false = désactivé)
     corpseUi = { point = "CENTER", x = 0, y = 120 },
@@ -206,10 +207,23 @@ local function FmtDur(sec)
 end
 
 -- une somme en pièces de cuivre, avec les icônes du jeu (marchand, sacs, courrier)
+-- argent : avec les pièces dessinées (or, argent, cuivre) ou en texte « po pa pc » (réglage coinIcons) ;
+-- Forever n'a plus GetCoinTextureString global (passé dans C_CurrencyInfo) → pièces dessinées à la main
+local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"
 local function Money(c)
     c = math.max(0, math.floor(c or 0))
-    if GetCoinTextureString then return GetCoinTextureString(c) end
     local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    if not (type(ChillQuestDB) == "table" and ChillQuestDB.coinIcons == false) then
+        local api = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
+        local ok, txt = false, nil
+        if api then ok, txt = pcall(api, c) end
+        if ok and type(txt) == "string" and txt ~= "" then return txt end
+        local parts = {}
+        if g > 0 then parts[#parts + 1] = g .. COIN:format("Gold") end
+        if g > 0 or s > 0 then parts[#parts + 1] = s .. COIN:format("Silver") end
+        parts[#parts + 1] = k .. COIN:format("Copper")
+        return table.concat(parts, " ")
+    end
     if g > 0 then return string.format(T("%d po %d pa %d pc", "%dg %ds %dc"), g, s, k) end
     if s > 0 then return string.format(T("%d pa %d pc", "%ds %dc"), s, k) end
     return string.format(T("%d pc", "%dc"), k)
@@ -522,7 +536,7 @@ CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, 
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin = SavePos, ApplyPos, MakeButton, Skin
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
 CQ.On, CQ.UseDB, CQ.AddOnLoaded = On, UseDB, AddOnLoaded
-CQ.Movable, CQ.PlaceSaved = Movable, PlaceSaved
+CQ.Movable, CQ.PlaceSaved, CQ.ApplyLanguage = Movable, PlaceSaved, ApplyLanguage
 -- « Positions par défaut » : oublie les places gardées et remet chaque cadre à sa place d'origine
 CQ.ResetMovables = function()
     if type(ChillQuestDB) == "table" then ChillQuestDB.pos = {} end

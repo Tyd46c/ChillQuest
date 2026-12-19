@@ -523,6 +523,10 @@ local function BuildOptions()
             .. "Les fenêtres (comme celle-ci) se déplacent toujours.",
         "YES: the clock, marks, range, buffs and messages no longer move when dragged. "
             .. "Windows (like this one) can always be moved.")
+    Toggle(p, "Argent avec les pièces", "Money with coins", function() return DB.coinIcons ~= false end,
+        function(v) DB.coinIcons = v; if CQ.ApplyLanguage then CQ.ApplyLanguage(true) end end,
+        "OUI : les petites pièces d'or, d'argent et de cuivre, comme dans le jeu. NON : « 12 po 3 pa 4 pc » en lettres.",
+        "YES: the small gold, silver and copper coins, like in the game. NO: \"12g 3s 4c\" in letters.")
     Mod(p, "bugs")
     Heading(p, "Petits plus", "Little extras")
     Mod(p, "mail")
@@ -726,55 +730,100 @@ local function BuildOptions()
     -- (Bindings.xml) s'affichent à jour à chaque ouverture de la page
     p = NewPage("keys", "Raccourcis", "Shortcuts", "Les touches et les clics de ChillQuest, au même endroit.",
         "ChillQuest's keys and clicks, all in one place.")
-    local KEY_W = 190
-    local function KeyLine(kfr, ken, dfr, den, dyn)
-        local k = Label(p, 11, 1, 0.82, 0)
-        k:SetPoint("TOPLEFT", 6, p.y)
-        k:SetSize(KEY_W, 14)
-        k:SetJustifyH("LEFT")
-        k:SetWordWrap(false)
-        local d = Label(p, 11, 1, 1, 1)
-        d:SetPoint("TOPLEFT", KEY_W + 12, p.y)
-        d:SetSize(PAGE_W - KEY_W - 16, 14)
-        d:SetJustifyH("LEFT")
-        d:SetWordWrap(false)
-        SetL(d, dfr, den)
-        if dyn then
-            local row = { refresh = function() k:SetText(dyn()) end }
-            optRows[#optRows + 1] = row
-            row.refresh()
-        else
-            SetL(k, kfr, ken)
+    -- colonne de gauche (dorée) : ce qu'on fait ou sur quoi on clique ; à droite : ce qui se passe
+    local KEY_W, STEP = 150, 15
+    local function Cell(x, w, r, g, b)
+        local fs = Label(p, 11, r, g, b)
+        fs:SetPoint("TOPLEFT", x, p.y)
+        fs:SetSize(w, 14)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(false)
+        return fs
+    end
+    local function Dynamic(fs, fn)
+        local row = { refresh = function() fs:SetText(fn()) end }
+        optRows[#optRows + 1] = row
+        row.refresh()
+    end
+    -- kfr/ken : colonne de gauche (nil = vide, suite de la ligne d'avant) ; dfr/den : ce qui se passe ;
+    -- tfr/ten : bulle au survol (où est l'élément, à quoi il sert), reprise par les lignes de suite
+    local lastKey, lastTip
+    local function KeyLine(kfr, ken, dfr, den, tfr, ten)
+        local k = Cell(6, KEY_W, 1, 0.82, 0)
+        if kfr then SetL(k, kfr, ken) lastKey, lastTip = { kfr, ken }, tfr and { tfr, ten } end
+        SetL(Cell(KEY_W + 12, PAGE_W - KEY_W - 16, 1, 1, 1), dfr, den)
+        if lastTip then
+            local zone = CreateFrame("Frame", nil, p)
+            zone:SetPoint("TOPLEFT", 0, p.y + 1)
+            zone:SetSize(PAGE_W, STEP)
+            zone:EnableMouse(true)
+            SetHelp(zone, lastKey[1], lastKey[2], lastTip[1], lastTip[2])
         end
-        p.y = p.y - 16
+        p.y = p.y - STEP
     end
-    Heading(p, "Touches du clavier (Échap > Options > Raccourcis > AddOns)",
-        "Keyboard (Esc > Options > Keybindings > AddOns)")
+    Heading(p, "Touches du clavier", "Keyboard")
+    local hint = Cell(6, PAGE_W - 150, 0.7, 0.7, 0.7)
+    SetL(hint, "À choisir dans le jeu : Échap > Options > Raccourcis > AddOns.",
+        "Choose them in the game: Esc > Options > Keybindings > AddOns.")
+    local choose = MakeButton(p, "Choisir mes touches", "Choose my keys", 136, 0.2, 0.35, 0.5)
+    choose:SetPoint("TOPRIGHT", -2, p.y + 4)
+    choose:SetScript("OnClick", function() CQ.OpenKeybindings() end)
+    SetHelp(choose, "Choisir mes touches", "Choose my keys", "Ouvre le menu des raccourcis du jeu, à la rubrique des addons.",
+        "Opens the game's keybindings menu, at the addons section.")
+    p.y = p.y - STEP - 4
     for _, b in ipairs(CQ.BINDINGS) do
-        KeyLine(nil, nil, b[3], b[4], function()
+        local action = Cell(6, PAGE_W - 150, 1, 1, 1)
+        SetL(action, b[3], b[4])
+        Dynamic(Cell(PAGE_W - 140, 136, 1, 1, 1), function()
             local key = GetBindingKey and GetBindingKey("CHILLQUEST_" .. b[1])
-            return key and ("|cffffd100" .. key .. "|r") or ("|cff888888" .. T("pas de touche", "no key") .. "|r")
+            return key and ("|cffffd100" .. key .. "|r") or ("|cff888888" .. T("à choisir", "not set") .. "|r")
         end)
+        p.y = p.y - STEP
     end
-    Heading(p, "Souris", "Mouse")
-    KeyLine(nil, nil, "Ping pour ton groupe", "Ping for your group", function()
-        return CQ.PingKeyText and CQ.PingKeyText() or "Alt + clic"
+
+    Heading(p, "Souris (survole une ligne pour savoir où c'est)", "Mouse (hover a line to see where it is)")
+    local ping = Cell(6, KEY_W, 1, 0.82, 0)
+    SetL(ping, "Partout", "Anywhere")
+    Dynamic(Cell(KEY_W + 12, PAGE_W - KEY_W - 16, 1, 1, 1), function()
+        return string.format(T("%s : ping pour ton groupe", "%s: ping for your group"),
+            CQ.PingKeyText and CQ.PingKeyText() or "Alt + clic")
     end)
-    KeyLine("Glisser", "Drag", "Déplacer l'horloge, les marques, la portée, les messages", "Move the clock, marks, range, messages")
-    KeyLine("Alt + glisser", "Alt + drag", "Déplacer les voyants vie et mana", "Move the health and mana lights")
-    KeyLine("Double-clic droit", "Right double-click", "Pêcher (canne en main)", "Fish (pole in hand)")
-    KeyLine("Clic droit sur l'horloge", "Right-click the clock", "12 h / 24 h", "12h / 24h")
-    KeyLine("Prochaine quête", "Next quest", "Clic : la quête + route  |  Maj : effacer la route  |  droit : la suivante",
-        "Click: quest + route  |  Shift: clear the route  |  right: the next one")
-    KeyLine("Sablier des sorts", "Spell hourglass", "Clic droit : court / avec prix  |  Maj : 1 ou 3 niveaux",
-        "Right-click: short / with price  |  Shift: 1 or 3 levels")
-    KeyLine("Barre des marques", "Mark bar", "Clic : sur la cible  |  clic droit : au sol", "Click: on the target  |  right-click: on the ground")
-    KeyLine("Sacs (en bas)", "Bags (bottom)", "Clic : montrer / cacher  |  Maj : ce sac seul", "Click: show / hide  |  Shift: this bag only")
-    KeyLine("Barres à corriger", "Bars to fix", "Maj + clic : mettre les rangs à jour", "Shift + click: update the ranks")
-    KeyLine("Provisions du mage", "Mage supplies", "Clic gauche : eau  |  clic droit : nourriture", "Left-click: water  |  right-click: food")
-    KeyLine("Bouton Idée", "Idea button", "Clic : écrire  |  clic droit : la liste", "Click: write  |  right-click: the list")
-    KeyLine("Minicarte", "Minimap", "Clic : options  |  clic droit : langue  |  glisser", "Click: options  |  right-click: language  |  drag")
-end
+    p.y = p.y - STEP
+    KeyLine("Horloge, marques...", "Clock, marks...", "Glisser : déplacer", "Drag: move",
+        "L'horloge, la barre des marques, la portée, le fil de messages : tire-les où tu veux.",
+        "The clock, the mark bar, the range frame, the message feed: drag them anywhere.")
+    KeyLine("Voyants vie et mana", "Health and mana lights", "Alt + glisser : déplacer", "Alt + drag: move",
+        "Les potions rouge et bleue qui clignotent quand ta vie ou ta mana est basse.",
+        "The red and blue potions that flash when your health or mana is low.")
+    KeyLine("Horloge", "Clock", "Clic droit : 12 h / 24 h", "Right-click: 12h / 24h",
+        "L'horloge en haut de l'écran.", "The clock at the top of the screen.")
+    KeyLine("Canne à pêche en main", "Fishing pole in hand", "Double-clic droit : pêcher", "Right double-click: fish",
+        "Équipe ta canne, puis double-clic droit dans l'eau : lancer, puis ramener.",
+        "Equip your pole, then right double-click the water: cast, then reel in.")
+    KeyLine("Prochaine quête", "Next quest", "Clic : ouvrir la quête + la route", "Click: open the quest + the route",
+        "Le bouton sous l'horloge avec le nom de la quête à faire ensuite.",
+        "The button under the clock with the name of the next quest to do.")
+    KeyLine(nil, nil, "Maj + clic : effacer la route", "Shift + click: clear the route")
+    KeyLine(nil, nil, "Clic droit : la quête suivante", "Right-click: the next quest")
+    KeyLine("Bouton montre (horloge)", "Watch button (clock)", "Tes prochains sorts chez le maître et leur prix", "Your next trainer spells and their price",
+        "Le bouton bleu avec une montre, sous l'horloge : le niveau de ton prochain lot de sorts et ce qu'il coûtera, pour mettre de côté.",
+        "The blue button with a watch, under the clock: the level of your next batch of spells and its cost, to save up.")
+    KeyLine(nil, nil, "Clic droit : avec ou sans le prix", "Right-click: with or without the price")
+    KeyLine(nil, nil, "Maj + clic : 1 ou 3 niveaux dans la bulle", "Shift + click: 1 or 3 levels in the tooltip")
+    KeyLine("Bouton rouge (horloge)", "Red button (clock)", "Un sort de tes barres n'est pas au bon rang", "A spell on your bars is not at the right rank",
+        "Le bouton rouge avec un chiffre, sous l'horloge. Il n'apparaît que s'il y a un souci : un sort de tes barres d'action à un rang trop bas, ou un sort appris qui n'est sur aucune barre.",
+        "The red button with a number, under the clock. It only shows up when something is off: a spell on your action bars at too low a rank, or a learned spell on no bar.")
+    KeyLine(nil, nil, "Maj + clic : tout mettre au meilleur rang", "Shift + click: set everything to the best rank")
+    KeyLine("Barre des marques", "Mark bar", "Clic : sur la cible ; clic droit : au sol", "Click: on the target; right-click: on the ground",
+        "La barre des marques de raid (tête de mort, croix...) : une marque sur ta cible, ou au sol.",
+        "The raid mark bar (skull, cross...): a mark on your target, or on the ground.")    KeyLine("Icônes des sacs", "Bag icons", "Clic : montrer / cacher ; Maj : ce sac seul", "Click: show / hide; Shift: this bag only",
+        "Les petits sacs en bas de la fenêtre des sacs de ChillQuest.", "The small bags at the bottom of ChillQuest's bag window.")
+    KeyLine("Provisions du mage", "Mage supplies", "Clic : eau ; clic droit : nourriture", "Click: water; right-click: food",
+        "L'icône qui apparaît quand tu manques d'eau ou de nourriture invoquée.", "The icon that shows up when you run low on conjured water or food.")
+    KeyLine("Bouton Idée", "Idea button", "Clic : écrire ; clic droit : la liste", "Click: write; right-click: the list",
+        "Le bouton Idée sous l'horloge : note une idée pour améliorer ChillQuest.", "The Idea button under the clock: write down an idea to improve ChillQuest.")
+    KeyLine("Minicarte", "Minimap", "Clic : options ; clic droit : langue", "Click: options; right-click: language",
+        "Le bouton ChillQuest au bord de la minicarte.", "The ChillQuest button on the edge of the minimap.")end
 
 -- tab : l'onglet à montrer (sinon le dernier ouvert) ; la fenêtre ouverte sur un autre onglet y passe
 local function OpenOptions(tab)
@@ -1090,6 +1139,27 @@ end
 BindingNames()
 CQ.OnLanguage(BindingNames)
 CQ.UseDB(function() BindingNames() end)
+
+-- bouton « Choisir mes touches » : ouvre le menu des raccourcis du jeu (client récent : Settings ;
+-- ancien client : KeyBindingFrame) ; sinon, le chemin dans le tchat
+CQ.OpenKeybindings = function()
+    local ok = false
+    if not (InCombatLockdown and InCombatLockdown()) then
+        if Settings and Settings.OpenToCategory and Settings.KEYBINDINGS_CATEGORY_ID then
+            ok = pcall(Settings.OpenToCategory, Settings.KEYBINDINGS_CATEGORY_ID)
+        elseif KeyBindingFrame_LoadUI then
+            ok = pcall(function() KeyBindingFrame_LoadUI() ShowUIPanel(KeyBindingFrame) end)
+        end
+    end
+    if ok then
+        optFrame:Hide()
+        Print(T("Raccourcis du jeu : la rubrique ChillQuest est dans « AddOns », tout en bas.",
+            "Game keybindings: the ChillQuest section is under \"AddOns\", at the bottom."))
+    else
+        Print(T("Pour choisir tes touches : Échap > Options > Raccourcis > AddOns > ChillQuest (hors combat).",
+            "To choose your keys: Esc > Options > Keybindings > AddOns > ChillQuest (out of combat)."))
+    end
+end
 
 -- appelée par Bindings.xml
 function ChillQuest_Binding(name)

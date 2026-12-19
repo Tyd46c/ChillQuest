@@ -502,6 +502,7 @@ end)
 On("QUEST_ACCEPTED", Refresh)
 On("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then Refresh() end end)   -- pas les autres du groupe
 On("PLAYER_MONEY", function() if win:IsShown() then UpdateFooter() end end)
+CQ.OnLanguage(function() if win:IsShown() then UpdateFooter() end end)   -- aussi : réglage « pièces »
 
 ------------------------------------------------------------------ commande
 -- /chill sacs debug : ce qui est dessiné sur une case vide et une case pleine (pour chercher un défaut

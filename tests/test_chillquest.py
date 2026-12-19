@@ -4144,6 +4144,21 @@ class EquipementInutile(Base):
         self.sans_erreur()
 
 
+class ArgentEnPieces(Base):
+    """1.4.0 : l'argent en pièces dessinées, même sans GetCoinTextureString (Forever) ; réglage pour le texte."""
+
+    def test_pieces_sans_api_puis_texte(self):
+        self.jeu.connexion()
+        self.jeu.run("GetCoinTextureString = nil")
+        txt = self.jeu.eval("SIM.ns.Money(123456)")
+        self.assertIn("12|TInterface\\MoneyFrame\\UI-GoldIcon", txt)
+        self.assertIn("34|TInterface\\MoneyFrame\\UI-SilverIcon", txt)
+        self.assertIn("56|TInterface\\MoneyFrame\\UI-CopperIcon", txt)
+        self.assertNotIn("GoldIcon", self.jeu.eval("SIM.ns.Money(305)"))
+        self.jeu.run("ChillQuestDB.coinIcons = false")
+        self.assertEqual(self.jeu.eval("SIM.ns.Money(123456)"), "12 po 34 pa 56 pc")
+
+
 class Raccourcis(Base):
     """1.4.0 : touches du clavier (Bindings.xml) et onglet « Raccourcis » des options."""
 
@@ -4176,8 +4191,11 @@ class Raccourcis(Base):
         self.jeu.sim.click("Raccourcis")
         self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100CTRL-B|r"))
         self.assertIsNotNone(self.jeu.sim.find_text("Ouvrir / fermer les sacs"))
-        self.assertIsNotNone(self.jeu.sim.find_text("Pêcher (canne en main)"))
-        self.assertIsNotNone(self.jeu.sim.find_text("Alt + clic gauche"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Double-clic droit : pêcher"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Alt + clic gauche : ping pour ton groupe"))
+        self.assertIsNotNone(self.jeu.sim.find_text("|cff888888à choisir|r"))
+        self.jeu.sim.click("Choisir mes touches")
+        self.assertIn("Échap > Options > Raccourcis", self.jeu.sortie())
         self.sans_erreur()
 
 
