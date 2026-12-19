@@ -266,35 +266,74 @@ On("PLAYER_LEVEL_UP", function(level)
     end)
 end)
 
------------------------------------------------------------------- vie et mana critiques : cadre qui clignote
--- Un cadre rouge (vie) ou bleu (mana) clignote autour de ton portrait sous le seuil. Pas pour l'énergie ni
--- la rage (elles bougent sans cesse). Sur Forever, le jeu peut cacher la vie aux addons en combat (valeurs
--- « secrètes ») : si on ne peut pas la lire, on ne montre rien et on le note (/chill alertes vie).
-local flash = CreateFrame("Frame", "ChillQuestLowFlash", UIParent)
-flash:SetFrameStrata("HIGH")
-flash:Hide()
-flash.edges = {}
-for _, s in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
-                     { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-    local t = flash:CreateTexture(nil, "OVERLAY")
-    t:SetPoint(s[1])
-    t:SetPoint(s[2])
-    if s[1] == "TOPLEFT" and s[2] == "BOTTOMLEFT" or s[1] == "TOPRIGHT" then t:SetWidth(4) else t:SetHeight(4) end
-    flash.edges[#flash.edges + 1] = t
-end
-flash.fill = flash:CreateTexture(nil, "BACKGROUND")
-flash.fill:SetAllPoints()
-flash.anim = flash:CreateAnimationGroup()
-flash.anim:SetLooping("BOUNCE")
-do
-    local a = flash.anim:CreateAnimation("Alpha")
+------------------------------------------------------------------ vie et mana critiques : voyants
+-- Deux voyants qui clignotent, comme sur le tableau de bord d'une voiture : potion rouge = vie basse,
+-- potion bleue = mana basse. À côté du portrait, déplaçables. Pas pour l'énergie ni la rage (elles bougent
+-- sans cesse).
+-- Forever (vu le 19/12) : la vie et la mana sont des valeurs « secrètes », même hors combat ; un addon ne
+-- peut ni les comparer ni calculer avec. Mais le jeu sait les passer à travers une « courbe » qu'on lui
+-- donne : UnitHealthPercent(unité, false, courbe) rend directement la transparence voulue (1 sous le seuil,
+-- 0 au-dessus), et SetAlpha l'accepte sans qu'on la lise : c'est le jeu qui allume le voyant (vu en jeu
+-- pour la mana). Sur un client où la vie se lit, on compare nous-mêmes.
+local LOW_ICONS = {
+    health = { icon = "Interface\\Icons\\INV_Potion_54", fr = "Vie basse", en = "Low health" },
+    mana = { icon = "Interface\\Icons\\INV_Potion_76", fr = "Mana basse", en = "Low mana" },
+}
+local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
+local ICON = 36
+
+local lowHolder = CreateFrame("Frame", "ChillQuestLowIcons", UIParent)
+lowHolder:SetSize(ICON * 2 + 6, ICON)
+lowHolder:SetFrameStrata("HIGH")
+lowHolder:Hide()
+
+local gates = {}                   -- gates.health / gates.mana : voyant dont la transparence dit s'il est allumé
+for i, key in ipairs({ "health", "mana" }) do
+    local d = LOW_ICONS[key]
+    local gate = CreateFrame("Frame", nil, lowHolder)
+    gate:SetSize(ICON, ICON)
+    gate:SetPoint("LEFT", (i - 1) * (ICON + 6), 0)
+    local f = CreateFrame("Frame", nil, gate)              -- l'intérieur clignote, la transparence reste au voyant
+    f:SetAllPoints()
+    f.glow = f:CreateTexture(nil, "BACKGROUND")
+    f.glow:SetPoint("TOPLEFT", -3, 3)
+    f.glow:SetPoint("BOTTOMRIGHT", 3, -3)
+    if key == "health" then f.glow:SetColorTexture(1, 0.1, 0.1, 0.9) else f.glow:SetColorTexture(0.2, 0.5, 1, 0.9) end
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetAllPoints()
+    f.icon:SetTexture(d.icon)
+    local ag = f:CreateAnimationGroup()
+    ag:SetLooping("BOUNCE")
+    local a = ag:CreateAnimation("Alpha")
     a:SetFromAlpha(1)
-    a:SetToAlpha(0.15)
+    a:SetToAlpha(0.2)
     a:SetDuration(0.45)
     a:SetSmoothing("IN_OUT")
+    gate.anim, gate.inner = ag, f
+    gate:SetAlpha(0)
+    gates[key] = gate
 end
 
+-- place par défaut : à droite du portrait ; ensuite là où le joueur l'a glissé (Alt + glisser, comme le fil)
+local function PlaceIcons()
+    lowHolder:ClearAllPoints()
+    if PlayerFrame and PlayerFrame.IsShown and PlayerFrame:IsShown() then
+        lowHolder:SetPoint("LEFT", PlayerFrame, "RIGHT", 6, 0)
+    else
+        lowHolder:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 240, -40)
+    end
+end
+if CQ.Movable then CQ.Movable(lowHolder, "lowIcons", true) end
+
 local lowRead = { ok = 0, secret = 0 }     -- lectures réussies / refusées par le jeu (pour savoir)
+
+local function Diag()
+    local a = DB and DB.alerts
+    if not a then return nil end
+    a.lowDiag = a.lowDiag or {}
+    a.lowDiag.v = 2
+    return a.lowDiag
+end
 
 -- part en % (0 à 100) ; nil si le jeu ne le dit pas
 local function Percent(cur, max)
@@ -305,37 +344,15 @@ local function Percent(cur, max)
             if p <= 100 or p > 100 then return p end    -- comparer ici : une valeur « secrète » échoue dans le pcall
         end
     end)
-    -- relevé gardé dans la sauvegarde (ChillQuestDB.alerts.lowDiag), pour comprendre à distance
-    local diag = DB and DB.alerts
-    if diag then
-        diag.lowDiag = diag.lowDiag or {}
-        diag = diag.lowDiag
-        diag.v = 1
-    end
+    local diag = Diag()
     if ok then
-        if pct then
-            lowRead.ok = lowRead.ok + 1
-            if diag then diag.ok = (diag.ok or 0) + 1 diag.last = math.floor(pct) end
-        elseif diag then
-            diag.empty = (diag.empty or 0) + 1                       -- lu, mais maximum à 0 ou absent
-        end
+        if pct then lowRead.ok = lowRead.ok + 1 if diag then diag.ok = (diag.ok or 0) + 1 end end
         return pct
     end
     lowRead.secret = lowRead.secret + 1
     if diag then diag.secret = (diag.secret or 0) + 1 diag.err = tostring(pct):sub(1, 200) end
     return nil
 end
-
-local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
-local lowState                     -- nil, "health", "mana"
-
--- Forever (vu le 19/12) : la vie et la mana sont des valeurs « secrètes », même hors combat ; un addon ne
--- peut ni les comparer ni calculer avec. Mais le jeu sait les passer à travers une « courbe » qu'on lui
--- donne : UnitHealthPercent(unité, false, courbe) rend directement la transparence voulue (1 sous le seuil,
--- 0 au-dessus), et SetAlpha l'accepte sans qu'on la lise. C'est le jeu qui décide si le cadre se voit.
-local gates = {}                   -- gates.health / gates.mana : cadre dont la transparence suit la courbe
-local curves = {}                  -- curves.health / curves.mana, refaites quand le seuil change
-local curveSeen = {}               -- seuil de chaque courbe
 
 local function CurveMode()
     return UnitHealthPercent ~= nil and C_CurveUtil ~= nil and C_CurveUtil.CreateCurve ~= nil
@@ -355,158 +372,70 @@ local function MakeCurve(pct)
     end
     return c
 end
+local curves, curveSeen = {}, {}
 
-local function NewGate(r, g, b)
-    local gate = CreateFrame("Frame", nil, UIParent)
-    gate:SetFrameStrata("HIGH")
-    local f = CreateFrame("Frame", nil, gate)
-    f:SetAllPoints()
-    for _, s in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" },
-                         { "TOPLEFT", "BOTTOMLEFT", "w" }, { "TOPRIGHT", "BOTTOMRIGHT", "w" } }) do
-        local tx = f:CreateTexture(nil, "OVERLAY")
-        tx:SetPoint(s[1])
-        tx:SetPoint(s[2])
-        if s[3] == "w" then tx:SetWidth(4) else tx:SetHeight(4) end
-        tx:SetColorTexture(r, g, b, 0.95)
-    end
-    local fill = f:CreateTexture(nil, "BACKGROUND")
-    fill:SetAllPoints()
-    fill:SetColorTexture(r, g, b, 0.18)
-    local ag = f:CreateAnimationGroup()          -- le clignotement, sur le cadre intérieur
-    ag:SetLooping("BOUNCE")
-    local a = ag:CreateAnimation("Alpha")
-    a:SetFromAlpha(1)
-    a:SetToAlpha(0.15)
-    a:SetDuration(0.45)
-    a:SetSmoothing("IN_OUT")
-    gate.anim = ag
-    gate:SetAlpha(0)
-    gate:Hide()
-    return gate
+local function Threshold(key)
+    return key == "health" and (DB.alerts.lowHealth or 30) or (DB.alerts.lowMana or 20)
 end
 
-local function PlaceOn(frame)
-    frame:ClearAllPoints()
-    if PlayerFrame and PlayerFrame.IsShown and PlayerFrame:IsShown() then
-        frame:SetPoint("TOPLEFT", PlayerFrame, "TOPLEFT", -4, 4)
-        frame:SetPoint("BOTTOMRIGHT", PlayerFrame, "BOTTOMRIGHT", 4, -4)
+-- transparence du voyant : la valeur (peut-être secrète) donnée par le jeu, ou 1 / 0 si on sait lire
+local function Light(key)
+    if CurveMode() then
+        local pct = Threshold(key)
+        if curveSeen[key] ~= pct then curves[key] = MakeCurve(pct) curveSeen[key] = pct end
+        local ok, err = pcall(function()
+            local v
+            if key == "health" then v = UnitHealthPercent("player", false, curves[key])
+            else v = UnitPowerPercent("player", MANA, false, curves[key]) end
+            gates[key]:SetAlpha(v)
+        end)
+        local diag = Diag()
+        if diag then
+            diag.mode = "courbe"
+            if ok then diag[key .. "Ok"] = (diag[key .. "Ok"] or 0) + 1 else diag[key .. "Err"] = tostring(err):sub(1, 200) end
+        end
+        if ok then return end
+    end
+    local pct
+    if key == "health" then
+        pct = Percent(function() return UnitHealth("player") end, function() return UnitHealthMax("player") end)
     else
-        frame:SetSize(220, 80)
-        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20)
+        pct = Percent(function() return UnitPower("player", MANA) end, function() return UnitPowerMax("player", MANA) end)
     end
+    gates[key]:SetAlpha((pct and pct <= Threshold(key)) and 1 or 0)
 end
 
-local function CurveUpdate()
-    local on = DB and DB.alerts.low and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player"))
-    local diag = DB and DB.alerts
-    if diag then diag.lowDiag = diag.lowDiag or {} diag = diag.lowDiag diag.mode = "courbe" end
-    for _, key in ipairs({ "mana", "health" }) do       -- vie en dernier : dessinée par-dessus
-        local gate = gates[key]
-        if not gate then
-            gate = key == "health" and NewGate(1, 0.1, 0.1) or NewGate(0.2, 0.5, 1)
-            gates[key] = gate
-        end
-        if not on then
-            gate.anim:Stop()
-            gate:Hide()
-        else
-            local pct = key == "health" and (DB.alerts.lowHealth or 30) or (DB.alerts.lowMana or 20)
-            if curveSeen[key] ~= pct then curves[key] = MakeCurve(pct) curveSeen[key] = pct end
-            local ok, err = pcall(function()
-                local v
-                if key == "health" then v = UnitHealthPercent("player", false, curves[key])
-                else v = UnitPowerPercent("player", MANA, false, curves[key]) end
-                gate:SetAlpha(v)
-            end)
-            if ok then
-                if not gate:IsShown() then PlaceOn(gate) gate:Show() gate.anim:Play() end
-                if diag then diag.curveOk = (diag.curveOk or 0) + 1 end
-            else
-                gate:Hide()
-                if diag then diag.curveErr = tostring(err):sub(1, 200) end
-            end
-        end
-    end
-end
-
+local testing = false
 local function CheckLow()
-    if CurveMode() then CurveUpdate() return end
-    local state
-    if DB and DB.alerts.low and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
-        local hp = Percent(function() return UnitHealth("player") end, function() return UnitHealthMax("player") end)
-        if DB.alerts.lowDiag then
-            DB.alerts.lowDiag.hp = hp and math.floor(hp) or "?"
-            DB.alerts.lowDiag.combat = (InCombatLockdown and InCombatLockdown()) and true or false
-        end
-        if hp and hp <= (DB.alerts.lowHealth or 30) then
-            state = "health"
-        else
-            local mp = Percent(function() return UnitPower("player", MANA) end,
-                function() return UnitPowerMax("player", MANA) end)
-            if mp and mp <= (DB.alerts.lowMana or 20) then state = "mana" end
-        end
-    end
-    if state == lowState then return end
-    lowState = state
-    if not state then
-        flash.anim:Stop()
-        flash:Hide()
+    if testing then return end
+    local on = DB and DB.alerts.low and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player"))
+    if not on then
+        for _, g in pairs(gates) do g.anim:Stop() end
+        lowHolder:Hide()
         return
     end
-    local r, g, b = 1, 0.1, 0.1
-    if state == "mana" then r, g, b = 0.2, 0.5, 1 end
-    for _, t in ipairs(flash.edges) do t:SetColorTexture(r, g, b, 0.95) end
-    flash.fill:SetColorTexture(r, g, b, 0.18)
-    local target = PlayerFrame
-    flash:ClearAllPoints()
-    if target and target.IsShown and target:IsShown() then
-        flash:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
-        flash:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 4, -4)
-    else
-        flash:SetSize(220, 80)
-        flash:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20)
+    if not lowHolder:IsShown() then
+        if not (DB.pos and DB.pos.lowIcons) then PlaceIcons() end
+        lowHolder:Show()
+        for _, g in pairs(gates) do g.anim:Play() end
     end
-    flash:Show()
-    flash.anim:Play()
-    if DB.alerts.lowDiag then DB.alerts.lowDiag.shown = (DB.alerts.lowDiag.shown or 0) + 1 end
+    Light("health")
+    Light("mana")
 end
 
--- /chill alertes test : le cadre rouge clignote 4 secondes, pour voir où il est et s'il se voit
+-- /chill alertes test : les deux voyants s'allument 4 secondes, pour voir où ils sont
 local function TestFlash()
-    lowState = nil
-    local saved = DB.alerts.lowHealth
-    DB.alerts.lowHealth = 101
-    local okRead = pcall(CheckLow)
-    DB.alerts.lowHealth = saved
-    if not flash:IsShown() then                         -- la vie n'a pas pu être lue : on le montre quand même
-        for _, t in ipairs(flash.edges) do t:SetColorTexture(1, 0.1, 0.1, 0.95) end
-        flash.fill:SetColorTexture(1, 0.1, 0.1, 0.18)
-        flash:ClearAllPoints()
-        if PlayerFrame and PlayerFrame:IsShown() then
-            flash:SetPoint("TOPLEFT", PlayerFrame, "TOPLEFT", -4, 4)
-            flash:SetPoint("BOTTOMRIGHT", PlayerFrame, "BOTTOMRIGHT", 4, -4)
-        else
-            flash:SetSize(220, 80)
-            flash:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20)
-        end
-        flash:Show()
-        flash.anim:Play()
-        if CurveMode() then
-            Print(T("Test : le cadre clignote 4 secondes autour de ton portrait.", "Test: the frame flashes for 4 seconds around your portrait."))
-        else
-            Print("|cffff9900" .. T("Test : ta vie n'a pas pu être lue (le jeu la cache ?). Le cadre est montré quand même.",
-                "Test: your health could not be read (hidden by the game?). The frame is shown anyway.") .. "|r")
-        end
-    else
-        Print(T("Test : le cadre clignote 4 secondes autour de ton portrait.", "Test: the frame flashes for 4 seconds around your portrait."))
-    end
+    testing = true
+    if not (DB.pos and DB.pos.lowIcons) then PlaceIcons() end
+    lowHolder:Show()
+    for _, g in pairs(gates) do g:SetAlpha(1) g.anim:Play() end
+    Print(T("Test : les voyants vie (rouge) et mana (bleu) clignotent 4 secondes. Alt + glisser pour les déplacer.",
+        "Test: the health (red) and mana (blue) lights flash for 4 seconds. Alt + drag to move them."))
     C_Timer.After(4, function()
-        lowState = nil
-        flash.anim:Stop()
-        flash:Hide()
+        testing = false
+        lowHolder:Hide()
         CQ.safe("vie basse", CheckLow)
     end)
-    return okRead
 end
 
 local lowWatch = CreateFrame("Frame")
@@ -531,7 +460,7 @@ local NAMES = {
     durability = { "usure de l'équipement", "gear wear" }, bags = { "sacs presque pleins", "bags almost full" },
     reagents = { "munitions et réactifs", "ammo and reagents" }, shot = { "photo au niveau gagné", "level-up screenshot" },
     mage = { "provisions du mage (eau, nourriture, gemmes)", "mage supplies (water, food, gems)" },
-    low = { "vie et mana critiques (cadre qui clignote)", "critical health and mana (flashing frame)" },
+    low = { "vie et mana critiques (voyants qui clignotent)", "critical health and mana (flashing lights)" },
 }
 local ORDER = { "durability", "bags", "reagents", "mage", "low", "shot" }
 
@@ -546,7 +475,7 @@ local function AlertsCommand(arg)
         if key == "durability" then wornState = nil end
         if key == "bags" then bagState = nil end
         if key == "mage" then supplyState = {} end
-        if key == "low" then lowState = false CheckLow() end
+        if key == "low" then CheckLow() end
     elseif arg and arg ~= "" then
         Print(T("Alertes : /chill alertes [usure | sacs | reactifs | mage | vie | photo] (allume ou éteint).",
             "Alerts: /chill alerts [durability | bags | reagents | mage | health | screenshot] (turns on or off)."))
@@ -556,8 +485,8 @@ local function AlertsCommand(arg)
             DB.alerts[k] and ("|cff55ff55" .. T("oui", "on") .. "|r") or ("|cffff5555" .. T("non", "off") .. "|r")))
     end
     if lowRead.secret > 0 then             -- le jeu a caché la vie ou la mana : on le dit franchement
-        Print("|cffff9900" .. string.format(T("Vie / mana : le jeu en a caché %d lecture(s) sur %d (en combat ?) : le cadre ne peut pas clignoter à ces moments-là.",
-            "Health / mana: the game hid %d reading(s) out of %d (in combat?): the frame can't flash at those times."),
+        Print("|cffff9900" .. string.format(T("Vie / mana : le jeu en a caché %d lecture(s) sur %d (en combat ?) : les voyants ne peuvent pas s'allumer à ces moments-là.",
+            "Health / mana: the game hid %d reading(s) out of %d (in combat?): the lights can't flash at those times."),
             lowRead.secret, lowRead.secret + lowRead.ok) .. "|r")
     end
 end

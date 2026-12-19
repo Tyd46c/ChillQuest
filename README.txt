@@ -81,8 +81,8 @@ WHAT THE ADDON DOES
   screenshot when you gain a level. XP per hour on the clock.
   For mages: conjured water or food below 10, a missing mana gem, and a reminder when leaving
   a town if you're short.
-  Critical health or mana: a red or blue frame flashes around your portrait (thresholds in the
-  Alerts tab).
+  Critical health or mana: a warning light flashes next to your portrait, like in a car (red
+  potion: health, blue potion: mana; thresholds in the Alerts tab, Alt + drag to move it).
 - Grey quests abandoned in one click, automatic "thank" when someone buffs you, right
   double-click fishing, chat hidden or shown with /tc.
 - Lua error catcher: errors are kept, and "Copy all" gives a report to paste when reporting

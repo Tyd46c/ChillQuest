@@ -5776,62 +5776,59 @@ class Alertes(Base):
         if mp is not None: self.jeu.run("SIM.mp = %d" % mp)
         self.jeu.sim.fire("UNIT_HEALTH", "player")
 
-    def flash(self):
-        return self.jeu.eval("ChillQuestLowFlash:IsShown()")
+    def allume(self, cle="health"):
+        """Le voyant (vie ou mana) se voit : son support est montré et sa transparence vaut 1."""
+        return bool(self.jeu.eval("ChillQuestLowIcons:IsShown() and SIM.ns.LowGates.%s:GetAlpha() == 1" % cle))
 
-    def test_vie_critique_clignote_rouge(self):
+    def test_vie_critique_voyant_rouge(self):
         self.jeu.run(self.VIE)
         self.jeu.connexion()
         self.vie(hp=50)
-        self.assertFalse(self.flash())
+        self.assertFalse(self.allume())
         self.vie(hp=25)
-        self.assertTrue(self.flash())
-        self.assertTrue(self.jeu.eval("ChillQuestLowFlash.anim:IsPlaying()"))
+        self.assertTrue(self.allume())
+        self.assertFalse(self.allume("mana"))
+        self.assertTrue(self.jeu.eval("SIM.ns.LowGates.health.anim:IsPlaying()"))
         self.vie(hp=80)
-        self.assertFalse(self.flash())
+        self.assertFalse(self.allume())
         self.sans_erreur()
 
     def test_mana_critique_puis_reglage(self):
         self.jeu.run(self.VIE)
         self.jeu.connexion()
         self.vie(mp=15)
-        self.assertTrue(self.flash())
+        self.assertTrue(self.allume("mana"))
         self.jeu.run("ChillQuestDB.alerts.lowMana = 10")
         self.vie(mp=15)
-        self.assertFalse(self.flash())
+        self.assertFalse(self.allume("mana"))
         self.sans_erreur()
 
     def test_vie_cachee_par_le_jeu(self):
-        # sur Forever, la vie peut être « secrète » en combat : rien ne clignote, rien ne casse, et on le dit
+        # sans courbe et avec une vie « secrète » : rien ne s'allume, rien ne casse, et on le dit
         self.jeu.run(self.VIE)
         self.jeu.run("UnitHealth = function() error('valeur secrète') end UnitPower = UnitHealth")
         self.jeu.connexion()
         self.vie()
-        self.assertFalse(self.flash())
+        self.assertFalse(self.allume())
         self.jeu.cmd("/chill alertes")
         self.assertIn("le jeu en a caché", self.jeu.sortie())
-        self.sans_erreur()
-
-    def test_essai_du_cadre_et_releve(self):
-        self.jeu.run(self.VIE)
-        self.jeu.connexion()
-        self.jeu.cmd("/chill alertes test")
-        self.assertTrue(self.flash())
-        self.jeu.sim.advance(5)
-        self.assertFalse(self.flash())
-        self.vie(hp=55)
-        self.assertEqual(self.jeu.eval("ChillQuestDB.alerts.lowDiag.hp"), 55)
-        self.assertGreater(self.jeu.eval("ChillQuestDB.alerts.lowDiag.ok"), 0)
-        self.sans_erreur()
-
-    def test_essai_du_cadre_si_la_vie_est_cachee(self):
-        self.jeu.run(self.VIE)
-        self.jeu.run("UnitHealth = function() error('valeur secrète') end")
-        self.jeu.connexion()
-        self.jeu.cmd("/chill alertes test")
-        self.assertTrue(self.flash())
-        self.assertIn("n'a pas pu être lue", self.jeu.sortie())
         self.assertIn("secrète", self.jeu.eval("ChillQuestDB.alerts.lowDiag.err"))
+        self.sans_erreur()
+
+    def test_essai_des_voyants(self):
+        self.jeu.run(self.VIE)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill alertes test")
+        self.assertTrue(self.allume())
+        self.assertTrue(self.allume("mana"))
+        self.jeu.sim.advance(5)
+        self.assertFalse(self.allume())
+        self.assertFalse(self.allume("mana"))
+        self.sans_erreur()
+
+    def test_voyants_deplacables(self):
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("ChillQuestLowIcons.cqPosKey"), "lowIcons")
         self.sans_erreur()
 
     # Forever : vie « secrète » ; on passe par une courbe que le jeu applique lui-même (UnitHealthPercent)
@@ -5856,16 +5853,14 @@ class Alertes(Base):
         self.jeu.run(self.COURBE)
         self.jeu.connexion()
         self.vie(hp=80)
-        porte = "SIM.ns.LowGates.health"
-        self.assertTrue(self.jeu.eval(porte + ":IsShown()"))
-        self.assertEqual(self.jeu.eval(porte + ":GetAlpha()"), 0)               # au-dessus du seuil : invisible
+        self.assertFalse(self.allume())                                          # au-dessus du seuil
         self.vie(hp=20)
-        self.assertEqual(self.jeu.eval(porte + ":GetAlpha()"), 1)               # sous 30 % : visible
-        self.assertTrue(self.jeu.eval(porte + ".anim:IsPlaying()"))
+        self.assertTrue(self.allume())                                           # sous 30 %
         self.vie(mp=10)
-        self.assertEqual(self.jeu.eval("SIM.ns.LowGates.mana:GetAlpha()"), 1)
-        self.jeu.cmd("/chill alertes vie")                                     # éteint
-        self.assertFalse(self.jeu.eval(porte + ":IsShown()"))
+        self.assertTrue(self.allume("mana"))
+        self.assertEqual(self.jeu.eval("ChillQuestDB.alerts.lowDiag.mode"), "courbe")
+        self.jeu.cmd("/chill alertes vie")                                       # éteint
+        self.assertFalse(self.jeu.eval("ChillQuestLowIcons:IsShown()"))
         self.sans_erreur()
 
     def test_vie_critique_eteinte(self):
@@ -5873,8 +5868,9 @@ class Alertes(Base):
         self.jeu.connexion()
         self.vie(hp=10)
         self.jeu.cmd("/chill alertes vie")
-        self.assertFalse(self.flash())
+        self.assertFalse(self.allume())
         self.sans_erreur()
+
 
     def test_xp_par_heure_sur_l_horloge(self):
         self.jeu.connexion()
