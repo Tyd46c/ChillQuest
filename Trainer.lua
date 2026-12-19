@@ -166,8 +166,19 @@ ReadTrainer = function()
     RememberChar()
     MergeClassCatalog(list)
     -- aucun sort de plus haut niveau vu : la liste du maître était filtrée ; on dit comment la montrer
+    -- « plus tard » : niveau requis au-dessus du nôtre, ou état « indisponible » donné par le jeu (sur Forever
+    -- le niveau requis d'un sort indisponible peut manquer)
     local lvl, later = UnitLevel("player") or 1, false
-    for _, e in ipairs(list) do if (e.l or 0) > lvl then later = true break end end
+    local diag = { t = time(), n = n, lvl = lvl, filters = {}, states = {} }
+    for _, ty in ipairs(TRAINER_TYPES) do
+        local okGet, on = pcall(GetTrainerServiceTypeFilter or function() end, ty)
+        diag.filters[ty] = okGet and tostring(on) or "?"
+    end
+    for _, e in ipairs(list) do
+        diag.states[e.s] = (diag.states[e.s] or 0) + 1
+        if (e.l or 0) > lvl or e.s == "unavailable" then later = true end
+    end
+    DB.trainerDiag = diag                                  -- relevé pour comprendre un message « que les sorts de maintenant »
     if lvl < 60 and not later then
         Print("|cffff9900" .. T("Je n'ai vu que les sorts que tu peux apprendre maintenant.",
             "I only saw the spells you can learn now.") .. "|r "
