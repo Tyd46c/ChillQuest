@@ -473,9 +473,14 @@ local function SwitchLanguage(choice)
     end
 end
 
--- langue suivante dans la liste (ligne « Langue » des options)
+-- langue suivante dans la liste (ligne « Langue » des options). Le russe seulement sur un jeu en russe : la
+-- police des autres jeux n'a pas l'alphabet cyrillique (des carrés à la place des lettres) ;
+-- /chill langue ru reste possible.
 local function NextLanguage()
-    local list, cur = CQ.LANGS, CQ.Lang()
+    local list, cur = {}, CQ.Lang()
+    for _, l in ipairs(CQ.LANGS) do
+        if l ~= "ru" or CQ.ClientLang() == "ru" or cur == "ru" then list[#list + 1] = l end
+    end
     for i, l in ipairs(list) do
         if l == cur then return list[i % #list + 1] end
     end

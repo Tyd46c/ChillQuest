@@ -83,7 +83,7 @@ def technique(s):
     """Chaîne qui n'est pas un texte pour le joueur (événement, chemin, nom de cadre...)."""
     if not re.search(r"[A-Za-z]", s):
         return True
-    if re.fullmatch(r"[A-Z0-9_]+", s):
+    if re.fullmatch(r"[A-Z0-9_]+", s) and not re.fullmatch(r"[A-Z]{2,6}", s):   # OUI/YES : texte
         return True
     if s.startswith("Interface\\") or "\\Icons\\" in s:
         return True
@@ -118,7 +118,10 @@ def paires(src):
                 run = run[:-1]
         for k in range(0, len(run) - 1, 2):
             fr, en = run[k], run[k + 1]
-            if not technique(en) and not technique(fr) and fr != en or (fr == en and " " in en):
+            if technique(en) or technique(fr):
+                continue
+            # même mot dans les deux langues (« Combat », « Session ») : un texte aussi, sauf un identifiant
+            if fr != en or " " in en or re.fullmatch(r"[A-Z][a-z]+", en):
                 res.append((fr, en))
     return res
 

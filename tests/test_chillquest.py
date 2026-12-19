@@ -7,6 +7,7 @@ ou double-cliquer sur tests\\lancer_tests.bat
 """
 import os
 import re
+import sys
 import unittest
 
 from lupa.lua51 import LuaRuntime
@@ -1894,6 +1895,75 @@ class Langues(Base):
         self.assertIsNone(jeu.db().lang)                       # nouvelle installation : suit la langue du jeu
         self.sans_erreur(jeu)
 
+    # 1.4.0 : allemand, espagnol, italien, portugais, russe (traductions dans Locale_xx.lua)
+    AUTRES = {"deDE": ("Allgemein", "Zu lernende Zauber"), "esES": ("General", "Hechizos por aprender"),
+              "itIT": ("Generale", "Incantesimi da imparare"), "ptBR": ("Geral", "Feitiços para aprender"),
+              "ruRU": ("Общие", "Заклинания к изучению")}
+
+    @staticmethod
+    def phrases_francaises():
+        sys.path.insert(0, os.path.join(ADDON, "outils"))
+        import textes
+        out = set()
+        for nom in os.listdir(ADDON):
+            if nom.endswith(".lua") and not nom.startswith("Locale_"):
+                with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
+                    for fr, en in textes.paires(f.read()):
+                        fr = fr.strip()
+                        if fr != en.strip() and len(fr) >= 12 and "%" not in fr and "|" not in fr:
+                            out.add(fr)
+        return out
+
+    def test_autres_langues_du_jeu(self):
+        """Jeu allemand, espagnol... : l'addon prend sa langue, affiche ses textes et tourne sans erreur."""
+        for locale, (onglet, sorts) in self.AUTRES.items():
+            with self.subTest(locale=locale):
+                jeu = Jeu(langue=locale)
+                monde_anglais(jeu)
+                jeu.connexion()
+                jeu.sim.fire("TRAINER_SHOW")
+                jeu.sim.advance(6)
+                for c in ("/chill help", "/chill summary", "/chill turnin", "/chill spells", "/chill spells next",
+                          "/chill alerts", "/chill route reminders", "/chill bags", "/chill talents",
+                          "/chill errors", "/chill marks", "/chill ping", "/chill language xx"):
+                    jeu.cmd(c)
+                    jeu.sim.advance(1)
+                jeu.cmd("/chill options")
+                self.assertIsNotNone(jeu.sim.find_text(onglet), onglet)
+                self.assertIsNotNone(jeu.sim.find_text(sorts), sorts)
+                # aucune phrase française du code à l'écran (le détecteur d'accents confondrait l'espagnol...)
+                ecran = textes_visibles(jeu)
+                restes = sorted(fr for fr in self.phrases_francaises() if fr in ecran)
+                self.assertEqual(restes, [], "du francais en " + locale)
+                self.assertIsNone(jeu.db().lang)
+                self.sans_erreur(jeu)
+
+    def test_choisir_une_autre_langue(self):
+        """Client francais : /chill langue de passe en allemand ; le russe n'est pas proposé au clic (police)."""
+        self.jeu.connexion()
+        self.jeu.cmd("/chill langue allemand")
+        self.assertEqual(self.jeu.db().lang, "de")
+        self.jeu.cmd("/chill options")
+        self.assertIsNotNone(self.jeu.sim.find_text("Allgemein"))
+        self.jeu.cmd("/chill language ru")
+        self.assertEqual(self.jeu.db().lang, "ru")
+        self.jeu.cmd("/chill langue fr")
+        self.assertIsNotNone(self.jeu.sim.find_text("Général"))
+        self.sans_erreur()
+
+    def test_traductions_a_jour(self):
+        """Chaque Locale_xx.lua ne contient que des textes du code, avec les mêmes %s/%d et codes couleur."""
+        sys.path.insert(0, os.path.join(ADDON, "outils"))
+        import locales
+        import textes
+        code = textes.textes()
+        for lg in locales.LANGUES:
+            loc = textes.lire_locale(lg)
+            self.assertTrue(loc, lg)
+            self.assertEqual([k for k in loc if k not in code], [], "textes disparus du code dans " + lg)
+            for en, tr in loc.items():
+                self.assertEqual(locales.signature(tr), locales.signature(en), "%s : %r" % (lg, en))
+
     def test_unites_en_anglais_yards(self):
         """En anglais, les distances sont en yards (yd), comme dans le jeu anglais."""
         jeu = Jeu(langue="enUS")
@@ -1982,7 +2052,7 @@ class Langues(Base):
         self.jeu.sim.click("Langue / Language")                    # puis la suivante : allemand
         self.assertEqual(self.jeu.db().lang, "de")
         self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100Deutsch|r"))
-        for _ in range(5):                                           # es, it, pt, ru, puis retour au français
+        for _ in range(4):                                           # es, it, pt, puis retour au français (pas le russe : police)
             self.jeu.sim.click("Langue / Language")
         self.assertEqual(self.jeu.db().lang, "fr")
         self.assertIsNotNone(self.jeu.sim.find_text("Sons"))
