@@ -5821,7 +5821,7 @@ class Alertes(Base):
         self.jeu.cmd("/chill alertes test")
         self.assertTrue(self.allume())
         self.assertTrue(self.allume("mana"))
-        self.jeu.sim.advance(5)
+        self.jeu.sim.advance(16)
         self.assertFalse(self.allume())
         self.assertFalse(self.allume("mana"))
         self.sans_erreur()

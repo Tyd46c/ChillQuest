@@ -423,15 +423,15 @@ local function CheckLow()
     Light("mana")
 end
 
--- /chill alertes test : les deux voyants s'allument 4 secondes, pour voir où ils sont
+-- /chill alertes test : les deux voyants s'allument 15 secondes, pour voir où ils sont et les placer
 local function TestFlash()
     testing = true
     if not (DB.pos and DB.pos.lowIcons) then PlaceIcons() end
     lowHolder:Show()
     for _, g in pairs(gates) do g:SetAlpha(1) g.anim:Play() end
-    Print(T("Test : les voyants vie (rouge) et mana (bleu) clignotent 4 secondes. Alt + glisser pour les déplacer.",
-        "Test: the health (red) and mana (blue) lights flash for 4 seconds. Alt + drag to move them."))
-    C_Timer.After(4, function()
+    Print(T("Test : les voyants vie (rouge) et mana (bleu) clignotent 15 secondes : Alt + glisser pour les placer où tu veux.",
+        "Test: the health (red) and mana (blue) lights flash for 15 seconds: Alt + drag to place them where you like."))
+    C_Timer.After(15, function()
         testing = false
         lowHolder:Hide()
         CQ.safe("vie basse", CheckLow)
