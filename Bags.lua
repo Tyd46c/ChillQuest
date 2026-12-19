@@ -494,7 +494,68 @@ On("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then Refresh() e
 On("PLAYER_MONEY", function() if win:IsShown() then UpdateFooter() end end)
 
 ------------------------------------------------------------------ commande
--- /chill sacs : ouvrir / fermer ; on / off ; colonnes N ; taille N ; reset
+-- /chill sacs debug : ce qui est dessiné sur une case vide et une case pleine (pour chercher un défaut
+-- d'affichage) ; écrit dans la discussion et gardé dans ChillQuestDB.bagsDebug (lu après /reload)
+local function DescribeButton(b, title, out)
+    out[#out + 1] = title
+    local names = {}
+    for k, v in pairs(b) do
+        if type(k) == "string" and type(v) == "table" and v.GetObjectType then names[v] = k end
+    end
+    local function Describe(r, depth)
+        local ok, shown = pcall(r.IsShown, r)
+        if not (ok and shown) then return end
+        local kind = r:GetObjectType()
+        local line = string.rep("  ", depth) .. kind .. " " .. (names[r] or r:GetName() or "?")
+        if kind == "Texture" then
+            local atlas = r.GetAtlas and r:GetAtlas()
+            local tex = r.GetTexture and r:GetTexture()
+            local layer, sub = r:GetDrawLayer()
+            local cr, cg, cb, ca = r:GetVertexColor()
+            line = line .. string.format(" [%s] %s %s/%s a=%.2f c=%.2f,%.2f,%.2f", tostring(atlas or tex),
+                r.GetBlendMode and r:GetBlendMode() or "", tostring(layer), tostring(sub), r:GetAlpha(), cr or 0, cg or 0, cb or 0)
+        end
+        out[#out + 1] = line
+        if r.GetRegions and kind ~= "Texture" and depth > 0 then
+            for _, sub in ipairs({ r:GetRegions() }) do Describe(sub, depth + 1) end
+        end
+        if r.GetChildren then
+            for _, ch in ipairs({ r:GetChildren() }) do Describe(ch, depth + 1) end
+        end
+    end
+    for _, sub in ipairs({ b:GetRegions() }) do Describe(sub, 1) end
+    for _, ch in ipairs({ b:GetChildren() }) do Describe(ch, 1) end
+    local n, p, h = b.GetNormalTexture and b:GetNormalTexture(), b.GetPushedTexture and b:GetPushedTexture(),
+        b.GetHighlightTexture and b:GetHighlightTexture()
+    out[#out + 1] = "  normal=" .. tostring(n and (n:GetAtlas() or n:GetTexture())) .. " pushed=" .. tostring(p and (p:GetAtlas() or p:GetTexture()))
+        .. " highlight=" .. tostring(h and (h:GetAtlas() or h:GetTexture()))
+    if b.GetChecked then out[#out + 1] = "  checked=" .. tostring(b:GetChecked()) end
+end
+
+local function DebugBags()
+    if not win:IsShown() then
+        Print(T("Ouvre d'abord les sacs, puis retape /chill sacs debug.", "Open the bags first, then type /chill bags debug again."))
+        return
+    end
+    local empty, full
+    for bag = 0, LAST do
+        for _, b in ipairs(buttons[bag] or {}) do
+            if b:IsShown() then
+                if b.cqInfo then full = full or b else empty = empty or b end
+            end
+        end
+    end
+    local out = { "ChillQuest " .. tostring(GetAddOnMetadata and GetAddOnMetadata("ChillQuest", "Version") or "")
+        .. " / " .. tostring(GetBuildInfo and select(1, GetBuildInfo())) }
+    if empty then DescribeButton(empty, "CASE VIDE", out) end
+    if full then DescribeButton(full, "CASE PLEINE", out) end
+    DB.bagsDebug = out
+    for _, l in ipairs(out) do Print(l) end
+    Print(T("|cffffd100C'est noté. Tape /reload pour l'enregistrer.|r",
+            "|cffffd100Saved. Type /reload to write it to disk.|r"))
+end
+
+-- /chill sacs : ouvrir / fermer ; on / off ; colonnes N ; taille N ; reset ; debug
 local function BagsCommand(arg)
     arg = arg or ""
     local word, num = arg:match("^(%S*)%s*(.-)$")
@@ -504,7 +565,9 @@ local function BagsCommand(arg)
                 "Baganator is still loaded: ChillQuest leaves the bags to it."))
         return
     end
-    if word == "on" or word == "off" then
+    if word == "debug" then
+        safe("sacs debug", DebugBags)
+    elseif word == "on" or word == "off" then
         DB.bags.on = (word == "on")
         ApplyBags()
         Print(T("Sacs dans une seule fenêtre : ", "Bags in a single window: ")

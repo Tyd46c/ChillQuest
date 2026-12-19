@@ -4160,6 +4160,18 @@ class SacsDansUneFenetre(Base):
         self.assertEqual(self.jeu.db().bags.columns, 10)
         self.sans_erreur()
 
+    def test_debug_des_cases(self):
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill sacs debug")
+        self.assertIn("Ouvre d'abord les sacs", self.jeu.sortie())
+        self.jeu.run("OpenAllBags()")
+        self.jeu.cmd("/chill sacs debug")
+        lignes = list(self.jeu.db().bagsDebug.values())
+        self.assertIn("CASE VIDE", lignes)
+        self.assertIn("CASE PLEINE", lignes)
+        self.sans_erreur()
+
     def test_en_anglais(self):
         jeu = Jeu(langue="enUS")
         sacs_remplis(jeu)
