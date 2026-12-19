@@ -265,6 +265,101 @@ On("PLAYER_LEVEL_UP", function(level)
     end)
 end)
 
+------------------------------------------------------------------ vie et mana critiques : cadre qui clignote
+-- Un cadre rouge (vie) ou bleu (mana) clignote autour de ton portrait sous le seuil. Pas pour l'énergie ni
+-- la rage (elles bougent sans cesse). Sur Forever, le jeu peut cacher la vie aux addons en combat (valeurs
+-- « secrètes ») : si on ne peut pas la lire, on ne montre rien et on le note (/chill alertes vie).
+local flash = CreateFrame("Frame", "ChillQuestLowFlash", UIParent)
+flash:SetFrameStrata("HIGH")
+flash:Hide()
+flash.edges = {}
+for _, s in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
+                     { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local t = flash:CreateTexture(nil, "OVERLAY")
+    t:SetPoint(s[1])
+    t:SetPoint(s[2])
+    if s[1] == "TOPLEFT" and s[2] == "BOTTOMLEFT" or s[1] == "TOPRIGHT" then t:SetWidth(4) else t:SetHeight(4) end
+    flash.edges[#flash.edges + 1] = t
+end
+flash.fill = flash:CreateTexture(nil, "BACKGROUND")
+flash.fill:SetAllPoints()
+flash.anim = flash:CreateAnimationGroup()
+flash.anim:SetLooping("BOUNCE")
+do
+    local a = flash.anim:CreateAnimation("Alpha")
+    a:SetFromAlpha(1)
+    a:SetToAlpha(0.15)
+    a:SetDuration(0.45)
+    a:SetSmoothing("IN_OUT")
+end
+
+local lowRead = { ok = 0, secret = 0 }     -- lectures réussies / refusées par le jeu (pour savoir)
+
+-- part en % (0 à 100) ; nil si le jeu ne le dit pas
+local function Percent(cur, max)
+    local ok, pct = pcall(function()
+        local c, m = cur(), max()
+        if m and m > 0 then
+            local p = c * 100 / m
+            if p <= 100 or p > 100 then return p end    -- comparer ici : une valeur « secrète » échoue dans le pcall
+        end
+    end)
+    if ok then
+        if pct then lowRead.ok = lowRead.ok + 1 end
+        return pct
+    end
+    lowRead.secret = lowRead.secret + 1
+    return nil
+end
+
+local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
+local lowState                     -- nil, "health", "mana"
+
+local function CheckLow()
+    local state
+    if DB and DB.alerts.low and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
+        local hp = Percent(function() return UnitHealth("player") end, function() return UnitHealthMax("player") end)
+        if hp and hp <= (DB.alerts.lowHealth or 30) then
+            state = "health"
+        else
+            local mp = Percent(function() return UnitPower("player", MANA) end,
+                function() return UnitPowerMax("player", MANA) end)
+            if mp and mp <= (DB.alerts.lowMana or 20) then state = "mana" end
+        end
+    end
+    if state == lowState then return end
+    lowState = state
+    if not state then
+        flash.anim:Stop()
+        flash:Hide()
+        return
+    end
+    local r, g, b = 1, 0.1, 0.1
+    if state == "mana" then r, g, b = 0.2, 0.5, 1 end
+    for _, t in ipairs(flash.edges) do t:SetColorTexture(r, g, b, 0.95) end
+    flash.fill:SetColorTexture(r, g, b, 0.18)
+    local target = PlayerFrame
+    flash:ClearAllPoints()
+    if target and target.IsShown and target:IsShown() then
+        flash:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
+        flash:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 4, -4)
+    else
+        flash:SetSize(220, 80)
+        flash:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20)
+    end
+    flash:Show()
+    flash.anim:Play()
+end
+
+local lowWatch = CreateFrame("Frame")
+for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }) do
+    if lowWatch.RegisterUnitEvent then lowWatch:RegisterUnitEvent(e, "player") else lowWatch:RegisterEvent(e) end
+end
+lowWatch:SetScript("OnEvent", function(_, _, unit) if unit == "player" then CQ.safe("vie basse", CheckLow) end end)
+On("PLAYER_ENTERING_WORLD", function() CQ.safe("vie basse", CheckLow) end)
+On("PLAYER_DEAD", function() CQ.safe("vie basse", CheckLow) end)
+On("PLAYER_ALIVE", function() CQ.safe("vie basse", CheckLow) end)
+
 ------------------------------------------------------------------ commande /chill alertes
 local KEYS = {
     usure = "durability", durability = "durability", reparer = "durability",
@@ -272,13 +367,15 @@ local KEYS = {
     reactifs = "reagents", munitions = "reagents", reagents = "reagents", ammo = "reagents",
     photo = "shot", screenshot = "shot", shot = "shot",
     mage = "mage", eau = "mage", water = "mage", gemmes = "mage", gems = "mage",
+    vie = "low", mana = "low", health = "low", low = "low", critique = "low",
 }
 local NAMES = {
     durability = { "usure de l'équipement", "gear wear" }, bags = { "sacs presque pleins", "bags almost full" },
     reagents = { "munitions et réactifs", "ammo and reagents" }, shot = { "photo au niveau gagné", "level-up screenshot" },
     mage = { "provisions du mage (eau, nourriture, gemmes)", "mage supplies (water, food, gems)" },
+    low = { "vie et mana critiques (cadre qui clignote)", "critical health and mana (flashing frame)" },
 }
-local ORDER = { "durability", "bags", "reagents", "mage", "shot" }
+local ORDER = { "durability", "bags", "reagents", "mage", "low", "shot" }
 
 local function AlertsCommand(arg)
     local key = KEYS[(arg or ""):lower()]
@@ -287,15 +384,21 @@ local function AlertsCommand(arg)
         if key == "durability" then wornState = nil end
         if key == "bags" then bagState = nil end
         if key == "mage" then supplyState = {} end
+        if key == "low" then lowState = false CheckLow() end
     elseif arg and arg ~= "" then
-        Print(T("Alertes : /chill alertes [usure | sacs | reactifs | mage | photo] (allume ou éteint).",
-            "Alerts: /chill alerts [durability | bags | reagents | mage | screenshot] (turns on or off)."))
+        Print(T("Alertes : /chill alertes [usure | sacs | reactifs | mage | vie | photo] (allume ou éteint).",
+            "Alerts: /chill alerts [durability | bags | reagents | mage | health | screenshot] (turns on or off)."))
     end
     for _, k in ipairs(ORDER) do
         Print(string.format("  %s : %s", T(NAMES[k][1], NAMES[k][2]),
             DB.alerts[k] and ("|cff55ff55" .. T("oui", "on") .. "|r") or ("|cffff5555" .. T("non", "off") .. "|r")))
     end
+    if lowRead.secret > 0 then             -- le jeu a caché la vie ou la mana : on le dit franchement
+        Print("|cffff9900" .. string.format(T("Vie / mana : le jeu en a caché %d lecture(s) sur %d (en combat ?) : le cadre ne peut pas clignoter à ces moments-là.",
+            "Health / mana: the game hid %d reading(s) out of %d (in combat?): the frame can't flash at those times."),
+            lowRead.secret, lowRead.secret + lowRead.ok) .. "|r")
+    end
 end
 CQ.AlertsCommand = AlertsCommand
 CQ.CheckAlerts = function() CheckDurability() CheckBags() CheckReagents() CheckMage() end
-CQ.MageSupplies = MageSupplies
+CQ.MageSupplies, CQ.CheckLow = MageSupplies, CheckLow

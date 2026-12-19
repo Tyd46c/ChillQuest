@@ -5730,6 +5730,64 @@ class Alertes(Base):
             self.assertGreaterEqual(texte, min(len(msg.encode('utf-8')) * 6, 760))   # le texte tient sans être coupé
         self.sans_erreur()
 
+    # vie et mana critiques : cadre qui clignote autour du portrait
+    VIE = """
+        SIM.hp, SIM.hpMax, SIM.mp, SIM.mpMax = 100, 100, 100, 100
+        UnitHealth = function() return SIM.hp end
+        UnitHealthMax = function() return SIM.hpMax end
+        UnitPower = function(u, t) return SIM.mp end
+        UnitPowerMax = function(u, t) return SIM.mpMax end
+    """
+
+    def vie(self, hp=None, mp=None):
+        if hp is not None: self.jeu.run("SIM.hp = %d" % hp)
+        if mp is not None: self.jeu.run("SIM.mp = %d" % mp)
+        self.jeu.sim.fire("UNIT_HEALTH", "player")
+
+    def flash(self):
+        return self.jeu.eval("ChillQuestLowFlash:IsShown()")
+
+    def test_vie_critique_clignote_rouge(self):
+        self.jeu.run(self.VIE)
+        self.jeu.connexion()
+        self.vie(hp=50)
+        self.assertFalse(self.flash())
+        self.vie(hp=25)
+        self.assertTrue(self.flash())
+        self.assertTrue(self.jeu.eval("ChillQuestLowFlash.anim:IsPlaying()"))
+        self.vie(hp=80)
+        self.assertFalse(self.flash())
+        self.sans_erreur()
+
+    def test_mana_critique_puis_reglage(self):
+        self.jeu.run(self.VIE)
+        self.jeu.connexion()
+        self.vie(mp=15)
+        self.assertTrue(self.flash())
+        self.jeu.run("ChillQuestDB.alerts.lowMana = 10")
+        self.vie(mp=15)
+        self.assertFalse(self.flash())
+        self.sans_erreur()
+
+    def test_vie_cachee_par_le_jeu(self):
+        # sur Forever, la vie peut être « secrète » en combat : rien ne clignote, rien ne casse, et on le dit
+        self.jeu.run(self.VIE)
+        self.jeu.run("UnitHealth = function() error('valeur secrète') end UnitPower = UnitHealth")
+        self.jeu.connexion()
+        self.vie()
+        self.assertFalse(self.flash())
+        self.jeu.cmd("/chill alertes")
+        self.assertIn("le jeu en a caché", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_vie_critique_eteinte(self):
+        self.jeu.run(self.VIE)
+        self.jeu.connexion()
+        self.vie(hp=10)
+        self.jeu.cmd("/chill alertes vie")
+        self.assertFalse(self.flash())
+        self.sans_erreur()
+
     def test_xp_par_heure_sur_l_horloge(self):
         self.jeu.connexion()
         self.jeu.sim.onupdate(1.1)

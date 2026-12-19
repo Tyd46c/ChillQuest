@@ -251,6 +251,9 @@ local MODULES = {
     { "Rappel de détection", "Tracking reminder", "Si tu connais une détection (plantes, minerais, trésors, pistage) et qu'aucune n'est allumée, une icône la rallume d'un clic. Le jeu l'éteint à chaque mort.",
       "If you know a tracking spell (herbs, minerals, treasure, beasts...) and none is on, an icon turns it back on in one click. The game turns it off every time you die.",
       function() return DB.buffs.tracking end, function(v) DB.buffs.tracking = v if CQ.UpdateBuffs then CQ.UpdateBuffs() end end, id = "tracking" },
+    { "Vie et mana critiques", "Critical health and mana", "Un cadre rouge (vie) ou bleu (mana) clignote autour de ton portrait quand elle passe sous le seuil.",
+      "A red (health) or blue (mana) frame flashes around your portrait when it drops below the threshold.",
+      function() return DB.alerts.low end, function(v) DB.alerts.low = v if CQ.CheckLow then CQ.CheckLow() end end, id = "low" },
     { "Photo au niveau gagné", "Level-up screenshot", "Une capture d'écran à chaque niveau, en souvenir.",
       "A screenshot on every level up, as a keepsake.",
       function() return DB.alerts.shot end, function(v) DB.alerts.shot = v end, id = "shot" },
@@ -654,6 +657,13 @@ local function BuildOptions()
     Mod(p, "reagents")
     Mod(p, "mage")
     Mod(p, "tracking")
+    Mod(p, "low")
+    Stepper(p, "Vie critique sous (%)", "Critical health below (%)", function() return DB.alerts.lowHealth end,
+        function(v) DB.alerts.lowHealth = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 10, 60,
+        "Le cadre rouge clignote sous cette part de ta vie.", "The red frame flashes below this share of your health.")
+    Stepper(p, "Mana critique sous (%)", "Critical mana below (%)", function() return DB.alerts.lowMana end,
+        function(v) DB.alerts.lowMana = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 5, 60,
+        "Le cadre bleu clignote sous cette part de ta mana.", "The blue frame flashes below this share of your mana.")
     Mod(p, "rares")
     Mod(p, "shot")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
@@ -665,9 +675,12 @@ local function BuildOptions()
         "Every part of the addon: one click turns it on or off.")
     local half = math.ceil(#MODULES / 2)
     local y0 = p.y
+    -- l'écart entre les lignes se resserre tout seul pour que la liste tienne dans la page (26 au plus)
+    local room = p:GetHeight() + y0 - 24                   -- hauteur libre sous la description, moins une ligne
+    local step = math.min(26, math.floor(room / math.max(1, half - 1)))
     for i, m in ipairs(MODULES) do
         local col, row = (i <= half) and 0 or 1, (i <= half) and (i - 1) or (i - 1 - half)
-        p.y = y0 - row * (half > 16 and 24 or 26)           -- un peu plus serré quand la liste s'allonge
+        p.y = y0 - row * step
         Row(p, m[1], m[2], function() return YesNo(m[5]()) end, function() safe("modules", m[6], not m[5]()) end,
             m[3], m[4], col * (HALF_W + 8), HALF_W)
     end

@@ -88,6 +88,8 @@ CE QUE FAIT L'ADDON
   s'épuisent, et une capture d'écran quand vous gagnez un niveau. XP par heure sur l'horloge.
   Pour le mage : eau ou nourriture invoquée sous 10, gemme de mana manquante, et un rappel
   en quittant une ville si vous êtes à court.
+  Vie ou mana critique : un cadre rouge ou bleu clignote autour de votre portrait (seuils dans
+  l'onglet Alertes).
 - Quêtes grises abandonnées d'un clic, « merci » automatique quand on vous donne un buff,
   pêche au double-clic droit, tchat caché ou affiché avec /tc.
 - Attrape-erreurs Lua : les erreurs sont gardées, et « Tout copier » donne un relevé à
