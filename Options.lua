@@ -518,7 +518,7 @@ local function BuildOptions()
         "Un clic : la liste des langues (français, anglais, allemand, espagnol, italien, portugais). Tous les textes de l'addon changent tout de suite.",
         "One click: the list of languages (French, English, German, Spanish, Italian, Portuguese). Every text of the addon changes at once.")
     langList = CreateFrame("Frame", nil, langRow, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    langList:SetFrameStrata("DIALOG")
+    langList:SetToplevel(true)
     langList:SetPoint("TOPRIGHT", langRow, "BOTTOMRIGHT", 0, -2)
     langList:SetWidth(200)
     langList.bg = langList:CreateTexture(nil, "BACKGROUND")
@@ -565,7 +565,11 @@ local function BuildOptions()
             end
         end
         self:SetHeight(-y + 2)
+        -- au-dessus des lignes d'en dessous : même couche que la fenêtre, mais bien plus haut dans la pile
+        self:SetFrameStrata(optFrame:GetFrameStrata())
+        self:SetFrameLevel(optFrame:GetFrameLevel() + 100)
         self:Show()
+        self:Raise()
     end
     optFrame:HookScript("OnHide", function() langList:Hide() end)
     langRow:HookScript("OnHide", function() langList:Hide() end)
