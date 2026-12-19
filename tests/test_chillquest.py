@@ -4160,6 +4160,30 @@ class SacsDansUneFenetre(Base):
         self.assertEqual(self.jeu.db().bags.columns, 10)
         self.sans_erreur()
 
+    def test_lueur_boutique_eteinte(self):
+        # vu en jeu : la lueur bleue « boutique » du modèle était allumée sur toutes les cases
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        self.jeu.run('''
+            for _, list in pairs(SIM.ns.BagButtons) do
+                for _, b in pairs(list) do
+                    b.BattlepayItemTexture = b:CreateTexture(nil, "OVERLAY")
+                    b.BattlepayItemTexture:Show()
+                end
+            end''')
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        allumees = self.jeu.eval('''(function()
+            local n = 0
+            for _, list in pairs(SIM.ns.BagButtons) do
+                for _, b in pairs(list) do
+                    if b:IsShown() and b.BattlepayItemTexture:IsShown() then n = n + 1 end
+                end
+            end
+            return n end)()''')
+        self.assertEqual(allumees, 0)
+        self.sans_erreur()
+
     def test_debug_des_cases(self):
         sacs_remplis(self.jeu)
         self.jeu.connexion()

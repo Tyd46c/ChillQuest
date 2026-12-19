@@ -167,6 +167,16 @@ local function UpdateButton(b)
         b:UpdateQuestItem(q.isQuestItem, q.questID, q.isActive)
     end
     UpdateCooldown(b, bag, slot)
+    -- lueur bleue « objet de la boutique » : le modèle la laisse allumée sur toutes les cases (vu en jeu
+    -- sur Forever, même vides) ; on ne la garde que pour un vrai objet de la boutique
+    if type(b.BattlepayItemTexture) == "table" and b.BattlepayItemTexture.SetShown then
+        local shop = false
+        if info and Box.IsBattlePayItem then
+            local okShop, res = pcall(Box.IsBattlePayItem, bag, slot)
+            shop = okShop and res == true
+        end
+        b.BattlepayItemTexture:SetShown(shop)
+    end
     local ok = Matches(info)
     b.cqMatch = ok
     b:SetAlpha(ok and 1 or 0.25)
