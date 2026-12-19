@@ -529,9 +529,10 @@ local function BuildOptions()
     Mod(p, "remind")
     Mod(p, "chains")
     Mod(p, "read")
-    Stepper(p, "Taille du texte de quête", "Quest text size", function() return DB.read.scale end,
+    Stepper(p, "Mode lecture : taille de la fenêtre", "Reading mode: window size", function() return DB.read.scale end,
         function(v) DB.read.scale = v end, 0.1, 1, 2,
-        "En mode lecture : la taille du texte des quêtes (de 1 à 2).", "In reading mode: the quest text size (from 1 to 2).")
+        "Quand le mode lecture est allumé, la fenêtre de quête (texte, boutons, récompenses) grossit : 1 = taille normale, 2 = deux fois plus grande. Sans effet si le mode lecture est éteint.",
+        "When reading mode is on, the quest window (text, buttons, rewards) grows: 1 = normal size, 2 = twice as big. No effect while reading mode is off.")
     Mod(p, "auto")
     Mod(p, "corpse")
     Mod(p, "ground")
@@ -833,7 +834,7 @@ Cmd("lecture reading read", function(arg)
     if n then
         if n >= 1 and n <= 2 then
             DB.read.scale = n
-            Print(T("Taille du texte de quête : ", "Quest text size: ") .. n)
+            Print(T("Mode lecture : taille de la fenêtre : ", "Reading mode: window size: ") .. n)
         else
             Print(T("Utilisation : /chill lecture 1.4   (entre 1 et 2)", "Usage: /chill reading 1.4   (between 1 and 2)"))
         end
