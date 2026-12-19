@@ -336,6 +336,28 @@ class Sorts(Base):
         self.assertEqual(str(self.jeu.eval("SIM.ns.SortsBtn.txt._text")), "1")
         self.sans_erreur()
 
+    def test_sort_deja_connu_retire_au_chargement(self):
+        # vu en jeu le 19/12 : la Jade de mana, apprise avant la correction, restait dans le livre
+        self.jeu.run('''
+            SIM.trainer = {
+                { name = "Invocation d'une jade de mana", rank = "", state = "available", level = 18, cost = 1000 },
+                { name = "Trait de feu", rank = "", state = "available", level = 18, cost = 1000 },
+                { name = "Trait de feu", rank = "", state = "unavailable", level = 24, cost = 2000 },
+            }''')
+        self.jeu.connexion()
+        self.ouvrir_maitre()
+        self.jeu.sim.fire("TRAINER_CLOSED")
+        self.jeu.run('''C_Spell.GetSpellInfo = function(n)
+            if n == "Invocation d'une jade de mana" or n == "Trait de feu" then return { name = n } end end''')
+        self.jeu.sim.fire("SPELLS_CHANGED")
+        self.jeu.sim.advance(2)
+        self.jeu.cmd("/chill sorts")
+        out = self.jeu.sortie()
+        self.assertIn("Tu as 1 sort(s) à apprendre", out)
+        self.assertIn("- Trait de feu", out)                # plusieurs rangs : on ne peut pas trancher par le nom
+        self.assertNotIn("- Invocation d'une jade de mana", out)
+        self.sans_erreur()
+
     def test_point_d_interrogation_avant_la_premiere_visite(self):
         self.jeu.connexion()
         self.jeu.sim.advance(6)

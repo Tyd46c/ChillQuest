@@ -193,6 +193,33 @@ local function MarkLearned(name)
     if best then best.s = "used" end
 end
 
+-- sorts déjà connus mais encore comptés (appris avant la 1.3.2, ou sans que le jeu le signale) : pour un
+-- sort à un seul rang (ex. Invocation d'une jade de mana), le connaître par son nom suffit. Un sort à
+-- plusieurs rangs (Trait de feu) ne peut pas être tranché ainsi : la prochaine visite au maître le fera.
+local function KnownByName(name)
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, name)
+        if ok then return info ~= nil end
+    end
+    if GetSpellInfo then
+        local ok, n = pcall(GetSpellInfo, name)
+        if ok then return n ~= nil end
+    end
+    return false
+end
+
+local function CleanKnown()
+    local rec = DB and DB.trainer and DB.trainer[CharKey()]
+    if not rec then return end
+    local ranks = {}
+    for _, e in pairs(DB.classSpells and DB.classSpells[ClassKey()] or {}) do ranks[e.n] = (ranks[e.n] or 0) + 1 end
+    for _, e in ipairs(rec.list) do ranks[e.n] = math.max(ranks[e.n] or 0, 1) end
+    for _, e in ipairs(rec.list) do
+        -- (un rang écrit, « Rang 2 », dit qu'il y en a d'autres : on ne tranche pas)
+        if e.s ~= "used" and ranks[e.n] == 1 and (e.r or "") == "" and KnownByName(e.n) then e.s = "used" end
+    end
+end
+
 -- tri par niveau, puis par nom
 local function ByLevelName(a, b)
     if a.l ~= b.l then return a.l < b.l end
@@ -684,6 +711,7 @@ end
 ------------------------------------------------------------------ événements
 On("PLAYER_LOGIN", function()
     safe("menage sorts", CleanTrainerData)
+    safe("sorts connus", CleanKnown)
     safe("fiche perso", RememberChar)
     C_Timer.NewTicker(5, function() safe("sortsbtn", RefreshSortsBtn) safe("barresbtn", RefreshBarsBtn) end)
     safe("sortsbtn", RefreshSortsBtn)
@@ -711,6 +739,9 @@ local function LearnedId(id)
     MarkLearned(name)
     RefreshSortsBtn()
 end
+On("SPELLS_CHANGED", function()
+    C_Timer.After(1, function() safe("sorts connus", function() CleanKnown() RefreshSortsBtn() end) end)
+end)
 On("LEARNED_SPELL_IN_TAB", function(id) safe("sort appris", LearnedId, id) end)
 On("LEARNED_SPELL_IN_SKILL_LINE", function(id) safe("sort appris", LearnedId, id) end)
 local learnPattern
