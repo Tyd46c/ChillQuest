@@ -4353,6 +4353,84 @@ def sacs_remplis(jeu):
     """)
 
 
+class SacsRefaits(Base):
+    """1.4.1 : rangement par groupes, infos sur les cases, banque, barre de remplissage, poignée de taille."""
+
+    def ouvrir(self, preparer=None):
+        if preparer:
+            preparer(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+
+    def titres(self):
+        return self.jeu.eval("""(function()
+            local out = {}
+            for _, f in ipairs(SIM.all_frames()) do
+                if f._shown ~= false and type(f._text) == "string" and f._text:find("|cffaaaaaa%(") then out[#out + 1] = f._text end
+            end
+            table.sort(out) return table.concat(out, "\\n") end)()""")
+
+    def test_rangement_par_groupes(self):
+        def prep(jeu):
+            sacs_remplis(jeu)
+            jeu.run("SIM.itemClass = SIM.itemClass or {}  SIM.itemClass[201], SIM.itemClass[203] = 0, 0  SIM.bag_item(1, 5, 204, 'Os brisé', 0, 1, 1)")
+        self.ouvrir(prep)
+        titres = self.titres()
+        for nom in ("Équipement |cffaaaaaa(1)", "Consommables |cffaaaaaa(2)", "Gris (à vendre) |cffaaaaaa(1)", "Places libres"):
+            self.assertIn(nom, titres)
+        # l'épée (équipement, 1er groupe) : première case, sous le titre du groupe (16 points)
+        self.assertEqual(self.jeu.eval("select(5, SIM.ns.BagButtons[0][2]:GetPoint())"), -16)
+        self.assertEqual(self.jeu.eval("(select(4, SIM.ns.BagButtons[0][2]:GetPoint()))"), 0)
+        self.jeu.sim.click("Par sac")                                  # bouton de l'en-tête
+        self.assertFalse(self.jeu.db().bags.groups)
+        self.assertNotIn("Équipement", self.titres())
+        self.sans_erreur()
+
+    def test_infos_sur_les_cases(self):
+        self.ouvrir(equipement_de_mage)
+        b = "SIM.ns.BagButtons[0][%d]"
+        self.assertTrue(self.jeu.eval(b % 3 + ".cqUpgrade"))             # gants 30 > gants portés 20
+        self.assertEqual(self.jeu.eval(b % 3 + ".cqLevel._text"), "30")
+        self.assertFalse(self.jeu.eval(b % 2 + ".cqUpgrade"))            # vieux pantalon 10 < 25
+        self.assertFalse(self.jeu.eval(b % 1 + ".cqUpgrade"))            # maille : un mage ne peut pas
+        self.assertTrue(self.jeu.eval(b % 4 + ".cqEdge[1]:IsShown()"))   # bleu : bordure de couleur
+        self.assertTrue(self.jeu.eval(b % 16 + ".cqEmpty:IsShown()"))    # case vide : fond de case
+        self.sans_erreur()
+
+    def test_barre_de_remplissage(self):
+        self.ouvrir(sacs_remplis)
+        self.jeu.run("local bar = ChillQuestBags.fillBar SIM.barValue = nil bar.SetValue = function(_, v) SIM.barValue = v end")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertAlmostEqual(self.jeu.eval("SIM.barValue"), 3 / 32)
+
+    def test_poignee_change_les_colonnes(self):
+        self.ouvrir(sacs_remplis)
+        self.jeu.run("""local g for _, f in ipairs(SIM.all_frames()) do if f._scripts.OnMouseDown and f._parent == ChillQuestBags then g = f end end
+            SIM.grip = g  SIM.cursor = { 500, 300 }  g:GetScript('OnMouseDown')(g)
+            SIM.cursor = { 500 - 2 * 41, 300 }  g:GetScript('OnUpdate')(g)  g:GetScript('OnMouseUp')(g)""")
+        self.assertEqual(self.jeu.db().bags.columns, 12)              # accrochée à droite : tirer à gauche élargit
+        self.sans_erreur()
+
+    def test_la_banque(self):
+        def prep(jeu):
+            sacs_remplis(jeu)
+            jeu.run("""SIM.slots[-1] = {}  SIM.bag_item(-1, 1, 205, 'Lingot de cuivre', 1, 2, 10)
+                SIM.bankClosed = 0  CloseBankFrame = function() SIM.bankClosed = SIM.bankClosed + 1 end""")
+        self.ouvrir(prep)
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.assertTrue(self.jeu.eval("ChillQuestBank:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestBank.cqSlots"), 16)
+        self.assertEqual(self.jeu.eval("SIM.ns.BankButtons[-1][1]:GetParent():GetID()"), -1)
+        self.assertEqual(self.jeu.eval("SIM.bankClosed"), 0)
+        self.jeu.run("ChillQuestBank:Hide()")                          # fermer notre fenêtre ferme la banque
+        self.assertEqual(self.jeu.eval("SIM.bankClosed"), 1)
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.jeu.sim.fire("BANKFRAME_CLOSED")                          # le jeu ferme : pas de double fermeture
+        self.assertFalse(self.jeu.eval("ChillQuestBank:IsShown()"))
+        self.assertEqual(self.jeu.eval("SIM.bankClosed"), 1)
+        self.sans_erreur()
+
+
 class ChangerDeSac(Base):
     """1.4.1 : un sac plus grand dans les sacs → bouton « Sac plus grand ! » ; glisser un sac sur une icône."""
 

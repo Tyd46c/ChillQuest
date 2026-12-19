@@ -1302,6 +1302,8 @@ C_Item.GetItemInfoInstant = function(id)
 end
 
 -- texte d'un cadre visible (fontstring) contenant un motif
+function SIM.all_frames() return frames end
+
 function SIM.find_text(pattern)
     for _, f in ipairs(frames) do
         if type(f._text) == "string" and f._text:find(pattern, 1, true) then return f._text, f end

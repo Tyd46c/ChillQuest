@@ -104,15 +104,15 @@ local function QualityColor(q)
 end
 
 ------------------------------------------------------------------ rangement par groupes
--- ordre des groupes dans la fenêtre ; « Places libres » toujours à la fin
+-- ordre des groupes dans la fenêtre : { clé, nom français, nom anglais } ; « Places libres » toujours à la fin
 local GROUPS = {
-    { key = "quest", fr = "Quêtes", en = "Quests" },
-    { key = "gear",  fr = "Équipement", en = "Equipment" },
-    { key = "use",   fr = "Consommables", en = "Consumables" },
-    { key = "trade", fr = "Métiers", en = "Trade goods" },
-    { key = "misc",  fr = "Divers", en = "Miscellaneous" },
-    { key = "junk",  fr = "Gris (à vendre)", en = "Grey (to sell)" },
-    { key = "empty", fr = "Places libres", en = "Free slots" },
+    { "quest", "Quêtes", "Quests" },
+    { "gear", "Équipement", "Equipment" },
+    { "use", "Consommables", "Consumables" },
+    { "trade", "Métiers", "Trade goods" },
+    { "misc", "Divers", "Miscellaneous" },
+    { "junk", "Gris (à vendre)", "Grey (to sell)" },
+    { "empty", "Places libres", "Free slots" },
 }
 -- classes d'objets du jeu : 0 consommable, 2 arme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
 -- 9 recette, 11 carquois, 12 quête
@@ -346,6 +346,18 @@ local function HeaderText(v, i)
     return h
 end
 
+-- le groupe de chaque case visible, à la suite : s'il n'a pas changé, inutile de tout replacer
+local function GroupSig(v)
+    if not DB.bags.groups then return "" end
+    local parts = {}
+    for _, bag in ipairs(v.bagList()) do
+        if not Hidden(v, bag) then
+            for slot = 1, NumSlots(bag) do parts[#parts + 1] = GroupOf(bag, slot, SlotInfo(bag, slot)) end
+        end
+    end
+    return table.concat(parts, ",")
+end
+
 -- place les cases en grille (par groupes, ou sac après sac) ; crée celles qui manquent (jamais en combat)
 local function Layout(v)
     v = v or main
@@ -393,8 +405,8 @@ local function Layout(v)
     if DB.bags.groups then
         for _, g in ipairs(GROUPS) do
             local items = {}
-            for _, it in ipairs(order) do if it.g == g.key then items[#items + 1] = it end end
-            Place(items, T(g.fr, g.en))
+            for _, it in ipairs(order) do if it.g == g[1] then items[#items + 1] = it end end
+            Place(items, T(g[2], g[3]))
         end
     else
         Place(order)
@@ -402,6 +414,7 @@ local function Layout(v)
     for i = hi + 1, #v.headers do v.headers[i]:Hide() end
     local h = math.max(y - GAP, SIZE)
     v.win.cqSlots, v.win.cqAllSlots = placed, all
+    v.sig = GroupSig(v)
     v.area:SetSize(w, h)
     v.win:SetSize(w + 2 * PAD, v.top + h + BOTTOM)
     v.win:SetScale(DB.bags.scale or 1)
@@ -703,7 +716,7 @@ grip:SetScript("OnUpdate", function(self)
     if not self.x0 or Busy() then return end
     local x = GetCursorPosition()
     local step = (SIZE + GAP) * win:GetEffectiveScale()
-    local c = math.max(4, math.min(24, self.c0 + math.floor((x - self.x0) * self.dir / step + 0.5)))
+    local c = math.max(6, math.min(24, self.c0 + math.floor((x - self.x0) * self.dir / step + 0.5)))
     if c ~= DB.bags.columns then
         DB.bags.columns = c
         LayoutAll()
@@ -932,9 +945,9 @@ On("BAG_UPDATE_DELAYED", function()
     -- en groupes, un objet qui bouge peut changer de groupe : on replace tout (hors combat)
     local n = 0
     for bag = 0, LAST do n = n + NumSlots(bag) end
-    if n ~= win.cqAllSlots or DB.bags.groups then Layout(main) else Refresh(main) end
+    if n ~= win.cqAllSlots or GroupSig(main) ~= main.sig then Layout(main) else Refresh(main) end
     if bankWin:IsShown() then
-        if DB.bags.groups then Layout(bankView) else Refresh(bankView) end
+        if GroupSig(bankView) ~= bankView.sig then Layout(bankView) else Refresh(bankView) end
     end
 end)
 On("BAG_CONTAINER_UPDATE", function() if Active() then LayoutAll() end end)
