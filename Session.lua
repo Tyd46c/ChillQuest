@@ -73,7 +73,13 @@ local function OnLoot(msg)
         local link = msg:match(p)
         if link then
             link = link:match("(|c.-|h|r)") or link
-            local q = select(3, GetItemInfo(link)) or 0
+            -- Forever n'a plus GetItemInfo en fonction globale (seulement C_Item.GetItemInfo)
+            local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+            local q = 0
+            if info then
+                local ok, _, _, quality = pcall(info, link)
+                q = (ok and tonumber(quality)) or 0
+            end
             if q > S.bestQ then S.bestQ, S.best = q, link end
             return
         end

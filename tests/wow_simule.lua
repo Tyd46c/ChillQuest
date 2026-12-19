@@ -597,6 +597,8 @@ GetItemInfo = function(link)
     if it then return it.name, link, it.quality or 1, nil, nil, nil, nil, nil, nil, nil, it.price or 0 end
 end
 C_Item.GetItemInfo = GetItemInfo
+-- comme sur WoW Forever (1.60.1, vu en jeu le 19/12) : plus de GetItemInfo en fonction globale
+GetItemInfo = nil
 
 -- sacs et marchand
 C_Container = {}
