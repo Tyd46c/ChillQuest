@@ -1,0 +1,5 @@
+**Nouveautés**
+- **Alertes de mage** : eau ou nourriture invoquée sous 10, gemme de mana manquante (Agate, Jade…), et un rappel en quittant une ville si vous êtes à court. Jamais en plein combat. À couper dans les options, onglet Alertes.
+**Corrigé**
+- Une erreur « butin » apparaissait en ramassant des objets.
+- Un long message à l'écran dépassait de son cadre.
