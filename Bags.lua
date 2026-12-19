@@ -310,7 +310,10 @@ local function BagBtn(bag)
     b.hl:SetAllPoints()
     b.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
     b.hl:SetBlendMode("ADD")
+    b:SetScript("OnReceiveDrag", function() CQ.DropBagOn(bag) end)
     b:SetScript("OnClick", function(_, button)
+        if CursorHasItem and CursorHasItem() then CQ.DropBagOn(bag) return end
+        if NumSlots(bag) == 0 then return end                      -- emplacement vide : rien à afficher
         if button == "RightButton" then
             SetBags(function() DB.bags.hidden = {} end)
         elseif IsShiftKeyDown and IsShiftKeyDown() then
@@ -323,6 +326,12 @@ local function BagBtn(bag)
         end
     end)
     b:SetScript("OnEnter", function(self)
+        if NumSlots(bag) == 0 then
+            Tip(self, T("Emplacement de sac vide", "Empty bag slot"), 1, 0.82, 0)
+            GameTooltip:AddLine(T("Glisse un sac ici pour l'équiper.", "Drag a bag here to equip it."), 1, 1, 1)
+            GameTooltip:Show()
+            return
+        end
         Tip(self, BagName(bag), 1, 0.82, 0)
         GameTooltip:AddLine(string.format(T("%d cases, %d libre(s)", "%d slots, %d free"), NumSlots(bag), BagFree(bag)), 1, 1, 1)
         GameTooltip:AddLine(DB.bags.hidden[bag] and T("Caché", "Hidden") or T("Affiché", "Shown"),
@@ -331,6 +340,9 @@ local function BagBtn(bag)
         GameTooltip:AddLine(T("Clic : afficher / cacher ce sac", "Click: show / hide this bag"), 0.6, 0.6, 0.6)
         GameTooltip:AddLine(T("Maj + clic : ce sac seulement", "Shift + click: this bag only"), 0.6, 0.6, 0.6)
         GameTooltip:AddLine(T("Clic droit : tous les sacs", "Right-click: all bags"), 0.6, 0.6, 0.6)
+        if bag ~= 0 then
+            GameTooltip:AddLine(T("Glisser un sac dessus : le remplacer", "Drag a bag onto it: replace it"), 0.6, 0.6, 0.6)
+        end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", TipHide)
@@ -341,7 +353,18 @@ UpdateBagBar = function()
     local x = 0
     for bag = 0, LAST do
         local b = bagBar[bag]
-        if NumSlots(bag) > 0 then
+        local empty = NumSlots(bag) == 0 and bag >= 1 and bag <= (NUM_BAG_SLOTS or 4)   -- on peut y poser un sac
+        if empty then
+            if not b then b = BagBtn(bag) bagBar[bag] = b end
+            b.icon:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+            b.icon:SetDesaturated(false)
+            b.icon:SetAlpha(0.6)
+            b.free:SetText("")
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + 4 + x, -58)
+            b:Show()
+            x = x + 26
+        elseif NumSlots(bag) > 0 then
             if not b then b = BagBtn(bag) bagBar[bag] = b end
             b.icon:SetTexture(BagIcon(bag))
             local shown = not DB.bags.hidden[bag]
@@ -358,6 +381,119 @@ UpdateBagBar = function()
             b:Hide()
         end
     end
+    if CQ.UpdateSwapBtn then CQ.UpdateSwapBtn() end
+end
+
+------------------------------------------------------------------ changer de sac (1.4.1)
+-- Un sac plus grand dans les sacs : un bouton doré le met à la place du plus petit (ou dans un
+-- emplacement vide) ; le jeu fait passer les objets de l'ancien sac dans le nouveau, et range l'ancien
+-- à la place du nouveau. Glisser un sac sur une icône de sac marche aussi.
+local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local function NormalBags() return NUM_BAG_SLOTS or 4 end
+local function InvSlot(bag) return Box.ContainerIDToInventoryID and Box.ContainerIDToInventoryID(bag) end
+
+-- cases d'un sac PAS encore équipé : lues dans son infobulle (« Sac de 14 emplacements », « 14 Slot Bag ») =
+-- la ligne qui porte le nom du type de sac et un nombre ; nil si on ne sait pas (alors pas de proposition)
+local function BagItemSlots(bag, slot, subName)
+    if type(subName) ~= "string" or subName == "" or not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return nil end
+    local ok, n = pcall(function()
+        local data = C_TooltipInfo.GetBagItem(bag, slot)
+        for i = 2, #((data and data.lines) or {}) do
+            local txt = data.lines[i].leftText
+            if type(txt) == "string" and txt:lower():find(subName:lower(), 1, true) then
+                local v = tonumber(txt:match("(%d+)"))
+                if v then return v end
+            end
+        end
+    end)
+    return ok and n or nil
+end
+
+-- l'emplacement à remplacer : un vide, sinon le plus petit sac (jamais celui qui contient le nouveau)
+local function SwapTarget(notBag)
+    local best, bestN
+    for bag = 1, NormalBags() do
+        if bag ~= notBag then
+            local n = NumSlots(bag)
+            if not bestN or n < bestN then best, bestN = bag, n end
+        end
+    end
+    return best, bestN
+end
+
+-- le meilleur sac à équiper : { bag, slot, n, link, target, targetN } ou nil
+local function BetterBag()
+    if not GII then return nil end
+    local found
+    for bag = 0, LAST do
+        for slot = 1, NumSlots(bag) do
+            local info = SlotInfo(bag, slot)
+            if info and info.itemID then
+                local _, _, _, _, _, _, sub, _, _, _, _, classID, subID = GII(info.hyperlink or info.itemID)
+                if classID == 1 and subID == 0 then                    -- un sac ordinaire (pas de métier)
+                    local n = BagItemSlots(bag, slot, sub)
+                    local target, tn = SwapTarget(bag)
+                    if n and target and n > tn and (not found or n > found.n) then
+                        found = { bag = bag, slot = slot, n = n, link = info.hyperlink, target = target, targetN = tn }
+                    end
+                end
+            end
+        end
+    end
+    return found
+end
+CQ.BetterBag = BetterBag
+
+local function NoSwapInCombat()
+    if not Busy() then return false end
+    Print(T("Pas en combat : change de sac après.", "Not in combat: swap bags afterwards."))
+    return true
+end
+
+-- un sac tenu au curseur, lâché sur l'icône d'un sac (ou d'un emplacement vide)
+CQ.DropBagOn = function(bag)
+    if bag == 0 or NoSwapInCombat() then return end
+    local inv = InvSlot(bag)
+    if inv and PutItemInBag then PutItemInBag(inv) end
+end
+
+local swapBtn = CQ.MakeButton(win, "Sac plus grand !", "Bigger bag!", 120, 0.55, 0.42, 0.08)
+swapBtn:SetHeight(20)
+swapBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -59)
+swapBtn:Hide()
+swapBtn:SetScript("OnClick", function(self)
+    local f = BetterBag()
+    if not f then self:Hide() return end
+    if NoSwapInCombat() then return end
+    local inv = InvSlot(f.target)
+    if not (inv and Box.PickupContainerItem and PutItemInBag) then return end
+    Box.PickupContainerItem(f.bag, f.slot)
+    PutItemInBag(inv)
+    if CursorHasItem and CursorHasItem() then                  -- le jeu a refusé : on ne garde rien en main
+        if ClearCursor then ClearCursor() end
+        return
+    end
+    Print(string.format(T("Sac équipé : %s (%d cases au lieu de %d).", "Bag equipped: %s (%d slots instead of %d)."),
+        f.link or "?", f.n, f.targetN))
+end)
+swapBtn:SetScript("OnEnter", function(self)
+    local f = BetterBag()
+    Tip(self, T("Un sac plus grand est dans tes sacs", "A bigger bag is in your bags"), 1, 0.82, 0)
+    if f then
+        GameTooltip:AddLine(string.format(T("%s : %d cases", "%s: %d slots"), f.link or "?", f.n), 1, 1, 1)
+        if f.targetN == 0 then
+            GameTooltip:AddLine(T("Clic : le mettre dans l'emplacement vide.", "Click: put it in the empty slot."), 0.6, 0.6, 0.6, true)
+        else
+            GameTooltip:AddLine(string.format(T("Clic : le mettre à la place de %s (%d cases). Ce qu'il contient passe dans le nouveau.",
+                "Click: put it in place of %s (%d slots). What it holds moves into the new one."), BagName(f.target), f.targetN),
+                0.6, 0.6, 0.6, true)
+        end
+    end
+    GameTooltip:Show()
+end)
+swapBtn:SetScript("OnLeave", TipHide)
+CQ.UpdateSwapBtn = function()
+    swapBtn:SetShown((not Busy() and BetterBag()) and true or false)
 end
 
 searchBox:SetScript("OnTextChanged", function(self)

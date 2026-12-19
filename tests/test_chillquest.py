@@ -4353,6 +4353,60 @@ def sacs_remplis(jeu):
     """)
 
 
+class ChangerDeSac(Base):
+    """1.4.1 : un sac plus grand dans les sacs → bouton « Sac plus grand ! » ; glisser un sac sur une icône."""
+
+    def preparer(self):
+        sacs_remplis(self.jeu)
+        self.jeu.run("""
+            SIM.items[9100] = { name = "Petit sac", quality = 1, price = 5, class = 1, sub = 0, subName = "Sac", bagSize = 6 }
+            for b = 2, 4 do SIM.slots[b] = SIM.slots[b] or {} end
+            SIM.bagSize[2], SIM.bagSize[3], SIM.bagSize[4] = 8, 6, 10
+            SIM.equippedBag[3] = 9100
+            SIM.bag_bag(0, 10, 9001, "Sac en laine", 18)
+        """)
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+
+    def test_remplace_le_plus_petit_sac(self):
+        self.preparer()
+        f = self.jeu.eval("SIM.ns.BetterBag()")
+        self.assertEqual((f.target, f.targetN, f.n), (3, 6, 18))
+        self.assertTrue(self.jeu.eval("select(2, SIM.find_text('Sac plus grand !')):GetParent():IsShown()"))
+        self.jeu.sim.click("Sac plus grand !")
+        self.assertEqual(self.jeu.eval("SIM.bagSize[3]"), 18)
+        self.assertEqual(self.jeu.eval("SIM.slots[0][10].itemID"), 9100)          # l'ancien sac prend sa place
+        self.assertIn("18 cases au lieu de 6", self.jeu.sortie())
+        self.assertIsNone(self.jeu.eval("SIM.ns.BetterBag()"))                   # plus rien à proposer
+        self.sans_erreur()
+
+    def test_emplacement_vide_d_abord(self):
+        sacs_remplis(self.jeu)
+        self.jeu.run('SIM.bag_bag(0, 10, 9001, "Sac en laine", 18)')
+        self.jeu.connexion()
+        self.jeu.run("OpenAllBags()")
+        f = self.jeu.eval("SIM.ns.BetterBag()")
+        self.assertEqual((f.target, f.targetN), (2, 0))
+        self.jeu.sim.click("Sac plus grand !")
+        self.assertEqual(self.jeu.eval("SIM.bagSize[2]"), 18)
+        self.assertIsNone(self.jeu.eval("SIM.slots[0][10]"))
+        self.sans_erreur()
+
+    def test_glisser_un_sac_sur_une_icone(self):
+        self.preparer()
+        self.jeu.run("C_Container.PickupContainerItem(0, 10) SIM.ns.DropBagOn(4)")
+        self.assertEqual(self.jeu.eval("SIM.bagSize[4]"), 18)
+        self.assertFalse(self.jeu.eval("CursorHasItem()"))
+        self.sans_erreur()
+
+    def test_pas_en_combat(self):
+        self.preparer()
+        self.jeu.run("SIM.combat = true")
+        self.jeu.run("C_Container.PickupContainerItem(0, 10) SIM.ns.DropBagOn(4)")
+        self.assertEqual(self.jeu.eval("SIM.bagSize[4]"), 10)
+        self.assertIn("Pas en combat", self.jeu.sortie())
+
+
 class SacsDansUneFenetre(Base):
     """Tous les sacs dans une seule fenêtre (remplace Baganator, en simple)."""
 
@@ -6169,7 +6223,8 @@ class SacsAuChoix(Base):
         self.assertEqual(self.cases(), 48)
         for sac in (0, 1, 2):
             self.assertTrue(self.jeu.eval(self.icone(sac) + ":IsShown()"))
-        self.assertIsNone(self.jeu.eval(self.icone(3)))
+        # emplacement 3 vide : une icône « emplacement vide » pour y glisser un sac
+        self.assertIn("UI-PaperDoll-Slot-Bag", self.jeu.eval(self.icone(3) + ".icon._texture"))
         self.sans_erreur()
 
     def test_cacher_puis_reafficher_un_sac(self):

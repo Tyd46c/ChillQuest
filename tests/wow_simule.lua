@@ -600,7 +600,7 @@ C_Item.RequestLoadItemDataByID = function(id) SIM.itemLoads[id] = true end
 GetItemInfo = function(link)
     local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
     local it = id and SIM.items[id]
-    if it then return it.name, link, it.quality or 1, it.ilvl, nil, nil, nil, nil, it.loc, nil, it.price or 0, it.class, it.sub end
+    if it then return it.name, link, it.quality or 1, it.ilvl, nil, nil, it.subName, nil, it.loc, nil, it.price or 0, it.class, it.sub end
 end
 C_Item.GetItemInfo = GetItemInfo
 -- comme sur WoW Forever (1.60.1, vu en jeu le 19/12) : plus de GetItemInfo en fonction globale
@@ -608,7 +608,50 @@ GetItemInfo = nil
 
 -- sacs et marchand
 C_Container = {}
-C_Container.GetContainerNumSlots = function(bag) return SIM.slots[bag] and 16 or 0 end
+-- SIM.bagSize[sac] : cases d'un sac posé (16 par défaut) ; 0 = emplacement vide
+SIM.bagSize = {}
+C_Container.GetContainerNumSlots = function(bag)
+    if SIM.bagSize[bag] then return SIM.bagSize[bag] end
+    return SIM.slots[bag] and 16 or 0
+end
+C_Container.ContainerIDToInventoryID = function(bag) return 30 + bag end
+-- curseur : un objet pris dans un sac ; PutItemInBag le pose comme sac (l'ancien sac va à sa place)
+SIM.cursor_item = nil
+C_Container.PickupContainerItem = function(bag, slot)
+    local info = SIM.slots[bag] and SIM.slots[bag][slot]
+    if info then SIM.cursor_item = { bag = bag, slot = slot, info = info } end
+end
+CursorHasItem = function() return SIM.cursor_item ~= nil end
+SIM.equippedBag = {}     -- sac -> numéro de l'objet sac posé là
+PutItemInBag = function(inv)
+    local c, target = SIM.cursor_item, inv - 30
+    if not c then return end
+    local it = SIM.items[c.info.itemID]
+    if not (it and it.bagSize) then return end       -- pas un sac : le jeu refuse, l'objet reste en main
+    SIM.cursor_item = nil
+    local old = SIM.equippedBag[target]
+    SIM.slots[c.bag][c.slot] = old and { itemID = old, stackCount = 1, quality = 1,
+        hyperlink = "|Hitem:" .. old .. "|h[" .. SIM.items[old].name .. "]|h" } or nil
+    SIM.equippedBag[target] = c.info.itemID
+    SIM.bagSize[target] = it.bagSize
+    SIM.slots[target] = SIM.slots[target] or {}
+    SIM.bagSwaps = (SIM.bagSwaps or 0) + 1
+end
+-- un sac dans les sacs : SIM.bag_bag(sac, case, numero, nom, cases)
+function SIM.bag_bag(bag, slot, id, name, size)
+    SIM.items[id] = { name = name, quality = 1, price = 10, class = 1, sub = 0, subName = "Sac", bagSize = size }
+    SIM.slots[bag] = SIM.slots[bag] or {}
+    SIM.slots[bag][slot] = { itemID = id, stackCount = 1, quality = 1, hyperlink = "|Hitem:" .. id .. "|h[" .. name .. "]|h" }
+end
+C_TooltipInfo = C_TooltipInfo or {}
+C_TooltipInfo.GetBagItem = function(bag, slot)
+    local info = SIM.slots[bag] and SIM.slots[bag][slot]
+    local it = info and SIM.items[info.itemID]
+    if not it then return nil end
+    local lines = { { leftText = it.name } }
+    if it.bagSize then lines[#lines + 1] = { leftText = "Sac de " .. it.bagSize .. " emplacements" } end
+    return { lines = lines }
+end
 C_Container.GetContainerItemInfo = function(bag, slot) return SIM.slots[bag] and SIM.slots[bag][slot] end
 C_Container.UseContainerItem = function(bag, slot)
     local info = SIM.slots[bag] and SIM.slots[bag][slot]
@@ -1062,7 +1105,7 @@ PlaceAction = function(slot)
     if SIM.combat then error("ADDON_ACTION_BLOCKED : PlaceAction en combat") end
     if SIM.cursor_spell then SIM.actions[slot] = { "spell", SIM.cursor_spell } SIM.cursor_spell = nil end
 end
-ClearCursor = function() SIM.cursor_spell = nil end
+ClearCursor = function() SIM.cursor_spell = nil SIM.cursor_item = nil end
 -- enchantement d'arme : SIM.weapon = { main = secondes ou nil, off = secondes ou nil }
 SIM.weapon = {}
 GetWeaponEnchantInfo = function()
