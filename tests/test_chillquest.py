@@ -5802,6 +5802,28 @@ class Alertes(Base):
         self.assertIn("le jeu en a caché", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_essai_du_cadre_et_releve(self):
+        self.jeu.run(self.VIE)
+        self.jeu.connexion()
+        self.jeu.cmd("/chill alertes test")
+        self.assertTrue(self.flash())
+        self.jeu.sim.advance(5)
+        self.assertFalse(self.flash())
+        self.vie(hp=55)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.alerts.lowDiag.hp"), 55)
+        self.assertGreater(self.jeu.eval("ChillQuestDB.alerts.lowDiag.ok"), 0)
+        self.sans_erreur()
+
+    def test_essai_du_cadre_si_la_vie_est_cachee(self):
+        self.jeu.run(self.VIE)
+        self.jeu.run("UnitHealth = function() error('valeur secrète') end")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill alertes test")
+        self.assertTrue(self.flash())
+        self.assertIn("n'a pas pu être lue", self.jeu.sortie())
+        self.assertIn("secrète", self.jeu.eval("ChillQuestDB.alerts.lowDiag.err"))
+        self.sans_erreur()
+
     def test_vie_critique_eteinte(self):
         self.jeu.run(self.VIE)
         self.jeu.connexion()

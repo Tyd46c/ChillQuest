@@ -304,11 +304,24 @@ local function Percent(cur, max)
             if p <= 100 or p > 100 then return p end    -- comparer ici : une valeur « secrète » échoue dans le pcall
         end
     end)
+    -- relevé gardé dans la sauvegarde (ChillQuestDB.alerts.lowDiag), pour comprendre à distance
+    local diag = DB and DB.alerts
+    if diag then
+        diag.lowDiag = diag.lowDiag or {}
+        diag = diag.lowDiag
+        diag.v = 1
+    end
     if ok then
-        if pct then lowRead.ok = lowRead.ok + 1 end
+        if pct then
+            lowRead.ok = lowRead.ok + 1
+            if diag then diag.ok = (diag.ok or 0) + 1 diag.last = math.floor(pct) end
+        elseif diag then
+            diag.empty = (diag.empty or 0) + 1                       -- lu, mais maximum à 0 ou absent
+        end
         return pct
     end
     lowRead.secret = lowRead.secret + 1
+    if diag then diag.secret = (diag.secret or 0) + 1 diag.err = tostring(pct):sub(1, 200) end
     return nil
 end
 
@@ -319,6 +332,10 @@ local function CheckLow()
     local state
     if DB and DB.alerts.low and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
         local hp = Percent(function() return UnitHealth("player") end, function() return UnitHealthMax("player") end)
+        if DB.alerts.lowDiag then
+            DB.alerts.lowDiag.hp = hp and math.floor(hp) or "?"
+            DB.alerts.lowDiag.combat = (InCombatLockdown and InCombatLockdown()) and true or false
+        end
         if hp and hp <= (DB.alerts.lowHealth or 30) then
             state = "health"
         else
@@ -349,6 +366,39 @@ local function CheckLow()
     end
     flash:Show()
     flash.anim:Play()
+    if DB.alerts.lowDiag then DB.alerts.lowDiag.shown = (DB.alerts.lowDiag.shown or 0) + 1 end
+end
+
+-- /chill alertes test : le cadre rouge clignote 4 secondes, pour voir où il est et s'il se voit
+local function TestFlash()
+    lowState = nil
+    local saved = DB.alerts.lowHealth
+    DB.alerts.lowHealth = 101
+    local okRead = pcall(CheckLow)
+    DB.alerts.lowHealth = saved
+    if not flash:IsShown() then                         -- la vie n'a pas pu être lue : on le montre quand même
+        for _, t in ipairs(flash.edges) do t:SetColorTexture(1, 0.1, 0.1, 0.95) end
+        flash.fill:SetColorTexture(1, 0.1, 0.1, 0.18)
+        flash:ClearAllPoints()
+        if PlayerFrame and PlayerFrame:IsShown() then
+            flash:SetPoint("TOPLEFT", PlayerFrame, "TOPLEFT", -4, 4)
+            flash:SetPoint("BOTTOMRIGHT", PlayerFrame, "BOTTOMRIGHT", 4, -4)
+        else
+            flash:SetSize(220, 80)
+            flash:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20)
+        end
+        flash:Show()
+        flash.anim:Play()
+        Print("|cffff9900" .. T("Test : ta vie n'a pas pu être lue (le jeu la cache ?). Le cadre est montré quand même.",
+            "Test: your health could not be read (hidden by the game?). The frame is shown anyway.") .. "|r")
+    else
+        Print(T("Test : le cadre clignote 4 secondes autour de ton portrait.", "Test: the frame flashes for 4 seconds around your portrait."))
+    end
+    C_Timer.After(4, function()
+        lowState = "test"
+        CQ.safe("vie basse", CheckLow)
+    end)
+    return okRead
 end
 
 local lowWatch = CreateFrame("Frame")
@@ -379,6 +429,10 @@ local ORDER = { "durability", "bags", "reagents", "mage", "low", "shot" }
 
 local function AlertsCommand(arg)
     local key = KEYS[(arg or ""):lower()]
+    if (arg or ""):lower() == "test" then
+        TestFlash()
+        return
+    end
     if key then
         DB.alerts[key] = not DB.alerts[key]
         if key == "durability" then wornState = nil end
