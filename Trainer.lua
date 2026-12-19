@@ -266,7 +266,11 @@ local function Learnable()
         -- le même texte d'état selon la version du client)
         local used = (e.s == "used" or e.r == "used")
         if type(e.r) ~= "string" or e.r == "available" or e.r == "unavailable" or e.r == "used" then e.r = "" end  -- anciennes données / numéro d'icône
-        if not used and (not e.l or e.l <= lvl) then
+        -- « indisponible » alors que le niveau est atteint : il manque le rang d'avant, donné par un talent
+        -- que le personnage n'a pas (vu le 19/12 : Explosion pyrotechnique chez un mage givre) : pas à apprendre
+        -- (seulement si son niveau était déjà atteint à la visite : sinon il devient disponible en montant)
+        local locked = e.s == "unavailable" and (e.l or 0) <= (rec.lvl or 0)
+        if not used and not locked and (not e.l or e.l <= lvl) then
             out[#out + 1] = e
         end
     end
@@ -311,6 +315,7 @@ local function PrintClassCatalog()
         local s = state[SpellKey(e)]
         if s == "used" then learned = learned + 1
         elseif (e.l or 0) > lvl then later[#later + 1] = e
+        elseif s == "unavailable" and (e.l or 0) <= (rec and rec.lvl or 0) then -- talent manquant
         elseif s then now[#now + 1] = e
         else unknown[#unknown + 1] = e end
     end

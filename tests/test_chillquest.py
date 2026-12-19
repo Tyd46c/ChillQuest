@@ -289,6 +289,19 @@ class Sorts(Base):
         j.sim.fire("TRAINER_SHOW")
         j.sim.advance(2)
 
+    # vu sur Forever le 19/12 : un mage givre voyait Explosion pyrotechnique (rang 2, niveau 24) « à apprendre » ;
+    # le jeu le dit « indisponible » car le rang 1 vient d'un talent que le personnage n'a pas
+    def test_sort_de_talent_manquant_pas_a_apprendre(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.jeu.run('table.insert(SIM.trainer, { name = "Explosion pyrotechnique", rank = "Rang 2", state = "unavailable", level = 18, cost = 3870 })')
+        self.ouvrir_maitre()
+        self.jeu.cmd("/chill sorts")
+        out = self.jeu.sortie()
+        self.assertIn("Tu as 2 sort(s) à apprendre", out)
+        self.assertNotIn("Explosion pyrotechnique", out)
+        self.sans_erreur()
+
     def test_liste_et_argent(self):
         self.jeu.connexion()
         maitre(self.jeu)
