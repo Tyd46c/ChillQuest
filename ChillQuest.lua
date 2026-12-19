@@ -34,18 +34,29 @@ local ADDON, CQ = ...
 CQ.ADDON = ADDON
 
 ------------------------------------------------------------------ langue
--- Chaque texte affiché existe en français et en anglais : T("texte français", "English text").
--- La langue est celle choisie avec /chill langue (gardée dans la sauvegarde), sinon celle du jeu :
--- client français -> français, tout autre client -> anglais.
+-- Chaque texte affiché est écrit en français et en anglais dans le code : T("texte français", "English text").
+-- Les autres langues (1.4.0) sont des tables { [texte anglais] = traduction } dans les fichiers Locale_xx.lua
+-- (CQ.L.de, CQ.L.es...) ; un texte pas encore traduit s'affiche en anglais. Liste des textes à traduire :
+-- outils\textes.py. La langue est celle choisie avec /chill langue (gardée dans la sauvegarde), sinon
+-- celle du jeu (client allemand -> allemand ; langue sans traduction -> anglais).
+local LANGS = { "fr", "en", "de", "es", "it", "pt", "ru" }
+local LANG_NAMES = { fr = "Français", en = "English", de = "Deutsch", es = "Español", it = "Italiano",
+                     pt = "Português", ru = "Russkiy" }      -- (en lettres latines : la police d'un jeu non russe n'a pas le cyrillique)
+local LOCALES = { frFR = "fr", deDE = "de", esES = "es", esMX = "es", itIT = "it", ptBR = "pt", ptPT = "pt",
+                  ruRU = "ru" }
+CQ.L = CQ.L or {}
+
 local function ClientLang()
-    return (GetLocale and GetLocale() == "frFR") and "fr" or "en"
+    return (GetLocale and LOCALES[GetLocale()]) or "en"
 end
 
 local LANG = ClientLang()
 
 local function T(fr, en)
+    if LANG == "fr" then return fr end
     if LANG == "en" then return en end
-    return fr
+    local t = CQ.L[LANG]
+    return (t and t[en]) or en
 end
 
 -- textes fixes (titres, libellés de boutons...) : posés tout de suite, et réécrits si la langue change
@@ -114,7 +125,7 @@ local defaults = {
     -- alertes (Alerts.lua) : usure, sacs presque pleins, munitions et réactifs ; seen[objet] = déjà porté
     -- (on ne prévient que pour un réactif que le joueur a déjà eu sur lui) ; shot = photo au niveau gagné
     alerts = { durability = true, bags = true, reagents = true, shot = true, mage = true, waterMin = 10, foodMin = 10, low = true, lowHealth = 30, lowMana = 20, seen = {} },
-    -- lang : "fr", "en", ou absent = langue du jeu (/chill langue)
+    -- lang : "fr", "en", "de", "es", "it", "pt", "ru", ou absent = langue du jeu (/chill langue)
 }
 
 local function merge(dst, src)
@@ -177,9 +188,9 @@ local function ApplyLanguage(full)
     end
 end
 
--- choice : "fr", "en", ou nil = langue du jeu
+-- choice : "fr", "en", "de"... (LANGS), ou nil = langue du jeu
 local function SetLang(choice, full)
-    LANG = (choice == "fr" or choice == "en") and choice or ClientLang()
+    LANG = (choice and LANG_NAMES[choice]) and choice or ClientLang()
     ApplyLanguage(full)
 end
 
@@ -505,6 +516,7 @@ end)
 ------------------------------------------------------------------ ce que les autres fichiers utilisent
 CQ.T, CQ.SetL, CQ.OnLanguage, CQ.SetLang, CQ.ClientLang = T, SetL, OnLanguage, SetLang, ClientLang
 CQ.Lang = function() return LANG end
+CQ.LANGS, CQ.LANG_NAMES = LANGS, LANG_NAMES
 CQ.defaults, CQ.Print, CQ.safe, CQ.Toast, CQ.ToastFrame = defaults, Print, safe, Toast, toast
 CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, TipHide, Money
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin = SavePos, ApplyPos, MakeButton, Skin

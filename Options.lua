@@ -127,8 +127,8 @@ local function Help()
          "|cffffd100reminder|r - turn-in reminder on/off   |  |cffffd100sound|r - sound on/off")
     line("|cffffd100verrou|r - bloque/débloque le déplacement   |  |cffffd100reset|r - positions par défaut",
          "|cffffd100lock|r - lock/unlock moving   |  |cffffd100reset|r - default positions")
-    line("|cffffd100langue|r fr / en / auto - langue de l'addon (auto : celle du jeu)  |  in English: |cffffd100/chill language en|r",
-         "|cffffd100language|r fr / en / auto - addon language (auto: same as the game)  |  en français : |cffffd100/chill langue fr|r")
+    line("|cffffd100langue|r fr / en / de / es / it / pt / ru / auto - langue de l'addon (auto : celle du jeu)",
+         "|cffffd100language|r fr / en / de / es / it / pt / ru / auto - addon language (auto: same as the game)")
 end
 
 local function OnOff(v)
@@ -459,17 +459,35 @@ local function Action(p, fr, en, fn, tfr, ten, wide, r, g, b)
     return btn
 end
 
--- choix de la langue : "fr", "en", ou nil = celle du jeu ; tout est réécrit tout de suite
+-- choix de la langue : "fr", "en", "de"... ou nil = celle du jeu ; tout est réécrit tout de suite
 local function SwitchLanguage(choice)
     DB.lang = choice
     CQ.SetLang(choice, true)
+    local name = CQ.LANG_NAMES[CQ.Lang()] or CQ.Lang()
     if choice then
-        Print(T("Langue : français.", "Language: English.") .. " |cff999999"
-            .. T("(/chill langue auto : celle du jeu ; in English: /chill language en)",
-                 "(/chill language auto: same as the game ; en français : /chill langue fr)") .. "|r")
+        Print(string.format(T("Langue : %s.", "Language: %s."), name)
+            .. " |cff999999" .. T("(/chill langue fr | en | de | es | it | pt | ru | auto)",
+                "(/chill language fr | en | de | es | it | pt | ru | auto)") .. "|r")
     else
-        Print(T("Langue : celle du jeu (français).", "Language: same as the game (English)."))
+        Print(string.format(T("Langue : celle du jeu (%s).", "Language: same as the game (%s)."), name))
     end
+end
+
+-- langue suivante dans la liste (ligne « Langue » des options)
+local function NextLanguage()
+    local list, cur = CQ.LANGS, CQ.Lang()
+    for i, l in ipairs(list) do
+        if l == cur then return list[i % #list + 1] end
+    end
+    return "en"
+end
+
+-- clic sur « FR / EN » de l'horloge ou clic droit sur la minicarte : anglais <-> la langue du jeu
+-- (français si le jeu est en anglais) ; les autres langues : ligne « Langue » des options ou /chill langue
+local function OtherLanguage()
+    if CQ.Lang() ~= "en" then return SwitchLanguage("en") end
+    local client = CQ.ClientLang()
+    SwitchLanguage(client ~= "en" and client or "fr")
 end
 
 local function Hide(fn) return function() optFrame:Hide(); fn() end end
@@ -482,10 +500,11 @@ local function BuildOptions()
     ---------------------------------------------------------------- Général
     p = NewPage("general", "Général", "General", "La langue, les sons, et les petits plus de tous les jours.",
         "Language, sounds, and the little everyday extras.")
-    Row(p, "Langue / Language", "Langue / Language", function() return "|cffffd100" .. T("Français", "English") .. "|r" end,
-        function() SwitchLanguage(CQ.Lang() == "fr" and "en" or "fr") end,
-        "Un clic : français ou anglais. Tous les textes de l'addon changent tout de suite.",
-        "One click: French or English. Every text of the addon changes at once.")
+    Row(p, "Langue / Language", "Langue / Language",
+        function() return "|cffffd100" .. (CQ.LANG_NAMES[CQ.Lang()] or CQ.Lang()) .. "|r" end,
+        function() SwitchLanguage(NextLanguage()) end,
+        "Un clic : la langue suivante (français, anglais, allemand, espagnol, italien, portugais, russe). Tous les textes de l'addon changent tout de suite.",
+        "One click: the next language (French, English, German, Spanish, Italian, Portuguese, Russian). Every text of the addon changes at once.")
     Mod(p, "sound")
     Mod(p, "minimap")
     Toggle(p, "Éléments à l'écran verrouillés", "On-screen elements locked", function() return DB.clock.locked end,
@@ -735,8 +754,6 @@ local function FollowCursor()
     PlaceMini()
 end
 
-local function OtherLanguage() SwitchLanguage(CQ.Lang() == "fr" and "en" or "fr") end
-
 local function BuildMinimapButton()
     mini = CreateFrame("Button", "ChillQuestMinimapButton", Minimap)
     mini:SetSize(31, 31)
@@ -768,7 +785,8 @@ local function BuildMinimapButton()
     mini:SetScript("OnEnter", function(self)
         CQ.Tip(self, "ChillQuest", 0.4, 0.8, 1, "ANCHOR_LEFT")
         GameTooltip:AddLine(T("Clic : options", "Click: options"), 1, 1, 1)
-        GameTooltip:AddLine(T("Clic droit : passer en anglais (English)", "Right-click: switch to French (français)"), 1, 1, 1)
+        GameTooltip:AddLine(T("Clic droit : changer de langue (anglais / langue du jeu)",
+            "Right-click: switch language (English / game language)"), 1, 1, 1)
         GameTooltip:AddLine(T("Glisser : déplacer autour de la minicarte", "Drag: move around the minimap"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
@@ -941,16 +959,20 @@ Cmd("verrou lock", function()
 end)
 Cmd("reset", ResetPositions)
 Cmd("langue lang language langage", function(arg)
-    if arg == "fr" or arg == "francais" or arg == "french" then
-        SwitchLanguage("fr")
-    elseif arg == "en" or arg == "anglais" or arg == "english" then
-        SwitchLanguage("en")
+    local NAMES = { francais = "fr", french = "fr", anglais = "en", english = "en", allemand = "de", german = "de",
+                    deutsch = "de", espagnol = "es", spanish = "es", espanol = "es", italien = "it", italian = "it",
+                    italiano = "it", portugais = "pt", portuguese = "pt", portugues = "pt", russe = "ru",
+                    russian = "ru", russkiy = "ru" }
+    local code = NAMES[arg] or arg
+    if CQ.LANG_NAMES[code] then
+        SwitchLanguage(code)
     elseif arg == "auto" then
         SwitchLanguage(nil)
     elseif arg == "" then
-        SwitchLanguage(CQ.Lang() == "fr" and "en" or "fr")      -- sans rien : on passe à l'autre langue
+        OtherLanguage()                                     -- sans rien : anglais <-> langue du jeu
     else
-        Print(T("Utilisation : /chill langue fr | en | auto", "Usage: /chill language fr | en | auto"))
+        Print(T("Utilisation : /chill langue fr | en | de | es | it | pt | ru | auto",
+                "Usage: /chill language fr | en | de | es | it | pt | ru | auto"))
     end
 end)
 

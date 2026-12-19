@@ -1966,7 +1966,11 @@ class Langues(Base):
         self.assertEqual(self.jeu.db().lang, "en")
         self.assertIsNotNone(self.jeu.sim.find_text("Sounds"))
         self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100English|r"))
-        self.jeu.sim.click("Langue / Language")
+        self.jeu.sim.click("Langue / Language")                    # puis la suivante : allemand
+        self.assertEqual(self.jeu.db().lang, "de")
+        self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100Deutsch|r"))
+        for _ in range(5):                                           # es, it, pt, ru, puis retour au français
+            self.jeu.sim.click("Langue / Language")
         self.assertEqual(self.jeu.db().lang, "fr")
         self.assertIsNotNone(self.jeu.sim.find_text("Sons"))
         self.sans_erreur()
