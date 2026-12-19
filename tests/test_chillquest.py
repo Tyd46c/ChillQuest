@@ -5617,6 +5617,18 @@ class Alertes(Base):
         self.assertNotIn("Eau invoquée", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_message_flottant_a_la_taille_du_texte(self):
+        # vu en jeu le 19/12 : « Gemme de mana à invoquer : ... » dépassait du cadre sombre
+        self.jeu.connexion()
+        for msg in ("Court", "Gemme de mana à invoquer : Agate de mana, Jade de mana, Citrine de mana."):
+            self.jeu.run("SIM.ns.Toast(%r)" % msg)
+            largeur = self.jeu.eval("SIM.ns.ToastFrame:GetWidth()")
+            texte = self.jeu.eval("SIM.ns.ToastFrame.text:GetWidth()")
+            self.assertGreaterEqual(largeur, texte)
+            self.assertLessEqual(largeur, 760)
+            self.assertGreaterEqual(texte, min(len(msg.encode('utf-8')) * 6, 760))   # le texte tient sans être coupé
+        self.sans_erreur()
+
     def test_xp_par_heure_sur_l_horloge(self):
         self.jeu.connexion()
         self.jeu.sim.onupdate(1.1)

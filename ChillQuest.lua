@@ -320,13 +320,26 @@ toast.bg:SetColorTexture(0, 0, 0, 0.6)
 toast.text:SetFont(STANDARD_TEXT_FONT, 24, "OUTLINE")
 toast.text:SetPoint("CENTER")
 toast.text:SetJustifyH("CENTER")
+if toast.text.SetWordWrap then toast.text:SetWordWrap(true) end
 toast:Hide()
 local toastToken = 0
+local TOAST_MAX = 760               -- au-delà, le texte passe à la ligne
+
+-- le cadre prend la taille du texte (avant : 640 de large fixe, un long message en dépassait)
+local function FitToast()
+    local t = toast.text
+    t:SetWidth(0)
+    local w = (t.GetUnboundedStringWidth and t:GetUnboundedStringWidth()) or t:GetStringWidth() or 0
+    w = math.min(math.max(w, 1) + 4, TOAST_MAX)
+    t:SetWidth(w)
+    toast:SetSize(w, math.max(t:GetStringHeight() or 0, 24))
+end
 
 local function Toast(msg)
     toastToken = toastToken + 1
     local mine = toastToken
     toast.text:SetText(msg)
+    pcall(FitToast)
     toast:SetAlpha(1)
     toast:Show()
     if C_Timer and C_Timer.After then
@@ -492,7 +505,7 @@ end)
 ------------------------------------------------------------------ ce que les autres fichiers utilisent
 CQ.T, CQ.SetL, CQ.OnLanguage, CQ.SetLang, CQ.ClientLang = T, SetL, OnLanguage, SetLang, ClientLang
 CQ.Lang = function() return LANG end
-CQ.defaults, CQ.Print, CQ.safe, CQ.Toast = defaults, Print, safe, Toast
+CQ.defaults, CQ.Print, CQ.safe, CQ.Toast, CQ.ToastFrame = defaults, Print, safe, Toast, toast
 CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, TipHide, Money
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin = SavePos, ApplyPos, MakeButton, Skin
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
