@@ -4393,6 +4393,9 @@ class SacsRefaits(Base):
         self.assertEqual(self.jeu.eval(b % 3 + ".cqLevel._text"), "30")
         self.assertFalse(self.jeu.eval(b % 2 + ".cqUpgrade"))            # vieux pantalon 10 < 25
         self.assertFalse(self.jeu.eval(b % 1 + ".cqUpgrade"))            # maille : un mage ne peut pas
+        self.assertTrue(self.jeu.eval(b % 1 + ".cqUnusable"))            # ... donc en rouge
+        self.assertTrue(self.jeu.eval(b % 7 + ".cqUnusable"))            # hache à deux mains aussi
+        self.assertFalse(self.jeu.eval(b % 3 + ".cqUnusable"))           # gants en tissu : non
         self.assertTrue(self.jeu.eval(b % 4 + ".cqEdge[1]:IsShown()"))   # bleu : bordure de couleur
         self.assertTrue(self.jeu.eval(b % 16 + ".cqEmpty:IsShown()"))    # case vide : fond de case
         self.sans_erreur()

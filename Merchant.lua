@@ -189,7 +189,7 @@ CQ.GearLevel = function(itemID)
         local worn = WornLevel(slots)
         better = worn ~= nil and it.ilvl > worn
     end
-    return it.ilvl, better
+    return it.ilvl, better, usable
 end
 
 local function UselessGear()

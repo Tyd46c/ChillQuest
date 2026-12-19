@@ -272,8 +272,14 @@ local function UpdateButton(b)
         if edge then e:SetColorTexture(r, g, bl, 0.9) end
         e:SetShown(edge and true or false)
     end
-    local lvl, up
-    if info and info.itemID and CQ.GearLevel then lvl, up = CQ.GearLevel(info.itemID) end
+    local lvl, up, usable
+    if info and info.itemID and CQ.GearLevel then lvl, up, usable = CQ.GearLevel(info.itemID) end
+    -- arme ou armure que tu ne peux pas utiliser (classe, ou niveau trop bas) : en rouge, comme le jeu
+    -- l'écrit dans l'infobulle
+    b.cqUnusable = usable == false
+    if b.icon and b.icon.SetVertexColor then
+        if b.cqUnusable then b.icon:SetVertexColor(1, 0.25, 0.25) else b.icon:SetVertexColor(1, 1, 1) end
+    end
     b.cqLevel:SetText(lvl and tostring(lvl) or "")
     if lvl then b.cqLevel:SetTextColor(r, g, bl) end
     b.cqUp:SetShown(up and true or false)
