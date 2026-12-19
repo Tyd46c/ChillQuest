@@ -66,10 +66,32 @@ WHAT THE ADDON DOES
   range in yards, a word like "Melee range", "Spell range", "Too far"..., and closer / farther;
   the game does not give an enemy's exact distance: the range is measured with your spells and
   the game's interaction distances).
+- Route: at each level gained, a reminder in the chat (spells, talents), the zones for your
+  level, and class macros created in one click (/chill route, /chill macros).
+- Raid target mark bar (skull, cross...) to click, and Alt + click pings on an enemy or on an
+  action bar (/chill marks, /chill ping).
+- All bags in a single window: search, sort, free slots and money. The icons at the top pick
+  the bags shown (click: show / hide, Shift + click: only that one, right-click: all). No
+  bank. (/chill bags)
+- Merchant: automatic repair and selling grey items. Mailbox: a "Take all" button.
+- Alert when a rare monster is in sight. Reminder of your class buffs that are missing or
+  about to end (an icon to click). Spells of too low a rank on your action bars
+  (Shift + click updates them).
+- Alerts: equipment almost broken, bags almost full, ammo or reagents running low, and a
+  screenshot when you gain a level. XP per hour on the clock.
+- Grey quests abandoned in one click, automatic "thank" when someone buffs you, right
+  double-click fishing, chat hidden or shown with /tc.
+- Lua error catcher: errors are kept, and "Copy all" gives a report to paste when reporting
+  a bug (/chill errors). It goes dormant if BugGrabber is installed.
+- If you keep an older addon that does the same thing (Baganator, Postal, RareScanner,
+  BugGrabber...), the ChillQuest module goes dormant by itself: no duplicates.
+- Everything that belongs to ChillQuest can be moved with the mouse (the message feed:
+  Alt + drag).
 - Everything can be done with the mouse, without typing commands:
     gear at the top right of the clock, or the ChillQuest minimap button: the options.
-    In the options: all settings, plus buttons for the session summary, quests to turn in,
-    spells, chains, your ideas and the help.
+    They are sorted in tabs (General, Clock, Quests and arrows, Combat, Bags and merchant,
+    Progression, Alerts, At a glance). Hover a setting to see what it does. Each module is
+    turned on or off in one click.
     "EN" at the top left of the clock (or right-click on the minimap button): switch language.
     Right-click on the "Idea" button: the list of your ideas.
 - Commands still work: type /chill help in game.
@@ -106,8 +128,10 @@ Recommended addons (optional):
 SECURITY
 --------
 The official zip contains ONLY text files:
-      ChillQuest.toc   the .lua files (ChillQuest, Quests, QuestMobs, Session, Corpse,
-      GroundArrow, Range, Trainer, Recipes, Builds, Talents, Options)
+      ChillQuest.toc   the .lua files (ChillQuest, Errors, Quests, QuestMobs, Session, Corpse,
+      GroundArrow, Range, Trainer, Recipes, Builds, Talents, Route, Marks, Pings,
+      Merchant, Bags, Mailbox, Rares, Buffs, Bars, Abandon, Thanks, Fishing, Alerts,
+      Options)
       LISEZMOI.txt   README.txt   LICENSE.txt
 No program. If you find an .exe, .bat, .cmd, .ps1, .dll, .vbs, .js file or an "installer",
 it is NOT the official version: delete it without opening it.
@@ -125,7 +149,10 @@ What ChillQuest saves, only on YOUR computer, in the file
 - the items seen at vendors, with where the vendor was;
 - the talent build chosen for each character, the builds you imported or saved, and the
   order in which each character placed its talent points;
-- the ideas you write with /chill idea.
+- the ideas you write with /chill idea;
+- where you moved the windows, the hidden bags, the grey quests kept aside and the new spells
+  already pointed out;
+- the Lua errors caught (the error text, for the report to copy).
 To erase everything: delete this file while the game is closed.
 
 What ChillQuest sends: no message to anyone, not in chat, not by mail, nowhere else.
@@ -159,7 +186,7 @@ single character of the zip is modified.
 To compute the fingerprint of your zip:
 1. Right-click the Start menu > Terminal (or PowerShell).
 2. Type (adapting the path and the version):
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.1.0.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.3.0.zip"
 3. Compare the "Hash" line with the fingerprint published on Discord.
    Same: it is the official version. Different: do not install it.
 
@@ -173,5 +200,5 @@ IDEAS AND BUGS
 --------------
 As a reply to the "ChillQuest" post of the "Addon" channel on Discord.
 (/chill idea keeps your ideas for yourself only: copy them into the post to share them.)
-For a bug, say what you were doing
-and copy the error message shown by ChillQuest in the chat.
+For a bug, say what you were doing and paste the error report: options, General tab,
+"Lua errors (report)", then "Copy all" (or /chill errors).

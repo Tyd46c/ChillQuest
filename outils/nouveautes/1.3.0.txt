@@ -1,0 +1,9 @@
+**Nouveautés (1.2.0 et 1.3.0 réunies)**
+- **Mobs de quête** : cadre doré et grand « ! » sur les monstres utiles à vos quêtes, avec ce qu'il reste (« 3/8 »).
+- **Guide de talents** : le prochain point, encadré en vert ; builds Icy Veins ou le vôtre.
+- **Feuille de route** : rappels à chaque niveau, zones de votre niveau, macros de classe d'un clic.
+- **Sacs dans une seule fenêtre**, marchand (réparation, vente des gris), « Tout prendre » au courrier.
+- Barre des marques, pings Alt + clic, alerte des rares, rappel de buffs, sorts trop bas sur les barres.
+- Alertes (usure, sacs pleins, munitions), photo au niveau gagné, XP/h, quêtes grises d'un clic, merci auto, pêche au double-clic, attrape-erreurs.
+- **Options rangées en onglets**, chaque réglage expliqué au survol. Tout se déplace à la souris.
+Si vous gardez l'ancien addon (Baganator, Postal…), le module de ChillQuest se met en veille.

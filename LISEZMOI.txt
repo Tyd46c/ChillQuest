@@ -71,10 +71,34 @@ CE QUE FAIT L'ADDON
   l'ennemi ciblé (fourchette de distance en mètres, mot parlant « Au contact », « Distance de
   sort », « Trop loin »..., et plus près / plus loin ; le jeu ne donne pas la distance exacte
   d'un ennemi : la fourchette est mesurée avec vos sorts et les distances d'interaction du jeu).
+- Feuille de route : à chaque niveau gagné, un rappel dans le tchat (sorts, talents), les
+  zones de votre niveau, et des macros de classe créées d'un clic (/chill route,
+  /chill macros).
+- Barre des marques de cible (tête de mort, croix...) à cliquer, et pings Alt + clic sur un
+  ennemi ou sur une barre d'action (/chill marques, /chill ping).
+- Tous les sacs dans une seule fenêtre : recherche, tri, places libres et argent. Les icônes
+  en haut choisissent les sacs affichés (clic : afficher / cacher, Maj + clic : lui seul,
+  clic droit : tous). Pas de banque. (/chill sacs)
+- Marchand : réparation automatique et vente des objets gris. Boîte aux lettres : un bouton
+  « Tout prendre ».
+- Alerte quand un monstre rare est en vue. Rappel des buffs de votre classe qui manquent ou
+  finissent bientôt (une icône à cliquer). Sorts de rang trop bas sur vos barres d'action
+  (Maj + clic les met à jour).
+- Alertes : équipement presque cassé, sacs presque pleins, munitions ou composants qui
+  s'épuisent, et une capture d'écran quand vous gagnez un niveau. XP par heure sur l'horloge.
+- Quêtes grises abandonnées d'un clic, « merci » automatique quand on vous donne un buff,
+  pêche au double-clic droit, tchat caché ou affiché avec /tc.
+- Attrape-erreurs Lua : les erreurs sont gardées, et « Tout copier » donne un relevé à
+  coller pour signaler un bug (/chill erreurs). Il se met en veille si BugGrabber est installé.
+- Si vous gardez un ancien addon qui fait la même chose (Baganator, Postal, RareScanner,
+  BugGrabber...), le module de ChillQuest se met en veille de lui-même : pas de doublon.
+- Tout ce qui appartient à ChillQuest se déplace à la souris (le fil de messages : Alt +
+  glisser).
 - Tout se fait à la souris, sans taper de commande :
     roue dentée en haut à droite de l'horloge, ou bouton ChillQuest de la minicarte : les options.
-    Dans les options : tous les réglages, et des boutons pour le bilan de session, les quêtes
-    à rendre, les sorts, les chaînes, vos idées et l'aide.
+    Elles sont rangées par onglets (Général, Horloge, Quêtes et flèches, Combat, Sacs et
+    marchand, Progression, Alertes, Tout d'un coup d'œil). Passez la souris sur un réglage
+    pour savoir ce qu'il fait. Chaque module s'allume ou s'éteint d'un clic.
     « FR » en haut à gauche de l'horloge (ou clic droit sur le bouton de la minicarte) : changer
     de langue. Clic droit sur le bouton « Idée » : la liste de vos idées.
 - Les commandes marchent toujours : tapez /chill aide dans le jeu.
@@ -113,8 +137,10 @@ Addons conseillés (facultatifs) :
 SÉCURITÉ
 --------
 Le zip officiel ne contient QUE des fichiers texte :
-      ChillQuest.toc   les fichiers .lua (ChillQuest, Quests, QuestMobs, Session, Corpse,
-      GroundArrow, Range, Trainer, Recipes, Builds, Talents, Options)
+      ChillQuest.toc   les fichiers .lua (ChillQuest, Errors, Quests, QuestMobs, Session, Corpse,
+      GroundArrow, Range, Trainer, Recipes, Builds, Talents, Route, Marks, Pings,
+      Merchant, Bags, Mailbox, Rares, Buffs, Bars, Abandon, Thanks, Fishing, Alerts,
+      Options)
       LISEZMOI.txt   README.txt   LICENSE.txt
 Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un
 « installateur », ce n'est PAS la version officielle : supprimez-le sans l'ouvrir.
@@ -132,7 +158,10 @@ Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
 - les objets vus chez les vendeurs, avec l'endroit où était le vendeur ;
 - le build de talents choisi pour chaque personnage, les builds que vous avez importés ou
   enregistrés, et l'ordre dans lequel chaque personnage a placé ses points de talent ;
-- les idées que vous notez avec /chill idee.
+- les idées que vous notez avec /chill idee ;
+- la place des fenêtres déplacées, les sacs cachés, les quêtes grises mises de côté et les
+  sorts nouveaux déjà signalés ;
+- les erreurs Lua attrapées (le texte de l'erreur, pour le relevé à copier).
 Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 
 Ce que ChillQuest envoie : aucun message à personne, ni dans le tchat, ni par courrier,
@@ -168,7 +197,7 @@ qui change si un seul caractère du zip est modifié.
 Pour calculer l'empreinte de votre zip :
 1. Clic droit sur le menu Démarrer > Terminal (ou PowerShell).
 2. Tapez (en adaptant le chemin et la version) :
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.1.0.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.3.0.zip"
 3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
    Identique : c'est bien la version officielle. Différente : ne l'installez pas.
 
@@ -182,5 +211,5 @@ IDÉES ET BUGS
 -------------
 En réponse au post « ChillQuest » du salon « Addon » sur Discord.
 (/chill idee garde vos idées pour vous seul : recopiez-les dans le post pour les partager.)
-Pour un bug, dites ce que vous faisiez
-et copiez le message d'erreur affiché par ChillQuest dans le tchat.
+Pour un bug, dites ce que vous faisiez et collez le relevé des erreurs : options, onglet
+Général, « Erreurs Lua (relevé) », puis « Tout copier » (ou /chill erreurs).
