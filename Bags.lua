@@ -217,8 +217,9 @@ local function NewButton(v, bag, slot)
     b.cqUp:Hide()
     -- cadenas : objet verrouillé (jamais vendu par ChillQuest, ni d'un clic droit chez le marchand)
     b.cqLock = b:CreateTexture(nil, "OVERLAY")
-    b.cqLock:SetSize(22, 22)
-    b.cqLock:SetPoint("BOTTOMLEFT", 1, 1)
+    b.cqLock:SetPoint("TOPLEFT", 3, -3)              -- toute la case, à moitié transparent : l'objet reste visible
+    b.cqLock:SetPoint("BOTTOMRIGHT", -3, 3)
+    b.cqLock:SetAlpha(0.55)
     b.cqLock:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
     b.cqLock:SetTexCoord(0.22, 0.78, 0.22, 0.78)  -- l'image a beaucoup de vide autour : on ne garde que le cadenas
     b.cqLock:Hide()
