@@ -217,9 +217,10 @@ local function NewButton(v, bag, slot)
     b.cqUp:Hide()
     -- cadenas : objet verrouillé (jamais vendu par ChillQuest, ni d'un clic droit chez le marchand)
     b.cqLock = b:CreateTexture(nil, "OVERLAY")
-    b.cqLock:SetSize(26, 26)                 -- (l'image a beaucoup de marge autour du cadenas)
-    b.cqLock:SetPoint("BOTTOMLEFT", -4, -4)
+    b.cqLock:SetSize(22, 22)
+    b.cqLock:SetPoint("BOTTOMLEFT", 1, 1)
     b.cqLock:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
+    b.cqLock:SetTexCoord(0.22, 0.78, 0.22, 0.78)  -- l'image a beaucoup de vide autour : on ne garde que le cadenas
     b.cqLock:Hide()
     -- garde : un cadre posé sur la case, qui prend le clic à sa place (mode « verrouiller », ou objet
     -- verrouillé chez le marchand) ; la case du jeu n'est jamais modifiée
