@@ -106,21 +106,39 @@ local function CleanTrainerData()
     end
 end
 
+local savedFilters                -- filtres du joueur à remettre après notre lecture complète
+local ReadTrainer
+
+-- On coche un instant tous les filtres du maître (disponibles, trop haut niveau, déjà appris) pour tout
+-- lire, puis on remet les filtres du joueur. Le jeu ne remplit la liste qu'un peu APRÈS le changement de
+-- filtre (vu sur Forever le 19/12 : seuls les sorts « disponibles » étaient lus, donc aucun prochain sort) :
+-- on attend un instant avant de lire.
 local function ScanTrainer()
     if not DB or not GetNumTrainerServices or not GetTrainerServiceInfo then return end
     if not trainerOpen then return end            -- fenêtre fermée : les données du jeu ne veulent plus rien dire
     if IsProfessionTrainer() then return end      -- maître de métier : on ne touche pas aux sorts de classe
-    -- on coche un instant tous les filtres du maître (sorts disponibles, trop haut niveau, déjà appris) pour
-    -- tout lire, puis on remet les filtres du joueur tels qu'ils étaient
-    local saved
+    if savedFilters then return end               -- lecture déjà en route
+    local changed = false
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
-        saved = {}
+        local saved = {}
         for _, ty in ipairs(TRAINER_TYPES) do
-            local on = GetTrainerServiceTypeFilter(ty)
-            saved[ty] = on and true or false
-            if not on then pcall(SetTrainerServiceTypeFilter, ty, 1) end
+            local okGet, on = pcall(GetTrainerServiceTypeFilter, ty)
+            saved[ty] = (okGet and on) and true or false
+            if not saved[ty] and pcall(SetTrainerServiceTypeFilter, ty, 1) then changed = true end
         end
+        if changed then savedFilters = saved end
     end
+    if changed then
+        trainerIgnoreUntil = GetTime() + 0.6
+        C_Timer.After(0.5, function() safe("maitre", ReadTrainer) end)
+    else
+        ReadTrainer()
+    end
+end
+
+ReadTrainer = function()
+    if not (DB and trainerOpen) then savedFilters = nil return end
+    local saved = savedFilters
     local n = GetNumTrainerServices() or 0
     local list = {}
     for i = 1, n do
@@ -138,13 +156,41 @@ local function ScanTrainer()
             if not saved[ty] then pcall(SetTrainerServiceTypeFilter, ty, 0) end
         end
         trainerIgnoreUntil = GetTime() + 0.5
+        savedFilters = nil
     end
     -- liste vide pendant que la fenêtre est ouverte = plus rien à apprendre : on l'enregistre, sinon des
     -- sorts déjà appris resteraient affichés sur le bouton
     DB.trainer = DB.trainer or {}
+    local first = DB.trainer[CharKey()] == nil
     DB.trainer[CharKey()] = { t = time(), list = list, lvl = UnitLevel("player") or 0 }
     RememberChar()
     MergeClassCatalog(list)
+    -- aucun sort de plus haut niveau vu : la liste du maître était filtrée ; on dit comment la montrer
+    local lvl, later = UnitLevel("player") or 1, false
+    for _, e in ipairs(list) do if (e.l or 0) > lvl then later = true break end end
+    if lvl < 60 and not later then
+        Print("|cffff9900" .. T("Je n'ai vu que les sorts que tu peux apprendre maintenant.",
+            "I only saw the spells you can learn now.") .. "|r "
+            .. T("Pour que je connaisse aussi les prochains : dans la fenêtre du maître, ouvre le menu des filtres et coche aussi les sorts « indisponibles ».",
+                 "So I also know the next ones: in the trainer window, open the filter menu and also tick the \"unavailable\" spells."))
+    elseif first then
+        Print("|cff55ff55" .. T("C'est noté : je connais maintenant les sorts de ton maître, y compris les prochains.",
+            "Got it: I now know your trainer's spells, including the next ones.") .. "|r")
+    end
+end
+
+-- un sort vient d'être appris (chez le maître ou ailleurs) : on le retire de la liste sans attendre la
+-- prochaine visite (sinon le livre continuait à le compter)
+local function MarkLearned(name)
+    local rec = DB and DB.trainer and DB.trainer[CharKey()]
+    if not (rec and type(name) == "string" and name ~= "") then return end
+    local lvl, best = UnitLevel("player") or 1, nil
+    for _, e in ipairs(rec.list) do
+        if e.n == name and e.s ~= "used" and (e.l or 0) <= lvl and (not best or (e.l or 0) < (best.l or 0)) then
+            best = e
+        end
+    end
+    if best then best.s = "used" end
 end
 
 -- tri par niveau, puis par nom
@@ -155,17 +201,17 @@ end
 
 -- prochains sorts (niveau supérieur au niveau actuel), d'après la liste du personnage, sinon le catalogue de la classe
 local function UpcomingSpells(max)
+    -- la liste de la dernière visite ET le catalogue de la classe (sorts vus par tous tes personnages de
+    -- cette classe) : avant, une liste filtrée sur les seuls sorts disponibles cachait tous les prochains
     local lvl = UnitLevel("player") or 1
-    local src = {}
     local rec = DB and DB.trainer and DB.trainer[CharKey()]
-    if rec and #rec.list > 0 then
-        src = rec.list
-    elseif DB and DB.classSpells and DB.classSpells[ClassKey()] then
-        for _, e in pairs(DB.classSpells[ClassKey()]) do src[#src + 1] = e end
-    end
-    local out = {}
-    for _, e in ipairs(src) do
+    local out, seen = {}, {}
+    for _, e in ipairs(rec and rec.list or {}) do
+        seen[SpellKey(e)] = true
         if (e.l or 0) > lvl and e.s ~= "used" then out[#out + 1] = e end
+    end
+    for _, e in pairs(DB and DB.classSpells and DB.classSpells[ClassKey()] or {}) do
+        if not seen[SpellKey(e)] and (e.l or 0) > lvl then out[#out + 1] = e end
     end
     table.sort(out, ByLevelName)
     while max and #out > max do table.remove(out) end
@@ -329,6 +375,13 @@ local wasAffordable   -- nil = pas encore évalué (pas de « ding » à la conn
 local shownCount     -- nombre déjà affiché sur le bouton
 local function RefreshSortsBtn()
     local out = DB and Learnable()
+    if DB and not out and (UnitLevel("player") or 1) >= 2 then
+        -- jamais allé chez le maître avec ce personnage : un « ? » pour le dire (survol = explication)
+        if shownCount ~= "?" then shownCount = "?" sortsBtn.txt:SetText("?") end
+        sortsBtn:Show()
+        wasAffordable = nil
+        return
+    end
     if out and #out > 0 then
         if shownCount ~= #out then
             shownCount = #out
@@ -357,6 +410,14 @@ sortsBtn:SetScript("OnClick", function() safe("sorts", PrintLearnable, false, fa
 sortsBtn:SetScript("OnEnter", function(self)
     local out = Learnable()
     Tip(self, T("Sorts à apprendre chez ton maître", "Spells to learn from your trainer"), 1, 0.82, 0)
+    if not out then
+        GameTooltip:AddLine(T("Première fois : va voir ton maître de classe et ouvre sa liste de sorts.",
+            "First time: visit your class trainer and open the spell list."), 1, 1, 1, true)
+        GameTooltip:AddLine(T("Je retiendrai les sorts à apprendre maintenant et les prochains, avec leur prix.",
+            "I will remember the spells to learn now and the next ones, with their price."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+        return
+    end
     local total = 0
     for _, e in ipairs(out or {}) do
         total = total + (e.c or 0)
@@ -643,12 +704,34 @@ On("TRAINER_CLOSED", function()
     trainerOpen = false
     safe("sortsbtn", RefreshSortsBtn)
 end)
+-- sort appris : par son numéro (événements du jeu) ou par le message « Vous avez appris un nouveau sort : X »
+local function LearnedId(id)
+    local name = id and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id))
+        or (GetSpellInfo and GetSpellInfo(id)))
+    MarkLearned(name)
+    RefreshSortsBtn()
+end
+On("LEARNED_SPELL_IN_TAB", function(id) safe("sort appris", LearnedId, id) end)
+On("LEARNED_SPELL_IN_SKILL_LINE", function(id) safe("sort appris", LearnedId, id) end)
+local learnPattern
+On("CHAT_MSG_SYSTEM", function(msg)
+    if type(msg) ~= "string" or type(ERR_LEARN_SPELL_S) ~= "string" then return end
+    if not learnPattern then
+        learnPattern = "^" .. ERR_LEARN_SPELL_S:gsub("([%^%$%(%)%.%[%]%*%+%-%?%%])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
+    end
+    local found = msg:match(learnPattern)
+    if found then
+        found = found:match("|h%[(.-)%]|h") or found          -- le nom peut venir sous forme de lien
+        safe("sort appris", function() MarkLearned(found) RefreshSortsBtn() end)
+    end
+end)
+
 On("TRAINER_UPDATE", function()
     if GetTime() < trainerIgnoreUntil then return end     -- causé par nos propres changements de filtres
     if DB then safe("maitre", ScanTrainer) end
 end)
 
 CQ.OnLanguage(function() if DB then RefreshBarsBtn() end end)
-CQ.RefreshBarsBtn = RefreshBarsBtn
+CQ.RefreshBarsBtn, CQ.SortsBtn = RefreshBarsBtn, sortsBtn
 CQ.PrintLearnable, CQ.PrintClassCatalog, CQ.PrintNextSpells, CQ.TrainerDebug =
     PrintLearnable, PrintClassCatalog, PrintNextSpells, TrainerDebug

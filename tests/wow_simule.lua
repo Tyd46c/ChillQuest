@@ -551,11 +551,14 @@ end
 ------------------------------------------------------------------ maitre de classe, vendeur, objets, metiers
 -- fenetre du maitre : comme dans le jeu, la liste ne montre que les types coches dans les filtres
 -- (par defaut, les sorts deja appris sont masques). Changer un filtre declenche TRAINER_UPDATE.
+-- Comme sur Forever (vu le 19/12) : la liste ne suit un changement de filtre qu'un peu APRES (au
+-- TRAINER_UPDATE qui suit), pas tout de suite. trainerShown = filtres appliques a la liste.
 SIM.trainerFilter = { available = true, unavailable = true, used = false }
+SIM.trainerShown = { available = true, unavailable = true, used = false }
 local function trainerVisible()
     local out = {}
     for _, s in ipairs(SIM.trainer) do
-        if SIM.trainerFilter[s.state or "available"] then table.insert(out, s) end
+        if SIM.trainerShown[s.state or "available"] then table.insert(out, s) end
     end
     return out
 end
@@ -571,7 +574,10 @@ GetTrainerServiceCost = function(i) local s = trainerVisible()[i] return s and s
 GetTrainerServiceTypeFilter = function(ty) return SIM.trainerFilter[ty] and 1 or nil end
 SetTrainerServiceTypeFilter = function(ty, on)
     SIM.trainerFilter[ty] = (on == 1 or on == true)
-    C_Timer.After(0, function() SIM.fire("TRAINER_UPDATE") end)
+    C_Timer.After(0, function()
+        for k, v in pairs(SIM.trainerFilter) do SIM.trainerShown[k] = v end
+        SIM.fire("TRAINER_UPDATE")
+    end)
 end
 
 GetMerchantNumItems = function() return #SIM.merchant end

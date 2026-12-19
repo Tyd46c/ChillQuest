@@ -287,7 +287,7 @@ class Sorts(Base):
     def ouvrir_maitre(self, jeu=None):
         j = jeu or self.jeu
         j.sim.fire("TRAINER_SHOW")
-        j.sim.advance(1)
+        j.sim.advance(2)
 
     def test_liste_et_argent(self):
         self.jeu.connexion()
@@ -300,6 +300,52 @@ class Sorts(Base):
         self.assertNotIn("- Execution", out)        # niveau 24 : pas encore a apprendre...
         self.assertIn("niv 24 : Execution", out)    # ... mais annonce dans les prochains sorts
         self.assertIn("assez d'argent pour tout acheter", out)
+        self.sans_erreur()
+
+    # vu sur Forever le 19/12 : le filtre « indisponibles » décoché, ChillQuest ne lisait que les sorts
+    # disponibles (la liste suit le filtre un peu après) et n'annonçait aucun prochain sort
+    def test_prochains_sorts_meme_si_le_filtre_les_cache(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.jeu.run("SIM.trainerFilter.unavailable = false SIM.trainerShown.unavailable = false")
+        self.ouvrir_maitre()
+        self.jeu.cmd("/chill sorts")
+        self.assertIn("niv 24 : Execution", self.jeu.sortie())
+        self.assertNotIn("Je n'ai vu que les sorts", self.jeu.sortie())
+        self.assertFalse(self.jeu.eval("SIM.trainerFilter.unavailable"))           # filtre du joueur remis
+        self.sans_erreur()
+
+    def test_conseil_si_aucun_prochain_sort_lu(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.jeu.run("SetTrainerServiceTypeFilter = function() error('bloqué') end")   # filtres intouchables
+        self.jeu.run("SIM.trainerShown.unavailable = false")
+        self.ouvrir_maitre()
+        self.assertIn("coche aussi les sorts « indisponibles »", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_sort_appris_retire_du_livre(self):
+        self.jeu.connexion()
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.fire("TRAINER_CLOSED")
+        self.jeu.run("ERR_LEARN_SPELL_S = 'Vous avez appris un nouveau sort : %s.'")
+        self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Vous avez appris un nouveau sort : Charge.")
+        self.jeu.cmd("/chill sorts")
+        self.assertIn("Tu as 1 sort(s) à apprendre", self.jeu.sortie())
+        self.assertEqual(str(self.jeu.eval("SIM.ns.SortsBtn.txt._text")), "1")
+        self.sans_erreur()
+
+    def test_point_d_interrogation_avant_la_premiere_visite(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(6)
+        self.assertTrue(self.jeu.eval("SIM.ns.SortsBtn:IsShown()"))
+        self.assertEqual(self.jeu.eval("SIM.ns.SortsBtn.txt._text"), "?")
+        maitre(self.jeu)
+        self.ouvrir_maitre()
+        self.jeu.sim.fire("TRAINER_CLOSED")
+        self.assertEqual(str(self.jeu.eval("SIM.ns.SortsBtn.txt._text")), "2")
+        self.assertIn("je connais maintenant les sorts de ton maître", self.jeu.sortie())
         self.sans_erreur()
 
     def test_argent_manquant(self):
