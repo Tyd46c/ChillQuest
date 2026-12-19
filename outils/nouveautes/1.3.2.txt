@@ -1,0 +1,6 @@
+**Nouveautés**
+- **Voyants vie et mana** : une potion rouge ou bleue clignote à côté de votre portrait quand la vie ou la mana passe sous le seuil, comme dans une voiture. Seuils dans l'onglet Alertes ; Alt + glisser pour les déplacer.
+- **Rappel de détection** : plantes, minerais, trésors ou pistage éteints (le jeu les coupe à chaque mort) ? Une icône les rallume d'un clic.
+- **Mage** : minimum d'eau et de nourriture invoquées réglable.
+**Corrigé**
+- Sorts du maître : les prochains sorts s'affichent de nouveau, un sort appris disparaît du livre, et le livre affiche « ? » tant que vous n'êtes pas passé chez votre maître.
