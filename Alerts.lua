@@ -329,7 +329,108 @@ end
 local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
 local lowState                     -- nil, "health", "mana"
 
+-- Forever (vu le 19/12) : la vie et la mana sont des valeurs « secrètes », même hors combat ; un addon ne
+-- peut ni les comparer ni calculer avec. Mais le jeu sait les passer à travers une « courbe » qu'on lui
+-- donne : UnitHealthPercent(unité, false, courbe) rend directement la transparence voulue (1 sous le seuil,
+-- 0 au-dessus), et SetAlpha l'accepte sans qu'on la lise. C'est le jeu qui décide si le cadre se voit.
+local gates = {}                   -- gates.health / gates.mana : cadre dont la transparence suit la courbe
+local curves = {}                  -- curves.health / curves.mana, refaites quand le seuil change
+local curveSeen = {}               -- seuil de chaque courbe
+
+local function CurveMode()
+    return UnitHealthPercent ~= nil and C_CurveUtil ~= nil and C_CurveUtil.CreateCurve ~= nil
+end
+
+-- 1 sous le seuil, 0 au-dessus. On ne sait pas si le jeu compte de 0 à 1 ou de 0 à 100 : la courbe
+-- couvre les deux (de 0 à 1 : seuil t ; au-delà de 1 : seuil 100 t).
+local function MakeCurve(pct)
+    local t = pct / 100
+    local c = C_CurveUtil.CreateCurve()
+    if c.SetType and Enum and Enum.LuaCurveType and Enum.LuaCurveType.Step then
+        pcall(c.SetType, c, Enum.LuaCurveType.Step)
+    end
+    for _, p in ipairs({ { 0, 1 }, { t, 1 }, { t + 0.0001, 0 }, { 1, 0 }, { 1.0001, 1 }, { pct, 1 },
+                         { pct + 0.01, 0 }, { 100, 0 } }) do
+        c:AddPoint(p[1], p[2])
+    end
+    return c
+end
+
+local function NewGate(r, g, b)
+    local gate = CreateFrame("Frame", nil, UIParent)
+    gate:SetFrameStrata("HIGH")
+    local f = CreateFrame("Frame", nil, gate)
+    f:SetAllPoints()
+    for _, s in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" },
+                         { "TOPLEFT", "BOTTOMLEFT", "w" }, { "TOPRIGHT", "BOTTOMRIGHT", "w" } }) do
+        local tx = f:CreateTexture(nil, "OVERLAY")
+        tx:SetPoint(s[1])
+        tx:SetPoint(s[2])
+        if s[3] == "w" then tx:SetWidth(4) else tx:SetHeight(4) end
+        tx:SetColorTexture(r, g, b, 0.95)
+    end
+    local fill = f:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints()
+    fill:SetColorTexture(r, g, b, 0.18)
+    local ag = f:CreateAnimationGroup()          -- le clignotement, sur le cadre intérieur
+    ag:SetLooping("BOUNCE")
+    local a = ag:CreateAnimation("Alpha")
+    a:SetFromAlpha(1)
+    a:SetToAlpha(0.15)
+    a:SetDuration(0.45)
+    a:SetSmoothing("IN_OUT")
+    gate.anim = ag
+    gate:SetAlpha(0)
+    gate:Hide()
+    return gate
+end
+
+local function PlaceOn(frame)
+    frame:ClearAllPoints()
+    if PlayerFrame and PlayerFrame.IsShown and PlayerFrame:IsShown() then
+        frame:SetPoint("TOPLEFT", PlayerFrame, "TOPLEFT", -4, 4)
+        frame:SetPoint("BOTTOMRIGHT", PlayerFrame, "BOTTOMRIGHT", 4, -4)
+    else
+        frame:SetSize(220, 80)
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20)
+    end
+end
+
+local function CurveUpdate()
+    local on = DB and DB.alerts.low and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player"))
+    local diag = DB and DB.alerts
+    if diag then diag.lowDiag = diag.lowDiag or {} diag = diag.lowDiag diag.mode = "courbe" end
+    for _, key in ipairs({ "mana", "health" }) do       -- vie en dernier : dessinée par-dessus
+        local gate = gates[key]
+        if not gate then
+            gate = key == "health" and NewGate(1, 0.1, 0.1) or NewGate(0.2, 0.5, 1)
+            gates[key] = gate
+        end
+        if not on then
+            gate.anim:Stop()
+            gate:Hide()
+        else
+            local pct = key == "health" and (DB.alerts.lowHealth or 30) or (DB.alerts.lowMana or 20)
+            if curveSeen[key] ~= pct then curves[key] = MakeCurve(pct) curveSeen[key] = pct end
+            local ok, err = pcall(function()
+                local v
+                if key == "health" then v = UnitHealthPercent("player", false, curves[key])
+                else v = UnitPowerPercent("player", MANA, false, curves[key]) end
+                gate:SetAlpha(v)
+            end)
+            if ok then
+                if not gate:IsShown() then PlaceOn(gate) gate:Show() gate.anim:Play() end
+                if diag then diag.curveOk = (diag.curveOk or 0) + 1 end
+            else
+                gate:Hide()
+                if diag then diag.curveErr = tostring(err):sub(1, 200) end
+            end
+        end
+    end
+end
+
 local function CheckLow()
+    if CurveMode() then CurveUpdate() return end
     local state
     if DB and DB.alerts.low and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
         local hp = Percent(function() return UnitHealth("player") end, function() return UnitHealthMax("player") end)
@@ -390,13 +491,19 @@ local function TestFlash()
         end
         flash:Show()
         flash.anim:Play()
-        Print("|cffff9900" .. T("Test : ta vie n'a pas pu être lue (le jeu la cache ?). Le cadre est montré quand même.",
-            "Test: your health could not be read (hidden by the game?). The frame is shown anyway.") .. "|r")
+        if CurveMode() then
+            Print(T("Test : le cadre clignote 4 secondes autour de ton portrait.", "Test: the frame flashes for 4 seconds around your portrait."))
+        else
+            Print("|cffff9900" .. T("Test : ta vie n'a pas pu être lue (le jeu la cache ?). Le cadre est montré quand même.",
+                "Test: your health could not be read (hidden by the game?). The frame is shown anyway.") .. "|r")
+        end
     else
         Print(T("Test : le cadre clignote 4 secondes autour de ton portrait.", "Test: the frame flashes for 4 seconds around your portrait."))
     end
     C_Timer.After(4, function()
-        lowState = "test"
+        lowState = nil
+        flash.anim:Stop()
+        flash:Hide()
         CQ.safe("vie basse", CheckLow)
     end)
     return okRead
@@ -456,4 +563,4 @@ local function AlertsCommand(arg)
 end
 CQ.AlertsCommand = AlertsCommand
 CQ.CheckAlerts = function() CheckDurability() CheckBags() CheckReagents() CheckMage() end
-CQ.MageSupplies, CQ.CheckLow = MageSupplies, CheckLow
+CQ.MageSupplies, CQ.CheckLow, CQ.LowGates = MageSupplies, CheckLow, gates

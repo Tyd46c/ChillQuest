@@ -5834,6 +5834,40 @@ class Alertes(Base):
         self.assertIn("secrète", self.jeu.eval("ChillQuestDB.alerts.lowDiag.err"))
         self.sans_erreur()
 
+    # Forever : vie « secrète » ; on passe par une courbe que le jeu applique lui-même (UnitHealthPercent)
+    COURBE = """
+        SIM.hp, SIM.mp = 100, 100
+        UnitHealth = function() error('valeur secrète') end
+        UnitPower = UnitHealth
+        local function eval(c, x)          -- comme le jeu : la valeur du dernier point <= x
+            local v = 0
+            for _, p in ipairs(c.points) do if p[1] <= x then v = p[2] end end
+            return v
+        end
+        C_CurveUtil = { CreateCurve = function()
+            return { points = {}, AddPoint = function(self, x, y) table.insert(self.points, { x, y }) end,
+                     SetType = function() end }
+        end }
+        UnitHealthPercent = function(u, pred, c) return eval(c, SIM.hp / 100) end
+        UnitPowerPercent = function(u, t, pred, c) return eval(c, SIM.mp / 100) end
+    """
+
+    def test_vie_secrete_par_la_courbe(self):
+        self.jeu.run(self.COURBE)
+        self.jeu.connexion()
+        self.vie(hp=80)
+        porte = "SIM.ns.LowGates.health"
+        self.assertTrue(self.jeu.eval(porte + ":IsShown()"))
+        self.assertEqual(self.jeu.eval(porte + ":GetAlpha()"), 0)               # au-dessus du seuil : invisible
+        self.vie(hp=20)
+        self.assertEqual(self.jeu.eval(porte + ":GetAlpha()"), 1)               # sous 30 % : visible
+        self.assertTrue(self.jeu.eval(porte + ".anim:IsPlaying()"))
+        self.vie(mp=10)
+        self.assertEqual(self.jeu.eval("SIM.ns.LowGates.mana:GetAlpha()"), 1)
+        self.jeu.cmd("/chill alertes vie")                                     # éteint
+        self.assertFalse(self.jeu.eval(porte + ":IsShown()"))
+        self.sans_erreur()
+
     def test_vie_critique_eteinte(self):
         self.jeu.run(self.VIE)
         self.jeu.connexion()
