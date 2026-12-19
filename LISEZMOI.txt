@@ -1,7 +1,8 @@
 ChillQuest - addon pour WoW Forever
 ===================================
 
-Un addon de confort pour quêter tranquillement. En français et en anglais.
+Un addon de confort pour quêter tranquillement. En français, anglais, allemand, espagnol,
+italien, portugais et russe.
 (English: see README.txt)
 
 CE QUE FAIT L'ADDON
@@ -27,10 +28,12 @@ CE QUE FAIT L'ADDON
 - Bilan de session : XP, quêtes rendues, argent, zones visitées, meilleur objet.
 - Sorts du maître de classe : bouton « livre » quand des sorts sont à apprendre, avec le prix
   et l'argent qui manque ; catalogue de votre classe (/chill sorts tous).
-- Bouton « sablier » : niveau et prix du prochain lot de sorts, en orange s'il vous manque de
-  l'argent, en vert sinon. Survol : les sorts et leur prix. Clic droit : version courte.
+- Bouton bleu avec une montre (sous l'horloge) : niveau et prix du prochain lot de sorts, en
+  orange s'il vous manque de l'argent, en vert sinon. Survol : les sorts et leur prix. Clic droit : version courte.
   Maj + clic : infobulle avec 1 ou 3 niveaux.
   (Il faut être passé une fois chez son maître de classe pour que ChillQuest connaisse ses sorts :
+  d'ici là, le livre affiche « ? ». Les sorts de talent que vous n'avez pas pris ne sont pas
+  comptés comme « à apprendre ».)
 - Guide de talents : trois builds de montée en niveau par classe, un par spécialisation,
   repris des guides Icy Veins (icy-veins.com/wow-forever) avec le nom de leur auteur.
   À chaque niveau : « Point de talent à placer : ... » dans le tchat, et dans la fenêtre
@@ -76,14 +79,19 @@ CE QUE FAIT L'ADDON
   /chill macros).
 - Barre des marques de cible (tête de mort, croix...) à cliquer, et pings Alt + clic sur un
   ennemi ou sur une barre d'action (/chill marques, /chill ping).
-- Tous les sacs dans une seule fenêtre : recherche, tri, places libres et argent. Les icônes
+- Tous les sacs dans une seule fenêtre : recherche, tri, places libres et argent (en petites
+  pièces d'or, d'argent et de cuivre, ou en lettres : réglage « Argent avec les pièces »). Les icônes
   en haut choisissent les sacs affichés (clic : afficher / cacher, Maj + clic : lui seul,
   clic droit : tous). Pas de banque. (/chill sacs)
-- Marchand : réparation automatique et vente des objets gris. Boîte aux lettres : un bouton
-  « Tout prendre ».
+- Marchand : réparation automatique et vente des objets gris. Une petite fenêtre propose aussi
+  les armes et armures liées dont vous n'avez plus besoin (votre classe ne peut pas les porter,
+  ou plus faibles que ce que vous portez) : rien n'est vendu sans votre clic sur « Vendre »,
+  jamais un objet bleu ou mieux. Un clic sur une ligne garde l'objet pour toujours
+  (/chill marchand garder remet la liste à zéro). Boîte aux lettres : un bouton « Tout prendre ».
 - Alerte quand un monstre rare est en vue. Rappel des buffs de votre classe qui manquent ou
   finissent bientôt (une icône à cliquer). Sorts de rang trop bas sur vos barres d'action
   (Maj + clic les met à jour). Détection des plantes, minerais, trésors ou pistage éteinte (le
+  jeu la coupe à chaque mort) : une icône la rallume d'un clic.
 - Alertes : équipement presque cassé, sacs presque pleins, munitions ou composants qui
   s'épuisent, et une capture d'écran quand vous gagnez un niveau. XP par heure sur l'horloge.
   Pour le mage : eau ou nourriture invoquée sous 10, gemme de mana manquante, et un rappel
@@ -102,19 +110,27 @@ CE QUE FAIT L'ADDON
 - Tout se fait à la souris, sans taper de commande :
     roue dentée en haut à droite de l'horloge, ou bouton ChillQuest de la minicarte : les options.
     Elles sont rangées par onglets (Général, Horloge, Quêtes et flèches, Combat, Sacs et
-    marchand, Progression, Alertes, Tout d'un coup d'œil). Passez la souris sur un réglage
-    pour savoir ce qu'il fait. Chaque module s'allume ou s'éteint d'un clic.
+    marchand, Progression, Alertes, Tout d'un coup d'œil, Raccourcis). Passez la souris sur un
+    réglage pour savoir ce qu'il fait. Chaque module s'allume ou s'éteint d'un clic.
+    L'onglet « Raccourcis » rappelle tous les clics et touches de ChillQuest.
     « FR » en haut à gauche de l'horloge (ou clic droit sur le bouton de la minicarte) : changer
     de langue. Clic droit sur le bouton « Idée » : la liste de vos idées.
+- Touches du clavier à choisir dans le jeu (Échap > Options > Raccourcis > AddOns >
+  ChillQuest) : options, sacs, feuille de route, sorts à apprendre, écrire une idée, tchat.
 - Les commandes marchent toujours : tapez /chill aide dans le jeu.
 
 
 LANGUE
 ------
-ChillQuest parle français ou anglais. Il prend la langue du jeu (jeu en français : français,
-sinon anglais). Pour changer : un clic sur « FR » / « EN » en haut à gauche de l'horloge, ou la
-ligne « Langue / Language » des options, ou /chill langue fr et /chill langue en.
+ChillQuest parle français, anglais, allemand, espagnol, italien, portugais et russe. Il prend
+la langue du jeu (un jeu dans une autre langue : anglais). Pour changer : la liste
+« Langue / Language » des options (onglet Général), ou /chill langue fr, en, de, es, it, pt,
+ru. Le bouton en haut à gauche de l'horloge passe de l'anglais à la langue du jeu.
 /chill langue auto : revenir à la langue du jeu.
+Les langues autres que le français et l'anglais sont traduites automatiquement : une erreur ?
+Corrigez-la sur la page CurseForge de ChillQuest (onglet Localization), ou signalez-la sur
+Discord. Le russe n'est proposé dans la liste que sur un jeu en russe (la police des autres
+jeux n'a pas l'alphabet russe).
 Si vous aviez déjà ChillQuest (versions 1.0), il reste en français.
 Les commandes marchent dans les deux langues, avec ou sans accents :
 /chill flèche, /chill fleche et /chill arrow font la même chose.
@@ -145,7 +161,8 @@ Le zip officiel ne contient QUE des fichiers texte :
       ChillQuest.toc   les fichiers .lua (ChillQuest, Errors, Quests, QuestMobs, Session, Corpse,
       GroundArrow, Range, Trainer, Recipes, Builds, Talents, Route, Marks, Pings,
       Merchant, Bags, Mailbox, Rares, Buffs, Bars, Abandon, Thanks, Fishing, Alerts,
-      Options)
+      Options, et les traductions Locale_de, Locale_es, Locale_it, Locale_pt, Locale_ru)
+      Bindings.xml (les noms des touches du clavier)
       LISEZMOI.txt   README.txt   LICENSE.txt
 Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un
 « installateur », ce n'est PAS la version officielle : supprimez-le sans l'ouvrir.
@@ -164,8 +181,8 @@ Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
 - le build de talents choisi pour chaque personnage, les builds que vous avez importés ou
   enregistrés, et l'ordre dans lequel chaque personnage a placé ses points de talent ;
 - les idées que vous notez avec /chill idee ;
-- la place des fenêtres déplacées, les sacs cachés, les quêtes grises mises de côté et les
-  sorts nouveaux déjà signalés ;
+- la place des fenêtres déplacées, les sacs cachés, les quêtes grises mises de côté, les
+  sorts nouveaux déjà signalés et l'équipement que vous avez choisi de garder ;
 - les erreurs Lua attrapées (le texte de l'erreur, pour le relevé à copier).
 Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 
@@ -202,7 +219,7 @@ qui change si un seul caractère du zip est modifié.
 Pour calculer l'empreinte de votre zip :
 1. Clic droit sur le menu Démarrer > Terminal (ou PowerShell).
 2. Tapez (en adaptant le chemin et la version) :
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.3.0.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.0.zip"
 3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
    Identique : c'est bien la version officielle. Différente : ne l'installez pas.
 

@@ -1,7 +1,8 @@
 ChillQuest - addon for WoW Forever
 ==================================
 
-A comfort addon for relaxed questing. In English and French.
+A comfort addon for relaxed questing. In English, French, German, Spanish, Italian,
+Portuguese and Russian.
 (Français : voir LISEZMOI.txt)
 
 WHAT THE ADDON DOES
@@ -25,10 +26,11 @@ WHAT THE ADDON DOES
 - Session summary: XP, quests turned in, money, zones visited, best item.
 - Class trainer spells: a "book" button when spells can be learned, with the price and the
   money you are missing; catalog of your class (/chill spells all).
-- "Hourglass" button: level and price of the next batch of spells, orange if you are short of
-  money, green otherwise. Hover: the spells and their price. Right-click: short version.
+- Blue button with a watch (under the clock): level and price of the next batch of spells,
+  orange if you are short of money, green otherwise. Hover: the spells and their price. Right-click: short version.
   Shift-click: tooltip with 1 or 3 levels.
   (Visit your class trainer once so that ChillQuest knows the spells: until then, the book shows
+  "?". Talent spells you did not take are not counted as "to learn".)
 - Talent guide: three leveling builds per class, one per specialization, taken from the
   Icy Veins guides (icy-veins.com/wow-forever) and credited to their authors.
   At each level: "Talent point to place: ..." in the chat, and in the talent window the next
@@ -70,13 +72,18 @@ WHAT THE ADDON DOES
   level, and class macros created in one click (/chill route, /chill macros).
 - Raid target mark bar (skull, cross...) to click, and Alt + click pings on an enemy or on an
   action bar (/chill marks, /chill ping).
-- All bags in a single window: search, sort, free slots and money. The icons at the top pick
+- All bags in a single window: search, sort, free slots and money (as small gold, silver and
+  copper coins, or in letters: "Money with coins" setting). The icons at the top pick
   the bags shown (click: show / hide, Shift + click: only that one, right-click: all). No
   bank. (/chill bags)
-- Merchant: automatic repair and selling grey items. Mailbox: a "Take all" button.
+- Merchant: automatic repair and selling grey items. A small window also offers the bound
+  weapons and armor you no longer need (your class can't wear them, or weaker than what you
+  wear): nothing is sold until you click "Sell", never a blue item or better. Clicking a line
+  keeps that item for good (/chill merchant keep clears the list). Mailbox: a "Take all" button.
 - Alert when a rare monster is in sight. Reminder of your class buffs that are missing or
   about to end (an icon to click). Spells of too low a rank on your action bars
   (Shift + click updates them). Herb, mineral, treasure or beast tracking turned off (the game
+  turns it off every time you die): an icon turns it back on in one click.
 - Alerts: equipment almost broken, bags almost full, ammo or reagents running low, and a
   screenshot when you gain a level. XP per hour on the clock.
   For mages: conjured water or food below 10, a missing mana gem, and a reminder when leaving
@@ -94,19 +101,26 @@ WHAT THE ADDON DOES
 - Everything can be done with the mouse, without typing commands:
     gear at the top right of the clock, or the ChillQuest minimap button: the options.
     They are sorted in tabs (General, Clock, Quests and arrows, Combat, Bags and merchant,
-    Progression, Alerts, At a glance). Hover a setting to see what it does. Each module is
-    turned on or off in one click.
+    Progression, Alerts, At a glance, Shortcuts). Hover a setting to see what it does. Each
+    module is turned on or off in one click. The "Shortcuts" tab lists every click and key
+    of ChillQuest.
     "EN" at the top left of the clock (or right-click on the minimap button): switch language.
     Right-click on the "Idea" button: the list of your ideas.
+- Keyboard keys to choose in the game (Esc > Options > Keybindings > AddOns > ChillQuest):
+  options, bags, route window, spells to learn, write an idea, chat.
 - Commands still work: type /chill help in game.
 
 
 LANGUAGE
 --------
-ChillQuest speaks English or French. It uses the game's language (French game: French,
-otherwise English). To switch: click "EN" / "FR" at the top left of the clock, or the
-"Langue / Language" line of the options, or /chill language en and /chill language fr.
-/chill language auto: back to the game's language.
+ChillQuest speaks English, French, German, Spanish, Italian, Portuguese and Russian. It uses
+the game's language (a game in another language: English). To switch: the
+"Langue / Language" list in the options (General tab), or /chill language en, fr, de, es, it,
+pt, ru. The button at the top left of the clock switches between English and the game's
+language. /chill language auto: back to the game's language.
+Languages other than English and French are machine-translated: found a mistake? Fix it on
+ChillQuest's CurseForge page (Localization tab), or report it on Discord. Russian is only
+offered in the list on a Russian game (other games' font has no Russian alphabet).
 Commands work in both languages: /chill arrow and /chill fleche do the same thing.
 
 
@@ -135,7 +149,8 @@ The official zip contains ONLY text files:
       ChillQuest.toc   the .lua files (ChillQuest, Errors, Quests, QuestMobs, Session, Corpse,
       GroundArrow, Range, Trainer, Recipes, Builds, Talents, Route, Marks, Pings,
       Merchant, Bags, Mailbox, Rares, Buffs, Bars, Abandon, Thanks, Fishing, Alerts,
-      Options)
+      Options, and the translations Locale_de, Locale_es, Locale_it, Locale_pt, Locale_ru)
+      Bindings.xml (the names of the keyboard keys)
       LISEZMOI.txt   README.txt   LICENSE.txt
 No program. If you find an .exe, .bat, .cmd, .ps1, .dll, .vbs, .js file or an "installer",
 it is NOT the official version: delete it without opening it.
@@ -154,8 +169,8 @@ What ChillQuest saves, only on YOUR computer, in the file
 - the talent build chosen for each character, the builds you imported or saved, and the
   order in which each character placed its talent points;
 - the ideas you write with /chill idea;
-- where you moved the windows, the hidden bags, the grey quests kept aside and the new spells
-  already pointed out;
+- where you moved the windows, the hidden bags, the grey quests kept aside, the new spells
+  already pointed out and the gear you chose to keep;
 - the Lua errors caught (the error text, for the report to copy).
 To erase everything: delete this file while the game is closed.
 
@@ -190,7 +205,7 @@ single character of the zip is modified.
 To compute the fingerprint of your zip:
 1. Right-click the Start menu > Terminal (or PowerShell).
 2. Type (adapting the path and the version):
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.3.0.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.0.zip"
 3. Compare the "Hash" line with the fingerprint published on Discord.
    Same: it is the official version. Different: do not install it.
 

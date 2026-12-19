@@ -1,0 +1,11 @@
+**Nouveautés**
+- **5 langues de plus** : allemand, espagnol, italien, portugais, russe (traduction automatique : corrections bienvenues sur CurseForge, onglet Localization). Choix dans une liste, onglet Général.
+- **Marchand** : une fenêtre propose les armes et armures liées inutiles (votre classe ne peut pas les porter, ou plus faibles que les vôtres). Rien n'est vendu sans votre clic, jamais du bleu ou mieux. Clic sur une ligne : garder l'objet.
+- **Onglet Raccourcis** : tous les clics et touches de ChillQuest, avec une bulle qui dit où est chaque bouton.
+- **Touches du clavier** : Échap > Options > Raccourcis > AddOns > ChillQuest.
+- **Voyants vie et mana** : une potion rouge ou bleue clignote à côté du portrait quand la vie ou la mana est basse, comme dans une voiture.
+- **Rappel de détection** : plantes, minerais ou pistage éteints après une mort ? Une icône les rallume d'un clic.
+- **Argent en pièces** dans les sacs (or, argent, cuivre), ou en lettres au choix.
+- **Mage** : minimum d'eau et de nourriture invoquées réglable.
+**Corrigé**
+- Maître de classe : les prochains sorts s'affichent de nouveau, un sort appris disparaît du livre, et les sorts de talent non pris ne sont plus « à apprendre ».
