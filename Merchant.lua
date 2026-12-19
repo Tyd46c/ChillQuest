@@ -90,12 +90,227 @@ local function SellJunk()
     Step()
 end
 
+------------------------------------------------------------------ équipement inutile (1.4.0)
+-- Au marchand, une petite fenêtre propose les armes et armures liées à toi qui ne servent plus :
+--   * inutilisables : ta classe ne peut pas les porter (maille pour un mage, hache pour un prêtre...) ;
+--   * démodées : niveau d'objet plus bas que ce que tu portes au même endroit.
+-- Rien n'est vendu sans un clic sur « Vendre ». Jamais : un objet bleu, violet ou mieux, un objet non lié
+-- (il peut se revendre à l'hôtel des ventes), un objet sans prix, un bijou (son effet compte plus que son
+-- niveau). Un clic sur une ligne la garde pour toujours (DB.merchant.keep).
+local UNCOMMON = (Enum and Enum.ItemQuality and Enum.ItemQuality.Uncommon) or 2
+local ARMOR, WEAPON = 4, 2
+-- ce que chaque classe peut porter, en comptant ce que le maître apprend plus tard (maille à 40 pour le
+-- chasseur et le chaman) : armures 1 tissu, 2 cuir, 3 maille, 4 plaques, 6 bouclier ; armes 0 hache 1M,
+-- 1 hache 2M, 2 arc, 3 fusil, 4 masse 1M, 5 masse 2M, 6 arme d'hast, 7 épée 1M, 8 épée 2M, 10 bâton,
+-- 13 arme de pugilat, 15 dague, 16 arme de jet, 18 arbalète, 19 baguette
+local function Set(...) local s = {} for _, v in ipairs({ ... }) do s[v] = true end return s end
+local CAN = {
+    WARRIOR = { a = Set(1, 2, 3, 4, 6), w = Set(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18) },
+    PALADIN = { a = Set(1, 2, 3, 4, 6), w = Set(0, 1, 4, 5, 6, 7, 8) },
+    HUNTER  = { a = Set(1, 2, 3),       w = Set(0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18) },
+    ROGUE   = { a = Set(1, 2),          w = Set(2, 3, 4, 7, 13, 15, 16, 18) },
+    PRIEST  = { a = Set(1),             w = Set(4, 10, 15, 19) },
+    SHAMAN  = { a = Set(1, 2, 3, 6),    w = Set(0, 1, 4, 5, 10, 13, 15) },
+    MAGE    = { a = Set(1),             w = Set(7, 10, 15, 19) },
+    WARLOCK = { a = Set(1),             w = Set(7, 10, 15, 19) },
+    DRUID   = { a = Set(1, 2),          w = Set(4, 5, 10, 13, 15) },
+}
+-- les sous-classes que l'on sait juger (le reste : divers, reliques, cosmétique... jamais proposé)
+local KNOWN_A = Set(1, 2, 3, 4, 6)
+local KNOWN_W = Set(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18, 19)
+-- où se porte un objet : emplacement(s) du personnage à comparer
+local SLOTS = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CHEST = { 5 },
+    INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 },
+    INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_CLOAK = { 15 },
+    INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPON = { 16, 17 },
+    INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_WEAPONOFFHAND = { 17 },
+    INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 },
+}
+
+local function ItemInfo(id)
+    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if not (fn and id) then return end
+    local ok, name, _, quality, ilvl, _, _, _, _, loc, _, price, classID, subID = pcall(fn, id)
+    if ok and name then
+        return { quality = quality or 0, ilvl = ilvl or 0, loc = loc or "", price = price or 0,
+                 class = classID, sub = subID }
+    end
+end
+
+-- niveau d'objet le plus bas parmi les emplacements où l'objet irait (nil : rien de porté là)
+local function WornLevel(slots)
+    local low
+    for _, s in ipairs(slots) do
+        local id = GetInventoryItemID and GetInventoryItemID("player", s)
+        local it = id and ItemInfo(id)
+        if not it then return nil end                      -- une place vide : l'objet pourrait y servir
+        if not low or it.ilvl < low then low = it.ilvl end
+    end
+    return low
+end
+
+-- pourquoi vendre cet objet ? (nil : on le garde)
+local function GearReason(info, it, class)
+    if not (info.isBound and it.price > 0 and it.quality <= UNCOMMON and not info.hasNoValue) then return end
+    if it.class ~= ARMOR and it.class ~= WEAPON then return end
+    if DB.merchant.keep and DB.merchant.keep[info.itemID] then return end
+    local can = CAN[class]
+    if can then
+        if it.class == ARMOR and KNOWN_A[it.sub] and not can.a[it.sub] then
+            return T("ta classe ne peut pas le porter", "your class can't use it")
+        end
+        if it.class == WEAPON and KNOWN_W[it.sub] and not can.w[it.sub] then
+            return T("ta classe ne peut pas s'en servir", "your class can't use it")
+        end
+    end
+    local slots = SLOTS[it.loc]
+    if not slots or it.ilvl <= 0 then return end
+    local worn = WornLevel(slots)
+    if worn and it.ilvl < worn then
+        return string.format(T("niveau %d, tu portes du %d", "item level %d, you wear %d"), it.ilvl, worn)
+    end
+end
+
+local function UselessGear()
+    local list = {}
+    local _, class = UnitClass("player")
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, NumSlots(bag) do
+            local info = SlotInfo(bag, slot)
+            local it = info and not info.isLocked and ItemInfo(info.itemID)
+            local why = it and GearReason(info, it, class)
+            if why then
+                list[#list + 1] = { bag = bag, slot = slot, id = info.itemID, link = info.hyperlink,
+                                    value = it.price * (info.stackCount or 1), why = why }
+            end
+        end
+    end
+    return list
+end
+
+local gearWin
+local function HideGear() if gearWin then gearWin:Hide() end end
+
+local ShowGear
+local function SellGear(list)
+    local sold, total = 0, 0
+    for _, it in ipairs(list) do
+        local info = SlotInfo(it.bag, it.slot)
+        if open and info and info.itemID == it.id and not info.isLocked then      -- toujours le même objet ?
+            UseItem(it.bag, it.slot)
+            sold, total = sold + 1, total + it.value
+        end
+    end
+    HideGear()
+    if sold > 0 then
+        Print(string.format(T("%d pièce(s) d'équipement vendue(s) pour %s.", "%d piece(s) of gear sold for %s."),
+            sold, Money(total)))
+    end
+end
+
+local ROWS = 8
+local function BuildGear()
+    local f = CreateFrame("Frame", "ChillQuestGearSell", UIParent)
+    f:SetSize(380, 74 + ROWS * 22)
+    f:SetFrameStrata("HIGH")
+    f:EnableMouse(true)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.title = f:CreateFontString(nil, "OVERLAY")
+    f.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+    f.title:SetPoint("TOP", 0, -12)
+    CQ.SetL(f.title, "Équipement à vendre", "Gear to sell")
+    CQ.Skin(f, nil, true)
+    f.hint = f:CreateFontString(nil, "OVERLAY")
+    f.hint:SetFont(STANDARD_TEXT_FONT, 10, "")
+    f.hint:SetPoint("TOP", 0, -30)
+    f.hint:SetTextColor(0.7, 0.7, 0.7)
+    CQ.SetL(f.hint, "Clic sur une ligne : la garder (plus jamais proposée)", "Click a line: keep it (never offered again)")
+    f.rows = {}
+    for i = 1, ROWS do
+        local r = CreateFrame("Button", nil, f)
+        r:SetSize(350, 20)
+        r:SetPoint("TOPLEFT", 15, -46 - (i - 1) * 22)
+        r.txt = r:CreateFontString(nil, "OVERLAY")
+        r.txt:SetFont(STANDARD_TEXT_FONT, 11, "")
+        r.txt:SetPoint("LEFT")
+        r.txt:SetWidth(250)
+        r.txt:SetJustifyH("LEFT")
+        r.txt:SetWordWrap(false)
+        r.price = r:CreateFontString(nil, "OVERLAY")
+        r.price:SetFont(STANDARD_TEXT_FONT, 11, "")
+        r.price:SetPoint("RIGHT")
+        r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+        r.hl:SetAllPoints()
+        r.hl:SetColorTexture(1, 1, 1, 0.08)
+        r:SetScript("OnEnter", function(self)
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if GameTooltip.SetBagItem then GameTooltip:SetBagItem(self.item.bag, self.item.slot) end
+            GameTooltip:AddLine(self.item.why, 1, 0.82, 0)
+            GameTooltip:AddLine(T("Clic : le garder", "Click: keep it"), 0.6, 0.6, 0.6)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", CQ.TipHide)
+        r:SetScript("OnClick", function(self)
+            if not self.item then return end
+            DB.merchant.keep = DB.merchant.keep or {}
+            DB.merchant.keep[self.item.id] = true
+            Print(string.format(T("Gardé, plus jamais proposé : %s", "Kept, never offered again: %s"),
+                self.item.link or self.item.id))
+            ShowGear()
+        end)
+        f.rows[i] = r
+    end
+    f.sell = CQ.MakeButton(f, "Vendre", "Sell", 170, 0.2, 0.45, 0.2)
+    f.sell:SetPoint("BOTTOMLEFT", 15, 12)
+    f.close = CQ.MakeButton(f, "Pas maintenant", "Not now", 150, 0.35, 0.3, 0.25)
+    f.close:SetPoint("BOTTOMRIGHT", -15, 12)
+    f.close:SetScript("OnClick", HideGear)
+    f:Hide()
+    return f
+end
+
+ShowGear = function()
+    if not (open and DB.merchant.sellGear) then return HideGear() end
+    local list = UselessGear()
+    if #list == 0 then return HideGear() end
+    gearWin = gearWin or BuildGear()
+    local total = 0
+    for _, it in ipairs(list) do total = total + it.value end
+    for i, r in ipairs(gearWin.rows) do
+        local it = list[i]
+        r.item = it
+        if it then
+            r.txt:SetText(it.link or ("item " .. it.id))
+            r.price:SetText(Money(it.value))
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    local shown = {}
+    for i = 1, math.min(#list, ROWS) do shown[i] = list[i] end      -- on ne vend que ce qui est affiché
+    local value = 0
+    for _, it in ipairs(shown) do value = value + it.value end
+    gearWin.sell.txt:SetText(string.format(T("Vendre (%s)", "Sell (%s)"), Money(value)))
+    gearWin.sell:SetScript("OnClick", function() safe("vente", SellGear, shown) end)
+    gearWin:ClearAllPoints()
+    if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then
+        gearWin:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 8, 0)
+    else
+        gearWin:SetPoint("CENTER", -250, 100)
+    end
+    gearWin:Show()
+end
+
 On("MERCHANT_SHOW", function()
     open = true
     safe("réparation", Repair)
     safe("vente", SellJunk)
+    C_Timer.After(0.5, function() safe("vente", ShowGear) end)      -- après les gris
 end)
-On("MERCHANT_CLOSED", function() open = false end)
+On("MERCHANT_CLOSED", function() open = false HideGear() end)
 
 -- /chill marchand [reparer | gris]
 local function MerchantCommand(arg)
@@ -104,10 +319,16 @@ local function MerchantCommand(arg)
         DB.merchant.repair = not DB.merchant.repair
     elseif arg == "gris" or arg == "grey" or arg == "gray" or arg == "junk" then
         DB.merchant.sellJunk = not DB.merchant.sellJunk
+    elseif arg == "equipement" or arg == "gear" then
+        DB.merchant.sellGear = not DB.merchant.sellGear
+    elseif arg == "garder" or arg == "keep" then
+        DB.merchant.keep = {}
+        Print(T("Équipement gardé : liste vidée, tout peut être reproposé.", "Kept gear: list cleared, everything can be offered again."))
     end
     local function yes(v) return v and T("|cff55ff55oui|r", "|cff55ff55yes|r") or T("|cffff5555non|r", "|cffff5555no|r") end
-    Print(string.format(T("Chez le marchand : réparer tout seul %s, vendre les objets gris %s.",
-        "At the merchant: auto repair %s, sell grey items %s."), yes(DB.merchant.repair), yes(DB.merchant.sellJunk)))
+    Print(string.format(T("Chez le marchand : réparer tout seul %s, vendre les objets gris %s, proposer l'équipement inutile %s.",
+        "At the merchant: auto repair %s, sell grey items %s, offer useless gear %s."),
+        yes(DB.merchant.repair), yes(DB.merchant.sellJunk), yes(DB.merchant.sellGear)))
 end
 
 CQ.MerchantCommand = MerchantCommand

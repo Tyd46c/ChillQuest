@@ -105,7 +105,7 @@ local defaults = {
     -- pings à la souris (Pings.lua) : modificateur ALT / CTRL / SHIFT / ALT-CTRL... / NONE, bouton de souris
     ping = { on = true, modifier = "ALT", button = "LeftButton", actionBars = true },
     -- chez le marchand (Merchant.lua) : réparer avec son argent, vendre les objets gris
-    merchant = { repair = true, sellJunk = true },
+    merchant = { repair = true, sellJunk = true, sellGear = true, keep = {} },
     -- tchat de WoW caché (bouton Tchat, /tc) ; saved = fenêtres et onglets affichés avant de cacher
     chat = { hidden = false, saved = {} },
     -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position

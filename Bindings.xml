@@ -1,0 +1,11 @@
+<!-- ChillQuest - touches du clavier, à choisir dans le menu du jeu (Échap > Options > Raccourcis > AddOns).
+     Le jeu lit ce fichier tout seul (il n'est pas dans ChillQuest.toc) ; les noms affichés viennent de
+     Options.lua (BINDING_NAME_CHILLQUEST_...), dans la langue de l'addon. -->
+<Bindings>
+	<Binding name="CHILLQUEST_OPTIONS" header="CHILLQUEST" category="ADDONS">ChillQuest_Binding("OPTIONS")</Binding>
+	<Binding name="CHILLQUEST_BAGS" category="ADDONS">ChillQuest_Binding("BAGS")</Binding>
+	<Binding name="CHILLQUEST_ROUTE" category="ADDONS">ChillQuest_Binding("ROUTE")</Binding>
+	<Binding name="CHILLQUEST_SPELLS" category="ADDONS">ChillQuest_Binding("SPELLS")</Binding>
+	<Binding name="CHILLQUEST_IDEA" category="ADDONS">ChillQuest_Binding("IDEA")</Binding>
+	<Binding name="CHILLQUEST_CHAT" category="ADDONS">ChillQuest_Binding("CHAT")</Binding>
+</Bindings>

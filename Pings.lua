@@ -441,3 +441,6 @@ end)
 
 CQ.PingCommand, CQ.PingComboText, CQ.NextPingCombo = PingCommand, ComboText, NextCombo
 CQ.ApplyPings = function() safe("ping", Changed) end
+
+-- pour l'onglet Raccourcis des options : la combinaison choisie, en clair
+CQ.PingKeyText = ComboText

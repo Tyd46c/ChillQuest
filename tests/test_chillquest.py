@@ -4047,6 +4047,140 @@ def sacs_avec_du_gris(jeu, n=3):
     """ % n)
 
 
+def equipement_de_mage(jeu):
+    """Un mage avec, dans ses sacs : de la maille (inutilisable), un pantalon plus faible que le sien, des gants
+    meilleurs, de la maille bleue, de la maille non liée, un anneau (une place d'anneau libre)."""
+    jeu.run("""
+        SIM.class = "MAGE"
+        SIM.player.money = 0
+        SIM.items[900] = { name = "Pantalon porté", quality = 2, ilvl = 25, loc = "INVTYPE_LEGS", class = 4, sub = 1 }
+        SIM.items[901] = { name = "Gants portés", quality = 2, ilvl = 20, loc = "INVTYPE_HAND", class = 4, sub = 1 }
+        SIM.items[902] = { name = "Anneau porté", quality = 2, ilvl = 20, loc = "INVTYPE_FINGER", class = 4, sub = 0 }
+        SIM.equipped[7], SIM.equipped[10], SIM.equipped[11] = 900, 901, 902
+        SIM.gear_item(0, 1, 500, { name = "Haubert de mailles", ilvl = 20, loc = "INVTYPE_CHEST", class = 4, sub = 3, price = 300 })
+        SIM.gear_item(0, 2, 501, { name = "Vieux pantalon", ilvl = 10, loc = "INVTYPE_LEGS", class = 4, sub = 1, price = 50 })
+        SIM.gear_item(0, 3, 502, { name = "Gants neufs", ilvl = 30, loc = "INVTYPE_HAND", class = 4, sub = 1 })
+        SIM.gear_item(0, 4, 503, { name = "Maille bleue", quality = 3, ilvl = 20, loc = "INVTYPE_CHEST", class = 4, sub = 3 })
+        SIM.gear_item(0, 5, 504, { name = "Maille libre", ilvl = 20, loc = "INVTYPE_CHEST", class = 4, sub = 3, bound = false })
+        SIM.gear_item(0, 6, 505, { name = "Petit anneau", ilvl = 5, loc = "INVTYPE_FINGER", class = 4, sub = 0 })
+        SIM.gear_item(0, 7, 506, { name = "Grande hache", ilvl = 15, loc = "INVTYPE_2HWEAPON", class = 2, sub = 1, price = 200 })
+    """)
+
+
+class EquipementInutile(Base):
+    """1.4.0 : au marchand, une liste des armes et armures liées inutiles, vendues seulement sur un clic."""
+
+    def ouvrir(self):
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.jeu.sim.advance(1)
+
+    def liste(self):
+        return self.jeu.eval("""(function()
+            local out = {}
+            local f = ChillQuestGearSell
+            if not (f and f:IsShown()) then return "" end
+            for _, r in ipairs(f.rows) do if r:IsShown() then out[#out + 1] = r.txt:GetText() end end
+            return table.concat(out, "\\n") end)()""") or ""
+
+    def test_propose_seulement_l_inutile(self):
+        self.jeu.connexion()
+        equipement_de_mage(self.jeu)
+        self.ouvrir()
+        liste = str(self.liste())
+        self.assertIn("Haubert de mailles", liste)      # maille : un mage ne peut pas la porter
+        self.assertIn("Vieux pantalon", liste)          # niveau 10, il porte du 25
+        self.assertIn("Grande hache", liste)            # hache à deux mains : pas pour un mage
+        for garde in ("Gants neufs", "Maille bleue", "Maille libre", "Petit anneau"):
+            self.assertNotIn(garde, liste, garde)
+        self.assertEqual(self.jeu.eval("SIM.player.money"), 0)    # rien de vendu sans clic
+        self.sans_erreur()
+
+    def test_vendre_sur_un_clic(self):
+        self.jeu.connexion()
+        equipement_de_mage(self.jeu)
+        self.ouvrir()
+        self.jeu.run("ChillQuestGearSell.sell:GetScript('OnClick')(ChillQuestGearSell.sell)")
+        self.assertEqual(self.jeu.eval("SIM.player.money"), 550)
+        self.assertIsNone(self.jeu.eval("SIM.slots[0][1]"))
+        self.assertIsNotNone(self.jeu.eval("SIM.slots[0][3]"))  # les gants neufs restent
+        self.assertIn("3 pièce(s) d'équipement vendue(s)", self.jeu.sortie())
+        self.assertFalse(self.jeu.eval("ChillQuestGearSell:IsShown()"))
+        self.sans_erreur()
+
+    def test_garder_un_objet(self):
+        self.jeu.connexion()
+        equipement_de_mage(self.jeu)
+        self.ouvrir()
+        self.jeu.run("local r = ChillQuestGearSell.rows[1] r:GetScript('OnClick')(r)")
+        self.assertTrue(self.jeu.eval("ChillQuestDB.merchant.keep[500]"))
+        self.assertNotIn("Haubert de mailles", str(self.liste()))
+        self.jeu.sim.fire("MERCHANT_CLOSED")
+        self.ouvrir()
+        self.assertNotIn("Haubert de mailles", str(self.liste()))
+        self.jeu.cmd("/chill marchand garder")
+        self.jeu.sim.fire("MERCHANT_CLOSED")
+        self.ouvrir()
+        self.assertIn("Haubert de mailles", str(self.liste()))
+        self.sans_erreur()
+
+    def test_desactivable(self):
+        self.jeu.connexion()
+        equipement_de_mage(self.jeu)
+        self.jeu.cmd("/chill marchand equipement")
+        self.assertFalse(self.jeu.db().merchant.sellGear)
+        self.ouvrir()
+        self.assertEqual(str(self.liste()), "")
+        self.sans_erreur()
+
+    def test_guerrier_garde_sa_maille(self):
+        self.jeu.connexion()
+        equipement_de_mage(self.jeu)
+        self.jeu.run('SIM.class = "WARRIOR"')
+        self.ouvrir()
+        liste = str(self.liste())
+        self.assertNotIn("Haubert de mailles", liste)   # il n'a rien au torse : la maille peut lui servir
+        self.assertNotIn("Grande hache", liste)
+        self.assertIn("Vieux pantalon", liste)
+        self.sans_erreur()
+
+
+class Raccourcis(Base):
+    """1.4.0 : touches du clavier (Bindings.xml) et onglet « Raccourcis » des options."""
+
+    def test_touches_declarees_et_nommees(self):
+        with open(os.path.join(ADDON, "Bindings.xml"), encoding="utf-8") as f:
+            xml = f.read()
+        noms = re.findall(r'name="CHILLQUEST_(\w+)"', xml)
+        appels = re.findall(r'ChillQuest_Binding\("(\w+)"\)', xml)
+        self.assertEqual(noms, appels)
+        self.jeu.connexion()
+        for nom in noms:
+            self.assertTrue(self.jeu.eval('BINDING_NAME_CHILLQUEST_%s' % nom), nom)
+        self.assertEqual(self.jeu.eval("BINDING_NAME_CHILLQUEST_OPTIONS"), "Ouvrir / fermer les options")
+        self.jeu.cmd("/chill langue en")
+        self.assertEqual(self.jeu.eval("BINDING_NAME_CHILLQUEST_OPTIONS"), "Open / close the options")
+        self.sans_erreur()
+
+    def test_une_touche_ouvre_les_options(self):
+        self.jeu.connexion()
+        self.jeu.run('ChillQuest_Binding("OPTIONS")')
+        self.assertTrue(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.jeu.run('ChillQuest_Binding("OPTIONS")')
+        self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        self.sans_erreur()
+
+    def test_onglet_raccourcis(self):
+        self.jeu.connexion()
+        self.jeu.run('SIM.bindings.CHILLQUEST_BAGS = "CTRL-B"')
+        self.jeu.cmd("/chill options")
+        self.jeu.sim.click("Raccourcis")
+        self.assertIsNotNone(self.jeu.sim.find_text("|cffffd100CTRL-B|r"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Ouvrir / fermer les sacs"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Pêcher (canne en main)"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Alt + clic gauche"))
+        self.sans_erreur()
+
+
 class ChezLeMarchand(Base):
     """Réparer tout seul et vendre les objets gris (remplace AutoRepair et Scrap)."""
 

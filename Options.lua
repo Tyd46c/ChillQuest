@@ -85,6 +85,8 @@ local function Help()
          .. "reparer / gris - marche ou arrêt  |  |cffffd100tchat|r (ou /tc) - cacher / montrer le tchat",
          "|cffffd100merchant|r - auto repair / sell greys: current state  |  |cffffd100merchant|r "
          .. "repair / grey - on or off  |  |cffffd100chat|r (or /tc) - hide / show the chat")
+    line("|cffffd100marchand equipement|r - proposer l'équipement inutile marche/arrêt  |  |cffffd100marchand garder|r - oublier les objets gardés",
+         "|cffffd100merchant gear|r - offer useless gear on/off  |  |cffffd100merchant keep|r - forget the kept items")
     line("|cffffd100sacs|r - ouvrir / fermer les sacs (une seule fenêtre)  |  |cffffd100sacs|r on / off / colonnes 12 / "
          .. "taille 1.1 / reset  |  |cffffd100modules|r - allumer / éteindre chaque partie de l'addon",
          "|cffffd100bags|r - open / close the bags (a single window)  |  |cffffd100bags|r on / off / columns 12 / "
@@ -214,6 +216,9 @@ local MODULES = {
     { "Marchand : vendre les gris", "Merchant: sell greys", "Vend tout seul les objets gris chez un marchand.",
       "Sells grey items by itself at a merchant.",
       function() return DB.merchant.sellJunk end, function(v) DB.merchant.sellJunk = v end, id = "junk" },
+    { "Marchand : équipement inutile", "Merchant: useless gear", "Chez un marchand, une liste des armes et armures liées qui ne te servent plus (ta classe ne peut pas les porter, ou plus faibles que ce que tu portes) : rien n'est vendu sans ton clic. Jamais de bleu ni de violet.",
+      "At a merchant, a list of bound weapons and armor you no longer need (your class can't use them, or weaker than what you wear): nothing is sold without your click. Never blue or purple.",
+      function() return DB.merchant.sellGear end, function(v) DB.merchant.sellGear = v end, id = "gear" },
     { "Sacs dans une seule fenêtre", "Bags in one window", "Tous tes sacs ensemble : recherche, tri, places libres, argent.",
       "All your bags together: search, sort, free slots, money.",
       function() return DB.bags.on end, function(v) DB.bags.on = v; CQ.ApplyBags() end, id = "bags" },
@@ -633,6 +638,7 @@ local function BuildOptions()
     Heading(p, "Marchand", "Merchant")
     Mod(p, "repair")
     Mod(p, "junk")
+    Mod(p, "gear")
     Heading(p, "Métiers", "Professions")
     Mod(p, "recipes")
 
@@ -714,6 +720,60 @@ local function BuildOptions()
         Row(p, m[1], m[2], function() return YesNo(m[5]()) end, function() safe("modules", m[6], not m[5]()) end,
             m[3], m[4], col * (HALF_W + 8), HALF_W)
     end
+
+    ---------------------------------------------------------------- Raccourcis (1.4.0)
+    -- rappel de tout ce qui se fait au clavier et à la souris ; les touches choisies dans le menu du jeu
+    -- (Bindings.xml) s'affichent à jour à chaque ouverture de la page
+    p = NewPage("keys", "Raccourcis", "Shortcuts", "Les touches et les clics de ChillQuest, au même endroit.",
+        "ChillQuest's keys and clicks, all in one place.")
+    local KEY_W = 190
+    local function KeyLine(kfr, ken, dfr, den, dyn)
+        local k = Label(p, 11, 1, 0.82, 0)
+        k:SetPoint("TOPLEFT", 6, p.y)
+        k:SetSize(KEY_W, 14)
+        k:SetJustifyH("LEFT")
+        k:SetWordWrap(false)
+        local d = Label(p, 11, 1, 1, 1)
+        d:SetPoint("TOPLEFT", KEY_W + 12, p.y)
+        d:SetSize(PAGE_W - KEY_W - 16, 14)
+        d:SetJustifyH("LEFT")
+        d:SetWordWrap(false)
+        SetL(d, dfr, den)
+        if dyn then
+            local row = { refresh = function() k:SetText(dyn()) end }
+            optRows[#optRows + 1] = row
+            row.refresh()
+        else
+            SetL(k, kfr, ken)
+        end
+        p.y = p.y - 16
+    end
+    Heading(p, "Touches du clavier (Échap > Options > Raccourcis > AddOns)",
+        "Keyboard (Esc > Options > Keybindings > AddOns)")
+    for _, b in ipairs(CQ.BINDINGS) do
+        KeyLine(nil, nil, b[3], b[4], function()
+            local key = GetBindingKey and GetBindingKey("CHILLQUEST_" .. b[1])
+            return key and ("|cffffd100" .. key .. "|r") or ("|cff888888" .. T("pas de touche", "no key") .. "|r")
+        end)
+    end
+    Heading(p, "Souris", "Mouse")
+    KeyLine(nil, nil, "Ping pour ton groupe", "Ping for your group", function()
+        return CQ.PingKeyText and CQ.PingKeyText() or "Alt + clic"
+    end)
+    KeyLine("Glisser", "Drag", "Déplacer l'horloge, les marques, la portée, les messages", "Move the clock, marks, range, messages")
+    KeyLine("Alt + glisser", "Alt + drag", "Déplacer les voyants vie et mana", "Move the health and mana lights")
+    KeyLine("Double-clic droit", "Right double-click", "Pêcher (canne en main)", "Fish (pole in hand)")
+    KeyLine("Clic droit sur l'horloge", "Right-click the clock", "12 h / 24 h", "12h / 24h")
+    KeyLine("Prochaine quête", "Next quest", "Clic : la quête + route  |  Maj : effacer la route  |  droit : la suivante",
+        "Click: quest + route  |  Shift: clear the route  |  right: the next one")
+    KeyLine("Sablier des sorts", "Spell hourglass", "Clic droit : court / avec prix  |  Maj : 1 ou 3 niveaux",
+        "Right-click: short / with price  |  Shift: 1 or 3 levels")
+    KeyLine("Barre des marques", "Mark bar", "Clic : sur la cible  |  clic droit : au sol", "Click: on the target  |  right-click: on the ground")
+    KeyLine("Sacs (en bas)", "Bags (bottom)", "Clic : montrer / cacher  |  Maj : ce sac seul", "Click: show / hide  |  Shift: this bag only")
+    KeyLine("Barres à corriger", "Bars to fix", "Maj + clic : mettre les rangs à jour", "Shift + click: update the ranks")
+    KeyLine("Provisions du mage", "Mage supplies", "Clic gauche : eau  |  clic droit : nourriture", "Left-click: water  |  right-click: food")
+    KeyLine("Bouton Idée", "Idea button", "Clic : écrire  |  clic droit : la liste", "Click: write  |  right-click: the list")
+    KeyLine("Minicarte", "Minimap", "Clic : options  |  clic droit : langue  |  glisser", "Click: options  |  right-click: language  |  drag")
 end
 
 -- tab : l'onglet à montrer (sinon le dernier ouvert) ; la fenêtre ouverte sur un autre onglet y passe
@@ -1010,6 +1070,33 @@ On("PLAYER_LOGIN", function()
         safe("sorts", CQ.PrintLearnable, true, false)
     end)
 end)
+
+------------------------------------------------------------------ touches du clavier (1.4.0)
+-- Bindings.xml déclare les touches ; le joueur les choisit dans le menu du jeu (Échap > Options >
+-- Raccourcis > AddOns > ChillQuest). Chaque touche lance la commande /chill correspondante.
+-- { nom, commande, libellé français, libellé anglais }
+CQ.BINDINGS = {
+    { "OPTIONS", "options", "Ouvrir / fermer les options", "Open / close the options" },
+    { "BAGS", "sacs", "Ouvrir / fermer les sacs", "Open / close the bags" },
+    { "ROUTE", "route", "Feuille de route", "Route window" },
+    { "SPELLS", "sorts", "Sorts à apprendre (dans le tchat)", "Spells to learn (in the chat)" },
+    { "IDEA", "idee", "Écrire une idée", "Write an idea" },
+    { "CHAT", "tchat", "Cacher / montrer le tchat", "Hide / show the chat" },
+}
+local function BindingNames()
+    BINDING_HEADER_CHILLQUEST = "ChillQuest"
+    for _, b in ipairs(CQ.BINDINGS) do _G["BINDING_NAME_CHILLQUEST_" .. b[1]] = T(b[3], b[4]) end
+end
+BindingNames()
+CQ.OnLanguage(BindingNames)
+CQ.UseDB(function() BindingNames() end)
+
+-- appelée par Bindings.xml
+function ChillQuest_Binding(name)
+    for _, b in ipairs(CQ.BINDINGS) do
+        if b[1] == name then SlashCmdList["CHILLQUEST"](b[2]) return end
+    end
+end
 
 -- pour les boutons de l'horloge (Session.lua) : roue dentée = options, FR/EN = l'autre langue
 CQ.ToggleOptions, CQ.OtherLanguage = ToggleOptions, OtherLanguage

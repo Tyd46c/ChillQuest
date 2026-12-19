@@ -600,7 +600,7 @@ C_Item.RequestLoadItemDataByID = function(id) SIM.itemLoads[id] = true end
 GetItemInfo = function(link)
     local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
     local it = id and SIM.items[id]
-    if it then return it.name, link, it.quality or 1, nil, nil, nil, nil, nil, nil, nil, it.price or 0 end
+    if it then return it.name, link, it.quality or 1, it.ilvl, nil, nil, nil, nil, it.loc, nil, it.price or 0, it.class, it.sub end
 end
 C_Item.GetItemInfo = GetItemInfo
 -- comme sur WoW Forever (1.60.1, vu en jeu le 19/12) : plus de GetItemInfo en fonction globale
@@ -616,6 +616,15 @@ C_Container.UseContainerItem = function(bag, slot)
     SIM.slots[bag][slot] = nil
     table.insert(SIM.sold, info.itemID)
     SIM.player.money = SIM.player.money + (SIM.items[info.itemID].price or 0) * (info.stackCount or 1)
+end
+-- une pièce d'équipement : SIM.gear_item(sac, case, numero, { name, quality, price, ilvl, loc, class, sub, bound })
+function SIM.gear_item(bag, slot, id, g)
+    SIM.items[id] = { name = g.name or ("objet " .. id), quality = g.quality or 2, price = g.price or 100,
+                      ilvl = g.ilvl, loc = g.loc, class = g.class, sub = g.sub }
+    SIM.slots[bag] = SIM.slots[bag] or {}
+    SIM.slots[bag][slot] = { itemID = id, stackCount = 1, quality = g.quality or 2, isBound = g.bound ~= false,
+                             hyperlink = "|cff1eff00|Hitem:" .. id .. "|h[" .. (g.name or id) .. "]|h|r",
+                             hasNoValue = (g.price or 100) == 0 }
 end
 -- range un objet dans un sac : SIM.bag_item(sac, case, numero, nom, qualite, prix, nombre)
 function SIM.bag_item(bag, slot, id, name, quality, price, count)
@@ -1121,6 +1130,9 @@ end
 
 -- equipement, repos, XP de repos
 GetInventoryItemID = function(unit, slot) return SIM.equipped[slot] end
+-- touches du clavier : SIM.bindings[nom] = touche (Bindings.xml)
+SIM.bindings = {}
+GetBindingKey = function(name) return SIM.bindings[name] end
 -- usure : SIM.durability[emplacement] = { actuelle, max } ; munitions : SIM.ammo (emplacement 0)
 SIM.durability, SIM.ammo, SIM.shots, SIM.class = {}, nil, 0, nil
 GetInventoryItemDurability = function(slot) local d = SIM.durability[slot] if d then return d[1], d[2] end end

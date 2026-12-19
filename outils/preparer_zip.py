@@ -3,7 +3,7 @@
 
 Garde-fous, dans l'ordre (le moindre probleme arrete tout, aucun zip n'est produit) :
   1. tous les tests passent ;
-  2. le zip ne contient que des fichiers texte autorises (.toc, .lua, .txt) ;
+  2. le zip ne contient que des fichiers texte autorises (.toc, .lua, .txt, Bindings.xml) ;
   3. le code ne contient ni fonction d'envoi (tchat, courrier, messages) ni execution de code cache,
      sauf celles listees dans ENVOIS_AUTORISES (l'emote /merci, documentee dans les notices) ;
   4. une version deja publiee (notee dans distribution\\versions_publiees.txt apres l'envoi sur Discord)
@@ -28,7 +28,8 @@ SORTIE = os.path.join(os.path.expanduser("~"), "Documents", "ChillQuest Claude",
 # versions reellement publiees sur Discord ("1.0.0 <empreinte>" par ligne) : celles-la ne changent plus jamais
 PUBLIEES = os.path.join(SORTIE, "versions_publiees.txt")
 NOTICES = ["LISEZMOI.txt", "README.txt", "LICENSE.txt"]     # notice francaise, notice anglaise, licence
-EXTENSIONS = {".toc", ".lua", ".txt"}
+AUTRES = ["Bindings.xml"]          # touches du clavier : le jeu le lit tout seul, hors du .toc (1.4.0)
+EXTENSIONS = {".toc", ".lua", ".txt", ".xml"}
 
 
 def fichiers_toc():
@@ -38,7 +39,7 @@ def fichiers_toc():
 
 
 # le zip : le .toc, tous les fichiers qu'il charge, les notices
-FICHIERS = ["ChillQuest.toc"] + fichiers_toc() + NOTICES
+FICHIERS = ["ChillQuest.toc"] + fichiers_toc() + AUTRES + NOTICES
 DATE_FIXE = (2026, 1, 1, 0, 0, 0)          # dates identiques dans le zip -> empreinte reproductible
 NOUVEAUTES = os.path.join(ADDON, "outils", "nouveautes")      # <version>.txt : les nouveautes du message Discord
 LIMITE_DISCORD = 2000                       # caracteres par message sur Discord (sans Nitro)
