@@ -79,6 +79,8 @@ WHAT THE ADDON DOES
   (Shift + click updates them).
 - Alerts: equipment almost broken, bags almost full, ammo or reagents running low, and a
   screenshot when you gain a level. XP per hour on the clock.
+  For mages: conjured water or food below 10, a missing mana gem, and a reminder when leaving
+  a town if you're short.
 - Grey quests abandoned in one click, automatic "thank" when someone buffs you, right
   double-click fishing, chat hidden or shown with /tc.
 - Lua error catcher: errors are kept, and "Copy all" gives a report to paste when reporting

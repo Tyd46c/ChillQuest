@@ -3,7 +3,7 @@
 ## Notes: Comfort for relaxed questing: quest mobs highlighted, talent guide, route for your level (reminders, zones, macros), raid target mark bar, Alt+click pings, all bags in one window, take-all mail, rare alerts, buff reminder, grey quests abandoned in one click, automatic thanks for buffs, right double-click fishing, class macros, Lua error catcher, quests to turn in, chains, session summary, next quest, reading mode, clock and time played. French and English.
 ## Notes-frFR: Confort pour quêter tranquillement : mobs de quête en évidence, guide de talents, feuille de route pour ton niveau (rappels, zones, macros), barre des marques de cible, pings Alt + clic, tous les sacs dans une fenêtre, courrier en un clic, alerte des rares, rappel de buffs, quêtes grises abandonnées d'un clic, merci automatique pour les buffs, pêche au double-clic droit, macros de classe, attrape-erreurs Lua, quêtes à rendre, chaînes, bilan de session, prochaine quête, mode lecture, horloge et temps de jeu. Français et anglais.
 ## Author: Tyd46c (Frederic)
-## Version: 1.3.0
+## Version: 1.3.1
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 ## OptionalDeps: TomTom, Questie, QuestieDB
 ## SavedVariables: ChillQuestDB

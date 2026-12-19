@@ -5546,6 +5546,77 @@ class Alertes(Base):
         self.jeu.sim.advance(2)
         self.assertEqual(self.jeu.eval("SIM.shots"), 1)
 
+    # provisions du mage (vu en jeu le 19/12 : rien ne prévenait quand l'eau et les gemmes manquaient)
+    def mage(self, eau=20, pain=20, agate=1):
+        self.jeu.run("SIM.class = 'MAGE' SIM.known[5504] = true SIM.known[587] = true SIM.known[759] = true")
+        self.jeu.run("SIM.bags[8077] = %d SIM.bags[8075] = %d SIM.bags[5514] = %d" % (eau, pain, agate))
+
+    def test_mage_eau_basse_puis_vide(self):
+        self.mage()
+        self.jeu.connexion()
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertNotIn("Eau invoquée", self.jeu.sortie())
+        self.jeu.run("SIM.bags[8077] = 6")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Eau invoquée : plus que 6.", self.jeu.sortie())
+        self.jeu.run("SIM.bags[8077] = 5")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(self.jeu.sortie().count("Eau invoquée"), 1)                # pas en boucle
+        self.jeu.run("SIM.bags[8077] = 0")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Eau invoquée : plus rien !", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_mage_gemme_manquante(self):
+        self.mage()
+        self.jeu.connexion()
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.run("SIM.bags[5514] = 0")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Gemme de mana à invoquer : Agate de mana.", self.jeu.sortie())
+        self.assertNotIn("Jade de mana", self.jeu.sortie())                         # sort pas encore appris
+        self.sans_erreur()
+
+    def test_mage_pas_en_combat(self):
+        self.mage()
+        self.jeu.connexion()
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.run("SIM.combat = true SIM.bags[5514] = 0")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertNotIn("Gemme de mana", self.jeu.sortie())
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertIn("Gemme de mana à invoquer", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_mage_rappel_en_quittant_la_ville(self):
+        self.mage(eau=4)
+        self.jeu.run("SIM.resting = true")
+        self.jeu.connexion()
+        self.jeu.run("SIM.set_resting(false)")
+        self.assertIn("Avant de partir : Eau invoquée : plus que 4.", self.jeu.sortie())
+        self.jeu.run("SIM.set_resting(true) SIM.set_resting(false)")
+        self.assertEqual(self.jeu.sortie().count("Avant de partir"), 1)             # pas toutes les 2 minutes
+        self.sans_erreur()
+
+    def test_mage_pas_pour_les_autres_classes(self):
+        self.mage(eau=0, pain=0, agate=0)
+        self.jeu.run("SIM.class = 'WARRIOR'")
+        self.jeu.connexion()
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.run("SIM.set_resting(true) SIM.set_resting(false)")
+        self.assertNotIn("invoqu", self.jeu.sortie().lower())
+        self.sans_erreur()
+
+    def test_mage_alerte_eteinte(self):
+        self.mage()
+        self.jeu.connexion()
+        self.jeu.cmd("/chill alertes mage")
+        self.jeu.run("SIM.bags[8077] = 0")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertNotIn("Eau invoquée", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_xp_par_heure_sur_l_horloge(self):
         self.jeu.connexion()
         self.jeu.sim.onupdate(1.1)

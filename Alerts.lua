@@ -1,5 +1,5 @@
 -- ChillQuest - petites alertes pour ne rien découvrir trop tard : équipement presque cassé, sacs presque
--- pleins, munitions et réactifs de classe qui manquent ; et une photo d'écran à chaque niveau gagné.
+-- pleins, munitions et réactifs de classe qui manquent, eau / nourriture / gemmes du mage ; et une photo d'écran à chaque niveau gagné.
 -- Chaque alerte ne sonne qu'au moment où on passe le seuil (pas en boucle), et revient après réparation,
 -- vidage des sacs ou achat.
 local ADDON, CQ = ...
@@ -140,12 +140,116 @@ end
 On("BAG_UPDATE_DELAYED", CheckReagents)
 On("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then CheckReagents() end end)
 
+------------------------------------------------------------------ provisions du mage
+-- eau et nourriture invoquées (tous les rangs) et gemmes de mana. Seulement pour un mage qui connaît le
+-- sort (ou qui en a déjà porté) ; jamais en combat (vérifié à la sortie) ; et un rappel en quittant une
+-- ville ou une auberge s'il est à court, pour invoquer avant de partir.
+local WATER = { 5350, 2288, 2136, 3772, 8077, 8078, 8079 }
+local FOOD = { 5349, 1113, 1114, 1487, 8075, 8076 }
+local WATER_SPELL, FOOD_SPELL = 5504, 587
+local GEMS = {                      -- { objet, sort qui l'invoque, nom fr, nom en }
+    { 5514, 759, "Agate de mana", "Mana Agate" },
+    { 5513, 3552, "Jade de mana", "Mana Jade" },
+    { 8007, 10053, "Citrine de mana", "Mana Citrine" },
+    { 8008, 10054, "Rubis de mana", "Mana Ruby" },
+}
+local SUPPLY_LOW = 10
+local supplyState = {}              -- supplyState.water / .food : "ok", "low", "empty" ; .gemCount : gemmes manquantes
+
+local function KnowsSpell(id)
+    for _, fn in ipairs({ IsPlayerSpell, IsSpellKnown }) do
+        if fn then
+            local ok, known = pcall(fn, id)
+            if ok and known then return true end
+        end
+    end
+    return false
+end
+
+local function CountAll(ids)
+    local n = 0
+    for _, id in ipairs(ids) do n = n + Count(id) end
+    return n
+end
+
+-- ce qui manque maintenant : liste de textes (vide = tout va bien) ; states = état de chaque provision
+local function MageSupplies()
+    local _, class = UnitClass("player")
+    if class ~= "MAGE" then return {}, { gemCount = 0 } end
+    local lines, states = {}, {}
+    for _, s in ipairs({
+        { "water", WATER, WATER_SPELL, "Eau invoquée", "Conjured water" },
+        { "food", FOOD, FOOD_SPELL, "Nourriture invoquée", "Conjured food" },
+    }) do
+        local key, ids, spell = s[1], s[2], s[3]
+        local n = CountAll(ids)
+        if n > 0 then DB.alerts.seen[key] = true end
+        if KnowsSpell(spell) or DB.alerts.seen[key] then
+            local state = (n == 0 and "empty") or (n < SUPPLY_LOW and "low") or "ok"
+            states[key] = state
+            if state == "empty" then
+                lines[#lines + 1] = string.format(T("%s : plus rien !", "%s: none left!"), T(s[4], s[5]))
+            elseif state == "low" then
+                lines[#lines + 1] = string.format(T("%s : plus que %d.", "%s: only %d left."), T(s[4], s[5]), n)
+            end
+        end
+    end
+    local missing = {}
+    for _, g in ipairs(GEMS) do
+        if KnowsSpell(g[2]) and Count(g[1]) == 0 then missing[#missing + 1] = T(g[3], g[4]) end
+    end
+    states.gemCount = #missing
+    if #missing > 0 then
+        lines[#lines + 1] = string.format(T("Gemme de mana à invoquer : %s.", "Mana gem to conjure: %s."),
+            table.concat(missing, ", "))
+    end
+    return lines, states
+end
+
+local RANK = { ok = 0, low = 1, empty = 2 }
+local function CheckMage()
+    if not (DB and DB.alerts.mage) then return end
+    if InCombatLockdown and InCombatLockdown() then return end       -- revu à la sortie du combat
+    local _, states = MageSupplies()
+    local worse = {}
+    for _, key in ipairs({ "water", "food" }) do
+        local new, old = states[key], supplyState[key]
+        if new and new ~= "ok" and (old == nil or RANK[new] > RANK[old]) then worse[#worse + 1] = key end
+        supplyState[key] = new
+    end
+    local gemsWorse = states.gemCount > (supplyState.gemCount or 0)       -- une gemme de plus vient de manquer
+    supplyState.gemCount = states.gemCount
+    if #worse == 0 and not gemsWorse then return end
+    local lines = MageSupplies()
+    Say("|cffffd100" .. table.concat(lines, " ") .. "|r")
+end
+On("BAG_UPDATE_DELAYED", CheckMage)
+On("PLAYER_REGEN_ENABLED", CheckMage)
+On("SPELLS_CHANGED", function() C_Timer.After(1, function() CQ.safe("alertes", CheckMage) end) end)
+
+-- en quittant une ville ou une auberge : rappel s'il manque quelque chose (au plus toutes les 10 minutes)
+local wasResting, lastLeave = nil, -1e9
+On("PLAYER_UPDATE_RESTING", function()
+    if not IsResting then return end
+    local now = IsResting() and true or false
+    if wasResting and not now and DB and DB.alerts.mage and GetTime() - lastLeave > 600 then
+        local lines = MageSupplies()
+        if #lines > 0 then
+            lastLeave = GetTime()
+            Say("|cffffd100" .. T("Avant de partir : ", "Before you leave: ") .. table.concat(lines, " ") .. "|r")
+        end
+    end
+    wasResting = now
+end)
+
 -- un premier coup d'œil peu après l'arrivée en jeu (le temps que les sacs soient lus)
 On("PLAYER_ENTERING_WORLD", function()
+    if IsResting then wasResting = IsResting() and true or false end
     C_Timer.After(8, function()
         CQ.safe("alertes", CheckDurability)
         CQ.safe("alertes", CheckBags)
         CQ.safe("alertes", CheckReagents)
+        CQ.safe("alertes", CheckMage)
     end)
 end)
 
@@ -167,12 +271,14 @@ local KEYS = {
     sacs = "bags", sac = "bags", bags = "bags",
     reactifs = "reagents", munitions = "reagents", reagents = "reagents", ammo = "reagents",
     photo = "shot", screenshot = "shot", shot = "shot",
+    mage = "mage", eau = "mage", water = "mage", gemmes = "mage", gems = "mage",
 }
 local NAMES = {
     durability = { "usure de l'équipement", "gear wear" }, bags = { "sacs presque pleins", "bags almost full" },
     reagents = { "munitions et réactifs", "ammo and reagents" }, shot = { "photo au niveau gagné", "level-up screenshot" },
+    mage = { "provisions du mage (eau, nourriture, gemmes)", "mage supplies (water, food, gems)" },
 }
-local ORDER = { "durability", "bags", "reagents", "shot" }
+local ORDER = { "durability", "bags", "reagents", "mage", "shot" }
 
 local function AlertsCommand(arg)
     local key = KEYS[(arg or ""):lower()]
@@ -180,9 +286,10 @@ local function AlertsCommand(arg)
         DB.alerts[key] = not DB.alerts[key]
         if key == "durability" then wornState = nil end
         if key == "bags" then bagState = nil end
+        if key == "mage" then supplyState = {} end
     elseif arg and arg ~= "" then
-        Print(T("Alertes : /chill alertes [usure | sacs | reactifs | photo] (allume ou éteint).",
-            "Alerts: /chill alerts [durability | bags | reagents | screenshot] (turns on or off)."))
+        Print(T("Alertes : /chill alertes [usure | sacs | reactifs | mage | photo] (allume ou éteint).",
+            "Alerts: /chill alerts [durability | bags | reagents | mage | screenshot] (turns on or off)."))
     end
     for _, k in ipairs(ORDER) do
         Print(string.format("  %s : %s", T(NAMES[k][1], NAMES[k][2]),
@@ -190,4 +297,5 @@ local function AlertsCommand(arg)
     end
 end
 CQ.AlertsCommand = AlertsCommand
-CQ.CheckAlerts = function() CheckDurability() CheckBags() CheckReagents() end
+CQ.CheckAlerts = function() CheckDurability() CheckBags() CheckReagents() CheckMage() end
+CQ.MageSupplies = MageSupplies

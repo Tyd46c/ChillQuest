@@ -245,6 +245,9 @@ local MODULES = {
     { "Munitions et réactifs", "Ammo and reagents", "Prévient quand il te reste peu de flèches, fragments, poudres...",
       "Warns when you're low on arrows, shards, powders...",
       function() return DB.alerts.reagents end, function(v) DB.alerts.reagents = v end, id = "reagents" },
+    { "Provisions du mage", "Mage supplies", "Mage : prévient quand l'eau ou la nourriture invoquée descend sous 10, quand il manque une gemme de mana, et en quittant une ville si tu es à court.",
+      "Mage: warns when conjured water or food drops below 10, when a mana gem is missing, and when leaving a town if you're short.",
+      function() return DB.alerts.mage end, function(v) DB.alerts.mage = v end, id = "mage" },
     { "Photo au niveau gagné", "Level-up screenshot", "Une capture d'écran à chaque niveau, en souvenir.",
       "A screenshot on every level up, as a keepsake.",
       function() return DB.alerts.shot end, function(v) DB.alerts.shot = v end, id = "shot" },
@@ -646,6 +649,7 @@ local function BuildOptions()
     Mod(p, "durability")
     Mod(p, "bagsfull")
     Mod(p, "reagents")
+    Mod(p, "mage")
     Mod(p, "rares")
     Mod(p, "shot")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
@@ -659,7 +663,7 @@ local function BuildOptions()
     local y0 = p.y
     for i, m in ipairs(MODULES) do
         local col, row = (i <= half) and 0 or 1, (i <= half) and (i - 1) or (i - 1 - half)
-        p.y = y0 - row * 26
+        p.y = y0 - row * (half > 16 and 24 or 26)           -- un peu plus serré quand la liste s'allonge
         Row(p, m[1], m[2], function() return YesNo(m[5]()) end, function() safe("modules", m[6], not m[5]()) end,
             m[3], m[4], col * (HALF_W + 8), HALF_W)
     end
