@@ -1,5 +1,5 @@
 **Nouveautés**
-- **5 langues de plus** : allemand, espagnol, italien, portugais, russe (traduction automatique : corrections bienvenues sur CurseForge, onglet Localization). Choix dans une liste, onglet Général.
+- **5 langues de plus** : allemand, espagnol, italien, portugais, russe (traduction automatique : corrections bienvenues sur CurseForge, onglet Localization).
 - **Marchand** : une fenêtre propose les armes et armures liées inutiles (votre classe ne peut pas les porter, ou plus faibles que les vôtres). Rien n'est vendu sans votre clic, jamais du bleu ou mieux. Clic sur une ligne : garder l'objet.
 - **Onglet Raccourcis** : tous les clics et touches de ChillQuest, avec une bulle qui dit où est chaque bouton.
 - **Touches du clavier** : Échap > Options > Raccourcis > AddOns > ChillQuest.
