@@ -1,0 +1,7 @@
+**Nouveautés : des sacs tout neufs**
+- **Rangement par groupes** (Équipement, Consommables, Quêtes, Métiers, Gris...) ou sac par sac, et **ordre au choix** : nom, quantité, valeur, qualité, niveau d'objet.
+- **Infos sur les cases** : couleur de l'objet, niveau d'objet, **flèche verte** si c'est mieux que ce que vous portez, **en rouge** si vous ne pouvez pas l'utiliser.
+- **Cadenas** : verrouillez des objets, ils ne seront jamais vendus (même d'un clic droit chez le marchand).
+- **Sac plus grand ?** Un bouton l'équipe à la place du plus petit, ou glissez un sac sur une icône.
+- **La banque** s'ouvre dans le même style, à côté des sacs.
+- Barre de remplissage en couleur, poignée pour élargir la fenêtre, fond des cases vides.

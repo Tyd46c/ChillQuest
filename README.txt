@@ -74,8 +74,12 @@ WHAT THE ADDON DOES
   action bar (/chill marks, /chill ping).
 - All bags in a single window: search, sort, free slots and money (as small gold, silver and
   copper coins, or in letters: "Money with coins" setting). The icons at the top pick
-  the bags shown (click: show / hide, Shift + click: only that one, right-click: all). No
-  bank. (/chill bags)
+  the bags shown (click: show / hide, Shift + click: only that one, right-click: all). Sorted by groups (Equipment, Consumables, Quests...) or bag by bag, in the
+  order you choose (name, quantity, value, quality, item level). On the slots: item colour, item
+  level, a green arrow if it beats what you wear, red if you can't use it. Padlock at the top: lock
+  items (never sold, not even with a right-click at a merchant). "Bigger bag!" button to swap
+  bags; a bag dragged onto an icon replaces it. The corner grip widens the window. At the banker,
+  the bank opens in the same style, next to it. (/chill bags)
 - Merchant: automatic repair and selling grey items. A small window also offers the bound
   weapons and armor you no longer need (your class can't wear them, or weaker than what you
   wear): nothing is sold until you click "Sell", never a blue item or better. Clicking a line
@@ -170,7 +174,7 @@ What ChillQuest saves, only on YOUR computer, in the file
   order in which each character placed its talent points;
 - the ideas you write with /chill idea;
 - where you moved the windows, the hidden bags, the grey quests kept aside, the new spells
-  already pointed out and the gear you chose to keep;
+  already pointed out, the gear you chose to keep and the locked items;
 - the Lua errors caught (the error text, for the report to copy).
 To erase everything: delete this file while the game is closed.
 
@@ -205,7 +209,7 @@ single character of the zip is modified.
 To compute the fingerprint of your zip:
 1. Right-click the Start menu > Terminal (or PowerShell).
 2. Type (adapting the path and the version):
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.0.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.1.zip"
 3. Compare the "Hash" line with the fingerprint published on Discord.
    Same: it is the official version. Different: do not install it.
 

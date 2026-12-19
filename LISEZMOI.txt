@@ -82,7 +82,13 @@ CE QUE FAIT L'ADDON
 - Tous les sacs dans une seule fenêtre : recherche, tri, places libres et argent (en petites
   pièces d'or, d'argent et de cuivre, ou en lettres : réglage « Argent avec les pièces »). Les icônes
   en haut choisissent les sacs affichés (clic : afficher / cacher, Maj + clic : lui seul,
-  clic droit : tous). Pas de banque. (/chill sacs)
+  clic droit : tous). Rangement par groupes (Équipement, Consommables, Quêtes...) ou sac par
+  sac, et ordre au choix (nom, quantité, valeur, qualité, niveau d'objet). Sur les cases : couleur
+  de l'objet, niveau d'objet, flèche verte si c'est mieux que ce que vous portez, rouge si vous ne
+  pouvez pas l'utiliser. Cadenas en haut : verrouiller des objets (jamais vendus, même d'un clic
+  droit chez le marchand). Bouton « Sac plus grand ! » pour changer de sac ; un sac glissé sur une
+  icône la remplace. La poignée du coin élargit la fenêtre. Chez le banquier, la banque s'ouvre
+  dans le même style, à côté. (/chill sacs)
 - Marchand : réparation automatique et vente des objets gris. Une petite fenêtre propose aussi
   les armes et armures liées dont vous n'avez plus besoin (votre classe ne peut pas les porter,
   ou plus faibles que ce que vous portez) : rien n'est vendu sans votre clic sur « Vendre »,
@@ -182,7 +188,8 @@ Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
   enregistrés, et l'ordre dans lequel chaque personnage a placé ses points de talent ;
 - les idées que vous notez avec /chill idee ;
 - la place des fenêtres déplacées, les sacs cachés, les quêtes grises mises de côté, les
-  sorts nouveaux déjà signalés et l'équipement que vous avez choisi de garder ;
+  sorts nouveaux déjà signalés, l'équipement que vous avez choisi de garder et les objets
+  verrouillés ;
 - les erreurs Lua attrapées (le texte de l'erreur, pour le relevé à copier).
 Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 
@@ -219,7 +226,7 @@ qui change si un seul caractère du zip est modifié.
 Pour calculer l'empreinte de votre zip :
 1. Clic droit sur le menu Démarrer > Terminal (ou PowerShell).
 2. Tapez (en adaptant le chemin et la version) :
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.0.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.1.zip"
 3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
    Identique : c'est bien la version officielle. Différente : ne l'installez pas.
 
