@@ -21,10 +21,13 @@ local function ScanLog()
                 local id = info.questID
                 local ready = (C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(id))
                     or (C_QuestLog.IsComplete and C_QuestLog.IsComplete(id))
-                list[#list + 1] = { id = id, title = info.title or "?", zone = header or "?", ready = ready and true or false }
+                list[#list + 1] = { id = id, title = info.title or "?", zone = header or "?", ready = ready and true or false,
+                    level = info.level or 0, index = i, group = info.suggestedGroup }
             end
         end
     end
+    CQ.questLog = list                         -- le suivi des quêtes (Tracker.lua) s'en sert sans relire le journal
+    if CQ.OnQuestLog then CQ.OnQuestLog() end
     return list
 end
 
@@ -292,10 +295,10 @@ local wp = {}   -- notre point : uid, questID, mapID, x, y
 -- flèche est toujours sur notre quête, ou si elle est partie ailleurs (autre quête, point /way...).
 local arrowUid, arrowHooked
 local function HookArrow()
-    if arrowHooked or not (TomTom and TomTom.RegisterCallback) then return end
+    if arrowHooked or not (CQ.TomTom and CQ.TomTom.RegisterCallback) then return end
     arrowHooked = true
-    pcall(TomTom.RegisterCallback, "ChillQuestRoute", "ArrowTargetChanged", function(_, uid) arrowUid = uid end)
-    local p = TomTom.private                       -- cible déjà posée avant nous
+    pcall(CQ.TomTom.RegisterCallback, "ChillQuestRoute", "ArrowTargetChanged", function(_, uid) arrowUid = uid end)
+    local p = CQ.TomTom.private                       -- cible déjà posée avant nous
     if p and p.GetCrazyArrowTarget then
         local ok, uid = pcall(p.GetCrazyArrowTarget)
         if ok and uid then arrowUid = uid end
@@ -305,12 +308,12 @@ end
 -- le point existe-t-il encore chez TomTom ? (il le retire seul à l'arrivée)
 local function IsValid(uid)
     if uid == nil then return false end
-    if not TomTom.IsValidWaypoint then return true end
-    local ok, valid = pcall(TomTom.IsValidWaypoint, TomTom, uid)
+    if not CQ.TomTom.IsValidWaypoint then return true end
+    local ok, valid = pcall(CQ.TomTom.IsValidWaypoint, CQ.TomTom, uid)
     return ok and valid == true
 end
 
-local function ReadArrival() return TomTom.db.profile.arrow.arrival end
+local function ReadArrival() return CQ.TomTom.db.profile.arrow.arrival end
 local function ArrivalDistance()
     local ok, v = pcall(ReadArrival)
     return (ok and type(v) == "number") and v or 10
@@ -320,7 +323,7 @@ end
 -- si un point identique existait déjà : la flèche restait alors sur l'ancien, donc sur une autre quête.
 local function PointArrowAt(uid, title)
     if arrowUid == uid then return end
-    if TomTom.SetCrazyArrow then pcall(TomTom.SetCrazyArrow, TomTom, uid, ArrivalDistance(), title) end
+    if CQ.TomTom.SetCrazyArrow then pcall(CQ.TomTom.SetCrazyArrow, CQ.TomTom, uid, ArrivalDistance(), title) end
 end
 
 -- où envoyer le joueur : prochain point de passage (gère les changements de zone),
@@ -350,7 +353,7 @@ local function RemoveWaypoint()
     lastTarget = nil
     local uid = wp.uid
     wp.uid, wp.questID, wp.mapID, wp.x, wp.y = nil, nil, nil, nil, nil
-    if uid and TomTomOK() and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, uid) end
+    if uid and TomTomOK() and CQ.TomTom.RemoveWaypoint then pcall(CQ.TomTom.RemoveWaypoint, CQ.TomTom, uid) end
 end
 
 -- Questie connaît les lieux des objectifs (monstres, objets, entrées de grottes...) :
@@ -394,7 +397,7 @@ local function SetWaypoint(q)
         return true
     end
     RemoveWaypoint()
-    local uid = TomTom:AddWaypoint(mapID, x, y, {
+    local uid = CQ.TomTom:AddWaypoint(mapID, x, y, {
         title = q.title, from = "ChillQuest", persistent = false, crazy = true,
     })
     if not uid then return false, T("TomTom a refusé le point", "TomTom refused the waypoint") end
@@ -797,3 +800,8 @@ CQ.CurrentQuest = function() return candidates[candIdx] end
 CQ.ReadyCount = function() return #ReadyInZone(nil) end
 -- quête dont la flèche TomTom est en cours (pour la remettre après la mort)
 CQ.WaypointQuest = function() return wp.questID or lastTarget end
+CQ.PointToQuest = function(id)                -- flèche vers une quête (clic droit dans le suivi)
+    local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)
+    local ok, why = SetWaypoint({ id = id, title = title })
+    if not ok and why then Print(why) end
+end

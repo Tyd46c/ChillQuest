@@ -1,0 +1,9 @@
+**Nouveautés : ChillQuest remplace une vingtaine d'addons**
+- **Barres d'action** (comme Bartender) : 10 barres placées librement, en ligne, colonne ou grille, cases **carrées, rondes, en losange ou rectangulaires**. Éteintes par défaut.
+- **Flèche sans TomTom** : /way 45 60 Titre, épingles sur la carte .
+- **Minicarte et fenêtres** : tiroir des boutons d'addons (comme MinimapButtonButton), fenêtres du jeu déplaçables (comme BlizzMove), HUD de récolte (comme FarmHud, /chill hud).
+- **Objets** : Alt + clic pour désenchanter, crocheter, nourrir le familier (comme Molinari) ; score par spécialisation (comme Pawn) ; « sert à fabriquer » dans l'infobulle ; objets de quête dans l'infobulle.
+- **Butin rapide** avec la liste de ce qui est ramassé, **bonheur du familier**, **barre des consommables** (comme ForeverConsumables).
+- **Quêtes** : suivi par zone (comme EnhancedQuestTracker), entrées des donjons sur la carte (comme HandyNotes), quêtes de groupe repérées dans le tchat.
+- **Combat** : « Sors de là ! » (GTFO simple), plaques de nom plus lisibles (Plater simple), export SimulationCraft (/chill simc).
+Ancien addon encore installé ? ChillQuest le laisse faire.

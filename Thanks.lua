@@ -28,11 +28,7 @@ local function Active()
 end
 
 -- valeur lisible (pas cachée par le jeu)
-local function Plain(v)
-    if issecretvalue and issecretvalue(v) then return false end
-    if canaccessvalue and not canaccessvalue(v) then return false end
-    return true
-end
+local Plain = CQ.Plain                 -- valeur lisible (ni « secrète » ni interdite) : ChillQuest.lua
 
 local function PlayerName(guid)
     if type(GetPlayerInfoByGUID) ~= "function" then return nil end

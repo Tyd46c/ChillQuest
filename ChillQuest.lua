@@ -119,7 +119,26 @@ local defaults = {
     mail = { on = true },                        -- bouton « Tout prendre » de la boîte aux lettres (Mailbox.lua)
     rares = { on = true, sound = true },         -- alerte monstre rare (Rares.lua)
     buffs = { on = true, tracking = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs et de détection (Buffs.lua)
-    decurse = { on = true, scale = 1, pets = true, sound = true },                                -- dissipation du groupe (Decurse.lua)
+    decurse = { on = true, scale = 1, pets = true, sound = true },
+    -- barres d'action (ActionBars.lua) : éteintes tant qu'on ne les allume pas (elles remplacent celles du jeu)
+    actionbars = { on = false, hideBlizzard = true, locked = true, hotkeys = true, shortKeys = true, colors = true,
+                   cdNumbers = true, macroNames = true, grid = false, bars = {} },
+    minibag = { on = true, open = false, perRow = 5, own = false },     -- tiroir de la minicarte (MinimapButtons.lua)
+    move = { on = true, keep = false, shift = false, frames = {} },    -- fenêtres du jeu déplaçables (MoveFrames.lua)
+    salvage = { on = true },
+    nav = { scale = 1 },
+    mappins = { on = true },
+    loot = { on = true, fast = true, force = false, list = true },   -- butin rapide et liste du ramassé (Loot.lua)
+    pet = { on = true },                                              -- bonheur du familier, chasseur (Pet.lua)
+    questtip = { on = true },
+    danger = { on = true, sound = true, drop = 15 },
+    usedin = { on = true, map = {} },                                 -- « sert à fabriquer » (UsedIn.lua)
+    cons = { on = true, mage = true },
+    groupwatch = { on = true, sound = true },                         -- quêtes de groupe dans le tchat (GroupWatch.lua)
+    tracker = { on = true, hideBlizzard = true, max = 30 },           -- suivi des quêtes (Tracker.lua)                                -- barre des consommables (Consumables.lua)
+    plates = { on = true, threat = true, percent = true, otherAlpha = 0.7 },  -- plaques de nom (Plates.lua)                  -- « sors de là ! », GTFO simple (Danger.lua)                                         -- objets de quête dans l'infobulle (QuestItemTip.lua)                                          -- entrées des donjons sur la carte (MapPins.lua)
+    score = { on = true, spec = 0 },                                  -- score des objets (ItemScore.lua) ; spec 0 = les trois
+    hud = { size = 0.8, scale = 1.4, alpha = 0, rotate = true, cardinal = true, coords = true },   -- HUD de récolte (Hud.lua)                                              -- flèche de navigation sans TomTom (Waypoints.lua)                                          -- Alt + clic : désenchanter, crocheter... (Salvage.lua)                                -- dissipation du groupe (Decurse.lua)
     -- barres d'action à jour (Bars.lua) ; seen["Nom-Royaume"][sort] = true : sorts déjà vus (pas « nouveaux »)
     bars = { on = true, seen = {} },
     abandon = { keep = {} },                     -- quêtes grises mises de côté : keep[numéro de quête] = true (Abandon.lua)
@@ -384,7 +403,7 @@ end
 
 ------------------------------------------------------------------ cartes et TomTom
 local function TomTomOK()
-    return TomTom ~= nil and TomTom.AddWaypoint ~= nil
+    return CQ.TomTom ~= nil and CQ.TomTom.AddWaypoint ~= nil
 end
 
 -- carte, x, y (entre 0 et 1) du joueur ; x, y absents si le jeu ne les donne pas (donjon...)
@@ -534,6 +553,12 @@ end)
 
 ------------------------------------------------------------------ ce que les autres fichiers utilisent
 CQ.T, CQ.SetL, CQ.OnLanguage, CQ.SetLang, CQ.ClientLang = T, SetL, OnLanguage, SetLang, ClientLang
+-- une valeur que l'addon peut lire et comparer (le jeu peut en rendre certaines « secrètes » en combat)
+function CQ.Plain(v)
+    if issecretvalue and issecretvalue(v) then return false end
+    if canaccessvalue and not canaccessvalue(v) then return false end
+    return true
+end
 CQ.Lang = function() return LANG end
 CQ.LANGS, CQ.LANG_NAMES = LANGS, LANG_NAMES
 CQ.defaults, CQ.Print, CQ.safe, CQ.Toast, CQ.ToastFrame = defaults, Print, safe, Toast, toast

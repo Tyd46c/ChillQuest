@@ -234,6 +234,51 @@ local MODULES = {
     { "Dissipation du groupe", "Group dispel", "Un carré par membre du groupe, qui s'allume quand tu peux retirer son debuff : un clic lance le bon sort. Alt + glisser pour le déplacer.",
       "One square per group member, lit when you can remove their debuff: a click casts the right spell. Alt + drag to move it.",
       function() return DB.decurse.on end, function(v) DB.decurse.on = v; CQ.UpdateDecurse() end, id = "decurse" },
+    { "Barres d'action ChillQuest", "ChillQuest action bars", "Remplace les barres du jeu : jusqu'à 10 barres à placer où tu veux, en ligne, colonne ou grille, rondes ou carrées. Effet complet après /reload.",
+      "Replaces the game's bars: up to 10 bars placed where you want, in a row, column or grid, round or square. Fully applied after /reload.",
+      function() return DB.actionbars.on end, function(v) DB.actionbars.on = v; CQ.UpdateBars() end, id = "actionbars" },
+    { "Tiroir de la minicarte", "Minimap drawer", "Les boutons des addons autour de la minicarte sont rangés dans un tiroir, ouvert d'un clic sur le petit sac.",
+      "Addon buttons around the minimap are put away in a drawer, opened by clicking the small bag.",
+      function() return DB.minibag.on end, function(v) DB.minibag.on = v; CQ.UpdateMinibag() end, id = "minibag" },
+    { "Fenêtres déplaçables", "Movable windows", "Glisser une fenêtre du jeu (personnage, sorts, quêtes...) la déplace. Ctrl + molette : sa taille. Maj + clic droit : sa place d'origine.",
+      "Drag a game window (character, spells, quests...) to move it. Ctrl + wheel: its size. Shift + right-click: its original place.",
+      function() return DB.move.on end, function(v) DB.move.on = v; CQ.UpdateMove() end, id = "move" },
+    { "Alt + clic sur un objet", "Alt + click on an item", "Alt + survol d'un objet des sacs, puis clic : désenchanter (enchanteur), crocheter un coffre (voleur), nourrir le familier (chasseur).",
+      "Alt + hover an item in your bags, then click: disenchant (enchanter), pick a lockbox (rogue), feed your pet (hunter).",
+      function() return DB.salvage.on end, function(v) DB.salvage.on = v end, id = "salvage" },
+    { "Score des objets", "Item score", "Dans l'infobulle d'une arme ou armure : son score pour ta spécialisation, et de combien elle est meilleure ou moins bonne que ce que tu portes.",
+      "In a weapon or armor tooltip: its score for your specialization, and how much better or worse it is than what you wear.",
+      function() return DB.score.on end, function(v) DB.score.on = v end, id = "score" },
+    { "Entrées des donjons", "Dungeon entrances", "Sur la carte du monde, une icône à l'entrée de chaque donjon (positions de Questie). Clic : la flèche vers l'entrée.",
+      "On the world map, an icon at each dungeon entrance (Questie's positions). Click: the arrow to the entrance.",
+      function() return DB.mappins.on end, function(v) DB.mappins.on = v; CQ.RefreshMapPins() end, id = "mappins" },
+    { "Butin rapide", "Fast loot", "Le butin est pris d'un coup dès l'ouverture, et une petite liste montre ce qui a été ramassé (Alt + glisser pour la déplacer).",
+      "Loot is taken at once when it opens, and a small list shows what was picked up (Alt + drag to move it).",
+      function() return DB.loot.on end, function(v) DB.loot.on = v end, id = "loot" },
+    { "Bonheur du familier", "Pet happiness", "Chasseur : au survol de l'humeur du familier, son état et la nourriture qu'il accepte ; un clic le nourrit. Message s'il devient mécontent.",
+      "Hunter: hover the pet's mood to see its state and the food it accepts; a click feeds it. A message if it becomes unhappy.",
+      function() return DB.pet.on end, function(v) DB.pet.on = v; CQ.UpdatePet() end, id = "pet" },
+    { "Objets de quête (infobulle)", "Quest items (tooltip)", "Au survol d'un objet de quête des sacs : le titre de sa quête, en cours, prête à rendre ou déjà faite.",
+      "Hovering a quest item in your bags: its quest title, in progress, ready to turn in or already done.",
+      function() return DB.questtip.on end, function(v) DB.questtip.on = v end, id = "questtip" },
+    { "Sors de là !", "Get out!", "Une alarme et un bord d'écran rouge quand tu perds beaucoup de vie très vite sans bouger (feu, poison au sol...). Version simple de GTFO.",
+      "An alarm and a red screen edge when you lose a lot of health very fast while standing still (fire, poison on the ground...). Simple version of GTFO.",
+      function() return DB.danger.on end, function(v) DB.danger.on = v end, id = "danger" },
+    { "Plaques de nom", "Nameplates", "Les plaques au-dessus des monstres plus lisibles : barre lisse, couleur de menace, pourcentage de vie, cible entourée de blanc. Version simple de Plater.",
+      "Clearer plates above monsters: smooth bar, threat colour, health percent, target outlined in white. Simple version of Plater.",
+      function() return DB.plates.on end, function(v) DB.plates.on = v; CQ.UpdatePlates() end, id = "plates" },
+    { "Sert à fabriquer", "Used to craft", "Dans l'infobulle d'un composant, les recettes qui l'utilisent. ChillQuest les apprend quand tu ouvres une fenêtre de métier (pour chacun de tes personnages).",
+      "In a reagent's tooltip, the recipes that use it. ChillQuest learns them when you open a profession window (for each of your characters).",
+      function() return DB.usedin.on end, function(v) DB.usedin.on = v end, id = "usedin" },
+    { "Barre des consommables", "Consumables bar", "Une petite barre avec la meilleure nourriture, boisson, potion et bandage de tes sacs : un clic l'utilise. Alt + glisser pour la déplacer.",
+      "A small bar with the best food, drink, potion and bandage in your bags: one click uses it. Alt + drag to move it.",
+      function() return DB.cons.on end, function(v) DB.cons.on = v; CQ.UpdateConsBar() end, id = "cons" },
+    { "Suivi des quêtes", "Quest tracker", "Les quêtes du journal par zone (la tienne en premier), triées par niveau, avec objectifs et bouton d'objet. Alt + glisser pour le déplacer.",
+      "Your log's quests by zone (yours first), sorted by level, with objectives and item button. Alt + drag to move it.",
+      function() return DB.tracker.on end, function(v) DB.tracker.on = v; CQ.UpdateTracker() end, id = "tracker" },
+    { "Quêtes de groupe dans le tchat", "Group quests in chat", "Quand quelqu'un parle dans le tchat d'une quête de groupe de ton journal, un message avec son nom cliquable.",
+      "When someone in chat mentions a group quest from your log, a message with their clickable name.",
+      function() return DB.groupwatch.on end, function(v) DB.groupwatch.on = v end, id = "groupwatch" },
     { "Barres d'action à jour", "Action bars up to date", "Signale les sorts d'un rang trop bas et les nouveaux sorts absents des barres.",
       "Points out spells at too low a rank and new spells missing from your bars.",
       function() return DB.bars.on end, function(v) DB.bars.on = v; if CQ.RefreshBarsBtn then CQ.RefreshBarsBtn() end end,
@@ -426,7 +471,7 @@ local function Mod(p, id)
 end
 
 -- réglage chiffré : - valeur +
-local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten)
+local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten, fmt)
     EndLine(p)
     local row = CreateFrame("Frame", nil, p)
     row:SetSize(PAGE_W, 22)
@@ -455,7 +500,7 @@ local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten)
     SetHelp(row, fr, en, tfr, ten)
     SetHelp(plus, fr, en, tfr, ten)
     SetHelp(minus, fr, en, tfr, ten)
-    optRows[#optRows + 1] = { refresh = function() val:SetText(string.format("%.2f", get() or 1)) end }
+    optRows[#optRows + 1] = { refresh = function() val:SetText(string.format(fmt or "%.2f", get() or 1)) end }
     p.y = p.y - 26
 end
 
@@ -819,6 +864,145 @@ local function BuildOptions()
         "0 : la taille réglée dans le jeu. Sinon, la taille de toutes les fenêtres de tchat.",
         "0: the size set in the game. Otherwise, the size of every chat window.")
 
+    ---------------------------------------------------------------- Interface (les petits addons absorbés)
+    p = NewPage("ui", "Interface", "Interface", "Minicarte, fenêtres du jeu, Alt + clic sur les objets, export SimulationCraft.",
+        "Minimap, game windows, Alt + click on items, SimulationCraft export.")
+    Mod(p, "minibag")
+    Toggle(p, "Tiroir : aussi le bouton ChillQuest", "Drawer: ChillQuest's button too", function() return DB.minibag.own end,
+        function(v) DB.minibag.own = v; CQ.UpdateMinibag() end,
+        "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
+    Mod(p, "move")
+    Toggle(p, "Garder la place des fenêtres", "Keep window places", function() return DB.move.keep end, function(v) DB.move.keep = v end,
+        "Oui : les fenêtres gardent leur place d'une connexion à l'autre. Non : jusqu'à la déconnexion.",
+        "Yes: windows keep their place from one login to the next. No: until you log out.")
+    Toggle(p, "Fenêtres : Maj pour déplacer", "Windows: Shift to move", function() return DB.move.shift end, function(v) DB.move.shift = v end,
+        "Oui : il faut tenir Maj pour déplacer une fenêtre (pas de déplacement par erreur).",
+        "Yes: hold Shift to move a window (no moving by mistake).")
+    Mod(p, "salvage")
+    Mod(p, "mappins")
+    Mod(p, "score")
+    Row(p, "Score : spécialisation", "Score: specialization", function() return "|cffffd100" .. CQ.ScoreSpecName(DB.score.spec or 0) .. "|r" end,
+        function() DB.score.spec = ((DB.score.spec or 0) + 1) % 4 end,
+        "Un clic : le score pour les trois spécialisations de ta classe, ou pour une seule.",
+        "One click: the score for all three specializations of your class, or just one.")
+    Heading(p, "HUD de récolte", "Gathering HUD")
+    Action(p, "Allumer / éteindre le HUD", "Turn the HUD on / off", function() CQ.ToggleHud() end,
+        "La minicarte en grand et transparente au centre de l'écran : plantes et filons sans quitter le jeu des yeux (/chill hud, ou une touche).",
+        "The minimap, big and transparent in the middle of the screen: herbs and veins without looking away (/chill hud, or a key).")
+    Action(p, "Touche du HUD...", "HUD key...", function() if CQ.OpenKeybindings then CQ.OpenKeybindings() end end,
+        "Choisir une touche pour le HUD dans les raccourcis du jeu (AddOns > ChillQuest).", "Pick a key for the HUD in the game's key bindings (AddOns > ChillQuest).")
+    Toggle(p, "HUD : la carte tourne avec toi", "HUD: map turns with you", function() return DB.hud.rotate end,
+        function(v) DB.hud.rotate = v; if CQ.HudShown() then CQ.ToggleHud(false) CQ.ToggleHud(true) end end,
+        "Oui : le haut du HUD est toujours devant toi. Non : le nord en haut.", "Yes: the top of the HUD is always in front of you. No: north on top.")
+    Stepper(p, "HUD : taille", "HUD: size", function() return DB.hud.size end, function(v) DB.hud.size = v; CQ.UpdateHud() end, 0.05, 0.4, 1,
+        "La part de l'écran que prend le HUD (0,8 = 80 % de la hauteur).", "How much of the screen the HUD takes (0.8 = 80% of the height).")
+    Stepper(p, "HUD : opacité de la carte", "HUD: map opacity", function() return DB.hud.alpha end, function(v) DB.hud.alpha = v; CQ.UpdateHud() end, 0.1, 0, 1,
+        "0 : seuls les points (plantes, filons, groupe) se voient. 1 : la carte entière.", "0: only the dots (herbs, veins, group) show. 1: the whole map.")
+    Action(p, "Export SimulationCraft", "SimulationCraft export", function() CQ.SimcCommand() end,
+        "Le texte de ton personnage (talents, équipement) à coller dans SimulationCraft ou Raidbots (/chill simc).",
+        "Your character's text (talents, gear) to paste into SimulationCraft or Raidbots (/chill simc).", true)
+
+    ---------------------------------------------------------------- Petits plus (Plumber)
+    p = NewPage("plus", "Butin et familier", "Loot and pet", "Ramassage rapide, liste du butin, bonheur du familier, objets de quête.",
+        "Fast looting, loot list, pet happiness, quest items.")
+    Mod(p, "loot")
+    Toggle(p, "Butin : toujours tout ramasser", "Loot: always take everything", function() return DB.loot.force end, function(v) DB.loot.force = v end,
+        "Oui : tout est ramassé même sans le ramassage automatique du jeu (la touche du jeu qui l'inverse reste valable).",
+        "Yes: everything is looted even without the game's auto loot (the game's key that reverses it still works).")
+    Toggle(p, "Butin : liste de ce qui est ramassé", "Loot: list of what you pick up", function() return DB.loot.list end, function(v) DB.loot.list = v end,
+        "Une petite liste à côté du personnage : icône, nom et quantité de ce qui vient d'être ramassé.",
+        "A small list next to your character: icon, name and quantity of what you just picked up.")
+    Action(p, "Essayer la liste", "Try the list", function()
+        CQ.LootFeedAdd(T("Lin", "Linen Cloth"), 132889, 1, 3)
+        CQ.LootFeedAdd(T("Épée de démonstration", "Demo sword"), 135274, 3, 1)
+    end, "Montre la liste avec deux objets pour la placer (Alt + glisser).", "Shows the list with two items so you can place it (Alt + drag).", true)
+    Mod(p, "pet")
+    Mod(p, "questtip")
+    Mod(p, "danger")
+    Stepper(p, "Sors de là : vie perdue en 2 s", "Get out: health lost in 2 s", function() return DB.danger.drop end, function(v) DB.danger.drop = v end, 5, 5, 50,
+        "Le pourcentage de vie perdu en 2 secondes, à l'arrêt, qui déclenche l'alarme.", "The share of health lost in 2 seconds, standing still, that sets off the alarm.", "%d %%")
+    Action(p, "Essayer l'alarme", "Try the alarm", function() CQ.DangerTest() end, "Fait sonner l'alarme une fois.", "Sounds the alarm once.", true)
+
+    ---------------------------------------------------------------- Consommables et métiers
+    p = NewPage("conso", "Consommables et métiers", "Consumables and crafting", "Barre des consommables, recettes qui utilisent un composant.",
+        "Consumables bar, recipes that use a reagent.")
+    Mod(p, "cons")
+    Toggle(p, "Mage : boutons d'invocation", "Mage: conjure buttons", function() return DB.cons.mage end, function(v) DB.cons.mage = v; CQ.UpdateConsBar() end,
+        "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
+    Mod(p, "usedin")
+    Mod(p, "groupwatch")
+    Mod(p, "tracker")
+    Toggle(p, "Suivi : cacher celui du jeu", "Tracker: hide the game's", function() return DB.tracker.hideBlizzard end, function(v) DB.tracker.hideBlizzard = v; CQ.UpdateTracker() end,
+        "Cache le suivi de quêtes du jeu (/reload pour le remettre).", "Hides the game's quest tracker (/reload to bring it back).")
+    Stepper(p, "Suivi : lignes au plus", "Tracker: max lines", function() return DB.tracker.max end, function(v) DB.tracker.max = v; CQ.UpdateTracker() end, 5, 10, 60,
+        "Le suivi s'arrête après ce nombre de lignes.", "The tracker stops after this many lines.", "%d")
+
+    ---------------------------------------------------------------- Plaques de nom (comme Plater)
+    p = NewPage("plates", "Plaques de nom", "Nameplates", "Les barres de vie au-dessus des monstres.", "The health bars above monsters.")
+    Mod(p, "plates")
+    Toggle(p, "Couleur de menace", "Threat colour", function() return DB.plates.threat end, function(v) DB.plates.threat = v; CQ.UpdatePlates() end,
+        "Vert : le monstre tape un autre. Orange : il hésite. Rouge : il te tape (l'inverse si tu es tank).",
+        "Green: the monster hits someone else. Orange: it hesitates. Red: it hits you (the reverse if you tank).")
+    Toggle(p, "Pourcentage de vie", "Health percent", function() return DB.plates.percent end, function(v) DB.plates.percent = v; CQ.UpdatePlates() end,
+        "Le pourcentage de vie écrit sur la barre.", "The health percent written on the bar.")
+    Stepper(p, "Opacité des autres plaques", "Other plates opacity", function() return math.floor(DB.plates.otherAlpha * 100 + 0.5) end,
+        function(v) DB.plates.otherAlpha = v / 100; CQ.UpdatePlates() end, 10, 20, 100,
+        "Quand tu as une cible, les autres plaques deviennent plus transparentes.", "When you have a target, other plates become more transparent.", "%d %%")
+
+    ---------------------------------------------------------------- Barres d'action (comme Bartender)
+    p = NewPage("actionbars", "Barres d'action", "Action bars", "Tes barres à toi : placement, touches, lisibilité (si Bartender est chargé, il garde la main).",
+        "Your own bars: placement, keys, readability (if Bartender is loaded, it stays in charge).")
+    Mod(p, "actionbars")
+    local function BarToggle(key, fr, en, tfr, ten)
+        Toggle(p, fr, en, function() return DB.actionbars[key] end, function(v) DB.actionbars[key] = v; CQ.UpdateBars() end, tfr, ten)
+    end
+    BarToggle("hideBlizzard", "Cacher les barres du jeu", "Hide the game's bars", "Les barres de Blizzard et leurs griffons disparaissent (/reload pour les retrouver).",
+        "Blizzard's bars and their gryphons disappear (/reload to get them back).")
+    BarToggle("locked", "Barres verrouillées", "Bars locked", "Verrouillées : Maj + glisser pour sortir un sort d'un bouton (pas de sort perdu par erreur).",
+        "Locked: Shift + drag to take a spell off a button (no spell lost by mistake).")
+    BarToggle("hotkeys", "Afficher les touches", "Show keys", "La touche de chaque bouton, en haut à droite.", "Each button's key, at the top right.")
+    BarToggle("shortKeys", "Touches abrégées", "Short keys", "Maj-1 devient S1, bouton 4 de la souris M4, pavé numérique N...",
+        "Shift-1 becomes S1, mouse button 4 M4, numpad N...")
+    BarToggle("colors", "Rouge hors de portée, bleu sans mana", "Red out of range, blue without mana", "L'icône se colore : rouge si la cible est trop loin, bleu s'il manque du mana, gris si inutilisable.",
+        "The icon is tinted: red if the target is too far, blue if mana is missing, grey if unusable.")
+    BarToggle("cdNumbers", "Chiffres de recharge", "Cooldown numbers", "Le temps de recharge restant écrit sur le bouton.", "The cooldown left written on the button.")
+    BarToggle("macroNames", "Noms des macros", "Macro names", "Le nom de la macro en bas du bouton.", "The macro's name at the bottom of the button.")
+    BarToggle("grid", "Cases vides visibles", "Show empty slots", "Les boutons sans sort restent visibles (sinon seulement quand tu glisses un sort).",
+        "Buttons without a spell stay visible (otherwise only while you drag a spell).")
+    Action(p, "Placer les barres", "Move the bars", function() CQ.SetBarsUnlocked(not CQ.BarsUnlocked()) end,
+        "Chaque barre devient un cadre vert : glisse-le. Clic droit : régler cette barre. Recliquer pour finir.",
+        "Each bar becomes a green frame: drag it. Right-click: set that bar up. Click again when done.")
+    Action(p, "Assigner les touches", "Assign keys", function() CQ.SetBindMode(not CQ.bindMode) end,
+        "Survole un bouton et appuie sur une touche. Suppr : enlever. Échap : terminer.",
+        "Hover a button and press a key. Delete: remove. Esc: done.")
+
+    ---------------------------------------------------------------- Réglage d'une barre
+    p = NewPage("barconf", "Réglage des barres", "Bar setup", "Chaque barre à sa façon : nombre de boutons, colonnes, taille, forme, quand elle se montre.",
+        "Each bar its own way: number of buttons, columns, size, shape, when it shows.")
+    local function Cur() return CQ.BarDB(CQ.BarsSelected()) end
+    local function Set(key) return function(v) Cur()[key] = v; CQ.UpdateBars() end end
+    Row(p, "Barre réglée", "Bar being set", function() return string.format("%d / 10", CQ.BarsSelected()) end, function() CQ.BarsNext() end,
+        "Clic : la barre suivante. Barre 1 : change de page avec les postures et formes. Barres 7 à 10 : emplacements des postures de certaines classes.",
+        "Click: next bar. Bar 1: changes page with stances and forms. Bars 7 to 10: some classes' stance slots.")
+    Toggle(p, "Affichée", "Shown", function() return Cur().shown end, Set("shown"), "Afficher ou cacher cette barre.", "Show or hide this bar.")
+    Stepper(p, "Boutons", "Buttons", function() return Cur().buttons end, Set("buttons"), 1, 1, 12,
+        "Combien de boutons sur cette barre (1 à 12).", "How many buttons on this bar (1 to 12).", "%d")
+    Stepper(p, "Colonnes", "Columns", function() return Cur().columns end, Set("columns"), 1, 1, 12,
+        "12 : une ligne ; 1 : une colonne ; 4 : une grille de 4 de large.", "12: a row; 1: a column; 4: a grid 4 wide.", "%d")
+    Stepper(p, "Taille", "Size", function() return Cur().scale end, Set("scale"), 0.05, 0.5, 2,
+        "La taille des boutons (1 = taille du jeu).", "Button size (1 = game size).")
+    Stepper(p, "Espacement", "Spacing", function() return Cur().spacing end, Set("spacing"), 1, 0, 20,
+        "L'écart entre les boutons, en points.", "The gap between buttons, in points.", "%d")
+    Stepper(p, "Opacité", "Opacity", function() return Cur().alpha end, Set("alpha"), 0.1, 0.1, 1,
+        "1 : opaque ; 0,5 : à moitié transparente.", "1: opaque; 0.5: half transparent.")
+    Row(p, "Visible", "Visible", function() return CQ.BarsModeName(Cur().mode) end, function() CQ.BarsNextMode(Cur()); CQ.UpdateBars() end,
+        "Toujours, seulement au survol de la souris, seulement en combat, ou les deux.", "Always, only on mouse hover, only in combat, or both.")
+    Row(p, "Forme des cases", "Slot shape", function() return CQ.BarsShapeName(Cur().shape) end, function() CQ.BarsNextShape(Cur()); CQ.UpdateBars() end,
+        "Carré, rond, losange ou rectangle.", "Square, round, diamond or rectangle.")
+    Action(p, "Même réglage partout", "Same setup everywhere", function() CQ.BarsCopyToAll(CQ.BarsSelected()); CQ.UpdateBars() end,
+        "Recopie ce réglage (boutons, colonnes, taille, forme, visibilité) sur toutes les barres. Leur place ne change pas.",
+        "Copies this setup (buttons, columns, size, shape, visibility) to every bar. Their position doesn't change.", true)
+
     ---------------------------------------------------------------- Tout d'un coup d'œil (l'ancienne fenêtre des modules)
     p = NewPage("all", "Tout d'un coup d'œil", "At a glance", "Chaque partie de l'addon : un clic l'allume ou l'éteint.",
         "Every part of the addon: one click turns it on or off.")
@@ -840,7 +1024,7 @@ local function BuildOptions()
     p = NewPage("keys", "Raccourcis", "Shortcuts", "Les touches et les clics de ChillQuest, au même endroit.",
         "ChillQuest's keys and clicks, all in one place.")
     -- colonne de gauche (dorée) : ce qu'on fait ou sur quoi on clique ; à droite : ce qui se passe
-    local KEY_W, STEP = 150, 15
+    local KEY_W, STEP = 150, 14
     local function Cell(x, w, r, g, b)
         local fs = Label(p, 11, r, g, b)
         fs:SetPoint("TOPLEFT", x, p.y)
@@ -1054,6 +1238,12 @@ end)
 Cmd("fleche arrow", function(arg) CQ.GroundCommand(arg) end)
 Cmd("dissipation dispel decurse decursive", function(arg) CQ.DecurseCommand(arg) end)
 Cmd("tchat chat", function(arg) CQ.ChatCommand(arg) end)
+Cmd("actionbars bartender", function(arg) CQ.BarsCommand(arg) end)
+Cmd("tiroir drawer minibag", function(arg) CQ.MinibagCommand(arg) end)
+Cmd("fenetres windows move blizzmove", function(arg) CQ.MoveCommand(arg) end)
+Cmd("simc simulationcraft", function() CQ.SimcCommand() end)
+Cmd("hud farmhud", function() CQ.ToggleHud() end)
+Cmd("way", function(_, msg) CQ.WayCommand(Rest(msg)) end)
 Cmd("rendre turnin ready", function() CQ.PrintReady() end)
 Cmd("sorts sort maitre spells spell trainer", function(arg)
     if arg == "tous" or arg == "tout" or arg == "classe" or arg == "all" or arg == "class" then
@@ -1124,6 +1314,12 @@ Cmd("modules module", function() ToggleModules() end)
 Cmd("rares rare", function(arg) CQ.RaresCommand(arg) end)
 Cmd("buffs buff", function(arg) CQ.BuffsCommand(arg) end)
 Cmd("barres bars", function(arg)
+    local NEW = { on = true, off = true, deverrouiller = true, unlock = true, placer = true, move = true,
+                  touches = true, keys = true, bind = true, options = true }
+    if NEW[arg] then
+        if arg == "options" then CQ.OpenOptions("actionbars") else CQ.BarsCommand(arg) end
+        return
+    end
     if arg == "maj" or arg == "fix" or arg == "corriger" then CQ.FixBarRanks()
     elseif arg == "vu" or arg == "vus" or arg == "seen" then CQ.DismissNewSpells()
     else
@@ -1242,6 +1438,7 @@ CQ.BINDINGS = {
     { "SPELLS", "sorts", "Sorts à apprendre (dans le tchat)", "Spells to learn (in the chat)" },
     { "IDEA", "idee", "Écrire une idée", "Write an idea" },
     { "CHAT", "tchat", "Cacher / montrer le tchat", "Hide / show the chat" },
+    { "HUD", "hud", "HUD de récolte (minicarte en grand)", "Gathering HUD (big minimap)" },
 }
 local function BindingNames()
     BINDING_HEADER_CHILLQUEST = "ChillQuest"

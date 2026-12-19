@@ -110,6 +110,23 @@ WHAT THE ADDON DOES
   a bug (/chill errors). It goes dormant if BugGrabber is installed.
 - If you keep an older addon that does the same thing (Baganator, Postal, RareScanner,
   BugGrabber, Decursive, Prat...), the ChillQuest module goes dormant by itself: no duplicates.
+- New in 1.6.0: ChillQuest replaces other addons; each one turns off with a click in the options
+  and stands by if the original addon is installed:
+    Action bars (like Bartender): 10 freely placed bars, row, column or grid, square, round,
+      diamond or rectangle slots, always shown, on hover or in combat, range and mana colours.
+      Off by default ("Action bars" tab).
+    Minimap drawer (like MinimapButtonButton), movable game windows (like BlizzMove),
+      Alt + click to disenchant, pick locks or feed your pet (like Molinari).
+    Arrow and waypoints without TomTom: /way 45 60 Title, pins on the world map.
+      All ChillQuest arrows now work without TomTom.
+    Gathering HUD (like FarmHud, /chill hud), item score per specialization (like Pawn),
+      dungeon entrances on the map (like HandyNotes), SimulationCraft export (/chill simc).
+    Fast loot with a list of what you pick up, pet happiness, quest items in tooltips
+      (like Plumber). "Get out!": an alarm when you lose health fast while standing still
+      (simple GTFO). Clearer nameplates (simple Plater).
+    Consumables bar (like ForeverConsumables), "used to craft" in tooltips (learned when you
+      open your profession windows), quest tracker by zone (like EnhancedQuestTracker), group
+      quests spotted in chat (like GroupQuestFinder).
 - Everything that belongs to ChillQuest can be moved with the mouse (the message feed:
   Alt + drag).
 - Everything can be done with the mouse, without typing commands:

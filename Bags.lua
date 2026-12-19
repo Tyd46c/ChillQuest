@@ -303,6 +303,7 @@ local function NewButton(v, bag, slot)
     local ok, b = pcall(CreateFrame, "ItemButton", nil, parent, "ContainerFrameItemButtonTemplate")
     if not ok or not b then b = CreateFrame("Button", nil, parent, "ContainerFrameItemButtonTemplate") end
     b:SetID(slot)
+    b.cqBagSlot = true              -- case de sac ChillQuest (sac = n° du parent), pour Salvage.lua
     b:SetSize(SIZE, SIZE)
     if not b.icon then                       -- (hors du jeu : le modèle n'apporte pas d'icône)
         b.icon = b:CreateTexture(nil, "ARTWORK")

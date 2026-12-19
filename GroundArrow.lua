@@ -44,32 +44,32 @@ local tomtomHider = CreateFrame("Frame", nil, UIParent)
 tomtomHider:SetAlpha(0)
 
 local function SetTomTomArrowHidden(hide)
-    local a = _G.TomTomCrazyArrow
+    local a = _G.TomTomCrazyArrow or _G.ChillQuestNavArrow   -- TomTom, ou la flèche de ChillQuest (Waypoints.lua)
     if not a then return end
     if hide then
         if a:GetParent() ~= tomtomHider then a:SetParent(tomtomHider) end
         a:EnableMouse(false)
     elseif a:GetParent() == tomtomHider then
         a:SetParent(UIParent)
-        if TomTom and TomTom.ShowHideCrazyArrow then pcall(TomTom.ShowHideCrazyArrow, TomTom) end
+        if CQ.TomTom and CQ.TomTom.ShowHideCrazyArrow then pcall(CQ.TomTom.ShowHideCrazyArrow, CQ.TomTom) end
     end
 end
 
 -- s'abonne aux changements de cible de la flèche TomTom (une seule fois)
 local function GroundHook()
-    if groundHooked or not (TomTom and TomTom.RegisterCallback) then return end
+    if groundHooked or not (CQ.TomTom and CQ.TomTom.RegisterCallback) then return end
     groundHooked = true
-    pcall(TomTom.RegisterCallback, "ChillQuest", "ArrowTargetChanged", function(_, uid) groundTarget = uid end)
-    pcall(TomTom.RegisterCallback, "ChillQuest", "ArrowSettingsApplied", function()
+    pcall(CQ.TomTom.RegisterCallback, "ChillQuest", "ArrowTargetChanged", function(_, uid) groundTarget = uid end)
+    pcall(CQ.TomTom.RegisterCallback, "ChillQuest", "ArrowSettingsApplied", function()
         if DB and DB.arrowFeet and DB.arrowFeet.on then SetTomTomArrowHidden(true) end
     end)
-    local p = TomTom.private                       -- cible déjà posée avant nous (points sauvegardés...)
+    local p = CQ.TomTom.private                       -- cible déjà posée avant nous (points sauvegardés...)
     if p and p.GetCrazyArrowTarget then
         local ok, uid = pcall(p.GetCrazyArrowTarget)
         if ok and uid then groundTarget = uid end
     end
-    if TomTom.GetSpriteRotateTexCoordsResolver then
-        local ok, fn = pcall(TomTom.GetSpriteRotateTexCoordsResolver, TomTom, 2304, 3072, 256, 256, 9, 12)
+    if CQ.TomTom.GetSpriteRotateTexCoordsResolver then
+        local ok, fn = pcall(CQ.TomTom.GetSpriteRotateTexCoordsResolver, CQ.TomTom, 2304, 3072, 256, 256, 9, 12)
         if ok and type(fn) == "function" then groundResolver = fn end
     end
     -- TomTom récent : sa flèche vue de dessus ; sinon, la flèche de la minicarte du jeu
@@ -96,7 +96,7 @@ end
 
 -- distance d'arrivée réglée dans TomTom (lue sans créer de fonction à chaque image)
 local function TomTomArrival()
-    local db = TomTom.db
+    local db = CQ.TomTom.db
     local p = type(db) == "table" and db.profile
     local a = type(p) == "table" and p.arrow
     return type(a) == "table" and a.arrival or nil
@@ -114,15 +114,15 @@ end
 
 local function UpdateGround()
     local af = DB and DB.arrowFeet
-    if not (af and af.on and TomTom and TomTom.GetDistanceToWaypoint) then
+    if not (af and af.on and CQ.TomTom and CQ.TomTom.GetDistanceToWaypoint) then
         ground:Hide()
         return
     end
     local dist, dir
     local facing = GetPlayerFacing and GetPlayerFacing()
     if groundTarget and type(facing) == "number" then
-        local okD, d = pcall(TomTom.GetDistanceToWaypoint, TomTom, groundTarget)
-        local okA, a = pcall(TomTom.GetDirectionToWaypoint, TomTom, groundTarget)
+        local okD, d = pcall(CQ.TomTom.GetDistanceToWaypoint, CQ.TomTom, groundTarget)
+        local okA, a = pcall(CQ.TomTom.GetDirectionToWaypoint, CQ.TomTom, groundTarget)
         if okD and okA and type(d) == "number" and type(a) == "number" then dist, dir = d, a end
     end
     -- pendant le réglage, sans destination : la flèche se montre quand même, droit devant
@@ -254,7 +254,7 @@ end)
 local function ApplyCore()
     if not DB then return end
     GroundHook()
-    local on = DB.arrowFeet.on and TomTom ~= nil and TomTom.GetDistanceToWaypoint ~= nil
+    local on = DB.arrowFeet.on and CQ.TomTom ~= nil and CQ.TomTom.GetDistanceToWaypoint ~= nil
     if on and not DB.arrowFeet.zoom and GetCameraZoom then
         local z = tonumber(GetCameraZoom())
         if z and z >= 1 then DB.arrowFeet.zoom = z end   -- le zoom du moment sert de référence
@@ -390,7 +390,7 @@ local ARG_MOVE = { haut = { 1, 0 }, up = { 1, 0 }, bas = { -1, 0 }, down = { -1,
 
 -- tout ce que font /chill fleche et les boutons des options
 local function GroundCommand(arg)
-    if not (TomTom and TomTom.GetDirectionToWaypoint and TomTom.RegisterCallback) then
+    if not (CQ.TomTom and CQ.TomTom.GetDirectionToWaypoint and CQ.TomTom.RegisterCallback) then
         Print(T("La flèche au sol a besoin de TomTom (version récente).", "The ground arrow needs TomTom (recent version)."))
         return
     end
@@ -439,7 +439,7 @@ end
 -- on propose le panneau de réglage, une seule fois
 local function ApplyGroundArrow()
     ApplyCore()
-    if DB and DB.arrowFeet.on and not DB.arrowFeet.tuned and TomTom and TomTom.RegisterCallback then OpenTune() end
+    if DB and DB.arrowFeet.on and not DB.arrowFeet.tuned and CQ.TomTom and CQ.TomTom.RegisterCallback then OpenTune() end
 end
 
 On("PLAYER_LOGIN", function()

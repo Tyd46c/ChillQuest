@@ -99,7 +99,7 @@ local function DropCorpseWaypoint()
     local c = corpseWp
     corpseWp = nil
     WatchCorpse(false)
-    if c and c.uid and TomTomOK() and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, c.uid) end
+    if c and c.uid and TomTomOK() and CQ.TomTom.RemoveWaypoint then pcall(CQ.TomTom.RemoveWaypoint, CQ.TomTom, c.uid) end
     UpdateCorpseUi()                    -- plus de corps : l'indicateur disparaît
 end
 
@@ -114,7 +114,7 @@ local function SyncCorpse()
         local first = corpseWp == nil
         if first then corpseQuest = CQ.WaypointQuest() end
         DropCorpseWaypoint()
-        local uid = TomTom:AddWaypoint(m, x, y, { title = T("Ton corps", "Your corpse"), from = "ChillQuest",
+        local uid = CQ.TomTom:AddWaypoint(m, x, y, { title = T("Ton corps", "Your corpse"), from = "ChillQuest",
             persistent = false, crazy = true })
         if not uid then return end
         corpseWp = { uid = uid, m = m, x = x, y = y }

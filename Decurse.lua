@@ -44,11 +44,7 @@ local SPELLS = {
 
 local function Busy() return InCombatLockdown and InCombatLockdown() end
 
-local function Plain(v)
-    if issecretvalue and issecretvalue(v) then return false end
-    if canaccessvalue and not canaccessvalue(v) then return false end
-    return true
-end
+local Plain = CQ.Plain                 -- valeur lisible (ni « secrète » ni interdite) : ChillQuest.lua
 
 local function Deferred()
     return CQ.AddOnLoaded("Decursive") or CQ.AddOnLoaded("DecursiveForever")

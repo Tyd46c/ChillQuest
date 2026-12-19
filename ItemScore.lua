@@ -1,0 +1,169 @@
+-- ChillQuest - score des objets (comme Pawn) : dans l'infobulle d'une arme ou d'une armure, son score pour
+-- chaque spécialisation de ta classe, et de combien il est meilleur (vert) ou moins bon (rouge) que ce que
+-- tu portes au même endroit.
+--   * score = somme des caractéristiques de l'objet × leur poids pour la spé (force, intelligence, toucher...).
+--     Les poids sont des approximations raisonnables écrites pour ChillQuest (pas ceux de Pawn) : ils
+--     classent bien les objets entre eux, sans prétendre au calcul exact d'un simulateur ;
+--   * réglage « Score : spécialisation » : les trois, ou une seule ;
+--   * deux places possibles (anneaux, bijoux, armes à une main) : comparé au moins bon des deux.
+-- Idée de Pawn (Vger), écrite pour ChillQuest : rien n'y est recopié.
+-- Si Pawn est chargé, ChillQuest le laisse faire.
+local ADDON, CQ = ...
+local T, safe = CQ.T, CQ.safe
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+-- clé de C_Item.GetItemStats -> nom court des poids
+local STAT = {
+    ITEM_MOD_STRENGTH_SHORT = "str", ITEM_MOD_AGILITY_SHORT = "agi", ITEM_MOD_STAMINA_SHORT = "sta",
+    ITEM_MOD_INTELLECT_SHORT = "int", ITEM_MOD_SPIRIT_SHORT = "spi",
+    ITEM_MOD_ATTACK_POWER_SHORT = "ap", ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rap",
+    ITEM_MOD_SPELL_POWER_SHORT = "sp", ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sp", ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
+    ITEM_MOD_CRIT_RATING_SHORT = "crit", ITEM_MOD_CRIT_SPELL_RATING_SHORT = "crit", ITEM_MOD_CRIT_MELEE_RATING_SHORT = "crit",
+    ITEM_MOD_CRIT_RANGED_RATING_SHORT = "crit",
+    ITEM_MOD_HIT_RATING_SHORT = "hit", ITEM_MOD_HIT_SPELL_RATING_SHORT = "hit", ITEM_MOD_HIT_MELEE_RATING_SHORT = "hit",
+    ITEM_MOD_HIT_RANGED_RATING_SHORT = "hit",
+    ITEM_MOD_HASTE_RATING_SHORT = "haste", ITEM_MOD_MANA_REGENERATION_SHORT = "mp5", ITEM_MOD_POWER_REGEN0_SHORT = "mp5",
+    ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "def", ITEM_MOD_DODGE_RATING_SHORT = "dodge", ITEM_MOD_PARRY_RATING_SHORT = "parry",
+    ITEM_MOD_BLOCK_RATING_SHORT = "block", ITEM_MOD_BLOCK_VALUE_SHORT = "blockv", RESISTANCE0_NAME = "armor",
+    ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps",
+}
+
+-- poids par classe et spécialisation (1 = la caractéristique principale de la spé)
+local MELEE = { str = 1, agi = 0.7, sta = 0.25, ap = 0.5, crit = 0.9, hit = 1, haste = 0.7, dps = 2.5, armor = 0.005 }
+local function With(base, more)
+    local t = {}
+    for k, v in pairs(base) do t[k] = v end
+    for k, v in pairs(more or {}) do t[k] = v end
+    return t
+end
+local TANK = { sta = 1, armor = 0.04, def = 1.2, dodge = 1, parry = 0.9, block = 0.6, blockv = 0.35, str = 0.5,
+               agi = 0.6, hit = 0.4, dps = 0.5 }
+local CASTER = { sp = 1, int = 0.45, spi = 0.15, sta = 0.2, crit = 0.8, hit = 1, haste = 0.8, mp5 = 0.6 }
+local HEALER = { heal = 1, sp = 1, int = 0.65, spi = 0.45, mp5 = 1, sta = 0.15, crit = 0.5, haste = 0.6 }
+local W = {
+    WARRIOR = { { "Armes", "Arms", MELEE }, { "Fureur", "Fury", With(MELEE, { dps = 2 }) }, { "Protection", "Protection", TANK } },
+    ROGUE = {
+        { "Assassinat", "Assassination", With(MELEE, { agi = 1, str = 0.55, ap = 0.45 }) },
+        { "Combat", "Combat", With(MELEE, { agi = 1, str = 0.55, ap = 0.45, dps = 2.8 }) },
+        { "Finesse", "Subtlety", With(MELEE, { agi = 1, str = 0.55, ap = 0.45 }) },
+    },
+    HUNTER = {
+        { "Maîtrise des bêtes", "Beast Mastery", { agi = 1, rap = 0.45, ap = 0.3, int = 0.35, sta = 0.2, crit = 0.9, hit = 1, dps = 2, mp5 = 0.4 } },
+        { "Précision", "Marksmanship", { agi = 1, rap = 0.45, ap = 0.3, int = 0.3, sta = 0.2, crit = 1, hit = 1.1, dps = 2.4, mp5 = 0.4 } },
+        { "Survie", "Survival", { agi = 1.1, rap = 0.45, ap = 0.3, int = 0.3, sta = 0.25, crit = 0.9, hit = 1, dps = 2, mp5 = 0.4 } },
+    },
+    MAGE = { { "Arcanes", "Arcane", With(CASTER, { int = 0.6, spi = 0.3 }) }, { "Feu", "Fire", With(CASTER, { crit = 0.95 }) },
+             { "Givre", "Frost", CASTER } },
+    WARLOCK = { { "Affliction", "Affliction", With(CASTER, { sta = 0.35, crit = 0.5 }) },
+                { "Démonologie", "Demonology", With(CASTER, { sta = 0.4, int = 0.4 }) },
+                { "Destruction", "Destruction", With(CASTER, { crit = 0.9 }) } },
+    PRIEST = { { "Discipline", "Discipline", HEALER }, { "Sacré", "Holy", With(HEALER, { spi = 0.6 }) },
+               { "Ombre", "Shadow", With(CASTER, { spi = 0.3, sta = 0.3, crit = 0.5 }) } },
+    DRUID = { { "Équilibre", "Balance", With(CASTER, { spi = 0.3 }) },
+              { "Combat farouche", "Feral", { agi = 1, str = 1, ap = 0.45, sta = 0.45, armor = 0.02, crit = 0.9, hit = 1, def = 0.4, dodge = 0.5 } },
+              { "Restauration", "Restoration", With(HEALER, { spi = 0.6 }) } },
+    PALADIN = { { "Sacré", "Holy", With(HEALER, { int = 0.85, spi = 0.2, crit = 0.65 }) },
+                { "Protection", "Protection", With(TANK, { sp = 0.4, int = 0.2 }) },
+                { "Vindicte", "Retribution", With(MELEE, { int = 0.2, sp = 0.2, dps = 3 }) } },
+    SHAMAN = { { "Élémentaire", "Elemental", With(CASTER, { mp5 = 0.7 }) },
+               { "Amélioration", "Enhancement", With(MELEE, { agi = 0.8, int = 0.2, dps = 3 }) },
+               { "Restauration", "Restoration", With(HEALER, { int = 0.7, mp5 = 1.1, spi = 0.2 }) } },
+}
+
+-- emplacements où va un objet (deux : anneaux, bijoux, armes à une main)
+local SLOTS = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 },
+    INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 },
+    INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
+    INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPON = { 16, 17 },
+    INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_WEAPONOFFHAND = { 17 },
+    INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
+}
+
+local function Deferred() return CQ.AddOnLoaded("Pawn") end
+
+local function Stats(link)
+    local fn = (C_Item and C_Item.GetItemStats) or GetItemStats
+    if not fn then return nil end
+    local ok, s = pcall(fn, link)
+    if ok and type(s) == "table" then return s end
+end
+
+local function Score(link, w)
+    local s = Stats(link)
+    if not s then return nil end
+    local total = 0
+    for key, value in pairs(s) do
+        local k = STAT[key]
+        if k and w[k] and type(value) == "number" then total = total + value * w[k] end
+    end
+    return total
+end
+
+local function Specs()
+    local _, class = UnitClass("player")
+    return W[class]
+end
+
+-- le score de ce que tu portes là où l'objet irait (le plus faible des deux places) ; nil : place vide
+local function WornScore(slots, w, link)
+    local low
+    for _, s in ipairs(slots) do
+        local worn = GetInventoryItemLink("player", s)
+        if not worn then return 0 end
+        if worn == link then return nil end                      -- c'est l'objet porté lui-même
+        local sc = Score(worn, w) or 0
+        if not low or sc < low then low = sc end
+    end
+    return low
+end
+
+local function AddLines(tip, link)
+    if not (DB and DB.score.on) or Deferred() then return end
+    local equip = select(9, C_Item.GetItemInfo(link))
+    local slots = equip and SLOTS[equip]
+    local specs = Specs()
+    if not (slots and specs) then return end
+    local first = true
+    for i, spec in ipairs(specs) do
+        if DB.score.spec == 0 or DB.score.spec == i then
+            local w = spec[3]
+            local sc = Score(link, w)
+            if sc and sc > 0 then
+                local worn = WornScore(slots, w, link)
+                local diff = ""
+                if worn and worn > 0 then
+                    local pct = (sc - worn) / worn * 100
+                    if pct >= 0.5 then diff = string.format("  |cff20ff20+%d %%|r", math.floor(pct + 0.5))
+                    elseif pct <= -0.5 then diff = string.format("  |cffff4040%d %%|r", math.floor(pct - 0.5)) end
+                elseif worn == 0 then
+                    diff = "  |cff20ff20" .. T("(place vide)", "(empty slot)") .. "|r"
+                end
+                if first then tip:AddLine(" ") first = false end
+                tip:AddLine(string.format("|cff9fd5ff%s|r : %.1f%s", T(spec[1], spec[2]), sc, diff), 1, 1, 1)
+            end
+        end
+    end
+    if not first then tip:Show() end
+end
+
+CQ.ItemScore = function(link, specIndex)
+    local specs = Specs()
+    if not (specs and specs[specIndex or 1]) then return nil end
+    return Score(link, specs[specIndex or 1][3])
+end
+CQ.ScoreSpecName = function(i)
+    if i == 0 then return T("les trois", "all three") end
+    local specs = Specs()
+    local s = specs and specs[i]
+    return s and T(s[1], s[2]) or "?"
+end
+
+if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip)
+        if tip ~= GameTooltip and tip ~= ItemRefTooltip then return end
+        local ok, _, link = pcall(tip.GetItem, tip)
+        if ok and type(link) == "string" then safe("score", AddLines, tip, link) end
+    end)
+end

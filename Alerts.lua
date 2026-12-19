@@ -471,11 +471,7 @@ local CAN_DISPEL = {               -- ce que chaque classe sait retirer sur elle
     SHAMAN = { Poison = true, Disease = true },
 }
 
-local function Plain(v)
-    if issecretvalue and issecretvalue(v) then return false end
-    if canaccessvalue and not canaccessvalue(v) then return false end
-    return true
-end
+local Plain = CQ.Plain                 -- valeur lisible (ni « secrète » ni interdite) : ChillQuest.lua
 
 local function ConsiderDebuff(aura)
     if type(aura) ~= "table" then return end

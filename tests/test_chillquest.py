@@ -1394,7 +1394,8 @@ class FlecheAuSol(Base):
         self.jeu.connexion()
         self.jeu.sim.no_tomtom()
         self.jeu.cmd("/chill fleche")
-        self.assertIn("a besoin de TomTom", self.jeu.sortie())
+        # sans TomTom : la flèche au sol suit la navigation de ChillQuest
+        self.assertIn("Flèche au sol", self.jeu.sortie())
         self.maj()
         self.sans_erreur()
 
@@ -1648,8 +1649,9 @@ class Recettes(Base):
         self.jeu.connexion()
         self.choisir()
         self.jeu.sim.click("Tisserand Doe")
-        wp = self.jeu.eval("SIM.userWaypoint")
-        self.assertEqual((wp.map, round(wp.x, 2), round(wp.y, 2)), (1429, 0.42, 0.61))
+        # sans TomTom : la flèche de ChillQuest (Waypoints.lua)
+        self.assertEqual(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget().map"), 1429)
+        self.assertEqual(round(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget().x"), 2), 0.42)
         self.sans_erreur()
 
     def test_mise_a_jour_quand_les_sacs_changent(self):
@@ -6574,3 +6576,177 @@ class ConfortDuTchat(Base):
         self.jeu.sim.advance(2)
         self.assertIsNone(self.jeu.eval("SIM.filters['CHAT_MSG_SAY']"))
         self.sans_erreur()
+
+
+class BarresFaconBartender(Base):
+    """Barres d'action façon Bartender : éteintes par défaut, placées, touches reprises, formes."""
+
+    PREP = """
+        SIM.abTex = { [1] = 135, [2] = 136, [62] = 200 }
+        HasAction = function(s) return SIM.abTex[s] ~= nil end
+        GetActionTexture = function(s) return SIM.abTex[s] end
+        SIM.bindings["ACTIONBUTTON1"] = "1"
+        SIM.bindings["MULTIACTIONBAR1BUTTON2"] = "SHIFT-2"
+    """
+
+    def test_eteintes_par_defaut_rien_n_est_cree(self):
+        self.jeu.run(self.PREP)
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.assertIsNone(self.jeu.eval("ChillQuestBar1"))
+        self.assertEqual(self.jeu.eval("SIM.override_keys('CLICK ChillQuestBar1Button1')"), "")
+        self.sans_erreur()
+
+    def test_allumees_boutons_page_et_touches(self):
+        self.jeu.run(self.PREP)
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.cmd("/chill barres on")
+        self.assertTrue(self.jeu.eval("ChillQuestBar1:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestBar3:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestBar4:IsShown()"))
+        # emplacements : barre 1 = 1-12, barre 2 = 61-72
+        self.assertEqual(self.jeu.eval("ChillQuestBar1Button1:GetAttribute('action')"), 1)
+        self.assertEqual(self.jeu.eval("ChillQuestBar2Button2:GetAttribute('action')"), 62)
+        self.assertEqual(self.jeu.eval("ChillQuestBar1Button1:GetAttribute('type')"), "action")
+        # la barre 1 change de page avec les postures et formes (règle donnée au jeu)
+        self.assertIn("bonusbar:1", self.jeu.eval("SIM.stateDrivers[ChillQuestBar1].page"))
+        # touches du jeu reprises ; touche abrégée sur le bouton
+        self.assertEqual(self.jeu.eval("SIM.override_keys('CLICK ChillQuestBar1Button1')"), "1")
+        self.assertEqual(self.jeu.eval("SIM.override_keys('CLICK ChillQuestBar2Button2')"), "SHIFT-2")
+        self.assertEqual(self.jeu.eval("ChillQuestBar2Button2.HotKey:GetText()"), "S2")
+        # icône posée, case vide invisible
+        self.assertEqual(self.jeu.eval("ChillQuestBar1Button1.icon:GetTexture()"), 135)
+        self.assertEqual(self.jeu.eval("ChillQuestBar1Button5:GetAlpha()"), 0)
+        self.sans_erreur()
+
+    def test_grille_forme_et_copie(self):
+        self.jeu.run(self.PREP + " ChillQuestDB = { actionbars = { on = true } }")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("""local d = SIM.ns.BarDB(1); d.buttons, d.columns, d.spacing, d.shape = 6, 3, 0, 'round'
+            SIM.ns.UpdateBars()""")
+        self.assertEqual(self.jeu.eval("ChillQuestBar1:GetWidth()"), 3 * 36)
+        self.assertEqual(self.jeu.eval("ChillQuestBar1:GetHeight()"), 2 * 36)
+        self.assertFalse(self.jeu.eval("ChillQuestBar1Button7:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestBar1Button1.cqShape"), "round")
+        self.jeu.run("SIM.ns.BarsCopyToAll(1); SIM.ns.UpdateBars()")
+        self.assertEqual(self.jeu.eval("ChillQuestBar2Button1.cqShape"), "round")
+        self.assertEqual(self.jeu.eval("SIM.ns.BarDB(5).columns"), 3)
+        # en combat : rien de protégé n'est touché, fait à la sortie du combat
+        self.jeu.run("SIM.combat = true; SIM.ns.BarDB(1).columns = 6; SIM.ns.UpdateBars()")
+        self.assertEqual(self.jeu.eval("ChillQuestBar1:GetWidth()"), 3 * 36)
+        self.jeu.run("SIM.combat = false; SIM.fire('PLAYER_REGEN_ENABLED')")
+        self.assertEqual(self.jeu.eval("ChillQuestBar1:GetWidth()"), 6 * 36)
+        self.sans_erreur()
+
+    def test_bartender_charge_rien_ne_change(self):
+        self.jeu.run(self.PREP + " SIM.addons['Bartender4'] = true; ChillQuestDB = { actionbars = { on = true } }")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.assertIsNone(self.jeu.eval("ChillQuestBar1"))
+        self.sans_erreur()
+
+
+class PetitsAddonsAbsorbes(Base):
+    """Tiroir de la minicarte, fenêtres déplaçables, Alt + clic, export SimC."""
+
+    def test_tiroir_ramasse_les_boutons_d_addons(self):
+        self.jeu.run("""
+            Minimap = Minimap or CreateFrame("Frame", "Minimap", UIParent)
+            local kids = { CreateFrame("Button", "TrucMinimapButton", Minimap), CreateFrame("Button", "HandyNotesPin12", Minimap),
+                           CreateFrame("Button", "ChillQuestMinimapButton2", Minimap) }
+            Minimap.GetChildren = function() return unpack(kids) end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(3)
+        self.assertTrue(self.jeu.eval("ChillQuestMinibag:IsShown()"))
+        self.assertEqual(self.jeu.eval("TrucMinimapButton:GetParent() == ChillQuestMinibagTray"), True)
+        self.assertEqual(self.jeu.eval("HandyNotesPin12:GetParent() == Minimap"), True)
+        # l'addon du bouton ne peut plus le replacer
+        self.jeu.run("TrucMinimapButton:SetPoint('CENTER', UIParent, 'CENTER', 999, 0)")
+        self.assertNotIn(999, [p for pt in self.jeu.eval("TrucMinimapButton._points").values() for p in pt.values()])
+        self.sans_erreur()
+
+    def test_fenetre_deplacee_reprend_sa_place(self):
+        self.jeu.run("CharacterFrame = CreateFrame('Frame', 'CharacterFrame', UIParent)")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("""CharacterFrame._left, CharacterFrame._top = 300, 700
+            CharacterFrame._scripts.OnMouseDown(CharacterFrame, 'LeftButton')
+            CharacterFrame._scripts.OnMouseUp(CharacterFrame, 'LeftButton')
+            CharacterFrame:Hide(); CharacterFrame:ClearAllPoints(); CharacterFrame:Show()""")
+        self.assertEqual(self.jeu.eval("(select(4, CharacterFrame:GetPoint(1)))"), 300)
+        self.assertEqual(self.jeu.eval("(select(5, CharacterFrame:GetPoint(1)))"), 700)
+        # Maj + clic droit : place d'origine oubliée
+        self.jeu.run("IsShiftKeyDown = function() return true end; CharacterFrame._scripts.OnMouseUp(CharacterFrame, 'RightButton')")
+        self.jeu.run("IsShiftKeyDown = function() return false end; CharacterFrame:Hide(); CharacterFrame:ClearAllPoints(); CharacterFrame:Show()")
+        self.assertIsNone(self.jeu.eval("CharacterFrame:GetPoint(1)"))
+        self.sans_erreur()
+
+    def test_export_simc(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("""GetInventoryItemLink = function(_, slot) if slot == 1 then return '|cff1eff00|Hitem:1234:55:0:0:0:0:0:0:60:0:0:0:2:10:20|h[Casque]|h|r' end end""")
+        txt = self.jeu.eval("SIM.ns.SimcProfile()")
+        self.assertIn("level=", txt)
+        self.assertIn("head=,id=1234,enchant_id=55,bonus_id=10/20", txt)
+        self.assertIn("# Casque", txt)
+        self.jeu.cmd("/chill simc")
+        self.sans_erreur()
+
+    def test_navigation_sans_tomtom(self):
+        self.jeu.run("SIM.no_tomtom()")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.cmd("/chill way 42,5 61 Forge")
+        self.assertEqual(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget().title"), "Forge")
+        self.assertEqual(round(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget().x"), 3), 0.425)
+        self.assertTrue(self.jeu.eval("ChillQuestNavArrow:IsShown()"))
+        self.jeu.run("SIM.ns.Nav:RemoveWaypoint(SIM.ns.Nav.private.GetCrazyArrowTarget())")
+        self.assertIsNone(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget()"))
+        self.sans_erreur()
+
+    def test_hud_et_retour(self):
+        self.jeu.run("Minimap = Minimap or CreateFrame('Frame', 'Minimap', UIParent); Minimap:SetPoint('TOPRIGHT', UIParent, 'TOPRIGHT', -10, -10)")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        parent = "Minimap:GetParent() == ChillQuestHud"
+        self.jeu.cmd("/chill hud")
+        self.assertTrue(self.jeu.eval(parent))
+        self.assertEqual(self.jeu.eval("Minimap:GetAlpha()"), 0)
+        self.jeu.cmd("/chill hud")
+        self.assertFalse(self.jeu.eval(parent))
+        self.assertEqual(self.jeu.eval("(select(4, Minimap:GetPoint(1)))"), -10)
+        self.sans_erreur()
+
+    def test_score_des_objets(self):
+        self.jeu.run("""
+            UnitClass = function() return 'Mage', 'MAGE', 8 end
+            C_Item.GetItemStats = function(link)
+                if link == 'neuf' then return { ITEM_MOD_SPELL_POWER_SHORT = 20, ITEM_MOD_INTELLECT_SHORT = 10 } end
+                return { ITEM_MOD_SPELL_POWER_SHORT = 10 }
+            end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.assertAlmostEqual(self.jeu.eval("SIM.ns.ItemScore('neuf', 3)"), 24.5)
+        self.assertEqual(self.jeu.eval("SIM.ns.ScoreSpecName(1)"), "Arcanes")
+        self.sans_erreur()
+
+class IntegrationsSuite(unittest.TestCase):
+    def setUp(self):
+        self.jeu = Jeu()
+
+    def test_quete_de_groupe_dans_le_tchat(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("SIM.ns.questLog = { { id = 77, title = 'Le chef ogre', group = 3, ready = false, zone = 'Z' } }")
+        self.assertEqual(self.jeu.eval("SIM.ns.GroupWatchMatch('qui pour le chef ogre ?').id"), 77)
+        self.assertIsNone(self.jeu.eval("SIM.ns.GroupWatchMatch('bonjour')"))
+
+    def test_sert_a_fabriquer(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("SIM.ns.questLog = nil; local db = ChillQuestDB; db.usedin.map[2589] = { [1] = { 'Bandage en lin', 'Secourisme', 1 } }")
+        self.assertEqual(self.jeu.eval("SIM.ns.UsedInList(2589)[1][1]"), "Bandage en lin")

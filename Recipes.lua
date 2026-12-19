@@ -169,8 +169,8 @@ local function PointToSource(t)
     local mi = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(p[1])
     local mapName = (mi and mi.name) or string.format(T("carte %d", "map %d"), p[1])
     if TomTomOK() then
-        if compWp and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, compWp) end
-        compWp = TomTom:AddWaypoint(p[1], p[2], p[3], { title = title, from = "ChillQuest", persistent = false, crazy = true })
+        if compWp and CQ.TomTom.RemoveWaypoint then pcall(CQ.TomTom.RemoveWaypoint, CQ.TomTom, compWp) end
+        compWp = CQ.TomTom:AddWaypoint(p[1], p[2], p[3], { title = title, from = "ChillQuest", persistent = false, crazy = true })
     elseif C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
         pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(p[1], p[2], p[3]))
         if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end

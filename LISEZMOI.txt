@@ -123,6 +123,23 @@ CE QUE FAIT L'ADDON
   coller pour signaler un bug (/chill erreurs). Il se met en veille si BugGrabber est installé.
 - Si vous gardez un ancien addon qui fait la même chose (Baganator, Postal, RareScanner,
   BugGrabber, Decursive, Prat...), le module de ChillQuest se met en veille de lui-même : pas de doublon.
+- Nouveau en 1.6.0 : ChillQuest remplace d'autres addons, chacun s'éteint d'un clic dans les options
+  et se met en veille si l'addon d'origine est installé :
+    Barres d'action (comme Bartender) : 10 barres placées librement, en ligne, colonne ou grille,
+      cases carrées, rondes, en losange ou rectangulaires, visibles toujours, au survol ou en combat,
+      couleurs de portée et de mana. Éteintes par défaut (onglet « Barres d'action »).
+    Tiroir de la minicarte (comme MinimapButtonButton), fenêtres du jeu déplaçables (comme BlizzMove),
+      Alt + clic pour désenchanter, crocheter ou nourrir le familier (comme Molinari).
+    Flèche et points de passage sans TomTom : /way 45 60 Titre, épingles sur la carte du monde.
+      Toutes les flèches de ChillQuest marchent désormais sans TomTom.
+    HUD de récolte (comme FarmHud, /chill hud), score des objets par spécialisation (comme Pawn),
+      entrées des donjons sur la carte (comme HandyNotes), export SimulationCraft (/chill simc).
+    Butin rapide avec la liste de ce qui est ramassé, bonheur du familier, objets de quête dans
+      l'infobulle (comme Plumber). « Sors de là ! » : alarme quand vous perdez vite de la vie sans
+      bouger (version simple de GTFO). Plaques de nom plus lisibles (version simple de Plater).
+    Barre des consommables (comme ForeverConsumables), « sert à fabriquer » dans l'infobulle
+      (appris en ouvrant vos fenêtres de métier), suivi des quêtes par zone (comme
+      EnhancedQuestTracker), quêtes de groupe repérées dans le tchat (comme GroupQuestFinder).
 - Tout ce qui appartient à ChillQuest se déplace à la souris (le fil de messages : Alt +
   glisser).
 - Tout se fait à la souris, sans taper de commande :

@@ -15,11 +15,7 @@ local T, Print, On, Tip, TipHide, safe = CQ.T, CQ.Print, CQ.On, CQ.Tip, CQ.TipHi
 local DB
 CQ.UseDB(function(db) DB = db end)
 
-local function Plain(v)
-    if issecretvalue and issecretvalue(v) then return false end
-    if canaccessvalue and not canaccessvalue(v) then return false end
-    return true
-end
+local Plain = CQ.Plain                 -- valeur lisible (ni « secrète » ni interdite) : ChillQuest.lua
 
 local function Deferred() return CQ.AddOnLoaded("Prat-3.0") or CQ.AddOnLoaded("Prat") end
 local function On_(key) return DB ~= nil and DB.chat[key] and not Deferred() end
