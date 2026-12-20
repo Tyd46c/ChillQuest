@@ -6795,15 +6795,46 @@ class NouveautesDu20Decembre(Base):
             SetWatchedFactionIndex = function(i) SIM.watched = i end""")
         self.jeu.connexion()
         self.jeu.sim.advance(4)
+        self.jeu.run("ChillQuestDB.rep.chat = true")                          # coupé par défaut (la barre suffit)
         self.jeu.run("SIM.rep = 3025")
         self.jeu.sim.fire("UPDATE_FACTION")
         self.jeu.sim.fire("UPDATE_FACTION")                                   # deux d'affilée : un seul message
         self.jeu.sim.advance(1)
         out = self.jeu.sortie()
         self.assertEqual(out.count("Réputation : "), 1)
+        self.assertTrue(self.jeu.eval("ChillQuestRepBar:IsShown()"))
         self.assertIn("|cff66ccffHurlevent|r |cff55ff55+25|r  Amical 25 / 6000", out)
         self.assertIn("(encore 5975)", out)
         self.assertEqual(self.jeu.eval("SIM.watched"), 2)
+        self.sans_erreur()
+
+    def test_barre_de_reputation_plusieurs_factions(self):
+        """Un pirate de la Voile sanglante : 3 factions d'un coup, 3 barres, la plus grosse en haut, pas de tchat."""
+        self.jeu.run("""FACTION_STANDING_LABEL4 = 'Neutre'
+            SIM.r = { 1000, 1000, 1000 }
+            local noms = { 'Cabestan', 'Baie-du-Butin', 'Gadgetzan' }
+            GetNumFactions = function() return 3 end
+            GetFactionInfo = function(i)
+                return noms[i], '', 4, 0, 3000, SIM.r[i], false, false, false, false, false, false, false, 20 + i
+            end""")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.run("SIM.r = { 1002, 1005, 1003 }")
+        self.jeu.sim.fire("UPDATE_FACTION")
+        self.jeu.sim.advance(1)
+        self.assertNotIn("Réputation : ", self.jeu.sortie())
+        self.assertTrue(self.jeu.eval("ChillQuestRepBar:IsShown()"))
+        self.assertEqual(self.jeu.eval("#SIM.ns.RepRows()"), 3)
+        self.assertEqual(self.jeu.eval("SIM.ns.RepRows()[1].f.name"), "Baie-du-Butin")
+        # un deuxième pirate : les gains s'additionnent
+        self.jeu.run("SIM.r = { 1004, 1010, 1006 }")
+        self.jeu.sim.fire("UPDATE_FACTION")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("#SIM.ns.RepRows()"), 3)
+        self.assertEqual(self.jeu.eval("SIM.ns.RepRows()[1].gain"), 10)
+        # une minute plus tard, la barre disparaît
+        self.jeu.sim.advance(61)
+        self.assertFalse(self.jeu.eval("ChillQuestRepBar:IsShown()"))
         self.sans_erreur()
 
     def test_objets_des_autres_personnages(self):

@@ -328,8 +328,8 @@ local MODULES = {
     { "Portails du mage", "Mage portals", "Mage : un bouton qui ouvre la liste de tes téléportations et portails ; un clic lance le sort. Les runes qu'il te reste sont écrites dessous. Glisser pour le déplacer.",
       "Mage: a button that opens the list of your teleports and portals; one click casts it. Your remaining runes are written below. Drag to move it.",
       function() return DB.ports.on end, function(v) DB.ports.on = v; CQ.UpdatePorts() end, id = "ports" },
-    { "Réputation", "Reputation", "À chaque gain de réputation : la faction, le gain, ton rang et ce qu'il reste avant le suivant.",
-      "On every reputation gain: the faction, the gain, your standing and what's left to the next one.",
+    { "Réputation", "Reputation", "À chaque gain de réputation, une barre à l'écran : la faction, le gain, ton rang et où tu en es. Elle disparaît une minute après. Alt + glisser pour la déplacer.",
+      "On every reputation gain, a bar on screen: the faction, the gain, your standing and your progress. It fades a minute later. Alt + drag to move it.",
       function() return DB.rep.on end, function(v) DB.rep.on = v end, id = "rep" },
     { "Portraits ChillQuest", "ChillQuest portraits", "Remplace les portraits du joueur et de la cible : barre de vie en couleur, pourcentage, mana, Élite / Rare, bord rouge en combat. Alt + glisser pour les déplacer (hors combat).",
       "Replaces the player and target portraits: coloured health bar, percent, mana, Elite / Rare, red edge in combat. Alt + drag to move them (out of combat).",
@@ -970,6 +970,12 @@ local function BuildOptions()
         function(v) DB.frames.scale = v; CQ.UpdateUnitFrames() end, 0.05, 0.6, 2,
         "1 : taille normale. Change hors combat seulement.", "1: normal size. Changes out of combat only.")
     Mod(p, "rep")
+    Toggle(p, "Réputation : barre à l'écran", "Reputation: on-screen bar", function() return DB.rep.bar end,
+        function(v) DB.rep.bar = v end,
+        "Une barre fine par faction qui vient de bouger (5 au plus).", "One thin bar per faction that just moved (5 at most).")
+    Toggle(p, "Réputation : aussi dans le tchat", "Reputation: also in the chat", function() return DB.rep.chat end,
+        function(v) DB.rep.chat = v end,
+        "Une ligne dans le tchat pour chaque faction qui bouge.", "A chat line for each faction that moves.")
     Toggle(p, "Réputation : la barre suit la faction", "Reputation: bar follows the faction", function() return DB.rep.watch end,
         function(v) DB.rep.watch = v end,
         "La barre de réputation du jeu passe sur la dernière faction qui a progressé.",
