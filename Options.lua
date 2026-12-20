@@ -426,6 +426,7 @@ end
 -- onglets par ordre alphabétique dans la langue choisie (demandé le 20/12), sauf « Tout d'un coup d'œil » puis
 -- « Raccourcis », toujours en dernier ; refait à chaque ouverture (la langue a pu changer)
 local TAIL = { all = 1, keys = 2 }
+local TAIL_ICONS = { all = "Interface\\Icons\\INV_Misc_Spyglass_02", keys = "Interface\\Icons\\INV_Misc_Key_03" }
 local ACCENTS = { ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["á"] = "a", ["ç"] = "c", ["é"] = "e", ["è"] = "e", ["ê"] = "e",
     ["ë"] = "e", ["î"] = "i", ["ï"] = "i", ["í"] = "i", ["ô"] = "o", ["ö"] = "o", ["ó"] = "o", ["ù"] = "u", ["û"] = "u",
     ["ü"] = "u", ["ú"] = "u", ["ñ"] = "n", ["É"] = "e", ["À"] = "a", ["Ç"] = "c" }
@@ -448,6 +449,15 @@ local function SortTabs()
         pages[i], tabs[i] = o.p, o.t
         o.t:ClearAllPoints()
         o.t:SetPoint("TOPLEFT", SIDE_X, TOP - (i - 1) * 28)
+        -- les deux onglets spéciaux (récapitulatifs) : une icône devant (demandé le 20/12)
+        local icon = TAIL_ICONS[o.p.key]
+        if icon and not o.t.cqIcon then
+            o.t.cqIcon = o.t:CreateTexture(nil, "OVERLAY")
+            o.t.cqIcon:SetSize(16, 16)
+            o.t.cqIcon:SetPoint("LEFT", 6, 0)
+            o.t.cqIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            o.t.cqIcon:SetTexture(icon)
+        end
     end
 end
 CQ.OptionTabOrder = function()

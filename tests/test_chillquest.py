@@ -4807,6 +4807,14 @@ class OngletsDesOptions(Base):
         ordre = list(self.jeu.eval("SIM.ns.OptionTabOrder()").values())
         self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "general", "clock",
                                  "ui", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
+        # les deux onglets spéciaux ont une icône, pas les autres
+        icones = self.jeu.eval("""(function() local n, autres = 0, 0
+            for _, f in ipairs(SIM.frames) do
+                if f._parent == ChillQuestOptions and rawget(f, 'txt') then
+                    if rawget(f, 'cqIcon') then n = n + 1 end
+                end
+            end return n end)()""")
+        self.assertEqual(icones, 2)
         self.sans_erreur()
     def test_moins_haute_qu_avant(self):
         self.assertLessEqual(self.jeu.eval("ChillQuestOptions:GetHeight()"), 520)
