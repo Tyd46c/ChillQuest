@@ -50,6 +50,11 @@ frame:SetSize(WIDTH, 20)
 frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -80, -260)
 frame:Hide()
 if CQ.Movable then CQ.Movable(frame, "tracker", true) end
+-- un fond sombre : la liste reste lisible sur l'herbe ou la neige (demandé le 20/12)
+local trackerBg = frame:CreateTexture(nil, "BACKGROUND")
+trackerBg:SetPoint("TOPLEFT", -4, 4)
+trackerBg:SetPoint("BOTTOMRIGHT", 4, -2)
+trackerBg:SetColorTexture(0, 0, 0, 0.45)
 
 local texts, clicks, items = {}, {}, {}
 
@@ -165,11 +170,27 @@ local function Refresh()
             end
             if not done and C_QuestLog.GetQuestObjectives then
                 local okO, objs = pcall(C_QuestLog.GetQuestObjectives, q.id)
+                local list = {}
                 for _, o in ipairs(okO and objs or {}) do
-                    if line >= max then break end
-                    if o.text and o.text ~= "" then
-                        Put((o.finished and "|cff808080" or "|cffdddddd") .. "- " .. o.text .. "|r", 12)
+                    if o.text and o.text ~= "" then list[#list + 1] = o end
+                end
+                -- beaucoup d'objectifs (vu le 20/12 : les pages des « Vertes collines », quinze lignes
+                -- presque pareilles) : seulement ceux qui restent, trois au plus, et le compte du reste
+                local shown, finished = list, 0
+                if #list > 4 then
+                    shown = {}
+                    for _, o in ipairs(list) do
+                        if o.finished then finished = finished + 1 elseif #shown < 3 then shown[#shown + 1] = o end
                     end
+                end
+                for _, o in ipairs(shown) do
+                    if line >= max then break end
+                    Put((o.finished and "|cff808080" or "|cffdddddd") .. "- " .. o.text .. "|r", 12)
+                end
+                if shown ~= list and line < max then
+                    local rest = #list - finished - #shown
+                    Put("|cff808080" .. string.format(T("- %d/%d faits", "- %d/%d done"), finished, #list)
+                        .. (rest > 0 and string.format(T(", encore %d autres", ", %d more to go"), rest) or "") .. "|r", 12)
                 end
             end
         end
@@ -183,15 +204,26 @@ local function Refresh()
 end
 
 ------------------------------------------------------------------ cacher le suivi du jeu
-local hidden = CreateFrame("Frame")
-hidden:Hide()
+-- Forever (vu le 20/12) : le jeu replace lui-même son suivi (mode Édition), ce qui annulait l'ancien
+-- « changer de parent » : les deux listes s'empilaient. Maintenant : on le cache, et on le recache à
+-- chaque fois qu'il se remontre (jamais en combat : le jeu l'interdit, on reprend à la sortie).
+local function WantHidden() return Active() and DB.tracker.hideBlizzard end
 local function HideBlizzard()
-    if not (Active() and DB.tracker.hideBlizzard) then return end
     for _, name in ipairs({ "QuestWatchFrame", "ObjectiveTrackerFrame", "WatchFrame" }) do
         local f = _G[name]
-        if f and not f.cqHooked and not Busy() then
-            f.cqHooked = true
-            pcall(f.SetParent, f, hidden)
+        if type(f) == "table" and f.Hide then
+            if not f.cqHooked and f.HookScript then
+                f.cqHooked = true
+                pcall(f.HookScript, f, "OnShow", function(self)
+                    if WantHidden() and not Busy() then pcall(self.Hide, self) else dirty = true end
+                end)
+            end
+            if WantHidden() then
+                if Busy() then dirty = true else pcall(f.Hide, f) end
+            elseif f.cqWasHidden and not Busy() then
+                pcall(f.Show, f)                         -- l'option vient d'être décochée : on le rend
+            end
+            f.cqWasHidden = WantHidden() and true or nil
         end
     end
 end
@@ -199,7 +231,7 @@ end
 CQ.UpdateTracker = function() safe("suivi", Refresh) safe("suivi", HideBlizzard) end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED" }) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" and not dirty then return end
     CQ.UpdateTracker()

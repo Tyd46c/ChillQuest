@@ -120,6 +120,13 @@ grip:SetScript("OnEnter", function(self)
 end)
 grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+-- un trait entre les objets et les sorts du mage (demandé le 20/12)
+local SEP = 9                            -- place prise par le trait (avec ses marges)
+local sep = bar:CreateTexture(nil, "ARTWORK")
+sep:SetColorTexture(1, 0.82, 0, 0.6)
+sep:SetWidth(1)
+sep:Hide()
+
 local buttons = {}
 local function Button(i)
     local b = buttons[i]
@@ -162,7 +169,16 @@ local function Refresh()
             if known then list[#list + 1] = { spell = sid } end
         end
     end
+    local x = FIRST
+    sep:Hide()
     for i, e in ipairs(list) do
+        if e.spell and i > 1 and list[i - 1].item then       -- premier sort après des objets : le trait
+            sep:ClearAllPoints()
+            sep:SetPoint("TOPLEFT", bar, "TOPLEFT", x - GAP + math.floor(SEP / 2), -PAD - 2)
+            sep:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", x - GAP + math.floor(SEP / 2), PAD + 2)
+            sep:Show()
+            x = x + SEP - GAP
+        end
         local b = Button(i)
         b.item, b.spell = e.item, e.spell
         if e.item then
@@ -178,11 +194,12 @@ local function Refresh()
             b.count:SetText("")
         end
         b:ClearAllPoints()
-        b:SetPoint("LEFT", bar, "LEFT", FIRST + (i - 1) * (SIZE + GAP), 0)
+        b:SetPoint("LEFT", bar, "LEFT", x, 0)
         b:Show()
+        x = x + SIZE + GAP
     end
     for i = #list + 1, #buttons do buttons[i]:Hide() end
-    bar:SetWidth(FIRST + math.max(SIZE, #list * (SIZE + GAP) - GAP) + PAD)
+    bar:SetWidth(math.max(FIRST + SIZE, x - GAP) + PAD)
     bar:SetShown(#list > 0)
 end
 CQ.UpdateConsBar = function() safe("consommables", Refresh) end
