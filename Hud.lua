@@ -20,12 +20,13 @@ hud:EnableMouse(false)
 hud:Hide()
 
 local letters = {}
-for i, t in ipairs({ { "N", 0 }, { "O", math.pi / 2 }, { "S", math.pi }, { "E", 3 * math.pi / 2 } }) do
+-- { lettre fr, lettre en, angle } ; le texte est écrit à chaque mise en place (il manquait : lettres vides, vu le 20/12)
+for i, t in ipairs({ { "N", "N", 0 }, { "O", "W", math.pi / 2 }, { "S", "S", math.pi }, { "E", "E", 3 * math.pi / 2 } }) do
     local fs = hud:CreateFontString(nil, "OVERLAY")
     fs:SetFont(STANDARD_TEXT_FONT, 18, "OUTLINE")
     fs:SetTextColor(1, 0.82, 0, 0.8)
-    fs.angle = t[2]
-    fs.key = t[1]
+    fs.angle = t[3]
+    fs.fr, fs.en = t[1], t[2]
     letters[i] = fs
 end
 local coords = hud:CreateFontString(nil, "OVERLAY")
@@ -55,6 +56,7 @@ local function Layout()
     coords:SetPoint("CENTER", hud, "CENTER", 0, -22)
     close:SetPoint("TOP", hud, "BOTTOM", 0, -4)
     close.txt:SetText(T("Fermer le HUD", "Close the HUD"))
+    for _, fs in ipairs(letters) do fs:SetText(T(fs.fr, fs.en)) end
 end
 
 local function Place(facing)
