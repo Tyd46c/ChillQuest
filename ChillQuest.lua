@@ -113,7 +113,8 @@ local defaults = {
     -- confort du tchat (Chat.lua) : bouton copier, liens web, couleurs de classe, canaux courts, heure,
     -- flèches sans Alt, Maj + molette, 1000 lignes gardées ; fontSize 0 = taille réglée dans le jeu
     chat = { hidden = false, saved = {}, copy = true, urls = true, classColors = true, short = true, time = true,
-             arrows = true, scroll = true, lines = true, fontSize = 0 },
+             arrows = true, scroll = true, lines = true, fontSize = 0, levels = true, mention = true, whisperSound = false,
+             font = "game", shadow = true, spacing = 0, noFade = false, hideButtons = false },
     -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position
     -- hidden[sac] = true : sac caché dans la fenêtre (icônes des sacs : clic, Maj + clic, clic droit)
     bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120, hidden = {}, groups = true, special = true, sort = "bag",

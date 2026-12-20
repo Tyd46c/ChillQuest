@@ -1513,3 +1513,30 @@ No idea saved yet. Click the Idea icon under the clock.	Noch keine Idee gespeich
 Click: open / close	Klick: öffnen / schließen	Clic: abrir / cerrar	Clic: apri / chiudi	Clique: abrir / fechar	Клик: открыть / закрыть
 To paste it elsewhere (Ctrl+V).	Um es woanders einzufügen (Strg+V).	Para pegarlo en otro sitio (Ctrl+V).	Per incollarlo altrove (Ctrl+V).	Para colar em outro lugar (Ctrl+V).	Чтобы вставить в другом месте (Ctrl+V).
 Talents not given by the game yet: try again in a moment.	Talente noch nicht vom Spiel geliefert: versuche es gleich noch einmal.	El juego aún no da los talentos: inténtalo de nuevo en un momento.	Talenti non ancora forniti dal gioco: riprova tra un attimo.	Talentos ainda não fornecidos pelo jogo: tente de novo em instantes.	Игра ещё не передала таланты: попробуй чуть позже.
+Players' level	Stufe der Spieler	Nivel de los jugadores	Livello dei giocatori	Nível dos jogadores	Уровень игроков
+The level before the name ([40:Agla]), in difficulty colour: your guild, group, friends and players you target or hover.	Die Stufe vor dem Namen ([40:Agla]) in Schwierigkeitsfarbe: deine Gilde, Gruppe, Freunde und Spieler, die du anvisierst oder überfährst.	El nivel delante del nombre ([40:Agla]), en color de dificultad: tu hermandad, grupo, amigos y jugadores que seleccionas o sobrevuelas.	Il livello davanti al nome ([40:Agla]), nel colore della difficoltà: gilda, gruppo, amici e giocatori che selezioni o sorvoli.	O nível antes do nome ([40:Agla]), na cor de dificuldade: sua guilda, grupo, amigos e jogadores que você seleciona ou passa o mouse.	Уровень перед именем ([40:Agla]) цветом сложности: гильдия, группа, друзья и игроки под прицелом или курсором.
+Your name mentioned	Dein Name erwähnt	Tu nombre mencionado	Il tuo nome citato	Seu nome citado	Упоминание твоего имени
+When someone writes your name: it turns orange, with a small sound.	Wenn jemand deinen Namen schreibt: er wird orange, mit einem kleinen Ton.	Cuando alguien escribe tu nombre: se pone naranja, con un pequeño sonido.	Quando qualcuno scrive il tuo nome: diventa arancione, con un piccolo suono.	Quando alguém escreve seu nome: fica laranja, com um pequeno som.	Когда кто-то пишет твоё имя: оно становится оранжевым, со звуком.
+Whisper sound	Flüsterton	Sonido de susurros	Suono dei sussurri	Som de sussurros	Звук шёпота
+A small sound when someone whispers to you.	Ein kleiner Ton, wenn dir jemand zuflüstert.	Un pequeño sonido cuando alguien te susurra.	Un piccolo suono quando qualcuno ti sussurra.	Um pequeno som quando alguém sussurra para você.	Короткий звук, когда тебе шепчут.
+Chat: look	Chat: Aussehen	Chat: aspecto	Chat: aspetto	Chat: aparência	Чат: вид
+Font, size, outline, shadow, line spacing.	Schrift, Größe, Umriss, Schatten, Zeilenabstand.	Fuente, tamaño, contorno, sombra, interlineado.	Carattere, dimensione, contorno, ombra, interlinea.	Fonte, tamanho, contorno, sombra, espaçamento entre linhas.	Шрифт, размер, контур, тень, межстрочный интервал.
+Font	Schrift	Fuente	Carattere	Fonte	Шрифт
+One click: the next font (those shipped with the game).	Ein Klick: die nächste Schrift (die mit dem Spiel gelieferten).	Un clic: la siguiente fuente (las incluidas en el juego).	Un clic: il carattere successivo (quelli inclusi nel gioco).	Um clique: a próxima fonte (as que vêm com o jogo).	Клик: следующий шрифт (из поставки игры).
+Letter outline	Buchstabenumriss	Contorno de letras	Contorno delle lettere	Contorno das letras	Контур букв
+Game's	Vom Spiel	El del juego	Quello del gioco	O do jogo	Игровой
+One click: none, thin, thick.	Ein Klick: keiner, dünn, dick.	Un clic: ninguno, fino, grueso.	Un clic: nessuno, sottile, spesso.	Um clique: nenhum, fino, grosso.	Клик: нет, тонкий, толстый.
+Letter shadow	Buchstabenschatten	Sombra de letras	Ombra delle lettere	Sombra das letras	Тень букв
+A small shadow behind letters: easier to read on a bright background.	Ein kleiner Schatten hinter den Buchstaben: auf hellem Hintergrund besser lesbar.	Una pequeña sombra tras las letras: más legible sobre fondo claro.	Una piccola ombra dietro le lettere: più leggibile su sfondo chiaro.	Uma pequena sombra atrás das letras: mais legível em fundo claro.	Небольшая тень за буквами: легче читать на светлом фоне.
+Line spacing	Zeilenabstand	Interlineado	Interlinea	Espaçamento entre linhas	Межстрочный интервал
+In pixels. (The game doesn't allow changing the space between letters.)	In Pixeln. (Das Spiel erlaubt keinen Buchstabenabstand.)	En píxeles. (El juego no permite cambiar el espacio entre letras.)	In pixel. (Il gioco non permette di cambiare lo spazio tra le lettere.)	Em pixels. (O jogo não permite mudar o espaço entre letras.)	В пикселях. (Игра не позволяет менять расстояние между буквами.)
+Messages stay	Nachrichten bleiben	Los mensajes se quedan	I messaggi restano	As mensagens ficam	Сообщения не исчезают
+YES: messages no longer fade out after a while.	JA: Nachrichten verblassen nicht mehr nach einer Weile.	SÍ: los mensajes ya no se desvanecen con el tiempo.	SÌ: i messaggi non svaniscono più dopo un po'.	SIM: as mensagens não somem mais depois de um tempo.	ДА: сообщения больше не исчезают со временем.
+Hide chat buttons	Chat-Knöpfe ausblenden	Ocultar botones del chat	Nascondi i pulsanti della chat	Ocultar botões do chat	Скрыть кнопки чата
+The buttons beside the chat (menu, channels, friends) become invisible.	Die Knöpfe neben dem Chat (Menü, Kanäle, Freunde) werden unsichtbar.	Los botones junto al chat (menú, canales, amigos) se vuelven invisibles.	I pulsanti accanto alla chat (menu, canali, amici) diventano invisibili.	Os botões ao lado do chat (menu, canais, amigos) ficam invisíveis.	Кнопки возле чата (меню, каналы, друзья) становятся невидимыми.
+Arial Narrow	Arial Narrow	Arial Narrow	Arial Narrow	Arial Narrow	Arial Narrow
+Friz Quadrata	Friz Quadrata	Friz Quadrata	Friz Quadrata	Friz Quadrata	Friz Quadrata
+Morpheus	Morpheus	Morpheus	Morpheus	Morpheus	Morpheus
+Skurri	Skurri	Skurri	Skurri	Skurri	Skurri
+Thin	Dünn	Fino	Sottile	Fino	Тонкий
+Thick	Dick	Grueso	Spesso	Grosso	Толстый

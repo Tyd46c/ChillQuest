@@ -1117,10 +1117,54 @@ local function BuildOptions()
         "Shift + wheel: to the very top or bottom of the chat.")
     ChatToggle("lines", "Garder 1000 lignes", "Keep 1000 lines", "Plus de messages gardés pour remonter le tchat (à la prochaine connexion).",
         "More messages kept to scroll back (from the next login).")
+    ChatToggle("levels", "Niveau des joueurs", "Players' level", "Le niveau devant le nom ([40:Agla]), en couleur de difficulté : ta guilde, ton groupe, tes amis et les joueurs ciblés ou survolés.",
+        "The level before the name ([40:Agla]), in difficulty colour: your guild, group, friends and players you target or hover.")
+    ChatToggle("mention", "Ton nom cité", "Your name mentioned", "Quand quelqu'un écrit ton nom : il passe en orange, avec un petit son.",
+        "When someone writes your name: it turns orange, with a small sound.")
+    ChatToggle("whisperSound", "Son des chuchotements", "Whisper sound", "Un petit son quand on te chuchote.", "A small sound when someone whispers to you.")
+
+    ---------------------------------------------------------------- Tchat : apparence
+    p = NewPage("chatlook", "Tchat : apparence", "Chat: look", "Police, taille, contour, ombre, espace entre les lignes.",
+        "Font, size, outline, shadow, line spacing.")
     Stepper(p, "Taille de police du tchat", "Chat font size", function() return DB.chat.fontSize end,
         function(v) DB.chat.fontSize = v; CQ.ApplyChat() end, 1, 0, 32,
         "0 : la taille réglée dans le jeu. Sinon, la taille de toutes les fenêtres de tchat.",
         "0: the size set in the game. Otherwise, the size of every chat window.")
+    Row(p, "Police", "Font", function()
+            for _, f in ipairs(CQ.CHAT_FONTS) do if f[1] == (DB.chat.font or "game") then return "|cffffd100" .. T(f[2], f[3]) .. "|r" end end
+            return "?"
+        end,
+        function()
+            local list, cur = CQ.CHAT_FONTS, 1
+            for i, f in ipairs(list) do if f[1] == (DB.chat.font or "game") then cur = i end end
+            DB.chat.font = list[cur % #list + 1][1]
+            CQ.ApplyChat()
+        end,
+        "Un clic : la police suivante (celles livrées avec le jeu).", "One click: the next font (those shipped with the game).")
+    Row(p, "Contour des lettres", "Letter outline", function()
+            for _, o in ipairs(CQ.CHAT_OUTLINES) do if o[1] == DB.chat.outline then return "|cffffd100" .. T(o[2], o[3]) .. "|r" end end
+            return "|cffffd100" .. T("Celui du jeu", "Game's") .. "|r"
+        end,
+        function()
+            local list, cur = CQ.CHAT_OUTLINES, 0
+            for i, o in ipairs(list) do if o[1] == DB.chat.outline then cur = i end end
+            DB.chat.outline = list[cur % #list + 1][1]
+            CQ.ApplyChat()
+        end,
+        "Un clic : aucun, fin, épais.", "One click: none, thin, thick.")
+    Toggle(p, "Ombre des lettres", "Letter shadow", function() return DB.chat.shadow ~= false end,
+        function(v) DB.chat.shadow = v; CQ.ApplyChat() end, "Une petite ombre derrière les lettres : plus lisible sur fond clair.",
+        "A small shadow behind letters: easier to read on a bright background.")
+    Stepper(p, "Espace entre les lignes", "Line spacing", function() return DB.chat.spacing or 0 end,
+        function(v) DB.chat.spacing = v; CQ.ApplyChat() end, 1, 0, 10,
+        "En pixels. (Le jeu ne permet pas de régler l'espace entre les lettres.)",
+        "In pixels. (The game doesn't allow changing the space between letters.)", "%d")
+    Toggle(p, "Messages qui restent", "Messages stay", function() return DB.chat.noFade end,
+        function(v) DB.chat.noFade = v; CQ.ApplyChat() end, "OUI : les messages ne s'effacent plus au bout d'un moment.",
+        "YES: messages no longer fade out after a while.")
+    Toggle(p, "Cacher les boutons du tchat", "Hide chat buttons", function() return DB.chat.hideButtons end,
+        function(v) DB.chat.hideButtons = v; CQ.ApplyChat() end, "Les boutons sur le côté du tchat (menu, canaux, amis) deviennent invisibles.",
+        "The buttons beside the chat (menu, channels, friends) become invisible.")
 
     ---------------------------------------------------------------- Interface (les petits addons absorbés)
     p = NewPage("ui", "Interface", "Interface", "Fenêtres du jeu, Alt + clic sur les objets, score des objets, export SimulationCraft.",

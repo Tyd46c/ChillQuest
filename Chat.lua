@@ -205,6 +205,151 @@ local function HookLinks()
     end
 end
 
+------------------------------------------------------------------ niveaux des joueurs (demandé le 20/12)
+-- « [40:Agla] » dans le tchat : le niveau devant le nom, en couleur de difficulté. Les niveaux viennent de
+-- ce que le jeu donne sans rien demander à personne : la liste de ta guilde, ton groupe, tes amis, et les
+-- joueurs que tu cibles ou survoles. Un joueur jamais vu reste sans niveau.
+local levels = {}                                  -- nom (avec et sans royaume) -> niveau
+local function NoteLevel(name, lvl)
+    if type(name) ~= "string" or name == "" or type(lvl) ~= "number" or lvl <= 0 then return end
+    levels[name] = lvl
+    local short = name:match("^([^%-]+)%-")
+    if short then levels[short] = lvl end
+end
+local function NoteUnit(unit)
+    if not (UnitExists and UnitExists(unit) and UnitIsPlayer and UnitIsPlayer(unit)) then return end
+    local ok, name, realm = pcall(UnitName, unit)
+    local okL, lvl = pcall(UnitLevel, unit)
+    if not (ok and okL and Plain(name) and Plain(lvl)) then return end
+    NoteLevel(realm and realm ~= "" and (name .. "-" .. realm) or name, lvl)
+end
+local function ScanGuild()
+    if not (IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo) then return end
+    for i = 1, (GetNumGuildMembers() or 0) do
+        local name, _, _, lvl = GetGuildRosterInfo(i)
+        NoteLevel(name, lvl)
+    end
+end
+local function ScanGroup()
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    local prefix = (IsInRaid and IsInRaid()) and "raid" or "party"
+    for i = 1, n do NoteUnit(prefix .. i) end
+end
+local function ScanFriends()
+    if not (C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex) then return end
+    for i = 1, (C_FriendList.GetNumFriends() or 0) do
+        local info = C_FriendList.GetFriendInfoByIndex(i)
+        if info then NoteLevel(info.name, info.level) end
+    end
+end
+CQ.ChatLevelOf = function(name) return levels[name] end
+
+local function LevelColor(lvl)
+    if GetQuestDifficultyColor then
+        local ok, c = pcall(GetQuestDifficultyColor, lvl)
+        if ok and type(c) == "table" and c.r then return string.format("%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+    end
+    return "ffd100"
+end
+
+-- « |Hplayer:Agla-Royaume:12|h[Agla]|h » -> « |Hplayer:...|h[|cff..40|r:Agla]|h »
+local function AddLevels(msg)
+    return (msg:gsub("(|Hplayer:([^:|]+)[^|]*|h)(.-)(|h)", function(head, name, shown, tail)
+        local lvl = levels[name] or levels[(name:match("^([^%-]+)")) or name]
+        if not lvl then return nil end
+        local tag = "|cff" .. LevelColor(lvl) .. lvl .. "|r:"
+        if shown:find("^%[") then shown = "[" .. tag .. shown:sub(2) else shown = tag .. shown end
+        return head .. shown .. tail
+    end))
+end
+CQ.ChatAddLevels = AddLevels
+
+------------------------------------------------------------------ ton nom cité (son + surbrillance)
+local lastPing = 0
+local function MentionFilter(_, event, msg, author, ...)
+    if not On_("mention") or not Plain(msg) or type(msg) ~= "string" or not Plain(author) then return false end
+    local me = UnitName("player")
+    if not me or (type(author) == "string" and (author == me or author:match("^([^%-]+)") == me)) then return false end
+    local lower, low = msg:lower(), me:lower()
+    local s = lower:find(low, 1, true)
+    if not s then return false end
+    local now = GetTime()
+    if DB.sound and now - lastPing > 5 and PlaySound then
+        lastPing = now
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081, "Master")
+    end
+    if msg:find("|", 1, true) then return false end       -- liens ou couleurs dans le message : on n'y touche pas
+    local out = msg:sub(1, s - 1) .. "|cffff8000" .. msg:sub(s, s + #me - 1) .. "|r" .. msg:sub(s + #me)
+    return false, out, author, ...
+end
+
+-- chuchotement reçu : un petit son (le jeu n'en met pas toujours)
+local function WhisperSound()
+    if On_("whisperSound") and DB.sound and PlaySound then
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081, "Master")
+    end
+end
+
+------------------------------------------------------------------ apparence du tchat (demandé le 20/12)
+-- police (celles livrées avec le jeu), contour, ombre, espace entre les lignes ; boutons du tchat cachés ;
+-- messages qui ne s'effacent plus. Le jeu ne permet pas de régler l'espace entre les lettres.
+local FONTS = {
+    { "game", "Celle du jeu", "Game's", nil },
+    { "friz", "Friz Quadrata", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
+    { "arial", "Arial étroite", "Arial Narrow", "Fonts\\ARIALN.TTF" },
+    { "morpheus", "Morpheus", "Morpheus", "Fonts\\MORPHEUS.TTF" },
+    { "skurri", "Skurri", "Skurri", "Fonts\\SKURRI.TTF" },
+}
+local OUTLINES = { { "", "Aucun", "None" }, { "OUTLINE", "Fin", "Thin" }, { "THICKOUTLINE", "Épais", "Thick" } }
+CQ.CHAT_FONTS, CQ.CHAT_OUTLINES = FONTS, OUTLINES
+local function FontPath(key)
+    for _, f in ipairs(FONTS) do if f[1] == key then return f[4] end end
+end
+local origFont = {}
+local function ApplyLook(frame)
+    if not frame.GetFont then return end
+    local font, size, flags = frame:GetFont()
+    if not origFont[frame] and font then origFont[frame] = { font, flags } end
+    local o = origFont[frame] or { font, flags }
+    local path = FontPath(DB.chat.font) or o[1]
+    local outline = DB.chat.outline
+    if outline == nil then outline = o[2] or "" end
+    if path and size then pcall(frame.SetFont, frame, path, size, outline) end
+    if frame.SetShadowOffset then
+        if DB.chat.shadow == false then frame:SetShadowOffset(0, 0) else frame:SetShadowOffset(1, -1) end
+    end
+    if frame.SetSpacing then pcall(frame.SetSpacing, frame, DB.chat.spacing or 0) end
+    if frame.SetFading then pcall(frame.SetFading, frame, not DB.chat.noFade) end
+end
+local BUTTONS = { "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton", "ChatFrameToggleVoiceDeafenButton",
+    "ChatFrameToggleVoiceMuteButton" }
+local function ApplyButtons()
+    for _, n in ipairs(BUTTONS) do
+        local b = _G[n]
+        if b and b.SetAlpha then b:SetAlpha(DB.chat.hideButtons and 0 or 1) end
+        if b and b.EnableMouse and not (InCombatLockdown and InCombatLockdown()) then pcall(b.EnableMouse, b, not DB.chat.hideButtons) end
+    end
+    for _, f in ipairs(Frames()) do
+        local bf = f.buttonFrame or _G[(f:GetName() or "") .. "ButtonFrame"]
+        if bf and bf.SetAlpha then bf:SetAlpha(DB.chat.hideButtons and 0 or 1) end
+    end
+end
+
+-- les niveaux s'ajoutent au moment où la ligne arrive dans la fenêtre (le message n'est pas réécrit
+-- avant : les autres addons le reçoivent tel quel)
+local hookedAdd = {}
+local function HookAdd(frame)
+    if hookedAdd[frame] or not frame.AddMessage then return end
+    hookedAdd[frame] = true
+    local orig = frame.AddMessage
+    frame.AddMessage = function(self, msg, ...)
+        if DB and DB.chat.levels and not Deferred() and type(msg) == "string" and Plain(msg) and msg:find("|Hplayer:", 1, true) then
+            local ok, m = pcall(AddLevels, msg)
+            if ok and m then msg = m end
+        end
+        return orig(self, msg, ...)
+    end
+end
 ------------------------------------------------------------------ réglages du jeu et confort de frappe
 local TIME_FORMAT = "%H:%M "
 
@@ -249,6 +394,8 @@ local function ApplyFrame(frame)
     if DB.chat.lines and frame.SetMaxLines and type(maxLines) == "number" and maxLines < 1000 then
         pcall(frame.SetMaxLines, frame, 1000)                -- (vide la fenêtre : fait à la connexion)
     end
+    ApplyLook(frame)
+    HookAdd(frame)
     if not scrollHooked[frame] and frame.HookScript then
         scrollHooked[frame] = true
         frame:HookScript("OnMouseWheel", function(self, delta)
@@ -265,18 +412,36 @@ local function ApplyAll()
     for _, f in ipairs(Frames()) do safe("tchat", ApplyFrame, f) end
     safe("tchat", ApplyTimestamps)
     safe("tchat", ApplyClassColors)
+    safe("tchat", ApplyButtons)
     if not filtersOn and ChatFrame_AddMessageEventFilter then
         filtersOn = true
         for _, e in ipairs(URL_EVENTS) do
             if e ~= "CHAT_MSG_CHANNEL" then ChatFrame_AddMessageEventFilter(e, UrlFilter) end
         end
         ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", ChannelFilter)
+        for _, e in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY",
+            "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_CHANNEL", "CHAT_MSG_INSTANCE_CHAT" }) do
+            ChatFrame_AddMessageEventFilter(e, MentionFilter)
+        end
         HookLinks()
     end
 end
 
 On("PLAYER_LOGIN", function() C_Timer.After(1, ApplyAll) end)
 On("UPDATE_CHAT_WINDOWS", function() if DB then ApplyAll() end end)
+On("PLAYER_LOGIN", function()
+    C_Timer.After(3, function()
+        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) elseif GuildRoster then pcall(GuildRoster) end
+        safe("tchat", ScanFriends)
+        safe("tchat", ScanGroup)
+    end)
+end)
+On("GUILD_ROSTER_UPDATE", function() if DB then safe("tchat", ScanGuild) end end)
+On("GROUP_ROSTER_UPDATE", function() if DB then safe("tchat", ScanGroup) end end)
+On("FRIENDLIST_UPDATE", function() if DB then safe("tchat", ScanFriends) end end)
+On("PLAYER_TARGET_CHANGED", function() if DB then safe("tchat", NoteUnit, "target") end end)
+On("UPDATE_MOUSEOVER_UNIT", function() if DB then safe("tchat", NoteUnit, "mouseover") end end)
+On("CHAT_MSG_WHISPER", WhisperSound)
 
 -- /chill tchat [copier | liens | couleurs | canaux | heure | fleches | molette | lignes | taille N]
 local KEYS = {

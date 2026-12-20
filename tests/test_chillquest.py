@@ -5144,7 +5144,7 @@ class OngletsDesOptions(Base):
         self.jeu.cmd("/chill")
         ordre = list(self.jeu.eval("SIM.ns.OptionTabOrder()").values())
         self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "arrows", "general", "group", "clock",
-                                 "hud", "ui", "minimap", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
+                                 "hud", "ui", "minimap", "perso", "plates", "progress", "quests", "bags", "chat", "chatlook", "all", "keys"])
         # les deux onglets spéciaux ont une icône, pas les autres
         icones = self.jeu.eval("""(function() local n, autres = 0, 0
             for _, f in ipairs(SIM.frames) do
@@ -6894,7 +6894,9 @@ class ConfortDuTchat(Base):
 
     PREP = """
         SIM.filters = {}
-        ChatFrame_AddMessageEventFilter = function(e, fn) SIM.filters[e] = fn end
+        SIM.allFilters = {}
+        ChatFrame_AddMessageEventFilter = function(e, fn) SIM.filters[e] = SIM.filters[e] or fn
+            SIM.allFilters[e] = SIM.allFilters[e] or {} table.insert(SIM.allFilters[e], fn) end
         SIM.secret = {}
         issecretvalue = function(v) return SIM.secret[v] == true end
     """
@@ -7221,6 +7223,23 @@ class PetitsAddonsAbsorbes(Base):
         self.jeu.run("SIM.click('Vider la liste')")
         self.assertIn("vidée", self.jeu.sortie())
         self.jeu.run("SIM.ns.OnLink('addon:Autre:truc') SIM.ns.OnLink('item:123')")    # liens des autres : ignorés
+        self.sans_erreur()
+    def test_tchat_niveaux_et_apparence(self):
+        """Demandé le 20/12 : le niveau des joueurs (guilde au moins) dans le tchat, et la police."""
+        self.jeu.run("""
+            IsInGuild = function() return true end
+            GetNumGuildMembers = function() return 2 end
+            GetGuildRosterInfo = function(i) if i == 1 then return "Bob-Royaume", "Membre", 2, 25 end return "Zoe-Royaume", "Membre", 2, 60 end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.fire("GUILD_ROSTER_UPDATE")
+        self.assertEqual(self.jeu.eval("SIM.ns.ChatLevelOf('Bob')"), 25)
+        msg = self.jeu.eval("SIM.ns.ChatAddLevels('|Hplayer:Bob-Royaume:12:GUILD|h[Bob]|h : salut')")
+        self.assertIn(":Bob]|h", msg)
+        self.assertIn("25|r:", msg)
+        inconnu = "|Hplayer:Max:1|h[Max]|h : yo"
+        self.assertEqual(self.jeu.eval("SIM.ns.ChatAddLevels(%r)" % inconnu), inconnu)   # jamais vu : rien
+        self.jeu.run("ChillQuestDB.chat.font = 'arial' ChillQuestDB.chat.spacing = 3 SIM.ns.ApplyChat()")
         self.sans_erreur()
 class IntegrationsSuite(unittest.TestCase):
     def setUp(self):
