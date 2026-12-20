@@ -722,6 +722,31 @@ local function RefreshSoon()
     C_Timer.After(0.2, RefreshAfterBurst)
 end
 
+-- Quête prête à rendre (suggestion du 20/12) : quand le dernier objectif d'une quête est rempli, un
+-- grand message, une ligne dans le tchat et un petit son ; la flèche part vers celui qui la reprend
+-- (réglable). La première lecture du journal (connexion, /reload) ne dit rien : seulement ce qui
+-- change pendant qu'on joue.
+local wasReady, readySeeded = {}, false
+AfterLogBurst(function(list)
+    local now = {}
+    for _, q in ipairs(list) do now[q.id] = q end
+    if readySeeded and DB.questReady ~= false then
+        for id, q in pairs(now) do
+            if q.ready and wasReady[id] == false then
+                Toast("|cff55ff55" .. T("Quête terminée !", "Quest complete!") .. "|r\n" .. q.title)
+                Print(string.format(T("|cff55ff55Quête prête à rendre :|r %s", "|cff55ff55Quest ready to turn in:|r %s"), q.title))
+                if DB.sound and DB.questReadySound ~= false and PlaySound then
+                    pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_QUEST_ROLLING_FORWARD_01) or 618, "Master")
+                end
+                if DB.questReadyArrow ~= false then pcall(SetWaypoint, { id = id, title = q.title }) end
+            end
+        end
+    end
+    wasReady = {}
+    for id, q in pairs(now) do wasReady[id] = q.ready end
+    readySeeded = true
+end)
+
 On("PLAYER_LOGIN", function()
     ApplyNext()
     HookReading()

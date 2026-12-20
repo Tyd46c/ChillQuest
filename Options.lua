@@ -775,10 +775,17 @@ local function BuildOptions()
         "Le même bilan, pour ta session précédente.", "The same summary, for your previous session.")
 
     ---------------------------------------------------------------- Quêtes et flèches
-    p = NewPage("quests", "Quêtes et flèches", "Quests and arrows", "Suivre tes quêtes et trouver ton chemin.",
-        "Follow your quests and find your way.")
+    p = NewPage("quests", "Quêtes", "Quests", "Suivre tes quêtes : la prochaine, celles à rendre, les chaînes, le mode lecture.",
+        "Follow your quests: the next one, those to turn in, chains, reading mode.")
     Mod(p, "nextq")
     Mod(p, "remind")
+    Toggle(p, "Quête terminée : message et son", "Quest complete: message and sound", function() return DB.questReady ~= false end,
+        function(v) DB.questReady = v end,
+        "Quand le dernier objectif d'une quête est rempli : un grand message, une ligne dans le tchat et un petit son.",
+        "When a quest's last objective is done: a big message, a chat line and a small sound.")
+    Toggle(p, "Quête terminée : flèche vers le donneur", "Quest complete: arrow to the giver", function() return DB.questReadyArrow ~= false end,
+        function(v) DB.questReadyArrow = v end,
+        "La flèche part vers celui qui reprend la quête.", "The arrow points to whoever takes the quest back.")
     Mod(p, "chains")
     Mod(p, "read")
     Stepper(p, "Mode lecture : taille de la fenêtre", "Reading mode: window size", function() return DB.read.scale end,
@@ -789,15 +796,6 @@ local function BuildOptions()
         function(v) DB.read.dim = v end, 0.05, 0, 0.9,
         "À quel point l'écran s'assombrit derrière la quête (0 = pas du tout, 0,9 = presque noir).",
         "How dark the screen gets behind the quest (0 = not at all, 0.9 = almost black).")
-    Mod(p, "auto")
-    Mod(p, "corpse")
-    Mod(p, "ground")
-    Stepper(p, "Flèche de navigation : taille", "Navigation arrow: size", function() return DB.nav.scale end,
-        function(v) DB.nav.scale = v; if ChillQuestNavArrow then ChillQuestNavArrow:SetScale(v) end end, 0.1, 0.5, 2,
-        "La flèche qui montre la direction de ta destination (sans TomTom).", "The arrow pointing to your destination (without TomTom).")
-    Action(p, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
-        Hide(function() CQ.GroundCommand("regler") end),
-        "Des boutons pour placer la flèche et choisir sa taille.", "Buttons to place the arrow and choose its size.", true)
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "Quêtes à rendre", "Quests to turn in", function() CQ.PrintReady() end,
         "Les quêtes finies de ton journal, à rendre.", "The completed quests in your log, to turn in.")
@@ -808,6 +806,19 @@ local function BuildOptions()
         "Quests that are too easy (grey): the addon asks before abandoning.")
     Action(p, "Quêtes grises (liste)", "Grey quests (list)", function() CQ.AbandonCommand("liste") end,
         "Juste la liste des quêtes grises, sans rien abandonner.", "Just the list of grey quests, abandoning nothing.")
+
+    ---------------------------------------------------------------- Flèches
+    p = NewPage("arrows", "Flèches", "Arrows", "Trouver ton chemin : flèche vers la quête, vers ton corps, au sol.",
+        "Find your way: arrow to the quest, to your corpse, on the ground.")
+    Mod(p, "auto")
+    Mod(p, "corpse")
+    Mod(p, "ground")
+    Stepper(p, "Flèche de navigation : taille", "Navigation arrow: size", function() return DB.nav.scale end,
+        function(v) DB.nav.scale = v; if ChillQuestNavArrow then ChillQuestNavArrow:SetScale(v) end end, 0.1, 0.5, 2,
+        "La flèche qui montre la direction de ta destination (sans TomTom).", "The arrow pointing to your destination (without TomTom).")
+    Action(p, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
+        Hide(function() CQ.GroundCommand("regler") end),
+        "Des boutons pour placer la flèche et choisir sa taille.", "Buttons to place the arrow and choose its size.", true)
 
     ---------------------------------------------------------------- Combat
     p = NewPage("combat", "Combat", "Combat", "Repérer les monstres (de quête et rares), marquer les cibles.",

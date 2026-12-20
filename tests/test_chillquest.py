@@ -1439,6 +1439,20 @@ class Mort(Base):
         """)
         self.jeu.sim.fire("QUEST_LOG_UPDATE")
 
+    def test_quete_prete_a_rendre_previent_une_fois(self):
+        """Suggestion du 20/12 : message, son et flèche quand le dernier objectif est rempli."""
+        self.quete()
+        self.jeu.sim.advance(1)
+        self.assertNotIn("Quête prête à rendre", self.jeu.sortie())          # première lecture : rien
+        self.jeu.run("SIM.quests[2].ready = true")
+        self.jeu.sim.fire("QUEST_LOG_UPDATE")
+        self.jeu.sim.advance(1)
+        self.assertIn("Quête prête à rendre", self.jeu.sortie())
+        self.assertEqual(self.jeu.sortie().count("Quête prête à rendre"), 1)
+        self.jeu.sim.fire("QUEST_LOG_UPDATE")                                # déjà annoncée : pas deux fois
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.sortie().count("Quête prête à rendre"), 1)
+        self.sans_erreur()
     def test_quete_distance_du_jeu_mot_et_couleur(self):
         self.quete()
         self.jeu.run("SIM.questDistSq[2] = 300 * 300")        # 300 m : zone courante, distance fournie par le jeu
@@ -5001,7 +5015,7 @@ class OngletsDesOptions(Base):
         self.jeu.connexion()
         self.jeu.cmd("/chill")
         ordre = list(self.jeu.eval("SIM.ns.OptionTabOrder()").values())
-        self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "general", "group", "clock",
+        self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "arrows", "general", "group", "clock",
                                  "hud", "ui", "minimap", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
         # les deux onglets spéciaux ont une icône, pas les autres
         icones = self.jeu.eval("""(function() local n, autres = 0, 0
