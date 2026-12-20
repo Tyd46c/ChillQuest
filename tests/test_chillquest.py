@@ -2618,6 +2618,20 @@ class MobsDeQuete(Base):
         self.jeu.run("UnitClass = function() error('secret') end")
         self.assertIsNone(self.jeu.eval("SIM.ns.PlateClassColor('nameplate9')"))     # valeur cachée : rien
         self.sans_erreur()
+    def test_cadres_vie_mana_autour_du_portrait(self):
+        """Demandé le 20/12 : un cadre autour du portrait pour la vie et/ou la mana, au choix."""
+        self.jeu.connexion()
+        self.jeu.run("PlayerFrame = SIM.NewRegion('Frame', 'PlayerFrame', UIParent) SIM.ns.CheckLow()")
+        self.assertTrue(self.jeu.eval("SIM.ns.LowBorders.health:IsShown()"))
+        self.assertTrue(self.jeu.eval("SIM.ns.LowBorders.mana:IsShown()"))
+        self.jeu.run("ChillQuestDB.alerts.frameMana = false SIM.ns.CheckLow()")
+        self.assertTrue(self.jeu.eval("SIM.ns.LowBorders.health:IsShown()"))
+        self.assertFalse(self.jeu.eval("SIM.ns.LowBorders.mana:IsShown()"))       # au choix
+        self.jeu.run("ChillQuestDB.alerts.lowIcons = false SIM.ns.CheckLow()")
+        self.assertFalse(self.jeu.eval("ChillQuestLowIcons:IsShown()"))             # seulement les cadres
+        self.jeu.run("ChillQuestDB.alerts.low = false SIM.ns.CheckLow()")
+        self.assertFalse(self.jeu.eval("SIM.ns.LowBorders.health:IsShown()"))
+        self.sans_erreur()
     def test_plaque_retiree_puis_recyclee(self):
         journal_mobs(self.jeu)
         self.jeu.connexion()

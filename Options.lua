@@ -957,13 +957,6 @@ local function BuildOptions()
         function(v) DB.alerts.foodMin = v end, 5, 5, 80,
         "Prévenir quand il te reste moins de nourriture invoquée que ce nombre.", "Warn when you have less conjured food than this.")
     Mod(p, "tracking")
-    Mod(p, "low")
-    Stepper(p, "Vie critique sous (%)", "Critical health below (%)", function() return DB.alerts.lowHealth end,
-        function(v) DB.alerts.lowHealth = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 10, 60,
-        "Le voyant rouge s'allume sous cette part de ta vie.", "The red light turns on below this share of your health.")
-    Stepper(p, "Mana critique sous (%)", "Critical mana below (%)", function() return DB.alerts.lowMana end,
-        function(v) DB.alerts.lowMana = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 5, 60,
-        "Le voyant bleu s'allume sous cette part de ta mana.", "The blue light turns on below this share of your mana.")
     Mod(p, "shot")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "État des alertes", "Alerts status", function() CQ.AlertsCommand("") end,
@@ -1113,8 +1106,8 @@ local function BuildOptions()
         "Le suivi s'arrête après ce nombre de lignes.", "The tracker stops after this many lines.", "%d")
 
     ---------------------------------------------------------------- Personnage : portraits, réputation, portails
-    p = NewPage("perso", "Personnage", "Character", "Portraits du joueur et de la cible, réputation, portails du mage.",
-        "Player and target portraits, reputation, mage portals.")
+    p = NewPage("perso", "Personnage", "Character", "Portraits, vie et mana critiques, réputation, portails du mage.",
+        "Portraits, critical health and mana, reputation, mage portals.")
     Mod(p, "frames")
     Toggle(p, "Portraits : cacher ceux du jeu", "Portraits: hide the game's", function() return DB.frames.hideBlizzard end,
         function(v) DB.frames.hideBlizzard = v; CQ.UpdateUnitFrames() end,
@@ -1123,6 +1116,26 @@ local function BuildOptions()
     Stepper(p, "Portraits : taille", "Portraits: size", function() return DB.frames.scale end,
         function(v) DB.frames.scale = v; CQ.UpdateUnitFrames() end, 0.05, 0.6, 2,
         "1 : taille normale. Change hors combat seulement.", "1: normal size. Changes out of combat only.")
+    Mod(p, "low")
+    Stepper(p, "Vie critique sous (%)", "Critical health below (%)", function() return DB.alerts.lowHealth end,
+        function(v) DB.alerts.lowHealth = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 10, 60,
+        "Le voyant rouge s'allume sous cette part de ta vie.", "The red light turns on below this share of your health.")
+    Stepper(p, "Mana critique sous (%)", "Critical mana below (%)", function() return DB.alerts.lowMana end,
+        function(v) DB.alerts.lowMana = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 5, 60,
+        "Le voyant bleu s'allume sous cette part de ta mana.", "The blue light turns on below this share of your mana.")
+    local function LowToggle(key, fr, en, tfr, ten)
+        Toggle(p, fr, en, function() return DB.alerts[key] ~= false end,
+            function(v) DB.alerts[key] = v if CQ.CheckLow then CQ.CheckLow() end end, tfr, ten)
+    end
+    LowToggle("frameHealth", "Vie critique : cadre rouge autour du portrait", "Critical health: red frame around the portrait",
+        "Un cadre rouge clignote autour de ton portrait quand ta vie est critique.",
+        "A red frame flashes around your portrait when your health is critical.")
+    LowToggle("frameMana", "Mana critique : cadre bleu autour du portrait", "Critical mana: blue frame around the portrait",
+        "Un cadre bleu clignote autour de ton portrait quand ta mana est critique.",
+        "A blue frame flashes around your portrait when your mana is critical.")
+    LowToggle("lowIcons", "Vie et mana critiques : voyants (potions)", "Critical health and mana: lights (potions)",
+        "Les deux potions qui clignotent à côté du portrait. Éteintes : seulement les cadres.",
+        "The two flashing potions next to the portrait. Off: only the frames.")
     Mod(p, "rep")
     Toggle(p, "Réputation : barre à l'écran", "Reputation: on-screen bar", function() return DB.rep.bar end,
         function(v) DB.rep.bar = v end,

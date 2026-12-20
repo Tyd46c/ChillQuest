@@ -333,6 +333,62 @@ for i, key in ipairs({ "health", "mana" }) do
     gates[key] = gate
 end
 
+-- Cadre lumineux autour du portrait (demandé le 20/12) : rouge pour la vie, bleu pour la mana, chacun
+-- réglable. Même principe que les voyants : le jeu donne la transparence (valeur peut-être secrète).
+-- Le cadre de la vie est à l'extérieur, celui de la mana juste dedans : les deux se voient ensemble.
+local borders = {}
+local THICK = 3
+for i, key in ipairs({ "health", "mana" }) do
+    local b = CreateFrame("Frame", nil, UIParent)
+    b:SetFrameStrata("HIGH")
+    b:Hide()
+    local inner = CreateFrame("Frame", nil, b)               -- l'intérieur clignote, la transparence reste au cadre
+    inner:SetAllPoints()
+    local r, g, bl = 1, 0.1, 0.1
+    if key == "mana" then r, g, bl = 0.2, 0.5, 1 end
+    for _, p in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+                         { "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
+        local e = inner:CreateTexture(nil, "OVERLAY")
+        e:SetColorTexture(r, g, bl, 0.95)
+        e:SetPoint(p[1], inner, p[1])
+        e:SetPoint(p[2], inner, p[2])
+        if p[3] then e:SetHeight(THICK) else e:SetWidth(THICK) end
+    end
+    local ag = inner:CreateAnimationGroup()
+    ag:SetLooping("BOUNCE")
+    local a = ag:CreateAnimation("Alpha")
+    a:SetFromAlpha(1)
+    a:SetToAlpha(0.25)
+    a:SetDuration(0.45)
+    a:SetSmoothing("IN_OUT")
+    b.anim, b.out = ag, (i == 1) and (THICK + 2) or 1         -- écart autour du portrait
+    b:SetAlpha(0)
+    borders[key] = b
+end
+CQ.LowBorders = borders
+
+local function BorderOn(key)
+    local a = DB and DB.alerts
+    return a ~= nil and (key == "health" and a.frameHealth or key == "mana" and a.frameMana) or false
+end
+
+-- autour du portrait de ChillQuest s'il est affiché, sinon autour de celui du jeu
+local function PlaceBorders()
+    local p = _G.ChillQuestPlayerFrame
+    if not (p and p.IsShown and p:IsShown()) then p = PlayerFrame end
+    for key, b in pairs(borders) do
+        if p and p.IsShown and p:IsShown() and BorderOn(key) then
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", p, "TOPLEFT", -b.out, b.out)
+            b:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", b.out, -b.out)
+            if not b:IsShown() then b:Show() b.anim:Play() end
+        else
+            b.anim:Stop()
+            b:Hide()
+        end
+    end
+end
+
 -- place par défaut : à droite du portrait ; ensuite là où le joueur l'a glissé (Alt + glisser, comme le fil)
 local function PlaceIcons()
     lowHolder:ClearAllPoints()
@@ -407,6 +463,7 @@ local function Light(key)
             if key == "health" then v = UnitHealthPercent("player", false, curves[key])
             else v = UnitPowerPercent("player", MANA, false, curves[key]) end
             gates[key]:SetAlpha(v)
+            borders[key]:SetAlpha(v)
         end)
         local diag = Diag()
         if diag then
@@ -421,7 +478,9 @@ local function Light(key)
     else
         pct = Percent(function() return UnitPower("player", MANA) end, function() return UnitPowerMax("player", MANA) end)
     end
-    gates[key]:SetAlpha((pct and pct <= Threshold(key)) and 1 or 0)
+    local lit = (pct and pct <= Threshold(key)) and 1 or 0
+    gates[key]:SetAlpha(lit)
+    borders[key]:SetAlpha(lit)
 end
 
 local testing = false
@@ -431,9 +490,14 @@ local function CheckLow()
     if not on then
         for _, g in pairs(gates) do g.anim:Stop() end
         lowHolder:Hide()
+        for _, b in pairs(borders) do b.anim:Stop() b:Hide() end
         return
     end
-    if not lowHolder:IsShown() then
+    PlaceBorders()
+    if DB.alerts.lowIcons == false then                    -- voyants éteints : seulement les cadres
+        for _, g in pairs(gates) do g.anim:Stop() end
+        lowHolder:Hide()
+    elseif not lowHolder:IsShown() then
         if not (DB.pos and DB.pos.lowIcons) then PlaceIcons() end
         lowHolder:Show()
         for _, g in pairs(gates) do g.anim:Play() end
@@ -448,6 +512,8 @@ local function TestFlash()
     if not (DB.pos and DB.pos.lowIcons) then PlaceIcons() end
     lowHolder:Show()
     for _, g in pairs(gates) do g:SetAlpha(1) g.anim:Play() end
+    PlaceBorders()
+    for _, b in pairs(borders) do b:SetAlpha(1) end
     Print(T("Test : les voyants vie (rouge) et mana (bleu) clignotent 15 secondes : Alt + glisser pour les placer où tu veux.",
         "Test: the health (red) and mana (blue) lights flash for 15 seconds: Alt + drag to place them where you like."))
     C_Timer.After(15, function()
