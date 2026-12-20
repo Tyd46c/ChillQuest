@@ -147,11 +147,11 @@ On("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then CheckReagen
 local WATER = { 5350, 2288, 2136, 3772, 8077, 8078, 8079 }
 local FOOD = { 5349, 1113, 1114, 1487, 8075, 8076 }
 local WATER_SPELL, FOOD_SPELL = 5504, 587
-local GEMS = {                      -- { objet, sort qui l'invoque, nom fr, nom en }
-    { 5514, 759, "Agate de mana", "Mana Agate" },
-    { 5513, 3552, "Jade de mana", "Mana Jade" },
-    { 8007, 10053, "Citrine de mana", "Mana Citrine" },
-    { 8008, 10054, "Rubis de mana", "Mana Ruby" },
+local GEMS = {                      -- { objet, sort qui l'invoque, nom fr, nom en, sort fr, sort en }
+    { 5514, 759, "Agate de mana", "Mana Agate", "Invocation d'une agate de mana", "Conjure Mana Agate" },
+    { 5513, 3552, "Jade de mana", "Mana Jade", "Invocation d'une jade de mana", "Conjure Mana Jade" },
+    { 8007, 10053, "Citrine de mana", "Mana Citrine", "Invocation d'une citrine de mana", "Conjure Mana Citrine" },
+    { 8008, 10054, "Rubis de mana", "Mana Ruby", "Invocation d'un rubis de mana", "Conjure Mana Ruby" },
 }
 local SUPPLY_LOW = 10              -- seuil par défaut ; réglable : DB.alerts.waterMin / foodMin
 local supplyState = {}              -- supplyState.water / .food : "ok", "low", "empty" ; .gemCount : gemmes manquantes
@@ -162,6 +162,21 @@ local function KnowsSpell(id)
             local ok, known = pcall(fn, id)
             if ok and known then return true end
         end
+    end
+    return false
+end
+
+-- Forever (vu le 20/12) : le numéro du sort ne suffit pas toujours (gemmes jamais signalées alors que le
+-- mage connaît le sort) ; le nom du sort, lu dans le grimoire, sert de repli
+local function KnowsSpellName(name)
+    if type(name) ~= "string" or name == "" then return false end
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, name)
+        if ok and info ~= nil then return true end
+    end
+    if GetSpellInfo then
+        local ok, n = pcall(GetSpellInfo, name)
+        if ok and n ~= nil then return true end
     end
     return false
 end
@@ -197,7 +212,11 @@ local function MageSupplies()
     end
     local missing = {}
     for _, g in ipairs(GEMS) do
-        if KnowsSpell(g[2]) and Count(g[1]) == 0 then missing[#missing + 1] = T(g[3], g[4]) end
+        -- connu par le numéro, par le nom, ou déjà porté une fois (comme l'eau et la nourriture)
+        local n = Count(g[1])
+        if n > 0 then DB.alerts.seen["gem" .. g[1]] = true end
+        local known = KnowsSpell(g[2]) or DB.alerts.seen["gem" .. g[1]] or KnowsSpellName(T(g[5], g[6]))
+        if known and n == 0 then missing[#missing + 1] = T(g[3], g[4]) end
     end
     states.gemCount = #missing
     if #missing > 0 then
