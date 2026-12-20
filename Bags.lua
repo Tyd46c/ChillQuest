@@ -1185,6 +1185,7 @@ local function BankBags()
     end
     return list
 end
+CQ.BankBags = BankBags                 -- aussi pour l'inventaire des personnages (Alts.lua)
 
 local bankWin = CreateFrame("Frame", "ChillQuestBank", UIParent)
 bankWin:SetFrameStrata("MEDIUM")

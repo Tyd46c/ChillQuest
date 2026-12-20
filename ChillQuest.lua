@@ -75,7 +75,7 @@ local DATA_VERSION = 2      -- version des données de la sauvegarde (2 : versio
 
 local defaults = {
     clock  = { shown = true, locked = false, h24 = true, scale = 1, point = "TOP", x = 0, y = -24, rested = true,
-               xph = true },                                -- xph : XP par heure et temps avant le niveau
+               xph = true, hearth = true },                 -- xph : XP par heure et temps avant le niveau ; hearth : pierre de foyer
     nextq  = { shown = true, point = "TOP", x = 0, y = -110 },
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
@@ -134,6 +134,14 @@ local defaults = {
     danger = { on = true, sound = true, drop = 15 },
     usedin = { on = true, map = {} },                                 -- « sert à fabriquer » (UsedIn.lua)
     cons = { on = true, mage = true },
+    sellprice = { on = true },                                        -- prix de vente dans l'infobulle (SellPrice.lua)
+    ports = { on = true },                                            -- portails et téléportations du mage (MagePorts.lua)
+    rep = { on = true, watch = true },                                -- réputation : message à chaque gain, barre suivie (Reputation.lua)
+    -- inventaire de tous tes personnages (Alts.lua) : chars["Nom-Royaume"] = { class, bags = {[id]=n}, bank = {[id]=n} }
+    alts = { on = true, chars = {} },
+    -- portraits du joueur et de la cible (UnitFrames.lua) : éteints tant qu'on ne les allume pas (ils
+    -- remplacent ceux du jeu)
+    frames = { on = false, hideBlizzard = true, scale = 1 },
     groupwatch = { on = true, sound = true },                         -- quêtes de groupe dans le tchat (GroupWatch.lua)
     tracker = { on = true, hideBlizzard = true, max = 30 },           -- suivi des quêtes (Tracker.lua)                                -- barre des consommables (Consumables.lua)
     plates = { on = true, threat = true, percent = true, otherAlpha = 0.7 },  -- plaques de nom (Plates.lua)                  -- « sors de là ! », GTFO simple (Danger.lua)                                         -- objets de quête dans l'infobulle (QuestItemTip.lua)                                          -- entrées des donjons sur la carte (MapPins.lua)

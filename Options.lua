@@ -316,6 +316,24 @@ local MODULES = {
     { "XP par heure (horloge)", "XP per hour (clock)", "Ton rythme d'XP et le temps avant le prochain niveau, sous l'horloge.",
       "Your XP pace and the time left to the next level, under the clock.",
       function() return DB.clock.xph end, function(v) DB.clock.xph = v end, id = "xph" },
+    { "Pierre de foyer (horloge)", "Hearthstone (clock)", "Sous l'horloge : l'auberge où te ramène ta pierre de foyer, et dans combien de temps elle est prête.",
+      "Under the clock: the inn your hearthstone takes you to, and how long until it's ready.",
+      function() return DB.clock.hearth end, function(v) DB.clock.hearth = v end, id = "hearth" },
+    { "Prix de vente (infobulle)", "Vendor price (tooltip)", "Au survol d'un objet : ce que le marchand en donne, pour toute la pile. Si Auctionator est chargé, il le montre déjà.",
+      "Hovering an item: what the vendor pays for it, for the whole stack. If Auctionator is loaded, it already shows it.",
+      function() return DB.sellprice.on end, function(v) DB.sellprice.on = v end, id = "sellprice" },
+    { "Objets de tes personnages", "Your characters' items", "Au survol d'un objet : qui d'autre parmi tes personnages en a, dans ses sacs ou sa banque. Chaque personnage est noté à sa connexion, sa banque à chaque visite.",
+      "Hovering an item: which of your other characters has it, in bags or bank. Each character is recorded when it logs in, its bank on each visit.",
+      function() return DB.alts.on end, function(v) DB.alts.on = v; if v and CQ.AltsSave then CQ.AltsSave() end end, id = "alts" },
+    { "Portails du mage", "Mage portals", "Mage : un bouton qui ouvre la liste de tes téléportations et portails ; un clic lance le sort. Les runes qu'il te reste sont écrites dessous. Glisser pour le déplacer.",
+      "Mage: a button that opens the list of your teleports and portals; one click casts it. Your remaining runes are written below. Drag to move it.",
+      function() return DB.ports.on end, function(v) DB.ports.on = v; CQ.UpdatePorts() end, id = "ports" },
+    { "Réputation", "Reputation", "À chaque gain de réputation : la faction, le gain, ton rang et ce qu'il reste avant le suivant.",
+      "On every reputation gain: the faction, the gain, your standing and what's left to the next one.",
+      function() return DB.rep.on end, function(v) DB.rep.on = v end, id = "rep" },
+    { "Portraits ChillQuest", "ChillQuest portraits", "Remplace les portraits du joueur et de la cible : barre de vie en couleur, pourcentage, mana, Élite / Rare, bord rouge en combat. Alt + glisser pour les déplacer (hors combat).",
+      "Replaces the player and target portraits: coloured health bar, percent, mana, Elite / Rare, red edge in combat. Alt + drag to move them (out of combat).",
+      function() return DB.frames.on end, function(v) DB.frames.on = v; CQ.UpdateUnitFrames() end, id = "frames" },
     { "Attrape-erreurs Lua", "Lua error catcher", "Garde les erreurs de tous les addons, à lire et copier (/chill erreurs).",
       "Keeps every addon's errors, to read and copy (/chill errors).",
       function() return DB.bugs.on end, function(v) DB.bugs.on = v end, id = "bugs" },
@@ -667,6 +685,7 @@ local function BuildOptions()
         "Une ligne sous l'horloge : ton XP de repos (bonus quand tu t'es déconnecté à l'auberge).",
         "A line under the clock: your rested XP (bonus after logging out at an inn).")
     Mod(p, "xph")
+    Mod(p, "hearth")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end,
         "Temps joué, niveaux, quêtes et argent depuis la connexion.", "Time played, levels, quests and money since logging in.")
@@ -930,12 +949,32 @@ local function BuildOptions()
     Toggle(p, "Mage : boutons d'invocation", "Mage: conjure buttons", function() return DB.cons.mage end, function(v) DB.cons.mage = v; CQ.UpdateConsBar() end,
         "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
     Mod(p, "usedin")
+    Mod(p, "sellprice")
+    Mod(p, "alts")
     Mod(p, "groupwatch")
     Mod(p, "tracker")
     Toggle(p, "Suivi : cacher celui du jeu", "Tracker: hide the game's", function() return DB.tracker.hideBlizzard end, function(v) DB.tracker.hideBlizzard = v; CQ.UpdateTracker() end,
         "Cache le suivi de quêtes du jeu (/reload pour le remettre).", "Hides the game's quest tracker (/reload to bring it back).")
     Stepper(p, "Suivi : lignes au plus", "Tracker: max lines", function() return DB.tracker.max end, function(v) DB.tracker.max = v; CQ.UpdateTracker() end, 5, 10, 60,
         "Le suivi s'arrête après ce nombre de lignes.", "The tracker stops after this many lines.", "%d")
+
+    ---------------------------------------------------------------- Personnage : portraits, réputation, portails
+    p = NewPage("perso", "Personnage", "Character", "Portraits du joueur et de la cible, réputation, portails du mage.",
+        "Player and target portraits, reputation, mage portals.")
+    Mod(p, "frames")
+    Toggle(p, "Portraits : cacher ceux du jeu", "Portraits: hide the game's", function() return DB.frames.hideBlizzard end,
+        function(v) DB.frames.hideBlizzard = v; CQ.UpdateUnitFrames() end,
+        "Cache les portraits du jeu quand ceux de ChillQuest sont allumés (/reload pour les remettre).",
+        "Hides the game's portraits while ChillQuest's are on (/reload to bring them back).")
+    Stepper(p, "Portraits : taille", "Portraits: size", function() return DB.frames.scale end,
+        function(v) DB.frames.scale = v; CQ.UpdateUnitFrames() end, 0.05, 0.6, 2,
+        "1 : taille normale. Change hors combat seulement.", "1: normal size. Changes out of combat only.")
+    Mod(p, "rep")
+    Toggle(p, "Réputation : la barre suit la faction", "Reputation: bar follows the faction", function() return DB.rep.watch end,
+        function(v) DB.rep.watch = v end,
+        "La barre de réputation du jeu passe sur la dernière faction qui a progressé.",
+        "The game's reputation bar switches to the last faction that went up.")
+    Mod(p, "ports")
 
     ---------------------------------------------------------------- Plaques de nom (comme Plater)
     p = NewPage("plates", "Plaques de nom", "Nameplates", "Les barres de vie au-dessus des monstres.", "The health bars above monsters.")

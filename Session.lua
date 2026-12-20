@@ -135,7 +135,28 @@ clock.rest:SetPoint("BOTTOM", 0, 21)
 clock.xph = clock:CreateFontString(nil, "OVERLAY")      -- XP par heure : une ligne de plus quand il y en a
 clock.xph:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 clock.xph:SetPoint("BOTTOM", 0, 35)
+clock.hearth = clock:CreateFontString(nil, "OVERLAY")   -- pierre de foyer : où elle ramène, et quand elle sera prête
+clock.hearth:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+clock.hearth:SetPoint("BOTTOM", 0, 49)
 
+-- pierre de foyer (ajoutée le 20/12) : l'endroit lié et le temps de recharge ; nil sans pierre dans les sacs
+local HEARTHSTONE = 6948
+local function Hearth()
+    local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(HEARTHSTONE)) or (GetItemCount and GetItemCount(HEARTHSTONE)) or 0
+    if (tonumber(count) or 0) <= 0 then return nil end
+    local okB, where = pcall(GetBindLocation or function() end)
+    where = (okB and type(where) == "string" and where ~= "") and where or "?"
+    local left = 0
+    local cd = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    if cd then
+        local okC, start, dur = pcall(cd, HEARTHSTONE)
+        if okC and tonumber(start) and tonumber(dur) and start > 0 and dur > 1.5 then
+            left = math.max(0, start + dur - GetTime())
+        end
+    end
+    return where, left
+end
+CQ.Hearth = Hearth
 -- XP de repos : nombre, part d'un niveau (en %), au repos (auberge, ville) ? nil au niveau max ou sans API
 local function Rested()
     if not GetXPExhaustion then return nil end
@@ -195,6 +216,14 @@ local function XphText()
         Short(perH), Eta(eta)) .. "|r"
 end
 
+local function HearthText()
+    if not DB.clock.hearth then return "" end
+    local where, left = Hearth()
+    if not where then return "" end
+    return "|cffd9b38c" .. string.format(T("Foyer : %s", "Hearth: %s"), where) .. "|r  "
+        .. (left > 0 and ("|cff999999" .. Eta(left) .. "|r") or ("|cff55ff55" .. T("prête", "ready") .. "|r"))
+end
+
 clock:SetScript("OnDragStart", function(self)
     if not DB.clock.locked then self:StartMoving() end
 end)
@@ -232,6 +261,11 @@ clock:SetScript("OnEnter", function(self)
             tostring(math.floor(perH)), 1, 1, 1, 1, 1, 1)
         GameTooltip:AddDoubleLine(T("Prochain niveau, à ce rythme", "Next level, at this pace"), Eta(eta), 1, 1, 1, 1, 1, 1)
     end
+    local where, left = Hearth()
+    if where then
+        GameTooltip:AddDoubleLine(T("Pierre de foyer", "Hearthstone"), where, 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine(T("Prête dans", "Ready in"), left > 0 and Eta(left) or T("prête", "ready"), 1, 1, 1, 1, 1, 1)
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(T("Clic droit : 12h / 24h", "Right-click: 12h / 24h"), 0.6, 0.6, 0.6)
     GameTooltip:AddLine(T("Glisser : déplacer (/chill verrou)", "Drag: move (/chill lock)"), 0.6, 0.6, 0.6)
@@ -242,7 +276,7 @@ clock:SetScript("OnLeave", TipHide)
 -- l'horloge se remet à jour une fois par seconde (seulement quand elle est affichée : le jeu n'appelle pas
 -- OnUpdate d'un cadre caché), et ne réécrit ses textes que quand ils changent (une fois par minute)
 local acc = 1
-local shownTime, shownSub, shownRest, shownXph
+local shownTime, shownSub, shownRest, shownXph, shownHearth
 clock:SetScript("OnUpdate", function(self, el)
     acc = acc + el
     if acc < 1 or not DB then return end
@@ -258,15 +292,21 @@ clock:SetScript("OnUpdate", function(self, el)
         shownSub = sub
         self.sub:SetText(sub)
     end
-    local rest, xph = RestText(), XphText()
-    if rest ~= shownRest or xph ~= shownXph then
-        shownRest, shownXph = rest, xph
-        self.rest:SetText(rest)
-        self.xph:SetText(xph)
-        -- l'XP par heure prend la place de l'XP de repos si elle est absente ; sinon l'horloge grandit d'une ligne
-        self.xph:ClearAllPoints()
-        self.xph:SetPoint("BOTTOM", 0, rest == "" and 21 or 35)
-        self:SetHeight((rest ~= "" and xph ~= "") and 92 or 78)
+    local rest, xph, hearth = RestText(), XphText(), HearthText()
+    if rest ~= shownRest or xph ~= shownXph or hearth ~= shownHearth then
+        shownRest, shownXph, shownHearth = rest, xph, hearth
+        -- les lignes présentes s'empilent au-dessus de « Session » ; l'horloge grandit d'une ligne par ligne
+        -- en plus de la première
+        local y, n = 21, 0
+        for _, l in ipairs({ { self.rest, rest }, { self.xph, xph }, { self.hearth, hearth } }) do
+            l[1]:SetText(l[2])
+            if l[2] ~= "" then
+                l[1]:ClearAllPoints()
+                l[1]:SetPoint("BOTTOM", 0, y)
+                y, n = y + 14, n + 1
+            end
+        end
+        self:SetHeight(78 + 14 * math.max(0, n - 1))
     end
 end)
 

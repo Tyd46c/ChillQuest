@@ -3925,8 +3925,9 @@ class PingsALaSouris(Base):
                 self.assertTrue(attr(self.jeu, cadre, "cqping-alt"))
                 self.assertEqual(attr(self.jeu, cadre, "cqping-button"), "LeftButton")
         self.jeu.sim.advance(2)                                           # balayage des cadres (1 s après)
-        self.assertEqual(self.jeu.eval("#SIM.wraps"), 2)                  # pas les boutons des marques
-        self.assertEqual(attr(self.jeu, "ChillQuestPingHeader", "nunits"), 1)    # le cadre d'unité, pour le combat
+        # pas les boutons des marques ; mais les portraits de ChillQuest (joueur, cible) : le ping marche dessus aussi
+        self.assertEqual(self.jeu.eval("#SIM.wraps"), 4)
+        self.assertEqual(attr(self.jeu, "ChillQuestPingHeader", "nunits"), 3)    # les cadres d'unité, pour le combat
         self.sans_erreur()
 
     def test_changer_de_combinaison(self):
@@ -6750,3 +6751,127 @@ class IntegrationsSuite(unittest.TestCase):
         self.jeu.sim.advance(2)
         self.jeu.run("SIM.ns.questLog = nil; local db = ChillQuestDB; db.usedin.map[2589] = { [1] = { 'Bandage en lin', 'Secourisme', 1 } }")
         self.assertEqual(self.jeu.eval("SIM.ns.UsedInList(2589)[1][1]"), "Bandage en lin")
+
+
+class NouveautesDu20Decembre(Base):
+    """Prix de vente, pierre de foyer, réputation, objets des autres personnages, portails du mage, portraits."""
+
+    def test_prix_de_vente(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.items[2589] = { name = 'Lin', price = 13 }; SIM.items[999] = { name = 'Clé', price = 0 }")
+        ligne = self.jeu.eval("SIM.ns.SellPriceLine(2589, 20)")
+        self.assertIn(self.jeu.eval("SIM.ns.Money(260)"), ligne)              # la pile entière
+        self.assertIn("l'unité", ligne)
+        self.assertNotIn("l'unité", self.jeu.eval("SIM.ns.SellPriceLine(2589, 1)"))
+        self.assertIsNone(self.jeu.eval("SIM.ns.SellPriceLine(999, 3)"))     # invendable : rien
+        self.sans_erreur()
+
+    def test_pierre_de_foyer_sous_l_horloge(self):
+        self.jeu.run("""SIM.bags[6948] = 1
+            GetBindLocation = function() return 'Comté-de-l\\'Or' end
+            C_Container.GetItemCooldown = function(id) if id == 6948 then return GetTime() - 60, 900, 1 end return 0, 0, 1 end""")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        where, left = self.jeu.eval("SIM.ns.Hearth()")
+        self.assertEqual(where, "Comté-de-l'Or")
+        self.assertTrue(800 < left <= 840)
+        self.jeu.sim.onupdate(1)
+        self.assertIn("Foyer : Comté-de-l'Or", self.jeu.eval("ChillQuestClock.hearth:GetText()"))
+        self.assertIn("min", self.jeu.eval("ChillQuestClock.hearth:GetText()"))
+        # sans pierre dans les sacs : pas de ligne
+        self.jeu.run("SIM.bags[6948] = nil")
+        self.jeu.sim.onupdate(1)
+        self.assertEqual(self.jeu.eval("ChillQuestClock.hearth:GetText()"), "")
+        self.sans_erreur()
+
+    def test_reputation_message_et_barre_suivie(self):
+        self.jeu.run("""FACTION_STANDING_LABEL5 = 'Amical'
+            SIM.rep = 3000
+            GetNumFactions = function() return 2 end
+            GetFactionInfo = function(i)
+                if i == 1 then return 'Alliance', '', 0, 0, 0, 0, false, false, true, false, false, false, false, 469 end
+                return 'Hurlevent', '', 5, 3000, 9000, SIM.rep, false, false, false, false, false, false, false, 72
+            end
+            SetWatchedFactionIndex = function(i) SIM.watched = i end""")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.jeu.run("SIM.rep = 3025")
+        self.jeu.sim.fire("UPDATE_FACTION")
+        self.jeu.sim.fire("UPDATE_FACTION")                                   # deux d'affilée : un seul message
+        self.jeu.sim.advance(1)
+        out = self.jeu.sortie()
+        self.assertEqual(out.count("Réputation : "), 1)
+        self.assertIn("|cff66ccffHurlevent|r |cff55ff55+25|r  Amical 25 / 6000", out)
+        self.assertIn("(encore 5975)", out)
+        self.assertEqual(self.jeu.eval("SIM.watched"), 2)
+        self.sans_erreur()
+
+    def test_objets_des_autres_personnages(self):
+        self.jeu.connexion()
+        self.jeu.run("""ChillQuestDB.alts.chars['Autre-'] = { class = 'MAGE', bags = { [2589] = 2 }, bank = { [2589] = 10 } }
+            ChillQuestDB.alts.chars['Petit-'] = { class = 'ROGUE', bags = { [2589] = 1 }, bank = {} }
+            SIM.slots[0] = { { itemID = 2589, stackCount = 5 } }""")
+        self.jeu.run("SIM.ns.AltsSave()")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.alts.chars['Testeur-'].bags[2589]"), 5)
+        self.assertEqual(self.jeu.eval("#SIM.ns.AltsOwners(2589)"), 2)          # pas moi
+        self.assertEqual(self.jeu.eval("SIM.ns.AltsOwners(2589)[1].name"), "Autre")
+        self.assertEqual(self.jeu.eval("SIM.ns.AltsOwners(2589)[1].total"), 12)
+        detail = self.jeu.eval("SIM.ns.AltsDetail(SIM.ns.AltsOwners(2589)[1])")
+        self.assertIn("sacs 2", detail)
+        self.assertIn("banque 10", detail)
+        self.assertIn("(sacs 1)", self.jeu.eval("SIM.ns.AltsDetail(SIM.ns.AltsOwners(2589)[2])"))
+        self.sans_erreur()
+
+    def test_banque_pas_effacee_a_la_fermeture(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.slots[-1] = { { itemID = 2589, stackCount = 7 } }")
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.alts.chars['Testeur-'].bank[2589]"), 7)
+        self.jeu.run("SIM.slots[-1] = nil")                                    # banque fermée : illisible
+        self.jeu.sim.fire("BANKFRAME_CLOSED")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.sim.advance(2)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.alts.chars['Testeur-'].bank[2589]"), 7)
+        self.sans_erreur()
+
+    def test_portails_du_mage(self):
+        self.jeu.run("""SIM.class = 'MAGE'
+            SIM.known[3561] = true; SIM.known[10059] = true; SIM.known[3567] = true
+            SIM.spellNames[3561] = 'Téléportation : Hurlevent'; SIM.spellNames[10059] = 'Portail : Hurlevent'
+            SIM.bags[17031] = 4; SIM.bags[17032] = 2""")
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("ChillQuestPorts:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestPortsButton1:GetAttribute('spell')"), "Téléportation : Hurlevent")
+        self.assertEqual(self.jeu.eval("ChillQuestPortsButton2:GetAttribute('spell')"), "Portail : Hurlevent")
+        self.assertIsNone(self.jeu.eval("ChillQuestPortsButton3"))             # Orgrimmar : l'autre camp
+        self.assertIn("4", self.jeu.eval("ChillQuestPorts.runes:GetText()"))
+        self.jeu.run("ChillQuestPorts._scripts.OnClick(ChillQuestPorts)")
+        self.assertTrue(self.jeu.eval("ChillQuestPortsList:IsShown()"))
+        self.sans_erreur()
+
+    def test_portails_caches_pour_une_autre_classe(self):
+        self.jeu.run("SIM.known[3561] = true")
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("ChillQuestPorts:IsShown()"))
+        self.sans_erreur()
+
+    def test_portraits_eteints_par_defaut_puis_allumes(self):
+        self.jeu.run("PlayerFrame = CreateFrame('Button', 'PlayerFrame', UIParent, 'SecureUnitButtonTemplate')")
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("ChillQuestPlayerFrame:IsShown()"))
+        self.assertTrue(self.jeu.eval("PlayerFrame:IsShown()"))
+        self.jeu.run("ChillQuestDB.frames.on = true; SIM.ns.UpdateUnitFrames()")
+        self.assertTrue(self.jeu.eval("ChillQuestPlayerFrame:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestPlayerFrame:GetAttribute('unit')"), "player")
+        self.assertFalse(self.jeu.eval("PlayerFrame:IsShown()"))               # celui du jeu caché
+        self.sans_erreur()
+
+    def test_portraits_en_combat_attendent_la_fin(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.combat = true; ChillQuestDB.frames.on = true; SIM.ns.UpdateUnitFrames()")
+        self.assertFalse(self.jeu.eval("ChillQuestPlayerFrame:IsShown()"))     # rien touché en combat
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertTrue(self.jeu.eval("ChillQuestPlayerFrame:IsShown()"))
+        self.sans_erreur()

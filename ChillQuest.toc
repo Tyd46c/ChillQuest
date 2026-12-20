@@ -58,4 +58,9 @@ UsedIn.lua
 Consumables.lua
 Tracker.lua
 GroupWatch.lua
+SellPrice.lua
+Alts.lua
+Reputation.lua
+MagePorts.lua
+UnitFrames.lua
 Options.lua
