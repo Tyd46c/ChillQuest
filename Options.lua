@@ -460,11 +460,15 @@ local function SortTabs()
         local icon = TAIL_ICONS[o.p.key]
         if icon and not o.t.cqIcon then
             o.t.cqIcon = o.t:CreateTexture(nil, "OVERLAY")
-            o.t.cqIcon:SetSize(16, 16)
-            o.t.cqIcon:SetPoint("LEFT", 6, 0)
+            o.t.cqIcon:SetSize(14, 14)
+            o.t.cqIcon:SetPoint("LEFT", 4, 0)
             o.t.cqIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             o.t.cqIcon:SetTexture(icon)
+            o.t.txt:ClearAllPoints()                      -- le texte se pousse à droite de l'icône
+            o.t.txt:SetPoint("LEFT", 22, 0)
+            o.t.txt:SetPoint("RIGHT", -4, 0)
         end
+        if step < 28 then o.t.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE") end   -- onglets serrés : texte un peu plus petit
     end
 end
 CQ.OptionTabOrder = function()
@@ -534,8 +538,10 @@ local function Toggle(p, fr, en, get, set, tfr, ten)
 end
 
 -- une partie de l'addon (même nom et même aide que dans l'onglet « Tout »)
+local MOD_PAGE = {}   -- id du module -> la page où il a son interrupteur (pour ranger « Tout d'un coup d'œil »)
 local function Mod(p, id)
     local m = MOD[id]
+    MOD_PAGE[id] = MOD_PAGE[id] or p
     return Toggle(p, m[1], m[2], m[5], function(v) safe("options", m[6], v) end, m[3], m[4])
 end
 
@@ -1167,18 +1173,52 @@ local function BuildOptions()
     ---------------------------------------------------------------- Tout d'un coup d'œil (l'ancienne fenêtre des modules)
     p = NewPage("all", "Tout d'un coup d'œil", "At a glance", "Chaque partie de l'addon : un clic l'allume ou l'éteint.",
         "Every part of the addon: one click turns it on or off.")
-    local half = math.ceil(#MODULES / 2)
-    local y0 = p.y
-    -- l'écart entre les lignes se resserre tout seul pour que la liste tienne dans la page (26 au plus)
-    local room = p:GetHeight() + y0 - 24                   -- hauteur libre sous la description, moins une ligne
-    local step = math.min(26, math.floor(room / math.max(1, half - 1)))
-    for i, m in ipairs(MODULES) do
-        local col, row = (i <= half) and 0 or 1, (i <= half) and (i - 1) or (i - 1 - half)
-        p.y = y0 - row * step
-        Row(p, m[1], m[2], function() return YesNo(m[5]()) end, function() safe("modules", m[6], not m[5]()) end,
-            m[3], m[4], col * (HALF_W + 8), HALF_W)
+    -- rangée par onglet (dans l'ordre des onglets), deux colonnes, et la molette pour défiler (demandé le 20/12 :
+    -- 60 lignes serrées dans une page, ce n'était plus lisible)
+    do
+        local sf = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
+        sf:SetPoint("TOPLEFT", 0, p.y + 4)
+        sf:SetPoint("BOTTOMRIGHT", -24, 0)
+        local CW = PAGE_W - 26
+        local cw2 = math.floor((CW - 8) / 2)
+        local c = CreateFrame("Frame", nil, sf)
+        c:SetSize(CW, 10)
+        if sf.SetScrollChild then sf:SetScrollChild(c) end
+        c.y, c.col = -4, 0
+        local groups, seen = {}, {}
+        for _, pg in ipairs(pages) do
+            if pg.key ~= "all" and pg.key ~= "keys" then
+                local g = { fr = pg.fr, en = pg.en, list = {} }
+                for _, m in ipairs(MODULES) do
+                    if MOD_PAGE[m.id] == pg then g.list[#g.list + 1] = m seen[m] = true end
+                end
+                if #g.list > 0 then groups[#groups + 1] = g end
+            end
+        end
+        table.sort(groups, function(a, b) return SortKey(T(a.fr, a.en)) < SortKey(T(b.fr, b.en)) end)
+        local rest = { fr = "Autres", en = "Others", list = {} }
+        for _, m in ipairs(MODULES) do if not seen[m] then rest.list[#rest.list + 1] = m end end
+        if #rest.list > 0 then groups[#groups + 1] = rest end
+        for _, g in ipairs(groups) do
+            Heading(c, g.fr, g.en)
+            for i, m in ipairs(g.list) do
+                local col = (i - 1) % 2
+                local y = c.y
+                Row(c, m[1], m[2], function() return YesNo(m[5]()) end, function() safe("modules", m[6], not m[5]()) end,
+                    m[3], m[4], col * (cw2 + 8), cw2)
+                if col == 0 and i < #g.list then c.y = y end      -- la suivante sur la même ligne, à droite
+            end
+            c.y = c.y - 6
+        end
+        c:SetHeight(-c.y + 4)
+        sf:EnableMouseWheel(true)
+        sf:SetScript("OnMouseWheel", function(self, d)
+            local max = math.max(0, c:GetHeight() - self:GetHeight())
+            local v = math.max(0, math.min(max, (self:GetVerticalScroll() or 0) - d * 48))
+            self:SetVerticalScroll(v)
+        end)
+        p.allScroll, p.allChild = sf, c
     end
-
     ---------------------------------------------------------------- Raccourcis (1.4.0)
     -- rappel de tout ce qui se fait au clavier et à la souris ; les touches choisies dans le menu du jeu
     -- (Bindings.xml) s'affichent à jour à chaque ouverture de la page

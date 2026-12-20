@@ -4816,6 +4816,15 @@ class OngletsDesOptions(Base):
             end return n end)()""")
         self.assertEqual(icones, 2)
         self.sans_erreur()
+    def test_vue_d_ensemble_rangee_par_onglet(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        n = self.jeu.eval("""(function() local p for _, f in ipairs(SIM.frames) do if rawget(f, 'allChild') then p = f end end
+            local n = 0
+            for _, f in ipairs(SIM.frames) do if f._parent == p.allChild and rawget(f, 'state') then n = n + 1 end end
+            return n end)()""")
+        self.assertEqual(n, self.jeu.eval("#SIM.ns.ModuleList()") if self.jeu.eval("SIM.ns.ModuleList ~= nil") else 60)
+        self.sans_erreur()
     def test_moins_haute_qu_avant(self):
         self.assertLessEqual(self.jeu.eval("ChillQuestOptions:GetHeight()"), 520)
 

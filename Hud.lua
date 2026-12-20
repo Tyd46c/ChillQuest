@@ -57,6 +57,19 @@ local function Layout()
     close:SetPoint("TOP", hud, "BOTTOM", 0, -4)
     close.txt:SetText(T("Fermer le HUD", "Close the HUD"))
     for _, fs in ipairs(letters) do fs:SetText(T(fs.fr, fs.en)) end
+    -- relevé pour comprendre en jeu où tout se trouve (lu dans ChillQuestDB après un /reload)
+    C_Timer.After(0.5, function()
+        local function box(f)
+            if not f or not f.GetLeft then return "?" end
+            local l, b, ww, hh = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight()
+            return string.format("%s,%s %sx%s", tostring(l and math.floor(l)), tostring(b and math.floor(b)),
+                tostring(ww and math.floor(ww)), tostring(hh and math.floor(hh)))
+        end
+        local n = letters[1]
+        DB.hud.diag = string.format("ecran %dx%d | hud %s | minimap %s (echelle %.2f, parent %s) | N '%s' %s visible=%s",
+            w, h, box(hud), box(Minimap), Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale(),
+            tostring(Minimap:GetParent() == hud), tostring(n:GetText()), box(n), tostring(n:IsVisible()))
+    end)
 end
 
 local function Place(facing)
