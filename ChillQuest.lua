@@ -481,6 +481,14 @@ end)
 -- ChillQuestDB.pos[clé] et remise à la connexion. alt = true : seulement avec Alt enfoncé (pour un grand
 -- cadre posé sur l'écran, comme le fil de messages : sans Alt, il laisse passer les clics).
 local movables, altMovables = {}, {}
+local pendingStop = {}             -- cadres protégés lâchés pendant un combat : posés à la sortie
+
+-- en combat, le jeu interdit de bouger, dimensionner ou rendre cliquable un cadre protégé (bouton de
+-- sort, portrait, ou cadre auquel l'un d'eux est accroché)
+local function Locked(frame)
+    return InCombatLockdown and InCombatLockdown() and frame.IsProtected and frame:IsProtected() and true or false
+end
+CQ.Locked = Locked
 
 local function SavedPos(key)
     local db = ChillQuestDB
@@ -509,11 +517,15 @@ local function Movable(frame, key, alt)
             -- « Éléments verrouillés » : les cadres posés sur l'écran ne bougent plus (les fenêtres, si)
             local db = ChillQuestDB
             if alt and type(db) == "table" and type(db.clock) == "table" and db.clock.locked then return end
+            if Locked(self) then return end
             self:StartMoving()
         end)
     end
     if not frame:GetScript("OnDragStop") then
         frame:SetScript("OnDragStop", function(self)
+            -- combat commencé pendant le glisser : le jeu refuse de lâcher un cadre protégé, on le lâche
+            -- à la sortie du combat
+            if Locked(self) then pendingStop[self] = key return end
             self:StopMovingOrSizing()
             local p, _, _, x, y = self:GetPoint(1)
             local db = ChillQuestDB
@@ -528,7 +540,24 @@ end
 -- Alt enfoncé : les grands cadres « Alt + glisser » prennent la souris le temps de les déplacer
 On("MODIFIER_STATE_CHANGED", function(key, down)
     if key ~= "LALT" and key ~= "RALT" then return end
-    for i = 1, #altMovables do altMovables[i]:EnableMouse(down == 1) end
+    for i = 1, #altMovables do
+        local f = altMovables[i]
+        if not Locked(f) then f:EnableMouse(down == 1) end
+    end
+end)
+-- sortie du combat : on finit ce que le combat a bloqué
+On("PLAYER_REGEN_ENABLED", function()
+    for f, key in pairs(pendingStop) do
+        pendingStop[f] = nil
+        f:StopMovingOrSizing()
+        local p, _, _, x, y = f:GetPoint(1)
+        local db = ChillQuestDB
+        if p and type(db) == "table" and type(db.pos) == "table" then
+            db.pos[key] = { point = p, x = math.floor((x or 0) + 0.5), y = math.floor((y or 0) + 0.5) }
+        end
+    end
+    local alt = IsAltKeyDown and IsAltKeyDown() and true or false
+    for i = 1, #altMovables do altMovables[i]:EnableMouse(alt) end
 end)
 Movable(feed, "feed", true)                                 -- fil de messages : Alt + glisser
 Movable(toast, "toast", true)                               -- grand message flottant : Alt + glisser

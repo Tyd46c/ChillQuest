@@ -225,12 +225,20 @@ local function HearthText()
 end
 
 clock:SetScript("OnDragStart", function(self)
-    if not DB.clock.locked then self:StartMoving() end
+    if not DB.clock.locked and not (InCombatLockdown and InCombatLockdown()) then self:StartMoving() end
 end)
-clock:SetScript("OnDragStop", function(self)
+-- combat commencé pendant le glisser : l'horloge (qui porte le bouton des portails) est protégée, on la
+-- lâche à la sortie du combat (en combat on ne la touche pas du tout : plus sûr que IsProtected)
+local function Fight() return InCombatLockdown and InCombatLockdown() end
+local clockPending = false
+local function DropClock(self)
+    if Fight() then clockPending = true return end
+    clockPending = false
     self:StopMovingOrSizing()
     SavePos(self, DB.clock)
-end)
+end
+clock:SetScript("OnDragStop", DropClock)
+CQ.On("PLAYER_REGEN_ENABLED", function() if clockPending then DropClock(clock) end end)
 clock:SetScript("OnMouseUp", function(_, btn)
     if btn == "RightButton" then
         DB.clock.h24 = not DB.clock.h24
@@ -306,7 +314,13 @@ clock:SetScript("OnUpdate", function(self, el)
                 y, n = y + 14, n + 1
             end
         end
-        self:SetHeight(78 + 14 * math.max(0, n - 1))
+        -- le bouton des portails est accroché à l'horloge : en combat elle devient protégée et ne peut
+        -- plus changer de taille ; on réessaie à la seconde suivante
+        if InCombatLockdown and InCombatLockdown() then
+            shownRest = nil
+        else
+            self:SetHeight(78 + 14 * math.max(0, n - 1))
+        end
     end
 end)
 

@@ -101,7 +101,7 @@ local function Field(b, key)
 end
 
 local function UpdateHotkey(b)
-    local key = GetBindingKey and GetBindingKey(Command(b.bar, b.index))
+    local key = GetBindingKey and GetBindingKey(Command(b.cqBar, b.cqIndex))
     if b.HotKey then
         b.HotKey:SetText(DB.actionbars.hotkeys and ShortKey(key) or "")
         b.HotKey:SetShown(key ~= nil and DB.actionbars.hotkeys)
@@ -208,7 +208,7 @@ local function NewButton(bar, i)
     local name = "ChillQuestBar" .. bar.n .. "Button" .. i
     local ok, b = pcall(CreateFrame, "CheckButton", name, bar.header, "ActionButtonTemplate, SecureActionButtonTemplate")
     if not ok or not b then b = CreateFrame("CheckButton", name, bar.header, "SecureActionButtonTemplate") end
-    b.bar, b.index = bar.n, i
+    b.cqBar, b.cqIndex = bar.n, i
     b:SetSize(SIZE, SIZE)
     local icon, cd, hotkey, count = Field(b, "icon"), Field(b, "cooldown"), Field(b, "HotKey"), Field(b, "Count")
     if not icon then
@@ -265,7 +265,7 @@ local function NewButton(bar, i)
             pcall(GameTooltip.SetAction, GameTooltip, Slot(self))
             GameTooltip:Show()
         elseif CQ.bindMode then
-            Tip(self, string.format(T("Barre %d, bouton %d", "Bar %d, button %d"), self.bar, self.index), 1, 0.82, 0)
+            Tip(self, string.format(T("Barre %d, bouton %d", "Bar %d, button %d"), self.cqBar, self.cqIndex), 1, 0.82, 0)
             GameTooltip:Show()
         end
     end)
@@ -524,14 +524,14 @@ end
 local function BindKey(key)
     if key == "ESCAPE" then SetBindMode(false) return end
     if MODIFIERS[key] or not hoverBtn or Busy() then return end
-    local cmd = Command(hoverBtn.bar, hoverBtn.index)
+    local cmd = Command(hoverBtn.cqBar, hoverBtn.cqIndex)
     if key == "DELETE" or key == "BACKSPACE" then
         for _, k in ipairs({ GetBindingKey(cmd) }) do SetBinding(k) end
     else
         local combo = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
             .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
         SetBinding(combo, cmd)
-        Print(string.format(T("%s : barre %d, bouton %d.", "%s: bar %d, button %d."), combo, hoverBtn.bar, hoverBtn.index))
+        Print(string.format(T("%s : barre %d, bouton %d.", "%s: bar %d, button %d."), combo, hoverBtn.cqBar, hoverBtn.cqIndex))
     end
     if SaveBindings and GetCurrentBindingSet then pcall(SaveBindings, GetCurrentBindingSet()) end
     ApplyBindings()

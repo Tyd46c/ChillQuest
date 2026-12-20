@@ -81,7 +81,8 @@ function M:SetParent(p) self._parent = p end
 function M:GetParent() return self._parent end
 function M:SetSize(w, h) self._w, self._h = w, h end
 function M:SetWidth(w) self._w = w end
-function M:SetHeight(h) self._h = h end
+local function Garde(self, what) if self._protected and SIM.combat then error("ADDON_ACTION_BLOCKED : " .. what .. " en combat") end end
+function M:SetHeight(h) Garde(self, "SetHeight") self._h = h end
 function M:GetWidth() return self._w or 100 end
 function M:GetHeight() return self._h or 100 end
 function M:GetSize() return self:GetWidth(), self:GetHeight() end
@@ -131,8 +132,8 @@ function M:RegisterForDrag(...) self._drag = select("#", ...) > 0 end
 function M:RegisterForClicks() end
 function M:SetMovable(v) self._movable = v end
 function M:IsMovable() return self._movable end
-function M:StartMoving() end
-function M:StopMovingOrSizing() end
+function M:StartMoving() Garde(self, "StartMoving") end
+function M:StopMovingOrSizing() Garde(self, "StopMovingOrSizing") end
 function M:GetName() return self._name end
 function M:GetObjectType() return self._type end
 function M:SetAlpha(a) self._alpha = a end
@@ -143,7 +144,7 @@ function M:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } end
 function M:SetTexture(t) self._texture = t end
 function M:SetTexCoord(...) self._texcoord = { ... } end
 function M:SetRotation(r) self._rotation = r end
-function M:EnableMouse(v) self._mouse = v and true or false end
+function M:EnableMouse(v) Garde(self, "EnableMouse") self._mouse = v and true or false end
 function M:IsMouseEnabled() return self._mouse ~= false end
 function M:GetTexture() return self._texture end
 function M:SetVertexColor(r, g, b, a) self._vcolor = { r, g, b, a } end

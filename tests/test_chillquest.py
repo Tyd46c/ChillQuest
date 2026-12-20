@@ -4004,6 +4004,23 @@ class PingsALaSouris(Base):
         self.assertFalse(self.jeu.eval("PlayerFrame._pass.LeftButton == true"))
         self.sans_erreur()
 
+    def test_combat_ne_touche_pas_aux_cadres_proteges(self):
+        """Vu en jeu (20/12) : Alt, lâcher un portrait ou grandir l'horloge en combat = ADDON_ACTION_BLOCKED."""
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestClock._protected = true ChillQuestConsBar._protected = true")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.jeu.run("SIM.combat = true")
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 1)     # Alt en combat : rien sur les cadres protégés
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 0)
+        self.jeu.run("ChillQuestClock._scripts.OnDragStop(ChillQuestClock)")      # lâché en combat : attend
+        self.jeu.run("GetXPExhaustion = function() return 5000 end")
+        self.jeu.sim.onupdate(1.1)                                  # l'horloge ne change pas de taille
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertTrue(self.jeu.eval("ChillQuestConsBar._mouse == false"))  # remis comme sans Alt
+        self.jeu.sim.onupdate(1.1)
+        self.sans_erreur()
+
     def test_conflit_avec_un_raccourci_du_joueur(self):
         self.jeu.run('SIM.keyBindings["ALT-BUTTON1"] = "TEST_ACTION" BINDING_NAME_TEST_ACTION = "Mon action"')
         self.jeu.connexion()
