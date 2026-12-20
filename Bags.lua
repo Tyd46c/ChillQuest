@@ -262,6 +262,14 @@ do
         use:SetAttribute("useOnKeyDown", false)
         use:SetPassThroughButtons("LeftButton", "MiddleButton", "Button4", "Button5")
         use:SetAttribute("type2", "item")
+        -- juste avant le clic (hors combat : le bouton n'existe pas en combat) : case vidée entre-temps =
+        -- aucune action, sinon le jeu cherche un objet qui n'est plus là et affiche une erreur
+        use:SetScript("PreClick", function(self)
+            if Busy() then return end
+            local bag, slot = tostring(self:GetAttribute("item") or ""):match("^(%-?%d+) (%d+)$")
+            local has = bag and SlotInfo(tonumber(bag), tonumber(slot)) ~= nil
+            self:SetAttribute("type2", has and "item" or nil)
+        end)
         -- le survol arrive à ce bouton : on montre l'infobulle de la case dessous, comme si on la survolait
         use:SetScript("OnEnter", function(self)
             local b = self.owner
@@ -533,6 +541,13 @@ local function Refresh(v)
     end
     UpdateFooter(v)
     if v == main and UpdateBagBar then UpdateBagBar() end
+    -- le bouton « clic droit » suit sa case : objet parti (déposé à la banque, utilisé...) ou case déplacée
+    -- dans la fenêtre -> reposé, ou retiré (vu en jeu le 20/12 : clic droit sur une case vidée = erreur
+    -- du jeu IsEquippableItem)
+    local o = use and use.owner
+    if o and not Busy() then
+        if o:IsVisible() and o:IsMouseOver() then CQ.PlaceUse(o) else use:Hide() use.owner = nil end
+    end
 end
 
 local function HeaderText(v, i)
