@@ -64,13 +64,52 @@ local function Lines(itemID)
 end
 CQ.UsedInList = Lines
 
+-- composant d'artisanat (classe 7) : les métiers qui s'en servent, d'après son type (ajouté le 20/12 : la
+-- viande de crocilisque ne disait rien tant que la fenêtre de Cuisine n'avait jamais été ouverte). Ce n'est
+-- qu'une indication : la liste exacte vient de la fenêtre du métier (Forever a ses propres recettes, une base
+-- toute faite serait fausse par endroits).
+local BY_TYPE = {
+    [1] = { { "Ingénierie", "Engineering" } },                                   -- pièces
+    [2] = { { "Ingénierie", "Engineering" } },                                   -- explosifs
+    [3] = { { "Ingénierie", "Engineering" } },                                   -- appareils
+    [4] = { { "Joaillerie", "Jewelcrafting" } },
+    [5] = { { "Couture", "Tailoring" }, { "Secourisme", "First Aid" } },         -- tissu
+    [6] = { { "Travail du cuir", "Leatherworking" } },
+    [7] = { { "Forge", "Blacksmithing" }, { "Ingénierie", "Engineering" } },     -- métal et pierre
+    [8] = { { "Cuisine", "Cooking" } },                                          -- viande
+    [9] = { { "Alchimie", "Alchemy" } },                                         -- herbe
+    [10] = { { "Alchimie", "Alchemy" }, { "Forge", "Blacksmithing" }, { "Travail du cuir", "Leatherworking" }, { "Couture", "Tailoring" } },  -- élémentaire
+    [12] = { { "Enchantement", "Enchanting" } },
+    [16] = { { "Calligraphie", "Inscription" } },
+}
+
+local function Professions(id)
+    local ok, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, id)
+    if not ok or classID ~= 7 then return nil end
+    local list = BY_TYPE[subID]
+    if not list then return nil end
+    local names = {}
+    for _, p in ipairs(list) do names[#names + 1] = T(p[1], p[2]) end
+    return names
+end
+CQ.UsedInProfessions = Professions
+
 local function AddLines(tip)
     if not Active() or not tip.GetItem then return end
     local _, link = tip:GetItem()
     if not link then return end
     local id = tonumber(link:match("item:(%d+)"))
     local list = id and Lines(id)
-    if not list then return end
+    if not list then
+        local profs = id and Professions(id)
+        if not profs then return end
+        tip:AddLine(" ")
+        tip:AddLine(T("Sert en : ", "Used in: ") .. "|cffffffff" .. table.concat(profs, ", ") .. "|r", 0.4, 0.8, 1)
+        tip:AddLine(T("Les recettes exactes : ouvre une fois la fenêtre du métier (sur n'importe quel personnage).",
+            "Exact recipes: open the profession window once (on any character)."), 0.6, 0.6, 0.6, true)
+        tip:Show()
+        return
+    end
     tip:AddLine(" ")
     tip:AddLine(string.format(T("Sert à fabriquer (%d) :", "Used to craft (%d):"), #list), 0.4, 0.8, 1)
     local full = IsShiftKeyDown and IsShiftKeyDown()

@@ -6837,6 +6837,16 @@ class NouveautesDu20Decembre(Base):
         self.assertFalse(self.jeu.eval("ChillQuestRepBar:IsShown()"))
         self.sans_erreur()
 
+    def test_composant_d_artisanat_metier_d_apres_son_type(self):
+        self.jeu.connexion()
+        self.jeu.run("""C_Item.GetItemInfoInstant = function(id)
+            if id == 3667 then return id, nil, nil, nil, nil, 7, 8 end       -- viande
+            if id == 2589 then return id, nil, nil, nil, nil, 7, 5 end       -- tissu
+            return id, nil, nil, nil, nil, 2, 0 end""")
+        self.assertEqual(list(self.jeu.eval("SIM.ns.UsedInProfessions(3667)").values()), ["Cuisine"])
+        self.assertEqual(list(self.jeu.eval("SIM.ns.UsedInProfessions(2589)").values()), ["Couture", "Secourisme"])
+        self.assertIsNone(self.jeu.eval("SIM.ns.UsedInProfessions(1234)"))   # une arme : rien
+        self.sans_erreur()
     def test_objets_des_autres_personnages(self):
         self.jeu.connexion()
         self.jeu.run("""ChillQuestDB.alts.chars['Autre-'] = { class = 'MAGE', bags = { [2589] = 2 }, bank = { [2589] = 10 } }
