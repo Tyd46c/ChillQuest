@@ -2603,6 +2603,19 @@ class MobsDeQuete(Base):
         self.assertFalse(self.marque("nameplate2")[0])      # toutes les pattes : le gnoll redevient normal
         self.sans_erreur()
 
+    def test_plaques_des_joueurs_couleur_de_classe(self):
+        """Demandé le 20/12 : en ville, toutes les barres étaient bleues."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
+            UnitIsPlayer = function(u) return u == 'nameplate9' end
+            UnitClass = function(u) return 'Mage', 'MAGE', 8 end
+        """)
+        self.assertAlmostEqual(self.jeu.eval("SIM.ns.PlateClassColor('nameplate9').r"), 0.25)
+        self.assertIsNone(self.jeu.eval("SIM.ns.PlateClassColor('nameplate1')"))     # un monstre : rien
+        self.jeu.run("UnitClass = function() error('secret') end")
+        self.assertIsNone(self.jeu.eval("SIM.ns.PlateClassColor('nameplate9')"))     # valeur cachée : rien
+        self.sans_erreur()
     def test_plaque_retiree_puis_recyclee(self):
         journal_mobs(self.jeu)
         self.jeu.connexion()

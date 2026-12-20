@@ -1148,6 +1148,10 @@ local function BuildOptions()
         "Green: the monster hits someone else. Orange: it hesitates. Red: it hits you (the reverse if you tank).")
     Toggle(p, "Pourcentage de vie", "Health percent", function() return DB.plates.percent end, function(v) DB.plates.percent = v; CQ.UpdatePlates() end,
         "Le pourcentage de vie écrit sur la barre.", "The health percent written on the bar.")
+    Toggle(p, "Joueurs : couleur de classe", "Players: class colour", function() return DB.plates.classColor end,
+        function(v) DB.plates.classColor = v; CQ.UpdatePlates() end,
+        "La barre et le nom des joueurs à la couleur de leur classe (mage bleu clair, paladin rose...).",
+        "Players' bar and name in their class colour (mage light blue, paladin pink...).")
     Stepper(p, "Opacité des autres plaques", "Other plates opacity", function() return math.floor(DB.plates.otherAlpha * 100 + 0.5) end,
         function(v) DB.plates.otherAlpha = v / 100; CQ.UpdatePlates() end, 10, 20, 100,
         "Quand tu as une cible, les autres plaques deviennent plus transparentes.", "When you have a target, other plates become more transparent.", "%d %%")

@@ -92,6 +92,20 @@ local function SetPercent(d, unit)
     d.pct:SetText(ok and txt or "")
 end
 
+-- couleur de classe d'un joueur ({ r, g, b }), nil pour un monstre ou une valeur cachée
+local function ClassColor(unit)
+    local ok, cls = pcall(function()
+        if not UnitIsPlayer(unit) then return nil end
+        local _, file = UnitClass(unit)
+        return file
+    end)
+    if not ok or not Plain(cls) or type(cls) ~= "string" then return nil end
+    local c = (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(cls))
+        or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls])
+    if c and c.r then return c end
+end
+CQ.PlateClassColor = ClassColor
+
 local function Style(unit)
     local plate = units[unit]
     if not plate then return end
@@ -113,6 +127,16 @@ local function Style(unit)
     if DB.plates.threat and okA and Plain(hostile) and hostile then
         local c = ThreatColor(unit)
         if c then pcall(bar.SetStatusBarColor, bar, c[1], c[2], c[3]) end
+    end
+    -- les joueurs à la couleur de leur classe (barre et nom), pour les reconnaître d'un coup d'œil
+    -- (demandé le 20/12 : toutes les barres étaient bleues en ville)
+    if DB.plates.classColor then
+        local c = ClassColor(unit)
+        if c then
+            pcall(bar.SetStatusBarColor, bar, c.r, c.g, c.b)
+            local name = plate.UnitFrame and plate.UnitFrame.name
+            if name and name.SetTextColor then pcall(name.SetTextColor, name, c.r, c.g, c.b) end
+        end
     end
     SetPercent(d, unit)
 end
