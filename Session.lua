@@ -586,6 +586,34 @@ chatBtn:SetScript("OnEnter", function(self)
 end)
 chatBtn:SetScript("OnLeave", TipHide)
 
+-- Les boutons sous l'horloge en petites icônes discrètes (demandé le 20/12 : les gros boutons colorés
+-- prenaient trop de place), en une seule rangée ; chacun s'affiche ou non (Options > Horloge). Les
+-- boutons du maître de classe (Trainer.lua) suivent sur la même rangée.
+CQ.Discreet(reloadBtn, "Interface\\Buttons\\UI-RefreshButton")
+CQ.Discreet(copyBtn, "Interface\\Icons\\INV_Misc_Note_01")
+CQ.Discreet(ideaBtn, "Interface\\Icons\\INV_Misc_Note_06")
+CQ.Discreet(chatBtn, "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up")
+local ROW1 = { { reloadBtn, "btnReload" }, { copyBtn, "btnCopy" }, { ideaBtn, "btnIdea" }, { chatBtn, "btnChat" } }
+-- range la rangée ; rend le dernier bouton affiché (nil s'il n'y en a aucun)
+local rowLast
+local function LayoutRow1()
+    local prev
+    for _, e in ipairs(ROW1) do
+        local b, key = e[1], e[2]
+        local on = not DB or DB.clock[key] ~= false
+        b:ClearAllPoints()
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 2, -3) end
+        b:SetShown(on)
+        if on then prev = b end
+    end
+    rowLast = prev
+    if CQ.LayoutClockRow2 then CQ.LayoutClockRow2(true) end
+end
+CQ.LayoutClockRow1 = function() safe("horloge", LayoutRow1) end
+CQ.ClockRowLast = function() return rowLast end
+CQ.UseDB(function() C_Timer.After(0, function() safe("horloge", LayoutRow1) end) end)
+LayoutRow1()
+
 ------------------------------------------------------------------ événements
 On("PLAYER_LOGIN", function()
     BuildLootPatterns()

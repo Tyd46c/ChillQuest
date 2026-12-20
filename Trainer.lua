@@ -646,22 +646,26 @@ hourBtn:SetScript("OnLeave", TipHide)
 -- 2e rangée : Barres, Sorts, Prochains sorts, sans trou quand l'un est caché ; replacée seulement quand
 -- un bouton apparaît ou disparaît (les boutons s'accrochent l'un à l'autre : leur largeur suit toute seule)
 local ROW2 = { barsBtn, sortsBtn, hourBtn }
+for _, b in ipairs(ROW2) do CQ.Discreet(b) end           -- discrets, comme les icônes de l'horloge (20/12)
 local row2Shown
-local function LayoutRow2()
+-- à la suite des petites icônes de l'horloge (Session.lua), sur la même rangée
+local function LayoutRow2(force)
     local sig = (barsBtn:IsShown() and 1 or 0) + (sortsBtn:IsShown() and 2 or 0) + (hourBtn:IsShown() and 4 or 0)
-    if sig == row2Shown then return end
+    if sig == row2Shown and not force then return end
     row2Shown = sig
-    local prev
+    local prev = CQ.ClockRowLast and CQ.ClockRowLast()
+    local first = true
     for _, b in ipairs(ROW2) do
         b:ClearAllPoints()
         if prev then
-            b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+            b:SetPoint("LEFT", prev, "RIGHT", first and 8 or 4, 0)
         else
-            b:SetPoint("TOPLEFT", reloadBtn, "BOTTOMLEFT", 0, -3)
+            b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 2, -3)
         end
-        if b:IsShown() then prev = b end
+        if b:IsShown() then prev, first = b, false end
     end
 end
+CQ.LayoutClockRow2 = function(force) safe("horloge", LayoutRow2, force) end
 
 local shownBars
 local function RefreshBarsBtn()

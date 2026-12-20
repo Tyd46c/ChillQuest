@@ -752,6 +752,18 @@ local function BuildOptions()
         "A line under the clock: your rested XP (bonus after logging out at an inn).")
     Mod(p, "xph")
     Mod(p, "hearth")
+    local function ClockBtn(key, fr, en, tfr, ten)
+        Toggle(p, fr, en, function() return DB.clock[key] ~= false end,
+            function(v) DB.clock[key] = v; CQ.LayoutClockRow1() end, tfr, ten)
+    end
+    ClockBtn("btnReload", "Icône : recharger (/reload)", "Icon: reload (/reload)",
+        "La petite flèche sous l'horloge qui recharge l'interface.", "The small arrow under the clock that reloads the interface.")
+    ClockBtn("btnCopy", "Icône : copier le texte de la quête", "Icon: copy the quest text",
+        "Pour coller le texte de la quête ailleurs (comme /chill copier).", "To paste the quest text elsewhere (same as /chill copy).")
+    ClockBtn("btnIdea", "Icône : boîte à idées", "Icon: idea box",
+        "Noter une idée pour l'addon (clic droit : la liste).", "Note an idea for the addon (right-click: the list).")
+    ClockBtn("btnChat", "Icône : cacher / montrer le tchat", "Icon: hide / show the chat",
+        "Cache tout le tchat du jeu d'un clic (comme /tc).", "Hides the whole game chat in one click (same as /tc).")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end,
         "Temps joué, niveaux, quêtes et argent depuis la connexion.", "Time played, levels, quests and money since logging in.")

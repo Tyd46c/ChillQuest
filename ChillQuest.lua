@@ -75,7 +75,7 @@ local DATA_VERSION = 2      -- version des données de la sauvegarde (2 : versio
 
 local defaults = {
     clock  = { shown = true, locked = false, h24 = true, scale = 1, point = "TOP", x = 0, y = -24, rested = true,
-               xph = true, hearth = true },                 -- xph : XP par heure et temps avant le niveau ; hearth : pierre de foyer
+               xph = true, hearth = true, btnReload = true, btnCopy = true, btnIdea = true, btnChat = false },                 -- xph : XP par heure et temps avant le niveau ; hearth : pierre de foyer
     nextq  = { shown = true, point = "TOP", x = 0, y = -110 },
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
@@ -313,6 +313,35 @@ local function MakeButton(parent, fr, en, w, r, g, b)
     btn:HookScript("OnMouseDown", function(self) self.bg:SetAlpha(0.65) end)
     btn:HookScript("OnMouseUp", function(self) self.bg:SetAlpha(1) end)
     return btn
+end
+
+-- bouton discret (sous l'horloge, demandé le 20/12) : sans fond ni liseré, une petite icône à demi
+-- transparente qui s'éclaire au survol. icon : image à poser (bouton texte -> icône seule, 18 x 18) ;
+-- sans icon, le bouton garde son icône et son texte (un nombre, un niveau...), en plus petit.
+local DIM = 0.6
+local function Discreet(btn, icon)
+    btn.bg:SetColorTexture(0, 0, 0, 0)
+    if btn.edge then btn.edge:Hide() end
+    btn:SetHeight(18)
+    if icon then
+        for i = #labels, 1, -1 do                    -- plus de texte : la langue ne doit pas le remettre
+            if labels[i][1] == btn.txt then table.remove(labels, i) end
+        end
+        btn.txt:SetText("")
+        btn.txt:Hide()
+        btn.icon = btn.icon or btn:CreateTexture(nil, "ARTWORK")
+        btn.icon:ClearAllPoints()
+        btn.icon:SetAllPoints()
+        btn.icon:SetTexture(icon)
+        btn:SetWidth(18)
+    else
+        btn.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+        if btn.icon then btn.icon:SetSize(16, 16) btn.icon:SetPoint("LEFT", 1, 0) end
+    end
+    btn:SetAlpha(DIM)
+    btn:HookScript("OnEnter", function(self) self:SetAlpha(1) end)
+    btn:HookScript("OnLeave", function(self) self:SetAlpha(DIM) end)
+    btn.cqDiscreet = true
 end
 
 -- habillage des fenêtres avec les pièces du jeu lui-même (celles de ses fenêtres de confirmation) : fond
@@ -601,7 +630,7 @@ CQ.Lang = function() return LANG end
 CQ.LANGS, CQ.LANG_NAMES = LANGS, LANG_NAMES
 CQ.defaults, CQ.Print, CQ.safe, CQ.Toast, CQ.ToastFrame = defaults, Print, safe, Toast, toast
 CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, TipHide, Money
-CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin = SavePos, ApplyPos, MakeButton, Skin
+CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin, CQ.Discreet = SavePos, ApplyPos, MakeButton, Skin, Discreet
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
 CQ.On, CQ.UseDB, CQ.AddOnLoaded = On, UseDB, AddOnLoaded
 CQ.Movable, CQ.PlaceSaved, CQ.ApplyLanguage = Movable, PlaceSaved, ApplyLanguage

@@ -2033,7 +2033,7 @@ class Langues(Base):
         self.assertFalse(jeu.db().clock.h24)                    # ses reglages sont gardes
         jeu.cmd("/chill help")
         self.assertIn("commandes (/chill ou /cq) :", jeu.sortie())
-        self.assertIsNotNone(jeu.sim.find_text("Idée"))         # libelles poses en anglais au chargement, refaits
+        self.assertIsNotNone(jeu.sim.find_text("Trier"))        # libelles poses en anglais au chargement, refaits
         neuf = Jeu(langue="enUS")
         neuf.connexion()
         jeu2 = neuf.recharger()                                 # sauvegarde de cette version : pas de conversion
@@ -2396,10 +2396,10 @@ class Boutons(Base):
         self.jeu.connexion()
         self.jeu.sim.click("FR")
         self.assertEqual(self.jeu.db().lang, "en")
-        self.assertIsNotNone(self.jeu.sim.find_text("Idea"))      # tout est passé en anglais
+        self.assertIsNotNone(self.jeu.sim.find_text("Sort"))      # tout est passé en anglais
         self.jeu.sim.click("EN")
         self.assertEqual(self.jeu.db().lang, "fr")
-        self.assertIsNotNone(self.jeu.sim.find_text("Idée"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Trier"))
         self.sans_erreur()
 
     def test_bouton_de_la_minicarte(self):
@@ -2482,10 +2482,10 @@ class Boutons(Base):
         self.jeu.connexion()
         self.jeu.cmd("/chill idee Une première idée")
         self.jeu.sim.clear_output()
-        self.clic_libelle("Idée", "RightButton")
+        self.jeu.sim.click_icon("INV_Misc_Note_06", "RightButton")
         self.assertIn("Une première idée", self.jeu.sortie())
         self.assertFalse(self.jeu.eval("ChillQuestIdea:IsShown()"))       # le clic droit n'ouvre pas la boîte
-        self.clic_libelle("Idée")
+        self.jeu.sim.click_icon("INV_Misc_Note_06")
         self.assertTrue(self.jeu.eval("ChillQuestIdea:IsShown()"))
         self.sans_erreur()
 
@@ -4365,7 +4365,7 @@ class CacherLeTchat(Base):
 
     def test_le_jeu_ne_le_rouvre_pas(self):
         self.jeu.connexion()
-        self.jeu.sim.click("Tchat")
+        self.jeu.run("ChillQuestDB.clock.btnChat = true") ; self.jeu.sim.click_icon("UI-ChatIcon-Chat")
         self.jeu.run("ChatFrame1:Show()")
         self.assertFalse(self.jeu.eval("ChatFrame1:IsShown()"))
         self.sans_erreur()
@@ -4384,10 +4384,21 @@ class CacherLeTchat(Base):
         self.assertEqual(self.visibles(), "-----")
         self.sans_erreur()
 
+    def test_icones_discretes_sous_l_horloge(self):
+        """Demandé le 20/12 : boutons plus discrets ; l'icône du tchat retirée (remise par les options)."""
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("SIM.ns.ClockRowLast() == nil"))
+        visibles = self.jeu.eval("(function() local n = 0 for _, f in ipairs(SIM.frames) do if f.cqDiscreet and f:IsShown() and f:GetParent() == ChillQuestClock and rawget(f, 'icon') and f:GetWidth() == 18 then n = n + 1 end end return n end)()")
+        self.assertEqual(visibles, 3)                                   # /reload, copier, idée
+        self.jeu.run("ChillQuestDB.clock.btnChat = true SIM.ns.LayoutClockRow1()")
+        self.assertIn("tchat", self.jeu.sim.hover_icon("UI-ChatIcon-Chat"))
+        self.jeu.run("ChillQuestDB.clock.btnReload = false SIM.ns.LayoutClockRow1()")
+        self.assertFalse(self.jeu.eval("SIM.ns.reloadBtn:IsShown()"))     # retiré par son réglage
+        self.sans_erreur()
     def test_bouton_toujours_la(self):
         self.jeu.connexion()
         self.assertTrue(self.jeu.eval("ChatFrame1 ~= nil"))
-        self.jeu.sim.click("Tchat")
+        self.jeu.run("ChillQuestDB.clock.btnChat = true") ; self.jeu.sim.click_icon("UI-ChatIcon-Chat")
         self.assertNotIn("n'est pas chargé", self.jeu.sortie())
         self.sans_erreur()
 
