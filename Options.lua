@@ -388,7 +388,7 @@ local welcome
 local function ShowWelcome()
     if not welcome then
         welcome = CreateFrame("Frame", "ChillQuestWelcome", UIParent)
-        welcome:SetSize(440, 236)
+        welcome:SetSize(440, 246)
         welcome:SetPoint("CENTER", 0, 80)
         welcome:SetFrameStrata("DIALOG")
         welcome:EnableMouse(true)
@@ -430,8 +430,10 @@ local function ShowWelcome()
         end
         local foot = welcome:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         foot:SetPoint("BOTTOM", 0, 14)
-        SetL(foot, "Tu pourras tout changer plus tard : /chill (ou /chill accueil pour revoir cette fenêtre).",
-            "You can change everything later: /chill (or /chill welcome to see this window again).")
+        foot:SetWidth(410)
+        foot:SetWordWrap(true)
+        SetL(foot, "Tu pourras tout changer plus tard dans les options (roue dentée de l'horloge).",
+            "You can change everything later in the options (the clock's gear).")
         welcome:SetScript("OnHide", function() DB.welcomed = true end)
     end
     welcome:Show()

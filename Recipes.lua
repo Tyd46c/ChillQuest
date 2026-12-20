@@ -578,6 +578,30 @@ local function LearnVendor()
     end
 end
 
+-- Boutons « + Courses » et « Liste de courses » collés sous la fenêtre des métiers (vu le 20/12 : le bouton
+-- du panneau des composants passait inaperçu, le panneau ayant été déplacé à l'autre bout de l'écran).
+local shopBar
+local function BuildShopBar()
+    if shopBar or not ProfessionsFrame then return end
+    shopBar = CreateFrame("Frame", "ChillQuestShopBar", ProfessionsFrame)
+    shopBar:SetSize(250, 24)
+    shopBar:SetPoint("TOPRIGHT", ProfessionsFrame, "BOTTOMRIGHT", 0, -2)
+    local add = CQ.MakeButton(shopBar, "+ Courses", "+ Shopping", 120, 0.18, 0.49, 0.29)
+    add:SetPoint("RIGHT")
+    add:SetScript("OnClick", function() if recipeSelected then CQ.ShopAdd(recipeSelected) end end)
+    add:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(T("Ajouter cette recette à ta liste de courses", "Add this recipe to your shopping list"), 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    add:SetScript("OnLeave", TipHide)
+    local list = CQ.MakeButton(shopBar, "Liste de courses", "Shopping list", 124, 0.23, 0.33, 0.5)
+    list:SetPoint("RIGHT", add, "LEFT", -6, 0)
+    list:SetScript("OnClick", function() CQ.ShopPrint() end)
+    shopBar.add, shopBar.list = add, list
+end
+CQ.BuildShopBar = function() safe("courses", BuildShopBar) end
+
 ------------------------------------------------------------------ événements
 pcall(function()
     if EventRegistry and EventRegistry.RegisterCallback then
@@ -586,6 +610,7 @@ pcall(function()
                 if not recipeInfo or not recipeInfo.recipeID then return end
                 recipeSelected = recipeInfo.recipeID
                 if DB and DB.recipes then DB.recipes.last = recipeSelected end
+                BuildShopBar()
                 RenderRecipePanel()
             end)
         end, recipeOwner)

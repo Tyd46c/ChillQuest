@@ -1478,6 +1478,8 @@ class Mort(Base):
         """)
         self.jeu.cmd("/chill courses")
         self.assertIn("vide", self.jeu.sortie())
+        self.jeu.run("CreateFrame(\"Frame\", \"ProfessionsFrame\", UIParent) SIM.ns.BuildShopBar()")
+        self.assertTrue(self.jeu.eval("ChillQuestShopBar ~= nil and ChillQuestShopBar.add ~= nil"))
         self.jeu.run("SIM.ns.ShopAdd(1234) SIM.ns.ShopAdd(1234)")       # deux fois : x2
         self.assertIn("x2", self.jeu.sortie())
         self.jeu.cmd("/chill courses")
