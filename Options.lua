@@ -997,6 +997,10 @@ local function BuildOptions()
     Toggle(p, "Tiroir : aussi le bouton ChillQuest", "Drawer: ChillQuest's button too", function() return DB.minibag.own end,
         function(v) DB.minibag.own = v; CQ.UpdateMinibag() end,
         "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
+    Toggle(p, "Minicarte : lettres N, E, S, O", "Minimap: N, E, S, W letters", function() return DB.hud.mmLetters ~= false end,
+        function(v) DB.hud.mmLetters = v; CQ.RefreshMinimapLetters() end,
+        "Les points cardinaux sur le bord de ta minicarte (ils tournent avec elle si elle tourne).",
+        "The compass points on the edge of your minimap (they turn with it if it turns).")
     Mod(p, "move")
     Toggle(p, "Garder la place des fenêtres", "Keep window places", function() return DB.move.keep end, function(v) DB.move.keep = v end,
         "Oui : les fenêtres gardent leur place d'une connexion à l'autre. Non : jusqu'à la déconnexion.",

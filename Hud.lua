@@ -166,8 +166,69 @@ CQ.ToggleHud = function(force)
     local want = force
     if want == nil then want = saved == nil end
     if want then safe("hud", On) else safe("hud", Off) end
+    if CQ.RefreshMinimapLetters then safe("lettres minicarte", CQ.RefreshMinimapLetters) end
 end
 CQ.UpdateHud = function() if saved then safe("hud", Layout) Minimap:SetAlpha(DB.hud.alpha or 0) end end
 CQ.HudShown = function() return saved ~= nil end
 -- à la déconnexion, la minicarte reprend sa place (le réglage de rotation du jeu est gardé par le jeu)
 CQ.On("PLAYER_LOGOUT", function() if saved then Off() end end)
+
+------------------------------------------------------------------ lettres autour de la minicarte habituelle
+-- N, O, S, E sur le bord de la minicarte (demandé le 20/12) ; elles tournent si la minicarte tourne,
+-- et se cachent pendant le HUD (il a les siennes).
+local mmFrame, mmLetters
+local function MinimapLettersSetup()
+    if mmFrame or not Minimap then return end
+    mmFrame = CreateFrame("Frame", "ChillQuestMinimapLetters", Minimap)
+    mmFrame:SetAllPoints(Minimap)
+    mmFrame:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 10)
+    mmLetters = {}
+    for i, t in ipairs({ { "N", "N", 0 }, { "O", "W", math.pi / 2 }, { "S", "S", math.pi }, { "E", "E", 3 * math.pi / 2 } }) do
+        local fs = mmFrame:CreateFontString(nil, "OVERLAY")
+        fs:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+        if i == 1 then fs:SetTextColor(1, 0.35, 0.3) else fs:SetTextColor(1, 0.82, 0) end   -- le nord en rouge
+        fs.angle, fs.fr, fs.en = t[3], t[1], t[2]
+        mmLetters[i] = fs
+    end
+    Minimap:HookScript("OnSizeChanged", function() CQ.RefreshMinimapLetters() end)
+end
+
+local function Rotating() return GetCVar and GetCVar("rotateMinimap") == "1" end
+
+local function PlaceMinimapLetters()
+    if not mmFrame then return end
+    local show = DB and DB.hud.mmLetters ~= false and saved == nil
+    local r = (Minimap:GetWidth() or 140) / 2 + 2
+    local rot = 0
+    if show and Rotating() then
+        local f = GetPlayerFacing and GetPlayerFacing()
+        rot = type(f) == "number" and f or 0
+    end
+    for _, fs in ipairs(mmLetters) do
+        fs:SetShown(show and true or false)
+        if show then
+            fs:SetText(T(fs.fr, fs.en))
+            local a = fs.angle - rot
+            fs:ClearAllPoints()
+            fs:SetPoint("CENTER", mmFrame, "CENTER", -math.sin(a) * r, math.cos(a) * r)
+        end
+    end
+    return show
+end
+
+-- placées une fois ; on ne suit le joueur en continu que si la minicarte tourne
+local mmAcc = 0
+local function Follow(_, dt)
+    mmAcc = mmAcc + dt
+    if mmAcc < 0.05 then return end
+    mmAcc = 0
+    safe("lettres minicarte", PlaceMinimapLetters)
+end
+CQ.RefreshMinimapLetters = function()
+    if not mmFrame then return end
+    local show = PlaceMinimapLetters()
+    mmFrame:SetScript("OnUpdate", (show and Rotating()) and Follow or nil)
+end
+CQ.On("CVAR_UPDATE", function() safe("lettres minicarte", CQ.RefreshMinimapLetters) end)
+CQ.On("PLAYER_LOGIN", function() safe("lettres minicarte", MinimapLettersSetup) safe("lettres minicarte", CQ.RefreshMinimapLetters) end)
+CQ.MinimapLetters = function() return mmLetters end

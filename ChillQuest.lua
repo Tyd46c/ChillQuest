@@ -147,7 +147,7 @@ local defaults = {
     tracker = { on = true, hideBlizzard = true, max = 30 },           -- suivi des quêtes (Tracker.lua)                                -- barre des consommables (Consumables.lua)
     plates = { on = true, threat = true, percent = true, otherAlpha = 0.7 },  -- plaques de nom (Plates.lua)                  -- « sors de là ! », GTFO simple (Danger.lua)                                         -- objets de quête dans l'infobulle (QuestItemTip.lua)                                          -- entrées des donjons sur la carte (MapPins.lua)
     score = { on = true, spec = 0 },                                  -- score des objets (ItemScore.lua) ; spec 0 = les trois
-    hud = { size = 0.8, scale = 1.4, alpha = 0, rotate = true, cardinal = true, coords = true },   -- HUD de récolte (Hud.lua)                                              -- flèche de navigation sans TomTom (Waypoints.lua)                                          -- Alt + clic : désenchanter, crocheter... (Salvage.lua)                                -- dissipation du groupe (Decurse.lua)
+    hud = { size = 0.8, scale = 1.4, alpha = 0, rotate = true, cardinal = true, coords = true, mmLetters = true },   -- HUD de récolte (Hud.lua)                                              -- flèche de navigation sans TomTom (Waypoints.lua)                                          -- Alt + clic : désenchanter, crocheter... (Salvage.lua)                                -- dissipation du groupe (Decurse.lua)
     -- barres d'action à jour (Bars.lua) ; seen["Nom-Royaume"][sort] = true : sorts déjà vus (pas « nouveaux »)
     bars = { on = true, seen = {} },
     abandon = { keep = {} },                     -- quêtes grises mises de côté : keep[numéro de quête] = true (Abandon.lua)

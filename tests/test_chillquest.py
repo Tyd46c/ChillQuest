@@ -6757,6 +6757,17 @@ class PetitsAddonsAbsorbes(Base):
         self.assertEqual(self.jeu.eval("(select(4, Minimap:GetPoint(1)))"), -10)
         self.sans_erreur()
 
+    def test_lettres_autour_de_la_minicarte(self):
+        self.jeu.run("Minimap = Minimap or CreateFrame('Frame', 'Minimap', UIParent); Minimap:SetSize(140, 140); Minimap:SetPoint('TOPRIGHT', UIParent, 'TOPRIGHT', -10, -10)")
+        self.jeu.connexion()
+        self.jeu.sim.advance(1)
+        self.jeu.run("SIM.ns.RefreshMinimapLetters()")
+        txt = "(function() local s = '' for _, f in ipairs(SIM.ns.MinimapLetters()) do if f:IsShown() then s = s .. (f:GetText() or '') end end return s end)()"
+        self.assertEqual(sorted(self.jeu.eval(txt)), sorted("NOSE"))
+        # réglage éteint : plus de lettres
+        self.jeu.run("ChillQuestDB.hud.mmLetters = false SIM.ns.RefreshMinimapLetters()")
+        self.assertEqual(self.jeu.eval(txt), "")
+        self.sans_erreur()
     def test_score_des_objets(self):
         self.jeu.run("""
             UnitClass = function() return 'Mage', 'MAGE', 8 end
