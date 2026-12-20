@@ -160,6 +160,120 @@ CQ.ScoreSpecName = function(i)
     return s and T(s[1], s[2]) or "?"
 end
 
+------------------------------------------------------------------ quelle récompense prendre (demandé le 20/12)
+-- En rendant une quête à choix : la récompense qui améliore le plus ton équipement pour ta spé est
+-- marquée (cadre vert) et annoncée ; s'il n'y en a aucune, c'est celle qui se vend le plus cher.
+--   * ta spé : celle choisie dans « Score : spécialisation », sinon celle pour laquelle ton équipement
+--     actuel est le meilleur (un guerrier en plaques de tank reste conseillé en tank) ;
+--   * seuls les objets que tu peux porter comptent (le jeu les montre en rouge sinon).
+local function MySpec()
+    local specs = Specs()
+    if not specs then return nil end
+    local pick = DB.score.spec
+    if pick and pick > 0 and specs[pick] then return specs[pick], pick end
+    local best, bestI, bestSum
+    for i, spec in ipairs(specs) do
+        local sum = 0
+        for slot = 1, 18 do
+            local l = GetInventoryItemLink("player", slot)
+            if l then sum = sum + (Score(l, spec[3]) or 0) end
+        end
+        if not bestSum or sum > bestSum then best, bestI, bestSum = spec, i, sum end
+    end
+    return best, bestI
+end
+
+local function SellPrice(link)
+    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, p = pcall(function() return select(11, get(link)) end)
+    return (ok and tonumber(p)) or 0
+end
+
+local function RewardButton(i)
+    local rf = QuestInfoRewardsFrame
+    return (rf and rf.RewardButtons and rf.RewardButtons[i]) or _G["QuestInfoRewardsFrameQuestInfoItem" .. i]
+end
+
+local marks = {}
+local function Mark(i, r, g, b)
+    for _, m in pairs(marks) do m:Hide() end
+    local btn = i and RewardButton(i)
+    if not btn then return end
+    local m = marks[btn]
+    if not m then
+        m = CreateFrame("Frame", nil, btn)
+        m:SetAllPoints()
+        m:SetFrameLevel(btn:GetFrameLevel() + 5)
+        m.edges = {}
+        for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
+                             { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
+            local tx = m:CreateTexture(nil, "OVERLAY")
+            tx:SetPoint(e[1])
+            tx:SetPoint(e[2])
+            if e[3] then tx:SetWidth(e[3]) else tx:SetHeight(e[4]) end
+            m.edges[#m.edges + 1] = tx
+        end
+        m.tag = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        m.tag:SetPoint("BOTTOMRIGHT", -3, 3)
+        marks[btn] = m
+    end
+    for _, tx in ipairs(m.edges) do tx:SetColorTexture(r, g, b, 1) end
+    m.tag:SetText(T("|cff20ff20Conseillé|r", "|cff20ff20Advised|r"))
+    m:Show()
+end
+
+local adviceTries = 0
+local function AdviseReward()
+    if not (DB and DB.score.reward ~= false) then return end
+    local n = GetNumQuestChoices and GetNumQuestChoices() or 0
+    if n < 2 then Mark(nil) return end
+    local spec = MySpec()
+    local bestUp, bestGain, bestPct, cash, cashPrice, missing = nil, 0, 0, nil, -1, false
+    local links = {}
+    for i = 1, n do
+        local link = GetQuestItemLink and GetQuestItemLink("choice", i)
+        local _, _, count, _, usable = GetQuestItemInfo("choice", i)
+        if not link then missing = true
+        else
+            links[i] = link
+            local price = SellPrice(link) * (count or 1)
+            if price > cashPrice then cash, cashPrice = i, price end
+            local equip = select(9, ((C_Item and C_Item.GetItemInfo) or GetItemInfo)(link))
+            local slots = equip and SLOTS[equip]
+            if spec and slots and usable ~= false then
+                local sc = Score(link, spec[3])
+                if sc == nil then missing = true
+                elseif sc > 0 then
+                    local worn = WornScore(slots, spec[3], link) or sc
+                    local gain = sc - worn
+                    if gain > bestGain then
+                        bestUp, bestGain = i, gain
+                        bestPct = worn > 0 and math.floor(gain / worn * 100 + 0.5) or nil
+                    end
+                end
+            end
+        end
+    end
+    if missing and adviceTries < 4 then              -- objets pas encore chargés : on relit un peu après
+        adviceTries = adviceTries + 1
+        C_Timer.After(0.5, function() safe("récompense", AdviseReward) end)
+        return
+    end
+    adviceTries = 0
+    if bestUp then
+        Mark(bestUp, 0.1, 0.9, 0.1)
+        CQ.Print(string.format(T("Récompense conseillée : %s  |cff20ff20%s|r pour %s.", "Advised reward: %s  |cff20ff20%s|r for %s."),
+            links[bestUp], bestPct and ("+" .. bestPct .. " %") or T("place vide", "empty slot"), T(spec[1], spec[2])))
+    elseif cash then
+        Mark(cash, 1, 0.82, 0)
+        CQ.Print(string.format(T("Aucune récompense ne t'améliore : prends %s, elle se vend le plus cher (%s).",
+            "No reward is an upgrade: take %s, it sells for the most (%s)."), links[cash], CQ.Money(cashPrice)))
+    end
+end
+CQ.AdviseReward = function() adviceTries = 0 safe("récompense", AdviseReward) end
+CQ.On("QUEST_COMPLETE", CQ.AdviseReward)
+CQ.On("QUEST_FINISHED", function() Mark(nil) end)
+
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip)
         if tip ~= GameTooltip and tip ~= ItemRefTooltip then return end

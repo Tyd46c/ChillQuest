@@ -1138,6 +1138,10 @@ local function BuildOptions()
         function() DB.score.spec = ((DB.score.spec or 0) + 1) % 4 end,
         "Un clic : le score pour les trois spécialisations de ta classe, ou pour une seule.",
         "One click: the score for all three specializations of your class, or just one.")
+    Toggle(p, "Quête rendue : récompense conseillée", "Quest turn-in: advised reward", function() return DB.score.reward ~= false end,
+        function(v) DB.score.reward = v end,
+        "À la fin d'une quête à choix : la récompense qui améliore le plus ton équipement pour ta spé est encadrée en vert ; sinon celle qui se vend le plus cher, en jaune.",
+        "When finishing a quest with a choice: the reward that improves your gear the most for your spec gets a green frame; otherwise the one that sells for the most, in yellow.")
     Action(p, "Export SimulationCraft", "SimulationCraft export", function() CQ.SimcCommand() end,
         "Le texte de ton personnage (talents, équipement) à coller dans SimulationCraft ou Raidbots (/chill simc).",
         "Your character's text (talents, gear) to paste into SimulationCraft or Raidbots (/chill simc).", true)

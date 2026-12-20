@@ -7156,6 +7156,31 @@ class PetitsAddonsAbsorbes(Base):
         self.assertEqual(self.jeu.eval("SIM.ns.ScoreSpecName(1)"), "Arcanes")
         self.sans_erreur()
 
+    def test_recompense_conseillee_en_rendant_une_quete(self):
+        """Demandé le 20/12 : quelle récompense prendre (meilleure pour la spé, sinon la plus chère)."""
+        self.jeu.run("""
+            UnitClass = function() return 'Mage', 'MAGE', 8 end
+            local stats = { casque = { ITEM_MOD_SPELL_POWER_SHORT = 5 }, robe = { ITEM_MOD_INTELLECT_SHORT = 30 },
+                            epee = { ITEM_MOD_STRENGTH_SHORT = 40 }, gants = { ITEM_MOD_SPELL_POWER_SHORT = 1 } }
+            C_Item.GetItemStats = function(link) return stats[link] end
+            local info = { casque = 'INVTYPE_HEAD', robe = 'INVTYPE_CHEST', epee = 'INVTYPE_WEAPON', gants = 'INVTYPE_HAND' }
+            local price = { casque = 100, robe = 50, epee = 9000, gants = 200 }
+            C_Item.GetItemInfo = function(l) return l, l, 2, 20, 1, 'Armure', 'Tissu', 1, info[l], 0, price[l] end
+            GetItemInfo = C_Item.GetItemInfo
+            GetInventoryItemLink = function(_, slot) if slot == 1 then return 'casque' end if slot == 5 then return 'gants' end end
+            SIM.choices = { 'epee', 'robe' }
+            GetNumQuestChoices = function() return #SIM.choices end
+            GetQuestItemLink = function(_, i) return SIM.choices[i] end
+            GetQuestItemInfo = function(_, i) return SIM.choices[i], 1, 1, 2, true end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.fire("QUEST_COMPLETE")
+        self.assertIn("Récompense conseillée : robe", self.jeu.sortie())     # l'épée (force) ne sert pas au mage
+        # rien d'utile : la plus chère
+        self.jeu.run("SIM.choices = { 'gants', 'epee' } GetInventoryItemLink = function(_, s) if s == 10 then return 'robe' end if s == 16 then return 'robe' end end")
+        self.jeu.sim.fire("QUEST_COMPLETE")
+        self.assertIn("prends epee", self.jeu.sortie())
+        self.sans_erreur()
 class IntegrationsSuite(unittest.TestCase):
     def setUp(self):
         self.jeu = Jeu()
