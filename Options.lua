@@ -334,6 +334,10 @@ local MODULES = {
     { "Portraits ChillQuest", "ChillQuest portraits", "Remplace les portraits du joueur et de la cible : barre de vie en couleur, pourcentage, mana, Élite / Rare, bord rouge en combat. Alt + glisser pour les déplacer (hors combat).",
       "Replaces the player and target portraits: coloured health bar, percent, mana, Elite / Rare, red edge in combat. Alt + drag to move them (out of combat).",
       function() return DB.frames.on end, function(v) DB.frames.on = v; CQ.UpdateUnitFrames() end, id = "frames" },
+    { "Sorts du maître de classe", "Class trainer spells", "Sous l'horloge : le livre (sorts à apprendre maintenant) et la montre (prochain lot et son prix) ; un message quand tu as assez d'argent.",
+      "Under the clock: the book (spells to learn now) and the watch (next batch and its price); a message when you have enough money.",
+      function() return DB.trainerUi.on end, function(v) DB.trainerUi.on = v; if CQ.RefreshTrainerButtons then CQ.RefreshTrainerButtons() end end,
+      id = "trainer" },
     { "Attrape-erreurs Lua", "Lua error catcher", "Garde les erreurs de tous les addons, à lire et copier (/chill erreurs).",
       "Keeps every addon's errors, to read and copy (/chill errors).",
       function() return DB.bugs.on end, function(v) DB.bugs.on = v end, id = "bugs" },
@@ -448,7 +452,10 @@ local function SortTabs()
     for i, o in ipairs(order) do
         pages[i], tabs[i] = o.p, o.t
         o.t:ClearAllPoints()
-        o.t:SetPoint("TOPLEFT", SIDE_X, TOP - (i - 1) * 28)
+        -- beaucoup d'onglets : on les resserre pour rester dans la fenêtre
+        local step = math.min(28, math.floor((OPT_H + TOP - 14) / #order))
+        if step < 28 then o.t:SetHeight(step - 2) end
+        o.t:SetPoint("TOPLEFT", SIDE_X, TOP - (i - 1) * step)
         -- les deux onglets spéciaux (récapitulatifs) : une icône devant (demandé le 20/12)
         local icon = TAIL_ICONS[o.p.key]
         if icon and not o.t.cqIcon then
@@ -702,7 +709,13 @@ local function BuildOptions()
     Heading(p, "Petits plus", "Little extras")
     Mod(p, "mail")
     Mod(p, "thanks")
+    Toggle(p, "Merci : aussi en groupe", "Thanks: also in a group", function() return DB.thanks.group end,
+        function(v) DB.thanks.group = v end,
+        "OUI : remercier aussi les buffs reçus en groupe (sinon seulement en solo).", "YES: also thank buffs received in a group (otherwise solo only).")
     Mod(p, "fishing")
+    Toggle(p, "Pêche : son du bouchon renforcé", "Fishing: louder bobber sound", function() return DB.fishing.sound end,
+        function(v) DB.fishing.sound = v end,
+        "Le bruit du bouchon qui plonge est plus fort pendant la pêche.", "The splash of the bobber is louder while fishing.")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "Positions par défaut", "Default positions", ResetPositions,
         "Remet chaque cadre de l'addon à sa place d'origine.", "Puts every frame of the addon back in its original place.",
@@ -747,9 +760,16 @@ local function BuildOptions()
         function(v) DB.read.scale = v end, 0.1, 1, 2,
         "Quand le mode lecture est allumé, la fenêtre de quête (texte, boutons, récompenses) grossit : 1 = taille normale, 2 = deux fois plus grande. Sans effet si le mode lecture est éteint.",
         "When reading mode is on, the quest window (text, buttons, rewards) grows: 1 = normal size, 2 = twice as big. No effect while reading mode is off.")
+    Stepper(p, "Mode lecture : fond assombri", "Reading mode: darkened background", function() return DB.read.dim end,
+        function(v) DB.read.dim = v end, 0.05, 0, 0.9,
+        "À quel point l'écran s'assombrit derrière la quête (0 = pas du tout, 0,9 = presque noir).",
+        "How dark the screen gets behind the quest (0 = not at all, 0.9 = almost black).")
     Mod(p, "auto")
     Mod(p, "corpse")
     Mod(p, "ground")
+    Stepper(p, "Flèche de navigation : taille", "Navigation arrow: size", function() return DB.nav.scale end,
+        function(v) DB.nav.scale = v; if ChillQuestNavArrow then ChillQuestNavArrow:SetScale(v) end end, 0.1, 0.5, 2,
+        "La flèche qui montre la direction de ta destination (sans TomTom).", "The arrow pointing to your destination (without TomTom).")
     Action(p, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
         Hide(function() CQ.GroundCommand("regler") end),
         "Des boutons pour placer la flèche et choisir sa taille.", "Buttons to place the arrow and choose its size.", true)
@@ -765,12 +785,16 @@ local function BuildOptions()
         "Juste la liste des quêtes grises, sans rien abandonner.", "Just the list of grey quests, abandoning nothing.")
 
     ---------------------------------------------------------------- Combat
-    p = NewPage("combat", "Combat", "Combat", "Repérer les monstres, marquer les cibles, rester buffé.",
-        "Spot monsters, mark targets, stay buffed.")
+    p = NewPage("combat", "Combat", "Combat", "Repérer les monstres (de quête et rares), marquer les cibles.",
+        "Spot monsters (quest and rare ones), mark targets.")
     Mod(p, "mobs")
     Toggle(p, "Mobs de quête : ligne d'infobulle", "Quest mobs: tooltip line", function() return DB.mobs.tip end,
         function(v) DB.mobs.tip = v end,
         "Au survol d'un monstre : pour quelle quête il compte.", "When hovering a monster: which quest it counts for.")
+    Toggle(p, "Mobs de quête : rappel des plaques", "Quest mobs: nameplates reminder", function() return DB.mobs.hint ~= false end,
+        function(v) DB.mobs.hint = v end,
+        "À la connexion, un rappel si les plaques de nom des ennemis sont éteintes (sans elles, pas de mise en évidence).",
+        "At login, a reminder if enemy nameplates are off (without them, no highlighting).")
     Toggle(p, "Plaques de nom de tous les ennemis", "Nameplates of all enemies", CQ.AllPlatesShown,
         function(v) CQ.SetAllPlates(v) end,
         "Réglage du jeu : le nom au-dessus de chaque ennemi. Sans lui, les mobs de quête ne peuvent pas être mis en évidence.",
@@ -786,7 +810,21 @@ local function BuildOptions()
     Stepper(p, "Marques : taille", "Marks: size", function() return DB.marks.scale end,
         function(v) DB.marks.scale = v; CQ.ApplyMarks() end, 0.1, 0.5, 3,
         "Plus petite ou plus grande (de 0,5 à 3).", "Smaller or bigger (from 0.5 to 3).")
+    Stepper(p, "Marques : opacité du fond", "Marks: background opacity", function() return DB.marks.alpha end,
+        function(v) DB.marks.alpha = v; CQ.ApplyMarks() end, 0.1, 0, 1,
+        "Le fond derrière les marques : 0 = invisible, 1 = noir.", "The background behind the marks: 0 = invisible, 1 = black.")
+    -- (rares déplacé ici : la page Alertes débordait)
+    Mod(p, "rares")
+    Toggle(p, "Monstre rare : son", "Rare monster: sound", function() return DB.rares.sound end, function(v) DB.rares.sound = v end,
+        "Un son d'alerte quand un monstre rare est repéré (si le son général est allumé).", "A warning sound when a rare monster is spotted (if the general sound is on).")
+
+    ---------------------------------------------------------------- Groupe et buffs
+    p = NewPage("group", "Groupe et buffs", "Group and buffs", "Rappel de buffs, debuffs, dissipation du groupe et pings.",
+        "Buff reminder, debuffs, group dispel and pings.")
     Mod(p, "buffs")
+    Stepper(p, "Rappel de buffs : taille", "Buff reminder: size", function() return DB.buffs.scale end,
+        function(v) DB.buffs.scale = v; CQ.UpdateBuffs() end, 0.1, 0.5, 3,
+        "La taille de l'icône du buff qui manque.", "The size of the missing buff icon.")
     Mod(p, "debuffs")
     Mod(p, "decurse")
     Toggle(p, "Dissipation : familiers", "Dispel: pets", function() return DB.decurse.pets end,
@@ -797,6 +835,9 @@ local function BuildOptions()
         function(v) DB.decurse.sound = v end,
         "Un son quand un membre du groupe reçoit un debuff que tu peux retirer.",
         "A sound when a group member gets a debuff you can remove.")
+    Stepper(p, "Dissipation : taille", "Dispel: size", function() return DB.decurse.scale end,
+        function(v) DB.decurse.scale = v; CQ.UpdateDecurse() end, 0.1, 0.5, 3,
+        "La taille des carrés du groupe.", "The size of the group squares.")
     Mod(p, "pings")
     Row(p, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
         function() CQ.NextPingCombo() end,
@@ -835,6 +876,12 @@ local function BuildOptions()
     Mod(p, "gear")
     Heading(p, "Métiers", "Professions")
     Mod(p, "recipes")
+    Stepper(p, "Origine des composants : texte", "Reagent sources: text", function() return DB.recipes.size end,
+        function(v) DB.recipes.size = v; safe("recettes", CQ.RenderRecipePanel) end, 1, 9, 24,
+        "La taille du texte du panneau, à côté de la fenêtre des métiers.", "The text size of the panel next to the professions window.", "%d")
+    Stepper(p, "Origine des composants : opacité", "Reagent sources: opacity", function() return DB.recipes.alpha end,
+        function(v) DB.recipes.alpha = v; safe("recettes", CQ.RenderRecipePanel) end, 0.1, 0.1, 1,
+        "Le fond du panneau : 0,1 = presque transparent, 1 = opaque.", "The panel's background: 0.1 = almost see-through, 1 = opaque.")
 
     ---------------------------------------------------------------- Progression
     p = NewPage("progress", "Progression", "Progression", "Talents, sorts à apprendre, feuille de route et macros.",
@@ -842,6 +889,14 @@ local function BuildOptions()
     Mod(p, "talents")
     Mod(p, "route")
     Mod(p, "bars")
+    Mod(p, "trainer")
+    Toggle(p, "Bouton montre : niveau et prix", "Watch button: level and price", function() return DB.nextLine end,
+        function(v) DB.nextLine = v end,
+        "OUI : « Niv 24 - 2 po 58 pa » sous l'horloge. NON : juste le niveau.", "YES: « Lvl 24 - 2g 58s » under the clock. NO: just the level.")
+    Toggle(p, "Bouton montre : trois niveaux", "Watch button: three levels", function() return DB.nextLevels ~= 1 end,
+        function(v) DB.nextLevels = v and 3 or 1 end,
+        "Au survol du bouton montre : les sorts des trois prochains niveaux (NON : du prochain seulement).",
+        "Hovering the watch button: the spells of the next three levels (NO: the next one only).")
     Heading(p, "Feuille de route", "Route")
     Action(p, "Feuille de route", "Route", Hide(function() CQ.ToggleRoute() end),
         "La fenêtre : quoi faire à ton niveau, où aller, ton build.", "The window: what to do at your level, where to go, your build.",
@@ -894,7 +949,6 @@ local function BuildOptions()
     Stepper(p, "Mana critique sous (%)", "Critical mana below (%)", function() return DB.alerts.lowMana end,
         function(v) DB.alerts.lowMana = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 5, 60,
         "Le voyant bleu s'allume sous cette part de ta mana.", "The blue light turns on below this share of your mana.")
-    Mod(p, "rares")
     Mod(p, "shot")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "État des alertes", "Alerts status", function() CQ.AlertsCommand("") end,
@@ -931,6 +985,9 @@ local function BuildOptions()
     p = NewPage("ui", "Interface", "Interface", "Minicarte, fenêtres du jeu, Alt + clic sur les objets, export SimulationCraft.",
         "Minimap, game windows, Alt + click on items, SimulationCraft export.")
     Mod(p, "minibag")
+    Stepper(p, "Tiroir : boutons par ligne", "Drawer: buttons per row", function() return DB.minibag.perRow end,
+        function(v) DB.minibag.perRow = v; CQ.UpdateMinibag() end, 1, 1, 12,
+        "Combien de boutons d'addons côte à côte dans le tiroir.", "How many addon buttons side by side in the drawer.", "%d")
     Toggle(p, "Tiroir : aussi le bouton ChillQuest", "Drawer: ChillQuest's button too", function() return DB.minibag.own end,
         function(v) DB.minibag.own = v; CQ.UpdateMinibag() end,
         "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
@@ -948,7 +1005,13 @@ local function BuildOptions()
         function() DB.score.spec = ((DB.score.spec or 0) + 1) % 4 end,
         "Un clic : le score pour les trois spécialisations de ta classe, ou pour une seule.",
         "One click: the score for all three specializations of your class, or just one.")
-    Heading(p, "HUD de récolte", "Gathering HUD")
+    Action(p, "Export SimulationCraft", "SimulationCraft export", function() CQ.SimcCommand() end,
+        "Le texte de ton personnage (talents, équipement) à coller dans SimulationCraft ou Raidbots (/chill simc).",
+        "Your character's text (talents, gear) to paste into SimulationCraft or Raidbots (/chill simc).", true)
+
+    ---------------------------------------------------------------- HUD de récolte
+    p = NewPage("hud", "HUD de récolte", "Gathering HUD", "La minicarte en grand au milieu de l'écran, pour les plantes et les filons.",
+        "The minimap, big in the middle of the screen, for herbs and veins.")
     Action(p, "Allumer / éteindre le HUD", "Turn the HUD on / off", function() CQ.ToggleHud() end,
         "La minicarte en grand et transparente au centre de l'écran : plantes et filons sans quitter le jeu des yeux (/chill hud, ou une touche).",
         "The minimap, big and transparent in the middle of the screen: herbs and veins without looking away (/chill hud, or a key).")
@@ -959,16 +1022,21 @@ local function BuildOptions()
         "Oui : le haut du HUD est toujours devant toi. Non : le nord en haut.", "Yes: the top of the HUD is always in front of you. No: north on top.")
     Stepper(p, "HUD : taille", "HUD: size", function() return DB.hud.size end, function(v) DB.hud.size = v; CQ.UpdateHud() end, 0.05, 0.4, 1,
         "La part de l'écran que prend le HUD (0,8 = 80 % de la hauteur).", "How much of the screen the HUD takes (0.8 = 80% of the height).")
+    Stepper(p, "HUD : zoom de la carte", "HUD: map zoom", function() return DB.hud.scale end, function(v) DB.hud.scale = v; CQ.UpdateHud() end, 0.1, 0.5, 3,
+        "Plus grand = les points (plantes, filons) plus gros et plus espacés.", "Bigger = the dots (herbs, veins) larger and more spread out.")
+    Toggle(p, "HUD : lettres N, E, S, O", "HUD: N, E, S, W letters", function() return DB.hud.cardinal end, function(v) DB.hud.cardinal = v end,
+        "Les points cardinaux autour du HUD.", "The compass points around the HUD.")
+    Toggle(p, "HUD : coordonnées", "HUD: coordinates", function() return DB.hud.coords end, function(v) DB.hud.coords = v end,
+        "Ta position (x, y) au centre du HUD.", "Your position (x, y) in the middle of the HUD.")
     Stepper(p, "HUD : opacité de la carte", "HUD: map opacity", function() return DB.hud.alpha end, function(v) DB.hud.alpha = v; CQ.UpdateHud() end, 0.1, 0, 1,
         "0 : seuls les points (plantes, filons, groupe) se voient. 1 : la carte entière.", "0: only the dots (herbs, veins, group) show. 1: the whole map.")
-    Action(p, "Export SimulationCraft", "SimulationCraft export", function() CQ.SimcCommand() end,
-        "Le texte de ton personnage (talents, équipement) à coller dans SimulationCraft ou Raidbots (/chill simc).",
-        "Your character's text (talents, gear) to paste into SimulationCraft or Raidbots (/chill simc).", true)
 
     ---------------------------------------------------------------- Petits plus (Plumber)
     p = NewPage("plus", "Butin et familier", "Loot and pet", "Ramassage rapide, liste du butin, bonheur du familier, objets de quête.",
         "Fast looting, loot list, pet happiness, quest items.")
     Mod(p, "loot")
+    Toggle(p, "Butin : ramassage éclair", "Loot: instant pickup", function() return DB.loot.fast end, function(v) DB.loot.fast = v end,
+        "Oui : tout est pris d'un coup, sans attendre l'ouverture de la fenêtre de butin.", "Yes: everything is taken at once, without waiting for the loot window.")
     Toggle(p, "Butin : toujours tout ramasser", "Loot: always take everything", function() return DB.loot.force end, function(v) DB.loot.force = v end,
         "Oui : tout est ramassé même sans le ramassage automatique du jeu (la touche du jeu qui l'inverse reste valable).",
         "Yes: everything is looted even without the game's auto loot (the game's key that reverses it still works).")
@@ -982,6 +1050,8 @@ local function BuildOptions()
     Mod(p, "pet")
     Mod(p, "questtip")
     Mod(p, "danger")
+    Toggle(p, "Sors de là : son", "Get out: sound", function() return DB.danger.sound end, function(v) DB.danger.sound = v end,
+        "Un son en plus du message à l'écran.", "A sound on top of the on-screen message.")
     Stepper(p, "Sors de là : vie perdue en 2 s", "Get out: health lost in 2 s", function() return DB.danger.drop end, function(v) DB.danger.drop = v end, 5, 5, 50,
         "Le pourcentage de vie perdu en 2 secondes, à l'arrêt, qui déclenche l'alarme.", "The share of health lost in 2 seconds, standing still, that sets off the alarm.", "%d %%")
     Action(p, "Essayer l'alarme", "Try the alarm", function() CQ.DangerTest() end, "Fait sonner l'alarme une fois.", "Sounds the alarm once.", true)
@@ -996,6 +1066,8 @@ local function BuildOptions()
     Mod(p, "sellprice")
     Mod(p, "alts")
     Mod(p, "groupwatch")
+    Toggle(p, "Quêtes du groupe : son", "Group quests: sound", function() return DB.groupwatch.sound end, function(v) DB.groupwatch.sound = v end,
+        "Un petit son quand un membre du groupe avance dans une quête que tu as aussi.", "A small sound when a group member progresses a quest you also have.")
     Mod(p, "tracker")
     Toggle(p, "Suivi : cacher celui du jeu", "Tracker: hide the game's", function() return DB.tracker.hideBlizzard end, function(v) DB.tracker.hideBlizzard = v; CQ.UpdateTracker() end,
         "Cache le suivi de quêtes du jeu (/reload pour le remettre).", "Hides the game's quest tracker (/reload to bring it back).")

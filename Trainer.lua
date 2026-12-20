@@ -416,7 +416,9 @@ sortsBtn:Hide()
 
 local wasAffordable   -- nil = pas encore évalué (pas de « ding » à la connexion)
 local shownCount     -- nombre déjà affiché sur le bouton
+local function TrainerUiOff() return DB and DB.trainerUi and DB.trainerUi.on == false end
 local function RefreshSortsBtn()
+    if TrainerUiOff() then sortsBtn:Hide() wasAffordable = nil return end
     local out = DB and Learnable()
     if DB and not out and (UnitLevel("player") or 1) >= 2 then
         -- jamais allé chez le maître avec ce personnage : un « ? » pour le dire (survol = explication)
@@ -564,6 +566,7 @@ end
 -- l'argent, vert sinon (clic droit : version courte « 24 »). Texte et largeur refaits seulement s'ils changent.
 local shownHour
 local function RefreshNextBtn()
+    if TrainerUiOff() then hourBtn:Hide() return end
     local groups = DB and UpcomingGroups(1) or {}
     local g = groups[1]
     if not g then hourBtn:Hide() return end
@@ -780,5 +783,6 @@ end)
 
 CQ.OnLanguage(function() if DB then RefreshBarsBtn() end end)
 CQ.RefreshBarsBtn, CQ.SortsBtn = RefreshBarsBtn, sortsBtn
+CQ.RefreshTrainerButtons = function() safe("sortsbtn", RefreshSortsBtn) safe("barresbtn", RefreshBarsBtn) end
 CQ.PrintLearnable, CQ.PrintClassCatalog, CQ.PrintNextSpells, CQ.TrainerDebug =
     PrintLearnable, PrintClassCatalog, PrintNextSpells, TrainerDebug

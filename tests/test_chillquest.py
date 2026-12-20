@@ -4805,8 +4805,8 @@ class OngletsDesOptions(Base):
         self.jeu.connexion()
         self.jeu.cmd("/chill")
         ordre = list(self.jeu.eval("SIM.ns.OptionTabOrder()").values())
-        self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "general", "clock",
-                                 "ui", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
+        self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "general", "group", "clock",
+                                 "hud", "ui", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
         # les deux onglets spéciaux ont une icône, pas les autres
         icones = self.jeu.eval("""(function() local n, autres = 0, 0
             for _, f in ipairs(SIM.frames) do
@@ -4831,6 +4831,15 @@ class OngletsDesOptions(Base):
                 end
             end return table.concat(out, ', ') end)()""")
         self.assertEqual(bas, "")
+        # la colonne des onglets reste dans la fenêtre
+        hors = self.jeu.eval("""(function() local n = 0
+            for _, f in ipairs(SIM.frames) do
+                if f._parent == ChillQuestOptions and rawget(f, 'txt') and f:GetPoint(1) then
+                    local _, _, _, _, y = f:GetPoint(1)
+                    if y and (-y + f:GetHeight()) > ChillQuestOptions:GetHeight() then n = n + 1 end
+                end
+            end return n end)()""")
+        self.assertEqual(hors, 0)
 
     def test_verrou_bloque_les_messages(self):
         self.jeu.connexion()

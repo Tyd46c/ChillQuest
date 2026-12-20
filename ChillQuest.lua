@@ -87,6 +87,7 @@ local defaults = {
     -- flèche au sol sous le personnage (/chill fleche) : hauteur et taille au zoom de référence ;
     -- mode "fixe" = boussole en bas de l'écran, au-dessus des barres d'action (fx/fy : depuis le bas, au milieu)
     arrowFeet = { on = false, y = -62, size = 46, v = 2, mode = "sol", fx = 0, fy = 190, fsize = 34 },
+    trainerUi = { on = true },   -- livre et montre sous l'horloge (Trainer.lua)
     nextLevels = 3,     -- infobulle du sablier : 1 = prochain niveau seulement, 3 = trois prochains (Maj + clic)
     remind = true,
     chains = true,
