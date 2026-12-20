@@ -181,6 +181,7 @@ end
 local function Apply()
     Dock()
     main:SetShown(Active() and true or false)
+    if CQ.UpdatePorts then CQ.UpdatePorts() end   -- les portails se placent à côté du tiroir
     if Active() then
         Scan()
         tray:SetShown(DB.minibag.open and true or false)

@@ -6973,6 +6973,11 @@ class NouveautesDu20Decembre(Base):
         self.assertIn("4", self.jeu.eval("ChillQuestPorts.runes:GetText()"))
         self.jeu.run("ChillQuestPorts._scripts.OnClick(ChillQuestPorts)")
         self.assertTrue(self.jeu.eval("ChillQuestPortsList:IsShown()"))
+        # dans l'horloge par défaut ; réglage éteint : bouton libre avec ses deux compteurs
+        self.assertTrue(self.jeu.eval("ChillQuestPorts:GetParent() == SIM.ns.clock"))
+        self.jeu.run("ChillQuestDB.ports.clock = false SIM.ns.UpdatePorts()")
+        self.assertFalse(self.jeu.eval("ChillQuestPorts:GetParent() == SIM.ns.clock"))
+        self.assertIn("2", self.jeu.eval("ChillQuestPorts.runes:GetText()"))
         self.sans_erreur()
 
     def test_portails_caches_pour_une_autre_classe(self):

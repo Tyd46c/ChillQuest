@@ -1125,6 +1125,10 @@ local function BuildOptions()
         "La barre de réputation du jeu passe sur la dernière faction qui a progressé.",
         "The game's reputation bar switches to the last faction that went up.")
     Mod(p, "ports")
+    Toggle(p, "Portails : dans l'horloge", "Portals: in the clock", function() return DB.ports.clock ~= false end,
+        function(v) DB.ports.clock = v; CQ.UpdatePorts() end,
+        "OUI : le bouton des portails est dans l'horloge, la liste s'ouvre dessous. NON : un bouton à part, à placer où tu veux (glisser).",
+        "YES: the portals button sits in the clock, the list opens below. NO: a separate button, to place where you like (drag).")
 
     ---------------------------------------------------------------- Plaques de nom (comme Plater)
     p = NewPage("plates", "Plaques de nom", "Nameplates", "Les barres de vie au-dessus des monstres.", "The health bars above monsters.")

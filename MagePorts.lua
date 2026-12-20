@@ -125,6 +125,46 @@ local function Button(i)
     return b
 end
 
+-- dans l'horloge (demandé le 20/12) : à gauche du tiroir des addons, la liste s'ouvre dessous ; sinon libre
+-- sur l'écran (glisser pour le déplacer). Jamais en combat (boutons sécurisés).
+local function Dock()
+    local clock = CQ.clock
+    if DB.ports.clock ~= false and clock then
+        main.inClock = true
+        main:SetParent(clock)
+        main:SetFrameStrata(clock:GetFrameStrata())
+        main:SetFrameLevel((clock:GetFrameLevel() or 1) + 5)
+        main:SetSize(16, 16)
+        local bag = _G.ChillQuestMinibag
+        local x = (bag and bag.inClock and bag:IsShown()) and -64 or -44
+        main:ClearAllPoints()
+        main:SetPoint("TOPRIGHT", clock, "TOPRIGHT", x, -4)
+        main.border:Hide()
+        main.runes:ClearAllPoints()
+        main.runes:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", 3, -3)
+        main.runes:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+        main:RegisterForDrag()
+        fly:ClearAllPoints()
+        fly:SetPoint("TOP", main, "BOTTOM", 0, -4)
+    elseif main.inClock then
+        main.inClock = nil
+        main:SetParent(UIParent)
+        main:SetFrameStrata("MEDIUM")
+        main:SetSize(SIZE, SIZE)
+        main.border:Show()
+        main.runes:ClearAllPoints()
+        main.runes:SetPoint("TOP", main, "BOTTOM", 0, -2)
+        main.runes:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+        main:ClearAllPoints()
+        local pos = DB.pos and DB.pos.ports
+        if pos and pos.point then main:SetPoint(pos.point, UIParent, pos.point, pos.x or 0, pos.y or 0)
+        else main:SetPoint("BOTTOM", UIParent, "BOTTOM", -200, 180) end
+        main:RegisterForDrag("LeftButton")
+        fly:ClearAllPoints()
+        fly:SetPoint("BOTTOM", main, "TOP", 0, 6)
+    end
+end
+
 local dirty = false
 local function Refresh()
     if Busy() then dirty = true return end
@@ -149,7 +189,12 @@ local function Refresh()
     for i = #list + 1, #buttons do buttons[i]:Hide() end
     fly:SetHeight(#list * (SIZE + 4) + 4)
     main.icon:SetTexture(list[1].icon or "Interface\\Icons\\Spell_Arcane_PortalIronForge")
-    main.runes:SetText(string.format("|cffd9b38c%d|r |cff999999·|r |cff99d9ff%d|r", Runes(RUNE_TP), Runes(RUNE_PORTAL)))
+    Dock()
+    if main.inClock then
+        main.runes:SetText(string.format("|cffd9b38c%d|r", Runes(RUNE_TP)))      -- petit chiffre dans le coin
+    else
+        main.runes:SetText(string.format("|cffd9b38c%d|r |cff999999·|r |cff99d9ff%d|r", Runes(RUNE_TP), Runes(RUNE_PORTAL)))
+    end
     main:Show()
 end
 CQ.UpdatePorts = function() safe("portails", Refresh) end
@@ -164,7 +209,7 @@ main:SetScript("OnEnter", function(self)
     GameTooltip:SetText(T("Portails et téléportations", "Portals and teleports"), 1, 0.82, 0)
     GameTooltip:AddLine(string.format(T("Runes de téléportation : %d", "Runes of Teleportation: %d"), Runes(RUNE_TP)), 1, 1, 1)
     GameTooltip:AddLine(string.format(T("Runes des portails : %d", "Runes of Portals: %d"), Runes(RUNE_PORTAL)), 1, 1, 1)
-    GameTooltip:AddLine(T("Clic : la liste. Glisser : déplacer.", "Click: the list. Drag: move."), 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(main.inClock and T("Clic : la liste.", "Click: the list.") or T("Clic : la liste. Glisser : déplacer.", "Click: the list. Drag: move."), 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 main:SetScript("OnLeave", function() GameTooltip:Hide() end)
