@@ -1453,6 +1453,38 @@ class Mort(Base):
         self.jeu.sim.advance(1)
         self.assertEqual(self.jeu.sortie().count("Quête prête à rendre"), 1)
         self.sans_erreur()
+    def test_liste_de_courses_des_metiers(self):
+        """Suggestion du 20/12 : ce qu'il manque pour les recettes choisies, autres personnages compris."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.items[2589] = { name = "Linen Cloth" }
+            SIM.items[999] = { name = "Secret Powder" }
+            SIM.bags[2589] = 1
+            SIM.recipes[1234] = { name = "Linen Bag", reagentSlotSchematics = {
+                { reagents = { { itemID = 2589 } }, quantityRequired = 4, reagentType = 1 },
+                { reagents = { { itemID = 999 } }, quantityRequired = 1, reagentType = 1 },
+            } }
+            local realm = GetRealmName()
+            ChillQuestDB.alts.chars["Alt-" .. realm] = { class = "MAGE", bags = { [2589] = 2 }, bank = {} }
+        """)
+        self.jeu.cmd("/chill courses")
+        self.assertIn("vide", self.jeu.sortie())
+        self.jeu.run("SIM.ns.ShopAdd(1234) SIM.ns.ShopAdd(1234)")       # deux fois : x2
+        self.assertIn("x2", self.jeu.sortie())
+        self.jeu.cmd("/chill courses")
+        out = self.jeu.sortie()
+        self.assertIn("Linen Cloth  1/8 (il manque 7)", out)
+        self.assertIn("2 chez tes autres personnages", out)
+        self.assertIn("Secret Powder  0/2", out)
+        # tout acheté : un message, une seule fois
+        self.jeu.run("SIM.bags[2589] = 8 SIM.bags[999] = 2")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(self.jeu.sortie().count("tu as tout pour"), 1)
+        self.jeu.cmd("/chill courses vider")
+        self.jeu.cmd("/chill courses")
+        self.assertIn("vide", self.jeu.sortie().split("vidée")[-1])
+        self.sans_erreur()
     def test_quete_distance_du_jeu_mot_et_couleur(self):
         self.quete()
         self.jeu.run("SIM.questDistSq[2] = 300 * 300")        # 300 m : zone courante, distance fournie par le jeu

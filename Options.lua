@@ -30,6 +30,8 @@ local function Help()
     line("|cffffd100bilan|r [dernier]  - bilan de la session (en cours ou précédente)",
          "|cffffd100summary|r [last]  - session summary (current or previous)")
     line("|cffffd100rendre|r  - quêtes terminées à rendre", "|cffffd100turnin|r  - completed quests to turn in")
+    line("|cffffd100courses|r [vider]  - liste de courses des métiers (ce qu'il manque)",
+         "|cffffd100shopping|r [clear]  - professions shopping list (what's missing)")
     line("|cffffd100sorts|r  - sorts à apprendre chez ton maître (d'après ta dernière visite)",
          "|cffffd100spells|r  - spells to learn from your trainer (from your last visit)")
     line("|cffffd100sorts tous|r  - tous les sorts de ta classe vus chez les maîtres, par niveau",
@@ -924,6 +926,9 @@ local function BuildOptions()
     Stepper(p, "Origine des composants : opacité", "Reagent sources: opacity", function() return DB.recipes.alpha end,
         function(v) DB.recipes.alpha = v; safe("recettes", CQ.RenderRecipePanel) end, 0.1, 0.1, 1,
         "Le fond du panneau : 0,1 = presque transparent, 1 = opaque.", "The panel's background: 0.1 = almost see-through, 1 = opaque.")
+    Action(p, "Liste de courses", "Shopping list", function() CQ.ShopPrint() end,
+        "Ce qu'il te manque pour les recettes ajoutées avec « + Courses » (sacs, banque et autres personnages comptés).",
+        "What you still need for the recipes added with \"+ Shopping\" (bags, bank and other characters counted).")
 
     ---------------------------------------------------------------- Progression
     p = NewPage("progress", "Progression", "Progression", "Talents, sorts à apprendre, feuille de route et macros.",
@@ -1508,6 +1513,9 @@ local function Rest(msg) return (msg:match("^%s*%S+%s*(.-)%s*$")) or "" end
 Cmd("options option config", ToggleOptions)
 commands[""] = ToggleOptions
 Cmd("aide help ?", Help)
+Cmd("courses shopping liste", function(arg)
+    if arg == "vider" or arg == "clear" then CQ.ShopClear() else CQ.ShopPrint() end
+end)
 Cmd("bilan summary session", function(arg)
     CQ.PrintSummary(arg == "dernier" or arg == "derniere" or arg == "last" or arg == "previous")
 end)

@@ -380,6 +380,21 @@ local function BuildRecipePanel()
             RenderRecipePanel()
         end)
     end
+    -- + Courses : la recette dans la liste de courses
+    local cb = PanelButton(70, -110, -22, "GameFontHighlightSmall", "RIGHT")
+    SetL(cb.txt, "|cff88ccff+ Courses|r", "|cff88ccff+ Shopping|r")
+    cb:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(T("Ajouter cette recette à ta liste de courses", "Add this recipe to your shopping list"), 1, 1, 1)
+        GameTooltip:AddLine(T("Clic droit : voir la liste", "Right-click: show the list"), 0.6, 0.8, 1)
+        GameTooltip:Show()
+    end)
+    cb:SetScript("OnLeave", TipHide)
+    cb:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    cb:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then CQ.ShopPrint() elseif recipeSelected then CQ.ShopAdd(recipeSelected) end
+    end)
+    recipePanel.shopBtn = cb
     -- A- / A+ : taille du texte
     for _, d in ipairs({ { "A+", 1, -160 }, { "A-", -1, -178 } }) do
         local sb = PanelButton(18, d[3], -6, "GameFontNormalSmall")
@@ -433,6 +448,112 @@ RenderRecipePanel = function()
     end
 end
 
+------------------------------------------------------------------ liste de courses (suggestion du 20/12)
+-- « + Courses » dans le panneau d'une recette : ses composants vont dans une liste gardée pour le compte
+-- (DB.shop), lisible partout (/chill courses, Options > Métiers) : ce qu'il manque encore, en comptant tes
+-- sacs, ta banque et ce qu'ont tes autres personnages. Quand tu as tout pour une recette : un message.
+local function AltHave(id)
+    local n = 0
+    for _, o in ipairs(CQ.AltsOwners and CQ.AltsOwners(id, false) or {}) do n = n + o.total end
+    return n
+end
+
+local function ShopAdd(recipeID)
+    local ok, schem = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
+    if not ok or type(schem) ~= "table" or not schem.reagentSlotSchematics then return end
+    local basic = (Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic) or 1
+    local list = {}
+    for _, slot in ipairs(schem.reagentSlotSchematics) do
+        local r = slot.reagents and slot.reagents[1]
+        if r and r.itemID and (slot.reagentType == nil or slot.reagentType == basic) then
+            list[#list + 1] = { id = r.itemID, need = slot.quantityRequired or 1,
+                name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(r.itemID)) or nil }
+        end
+    end
+    if #list == 0 then return end
+    DB.shop = DB.shop or {}
+    local e = DB.shop[recipeID]
+    if e then e.n = e.n + 1 else DB.shop[recipeID] = { name = schem.name or ("#" .. recipeID), n = 1, reagents = list } end
+    e = DB.shop[recipeID]
+    e.done = nil
+    Print(string.format(T("Ajouté à ta liste de courses : |cffffd100%s|r x%d  (|cffffd100/chill courses|r)",
+        "Added to your shopping list: |cffffd100%s|r x%d  (|cffffd100/chill shopping|r)"), e.name, e.n))
+end
+CQ.ShopAdd = function(id) safe("courses", ShopAdd, id) end
+
+-- composants de toute la liste, additionnés : { {id, name, need, have, alts} }
+local function ShopTotals()
+    local byId, order = {}, {}
+    for _, e in pairs(DB.shop or {}) do
+        for _, r in ipairs(e.reagents) do
+            local t = byId[r.id]
+            if not t then
+                t = { id = r.id, name = r.name, need = 0 }
+                byId[r.id] = t
+                order[#order + 1] = t
+            end
+            t.need = t.need + r.need * (e.n or 1)
+            t.name = t.name or r.name
+        end
+    end
+    for _, t in ipairs(order) do
+        t.name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(t.id)) or t.name or ("#" .. t.id)
+        t.have, t.alts = ItemHave(t.id), AltHave(t.id)
+    end
+    table.sort(order, function(a, b) return a.name < b.name end)
+    return order
+end
+
+local function ShopPrint()
+    if not next(DB.shop or {}) then
+        Print(T("Ta liste de courses est vide. Dans la fenêtre des métiers, choisis une recette puis « + Courses ».",
+            "Your shopping list is empty. In the professions window, pick a recipe then \"+ Shopping\"."))
+        return
+    end
+    local names = {}
+    for _, e in pairs(DB.shop) do names[#names + 1] = e.name .. ((e.n or 1) > 1 and (" x" .. e.n) or "") end
+    table.sort(names)
+    Print(T("Liste de courses : ", "Shopping list: ") .. "|cffffd100" .. table.concat(names, ", ") .. "|r")
+    local missing = 0
+    for _, t in ipairs(ShopTotals()) do
+        local left = t.need - t.have
+        local line
+        if left <= 0 then
+            line = "|cff55ff55" .. t.name .. "  " .. t.need .. "/" .. t.need .. "|r"
+        else
+            missing = missing + 1
+            line = "|cffff5555" .. t.name .. "  " .. t.have .. "/" .. t.need .. string.format(T(" (il manque %d)", " (%d missing)"), left) .. "|r"
+            if t.alts > 0 then
+                line = line .. "|cff999999" .. string.format(T(" · %d chez tes autres personnages", " · %d on your other characters"), t.alts) .. "|r"
+            end
+        end
+        Print("  " .. line)
+    end
+    if missing == 0 then Print("|cff55ff55" .. T("Tu as tout !", "You have everything!") .. "|r") end
+    Print("|cff999999" .. T("/chill courses vider : effacer la liste", "/chill shopping clear: empty the list") .. "|r")
+end
+CQ.ShopPrint = function() safe("courses", ShopPrint) end
+CQ.ShopClear = function()
+    DB.shop = {}
+    Print(T("Liste de courses vidée.", "Shopping list cleared."))
+end
+
+-- tout est là pour une recette de la liste : on le dit une fois
+local function ShopCheck()
+    for _, e in pairs(DB.shop or {}) do
+        if not e.done then
+            local all = true
+            for _, r in ipairs(e.reagents) do
+                if ItemHave(r.id) < r.need * (e.n or 1) then all = false break end
+            end
+            if all then
+                e.done = true
+                Print(string.format(T("|cff55ff55Courses : tu as tout pour|r %s", "|cff55ff55Shopping: you have everything for|r %s"), e.name))
+            end
+        end
+    end
+end
+CQ.ShopCheck = function() if DB then safe("courses", ShopCheck) end end
 ------------------------------------------------------------------ vendeurs visités
 local function LearnVendor()
     if not DB or not GetMerchantNumItems or not GetMerchantItemLink then return end
@@ -485,6 +606,7 @@ On("MERCHANT_SHOW", function() safe("vendeur", LearnVendor) end)
 -- sacs modifiés : le panneau des composants se remet à jour
 On("BAG_UPDATE_DELAYED", function()
     if recipePanel and recipePanel:IsShown() then safe("recettes", RenderRecipePanel) end
+    CQ.ShopCheck()
 end)
 
 CQ.OnLanguage(function() if recipePanel and recipePanel:IsShown() then RenderRecipePanel() end end)

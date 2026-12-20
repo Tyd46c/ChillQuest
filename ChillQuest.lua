@@ -80,6 +80,7 @@ local defaults = {
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },
     recipes = { shown = true, size = 12, alpha = 0.8 },
+    shop = {},
     coinIcons = true,   -- argent avec les pièces dessinées (false = « 12 po 3 pa 4 pc »)
     nextLine = true,    -- bouton sablier avec niveau + prix du prochain lot (clic droit : version courte)
     corpse = true,      -- mort : la flèche TomTom guide vers le corps (false = désactivé)
