@@ -1,6 +1,6 @@
 -- ChillQuest - barre des consommables (comme ForeverConsumables) : une petite barre avec, pour chaque sorte
 -- présente dans tes sacs, le meilleur objet utilisable : nourriture, boisson, potion de soins, potion de mana,
--- bandage ; un clic l'utilise, le nombre est écrit dessus. Mage : en plus, Invocation d'eau et de nourriture
+-- bandage ; un clic l'utilise, le nombre est écrit dessus. Mage : en plus, après un trait, Invocation d'eau et de nourriture et les gemmes de mana
 -- (le plus haut rang connu).
 --   * l'objet choisi est celui du plus haut niveau requis que ton personnage peut utiliser ;
 --   * la barre ne change qu'hors combat (le jeu l'interdit en combat) ; la poignée à gauche (ou Alt +
@@ -15,6 +15,25 @@ CQ.UseDB(function(db) DB = db end)
 local SIZE = 32
 local KINDS = { "food", "drink", "heal", "mana", "bandage" }
 local CONJURE = { water = 5504, food = 587 }
+local GEMS = {                           -- de la plus faible à la plus forte
+    { item = 5514, spell = 759, fr = "Invocation d'une agate de mana", en = "Conjure Mana Agate" },
+    { item = 5513, spell = 3552, fr = "Invocation d'une jade de mana", en = "Conjure Mana Jade" },
+    { item = 8007, spell = 10053, fr = "Invocation d'une citrine de mana", en = "Conjure Mana Citrine" },
+    { item = 8008, spell = 10054, fr = "Invocation d'un rubis de mana", en = "Conjure Mana Ruby" },
+}
+
+-- sort connu : par son numéro, sinon par son nom (sur Forever le numéro ne suffit pas toujours)
+local function KnowsSpell(id, name)
+    for _, fn in ipairs({ IsPlayerSpell, IsSpellKnown }) do
+        local ok, known = pcall(fn or function() end, id)
+        if ok and known then return true end
+    end
+    if type(name) == "string" and C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, name)
+        if ok and info ~= nil then return true end
+    end
+    return false
+end
 
 local function Deferred() return CQ.AddOnLoaded("ForeverConsumables") end
 local function Active() return DB ~= nil and DB.cons.on and not Deferred() end
@@ -24,6 +43,7 @@ local function Lower(s) return type(s) == "string" and s:lower() or "" end
 
 -- la sorte d'un objet, ou nil
 local function KindOf(id)
+    for _, g in ipairs(GEMS) do if g.item == id then return nil end end   -- les gemmes ont leur place à part
     local ok, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, id)
     if not ok or classID ~= 0 then return nil end
     local name = Lower(C_Item.GetItemNameByID and C_Item.GetItemNameByID(id))
@@ -123,8 +143,8 @@ grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 -- un trait entre les objets et les sorts du mage (demandé le 20/12)
 local SEP = 9                            -- place prise par le trait (avec ses marges)
 local sep = bar:CreateTexture(nil, "ARTWORK")
-sep:SetColorTexture(1, 0.82, 0, 0.6)
-sep:SetWidth(1)
+sep:SetColorTexture(1, 0.82, 0, 0.9)
+sep:SetWidth(2)
 sep:Hide()
 
 local buttons = {}
@@ -166,13 +186,23 @@ local function Refresh()
         for _, key in ipairs({ "water", "food" }) do
             local sid = CONJURE[key]
             local known = IsSpellKnown and IsSpellKnown(sid)
-            if known then list[#list + 1] = { spell = sid } end
+            if known then list[#list + 1] = { spell = sid, mage = true } end
+        end
+        -- gemmes de mana (demandé le 20/12) : la gemme si elle est dans les sacs (un clic la boit), sinon
+        -- son sort d'invocation, en gris (un clic la fabrique)
+        for _, g in ipairs(GEMS) do
+            local n = C_Item.GetItemCount and C_Item.GetItemCount(g.item) or 0
+            if n > 0 then
+                list[#list + 1] = { item = g.item, count = n > 1 and n or nil, mage = true }
+            elseif KnowsSpell(g.spell, T(g.fr, g.en)) then
+                list[#list + 1] = { spell = g.spell, spellName = T(g.fr, g.en), gemItem = g.item, missing = true, mage = true }
+            end
         end
     end
     local x = FIRST
     sep:Hide()
     for i, e in ipairs(list) do
-        if e.spell and i > 1 and list[i - 1].item then       -- premier sort après des objets : le trait
+        if e.mage and i > 1 and not list[i - 1].mage then    -- première case du mage après les objets : le trait
             sep:ClearAllPoints()
             sep:SetPoint("TOPLEFT", bar, "TOPLEFT", x - GAP + math.floor(SEP / 2), -PAD - 2)
             sep:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", x - GAP + math.floor(SEP / 2), PAD + 2)
@@ -189,10 +219,13 @@ local function Refresh()
         else
             local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(e.spell)
             b:SetAttribute("type", "spell")
-            b:SetAttribute("spell", name or e.spell)          -- par le nom : le jeu prend le plus haut rang
-            b.icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e.spell))
+            b:SetAttribute("spell", name or e.spellName or e.spell)  -- par le nom : le jeu prend le plus haut rang
+            local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e.spell)
+            if not tex and e.missing then tex = C_Item.GetItemIconByID(e.gemItem or 0) end
+            b.icon:SetTexture(tex)
             b.count:SetText("")
         end
+        if b.icon.SetDesaturated then b.icon:SetDesaturated(e.missing and true or false) end
         b:ClearAllPoints()
         b:SetPoint("LEFT", bar, "LEFT", x, 0)
         b:Show()
