@@ -124,7 +124,7 @@ local defaults = {
     -- barres d'action (ActionBars.lua) : éteintes tant qu'on ne les allume pas (elles remplacent celles du jeu)
     actionbars = { on = false, hideBlizzard = true, locked = true, hotkeys = true, shortKeys = true, colors = true,
                    cdNumbers = true, macroNames = true, grid = false, bars = {} },
-    minibag = { on = true, open = false, perRow = 5, own = false },     -- tiroir de la minicarte (MinimapButtons.lua)
+    minibag = { on = true, open = false, perRow = 5, own = false, clock = true },     -- tiroir de la minicarte (MinimapButtons.lua)
     move = { on = true, keep = false, shift = false, frames = {} },    -- fenêtres du jeu déplaçables (MoveFrames.lua)
     salvage = { on = true },
     nav = { scale = 1 },

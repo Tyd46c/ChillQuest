@@ -6768,6 +6768,32 @@ class PetitsAddonsAbsorbes(Base):
         self.jeu.run("ChillQuestDB.hud.mmLetters = false SIM.ns.RefreshMinimapLetters()")
         self.assertEqual(self.jeu.eval(txt), "")
         self.sans_erreur()
+    def test_tiroir_dans_l_horloge_et_cliquable_apres_alt(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(3)
+        self.assertTrue(self.jeu.eval("ChillQuestMinibag:GetParent() == SIM.ns.clock"))
+        # Alt enfoncé puis relâché : le bouton reste cliquable
+        self.jeu.run("SIM.fire('MODIFIER_STATE_CHANGED', 'LALT', 1) SIM.fire('MODIFIER_STATE_CHANGED', 'LALT', 0)")
+        self.assertTrue(self.jeu.eval("ChillQuestMinibag:IsMouseEnabled() ~= false"))
+        # réglage éteint : retour au bord de la minicarte
+        self.jeu.run("ChillQuestDB.minibag.clock = false SIM.ns.UpdateMinibag()")
+        self.assertFalse(self.jeu.eval("ChillQuestMinibag:GetParent() == SIM.ns.clock"))
+        self.sans_erreur()
+    def test_portraits_maj_glisser_pas_alt_seul(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.frames.on = true SIM.ns.UpdateUnitFrames()")
+        drag = ("SIM.moved = nil local f = ChillQuestPlayerFrame f.StartMoving = function() SIM.moved = true end "
+                "f:GetScript('OnDragStart')(f)")
+        # Alt seul (c'est le ping) : ne bouge pas
+        self.jeu.run("IsAltKeyDown = function() return true end SIM.shift = false " + drag)
+        self.assertFalse(self.jeu.eval("SIM.moved == true"))
+        # Maj : bouge
+        self.jeu.run("IsAltKeyDown = function() return false end SIM.shift = true " + drag)
+        self.assertTrue(self.jeu.eval("SIM.moved == true"))
+        # Alt Gr (Ctrl + Alt) : bouge aussi
+        self.jeu.run("SIM.shift = false IsAltKeyDown = function() return true end IsControlKeyDown = function() return true end " + drag)
+        self.assertTrue(self.jeu.eval("SIM.moved == true"))
+        self.sans_erreur()
     def test_score_des_objets(self):
         self.jeu.run("""
             UnitClass = function() return 'Mage', 'MAGE', 8 end

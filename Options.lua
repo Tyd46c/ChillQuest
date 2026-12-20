@@ -331,8 +331,8 @@ local MODULES = {
     { "Réputation", "Reputation", "À chaque gain de réputation, une barre à l'écran : la faction, le gain, ton rang et où tu en es. Elle disparaît une minute après. Alt + glisser pour la déplacer.",
       "On every reputation gain, a bar on screen: the faction, the gain, your standing and your progress. It fades a minute later. Alt + drag to move it.",
       function() return DB.rep.on end, function(v) DB.rep.on = v end, id = "rep" },
-    { "Portraits ChillQuest", "ChillQuest portraits", "Remplace les portraits du joueur et de la cible : barre de vie en couleur, pourcentage, mana, Élite / Rare, bord rouge en combat. Alt + glisser pour les déplacer (hors combat).",
-      "Replaces the player and target portraits: coloured health bar, percent, mana, Elite / Rare, red edge in combat. Alt + drag to move them (out of combat).",
+    { "Portraits ChillQuest", "ChillQuest portraits", "Remplace les portraits du joueur et de la cible : barre de vie en couleur, pourcentage, mana, Élite / Rare, bord rouge en combat. Maj + glisser pour les déplacer (hors combat).",
+      "Replaces the player and target portraits: coloured health bar, percent, mana, Elite / Rare, red edge in combat. Shift + drag to move them (out of combat).",
       function() return DB.frames.on end, function(v) DB.frames.on = v; CQ.UpdateUnitFrames() end, id = "frames" },
     { "Sorts du maître de classe", "Class trainer spells", "Sous l'horloge : le livre (sorts à apprendre maintenant) et la montre (prochain lot et son prix) ; un message quand tu as assez d'argent.",
       "Under the clock: the book (spells to learn now) and the watch (next batch and its price); a message when you have enough money.",
@@ -997,6 +997,10 @@ local function BuildOptions()
     Toggle(p, "Tiroir : aussi le bouton ChillQuest", "Drawer: ChillQuest's button too", function() return DB.minibag.own end,
         function(v) DB.minibag.own = v; CQ.UpdateMinibag() end,
         "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
+    Toggle(p, "Tiroir : dans l'horloge", "Drawer: in the clock", function() return DB.minibag.clock ~= false end,
+        function(v) DB.minibag.clock = v; CQ.UpdateMinibag() end,
+        "OUI : le bouton du tiroir est dans l'horloge, à côté de la roue dentée. NON : au bord de la minicarte (Alt + glisser pour le déplacer).",
+        "YES: the drawer button sits in the clock, next to the gear. NO: at the edge of the minimap (Alt + drag to move it).")
     Toggle(p, "Minicarte : lettres N, E, S, O", "Minimap: N, E, S, W letters", function() return DB.hud.mmLetters ~= false end,
         function(v) DB.hud.mmLetters = v; CQ.RefreshMinimapLetters() end,
         "Les points cardinaux sur le bord de ta minicarte (ils tournent avec elle si elle tourne).",

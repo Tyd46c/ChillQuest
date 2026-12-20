@@ -1,7 +1,7 @@
 -- ChillQuest - portraits du joueur et de la cible (une version simple des cadres d'unité) : portrait, nom,
 -- niveau, barre de vie (couleur de classe, ou rouge / jaune / vert selon la cible), pourcentage de vie, barre
 -- de mana / rage / énergie ; « Élite » ou « Rare » pour la cible ; bord rouge en combat.
---   * clic gauche : cibler ; clic droit : le menu du jeu ; Alt + glisser (hors combat) : déplacer ;
+--   * clic gauche : cibler ; clic droit : le menu du jeu ; Maj + glisser (hors combat) : déplacer ;
 --   * éteints tant qu'on ne les allume pas (ils remplacent ceux du jeu) ; cacher ceux du jeu se défait au /reload ;
 --   * Forever : la vie et la mana sont des valeurs « secrètes » pour les addons. Les barres et le pourcentage
 --     les reçoivent sans que ChillQuest les lise : c'est le jeu qui les dessine.
@@ -89,16 +89,19 @@ local function NewFrame(unit, name, key, point, x, y)
     f.power:SetPoint("TOPRIGHT", f.health, "BOTTOMRIGHT", 0, -2)
     f.power.text:SetFont(STANDARD_TEXT_FONT, 8, "OUTLINE")
 
-    -- Alt + glisser, hors combat seulement (un cadre sécurisé ne bouge pas en combat)
+    -- Maj + glisser (ou Alt Gr), hors combat seulement (un cadre sécurisé ne bouge pas en combat). Pas Alt seul :
+    -- Alt + clic sur un portrait, c'est le ping, qui prenait le dessus (vu le 20/12)
     if CQ.Movable then CQ.Movable(f, key) end
     local start = f:GetScript("OnDragStart")
     f:SetScript("OnDragStart", function(self)
-        if IsAltKeyDown and IsAltKeyDown() and not Busy() and start then start(self) end
+        local shift = IsShiftKeyDown and IsShiftKeyDown()
+        local altGr = IsAltKeyDown and IsAltKeyDown() and IsControlKeyDown and IsControlKeyDown()
+        if (shift or altGr) and not Busy() and start then start(self) end
     end)
     f:SetScript("OnEnter", function(self)
         if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, self) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT") end
         if GameTooltip.SetUnit then pcall(GameTooltip.SetUnit, GameTooltip, self.unit) end
-        GameTooltip:AddLine(T("Alt + glisser : déplacer (hors combat)", "Alt + drag: move (out of combat)"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(T("Maj + glisser : déplacer (hors combat)", "Shift + drag: move (out of combat)"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)

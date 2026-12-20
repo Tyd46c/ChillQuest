@@ -38,7 +38,13 @@ main.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 main.count = main:CreateFontString(nil, "OVERLAY")
 main.count:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
 main.count:SetPoint("BOTTOMRIGHT", 2, -2)
-if CQ.Movable then CQ.Movable(main, "minibag", true) end
+-- Alt + glisser pour le déplacer, mais il reste cliquable sans Alt (en « cadre Alt », il perdait la souris
+-- dès qu'on relâchait Alt) ; dans l'horloge, il ne bouge pas
+main:SetScript("OnDragStart", function(self)
+    if self.inClock or not (IsAltKeyDown and IsAltKeyDown()) then return end
+    self:StartMoving()
+end)
+if CQ.Movable then CQ.Movable(main, "minibag") end
 
 local tray = CreateFrame("Frame", "ChillQuestMinibagTray", main)
 tray:SetFrameStrata("HIGH")
@@ -65,7 +71,8 @@ local function Layout()
     local cols, rows = math.min(n, per), math.ceil(n / per)
     tray:SetSize(cols * (SIZE + GAP) + GAP, rows * (SIZE + GAP) + GAP)
     tray:ClearAllPoints()
-    tray:SetPoint("TOPRIGHT", main, "TOPLEFT", -2, 0)
+    if main.inClock then tray:SetPoint("TOPRIGHT", main, "BOTTOMRIGHT", 0, -2)   -- dans l'horloge : le tiroir s'ouvre dessous
+    else tray:SetPoint("TOPRIGHT", main, "TOPLEFT", -2, 0) end
     main.count:SetText(#shown > 0 and #shown or "")
 end
 
@@ -139,7 +146,40 @@ main:SetScript("OnEnter", function(self)
 end)
 main:SetScript("OnLeave", TipHide)
 
+-- dans l'horloge (demandé le 20/12) : à gauche des petites icônes du haut ; sinon au bord de la minicarte
+local function Dock()
+    local clock = CQ.clock
+    local want = DB.minibag.clock ~= false and clock ~= nil
+    if want then
+        main.inClock = true
+        main:SetParent(clock)
+        main:SetFrameStrata(clock:GetFrameStrata())
+        main:SetFrameLevel((clock:GetFrameLevel() or 1) + 5)
+        main:SetSize(16, 16)
+        main:ClearAllPoints()
+        main:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -44, -4)
+        main.bg:SetColorTexture(0, 0, 0, 0)
+        main.icon:SetAllPoints()
+        main:RegisterForDrag()                       -- pas de déplacement : sa place est dans l'horloge
+    elseif main.inClock then
+        main.inClock = nil
+        main:SetParent(UIParent)
+        main:SetFrameStrata("MEDIUM")
+        main:SetSize(22, 22)
+        main.bg:SetColorTexture(0.05, 0.05, 0.07, 0.85)
+        main.icon:ClearAllPoints()
+        main.icon:SetPoint("TOPLEFT", 3, -3)
+        main.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+        main:ClearAllPoints()
+        local pos = DB.pos and DB.pos.minibag
+        if pos and pos.point then main:SetPoint(pos.point, UIParent, pos.point, pos.x or 0, pos.y or 0)
+        else main:SetPoint("TOPRIGHT", Minimap or UIParent, "BOTTOMLEFT", 18, 18) end
+        main:RegisterForDrag("LeftButton")
+    end
+end
+
 local function Apply()
+    Dock()
     main:SetShown(Active() and true or false)
     if Active() then
         Scan()
