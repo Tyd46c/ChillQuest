@@ -1194,6 +1194,37 @@ local function BankBags()
 end
 CQ.BankBags = BankBags                 -- aussi pour l'inventaire des personnages (Alts.lua)
 
+-- relevé de la banque de ce client (vu le 20/12 : Forever annonce les onglets ; on regarde ce qu'il sait
+-- vraiment faire pour les emplacements de sacs et les achats), écrit dans la sauvegarde
+local function BankDiag()
+    local E = Enum and Enum.BagIndex or {}
+    local d = { tabs = {}, classic = {}, cbank = {}, globals = {} }
+    for i = 1, 8 do
+        local id = E["CharacterBankTab_" .. i]
+        if id then d.tabs[i] = id .. "=" .. NumSlots(id) end
+    end
+    local first = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1
+    for _, id in ipairs({ E.Bank or BANK_CONTAINER or -1, first, first + 1, first + 2, first + 3, first + 4, first + 5, first + 6 }) do
+        d.classic[#d.classic + 1] = id .. "=" .. NumSlots(id)
+    end
+    if C_Bank then for k, v in pairs(C_Bank) do if type(v) == "function" then d.cbank[#d.cbank + 1] = k end end end
+    table.sort(d.cbank)
+    for _, n in ipairs({ "GetNumBankSlots", "GetBankSlotCost", "PurchaseSlot", "PickupBagFromSlot", "NUM_BANKBAGSLOTS",
+                         "BankFrame", "BankSlotsFrame", "BankFramePurchaseButton", "BankPanel" }) do
+        d.globals[n] = type(_G[n])
+    end
+    if GetNumBankSlots then local ok, n, full = pcall(GetNumBankSlots) d.numBankSlots = tostring(n) .. "/" .. tostring(full) end
+    if C_Bank and C_Bank.CanPurchaseBankTab and Enum and Enum.BankType then
+        local ok, v = pcall(C_Bank.CanPurchaseBankTab, Enum.BankType.Character)
+        d.canBuyTab = tostring(v)
+    end
+    if C_Bank and C_Bank.FetchNextPurchasableBankTabData and Enum and Enum.BankType then
+        local ok, t = pcall(C_Bank.FetchNextPurchasableBankTabData, Enum.BankType.Character)
+        d.nextTabCost = ok and type(t) == "table" and tostring(t.tabCost) or tostring(t)
+    end
+    DB.bags.bankDiag = d
+end
+
 local bankWin = CreateFrame("Frame", "ChillQuestBank", UIParent)
 bankWin:SetFrameStrata("MEDIUM")
 bankWin:SetToplevel(true)
@@ -1540,6 +1571,7 @@ bankWin:SetScript("OnShow", function() Refresh(bankView) end)
 
 On("BANKFRAME_OPENED", function()
     bankOpen = true
+    if DB then safe("banque", BankDiag) end
     if not Active() then return end
     MuteGameBank(true)
     bankWin:SetScale(DB.bags.scale or 1)
