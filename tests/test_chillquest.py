@@ -6862,6 +6862,17 @@ class NouveautesDu20Decembre(Base):
         self.assertEqual(list(self.jeu.eval("SIM.ns.UsedInProfessions(2589)").values()), ["Couture", "Secourisme"])
         self.assertIsNone(self.jeu.eval("SIM.ns.UsedInProfessions(1234)"))   # une arme : rien
         self.sans_erreur()
+    def test_consommables_achetes_avant_l_invoque_a_niveau_egal(self):
+        self.jeu.connexion()
+        better = "SIM.ns.ConsBetter"
+        # plus haut niveau : gagne toujours, même invoqué
+        self.assertTrue(self.jeu.eval(better + "({ id = 8079, req = 45, conj = true, count = 20 }, { id = 1, req = 35, conj = false, count = 3 })"))
+        # même niveau : l'eau achetée passe avant l'invoquée
+        self.assertTrue(self.jeu.eval(better + "({ id = 1, req = 35, conj = false, count = 8 }, { id = 8078, req = 35, conj = true, count = 20 })"))
+        self.assertFalse(self.jeu.eval(better + "({ id = 8078, req = 35, conj = true, count = 20 }, { id = 1, req = 35, conj = false, count = 8 })"))
+        # deux achetées du même niveau : la plus petite pile d'abord
+        self.assertTrue(self.jeu.eval(better + "({ id = 2, req = 35, conj = false, count = 3 }, { id = 1, req = 35, conj = false, count = 8 })"))
+        self.sans_erreur()
     def test_objets_des_autres_personnages(self):
         self.jeu.connexion()
         self.jeu.run("""ChillQuestDB.alts.chars['Autre-'] = { class = 'MAGE', bags = { [2589] = 2 }, bank = { [2589] = 10 } }

@@ -70,6 +70,22 @@ local function ReqLevel(id)
     return (ok and tonumber(r)) or 0
 end
 
+-- eau et nourriture invoquées par le mage (tous les rangs) : elles se refont gratuitement
+local CONJURED = {}
+for _, id in ipairs({ 5350, 2288, 2136, 3772, 8077, 8078, 8079, 5349, 1113, 1114, 1487, 8075, 8076 }) do CONJURED[id] = true end
+
+-- c vaut-il mieux que b ? D'abord le plus haut niveau requis ; à niveau égal (demandé le 20/12, pour vider
+-- les sacs) : ce qui est acheté ou ramassé avant l'invoqué, puis la plus petite pile (elle libère une case
+-- plus vite)
+local function Better(c, b)
+    if not b then return true end
+    if c.req ~= b.req then return c.req > b.req end
+    if c.conj ~= b.conj then return not c.conj end
+    if c.count ~= b.count then return c.count < b.count end
+    return c.id < b.id
+end
+CQ.ConsBetter = Better
+
 -- { sorte = { id, nombre } } : le meilleur de chaque sorte
 local function Scan()
     local best, mine = {}, UnitLevel("player") or 1
@@ -83,13 +99,12 @@ local function Scan()
                 local k = KindOf(id)
                 local req = ReqLevel(id)
                 if k and req <= mine then
-                    local b = best[k]
-                    if not b or req > b.req then best[k] = { id = id, req = req } end
+                    local c = { id = id, req = req, conj = CONJURED[id] == true, count = C_Item.GetItemCount(id) or 0 }
+                    if Better(c, best[k]) then best[k] = c end
                 end
             end
         end
     end
-    for _, b in pairs(best) do b.count = C_Item.GetItemCount(b.id) end
     return best
 end
 CQ.ConsScan = Scan
