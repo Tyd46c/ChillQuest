@@ -981,7 +981,7 @@ class PorteeEnnemi(Base):
     def test_commande_portee_explique_ce_que_le_client_donne(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill portee")
-        self.assertIn("Cible un ennemi", self.jeu.sortie())
+        self.assertIn("Cible d'abord un ennemi", self.jeu.sortie())
         self.jeu.sim.clear_output()
         self.cible(22)
         self.jeu.cmd("/chill portee")
@@ -1463,7 +1463,7 @@ class Mort(Base):
         self.assertEqual(self.jeu.sortie().count("Quête prête à rendre"), 1)
         self.sans_erreur()
     def test_liste_de_courses_des_metiers(self):
-        """Suggestion du 20/12 : ce qu'il manque pour les recettes choisies, autres personnages compris."""
+        """Suggestion du 20/12 : ce qu'il manque pour les recettes choisies, autres personnages compris ; dans sa fenêtre."""
         self.jeu.connexion()
         self.jeu.run("""
             SIM.items[2589] = { name = "Linen Cloth" }
@@ -1476,25 +1476,32 @@ class Mort(Base):
             local realm = GetRealmName()
             ChillQuestDB.alts.chars["Alt-" .. realm] = { class = "MAGE", bags = { [2589] = 2 }, bank = {} }
         """)
+        texte = lambda: self.jeu.eval("ChillQuestShop.fullText") or ""
         self.jeu.cmd("/chill courses")
-        self.assertIn("vide", self.jeu.sortie())
+        self.assertTrue(self.jeu.eval("ChillQuestShop:IsShown()"))
+        self.assertIn("Vide", texte())
         self.jeu.run("CreateFrame(\"Frame\", \"ProfessionsFrame\", UIParent) SIM.ns.BuildShopBar()")
         self.assertTrue(self.jeu.eval("ChillQuestShopBar ~= nil and ChillQuestShopBar.add ~= nil"))
         self.jeu.run("SIM.ns.ShopAdd(1234) SIM.ns.ShopAdd(1234)")       # deux fois : x2
         self.assertIn("x2", self.jeu.sortie())
-        self.jeu.cmd("/chill courses")
-        out = self.jeu.sortie()
+        out = texte()                                                   # la fenêtre ouverte suit
         self.assertIn("Linen Cloth  1/8 (il manque 7)", out)
         self.assertIn("2 chez tes autres personnages", out)
         self.assertIn("Secret Powder  0/2", out)
+        # la croix retire une recette
+        self.jeu.run("ChillQuestShop.rows[2].del:GetScript('OnClick')(ChillQuestShop.rows[2].del)")
+        self.assertIn("Linen Cloth  1/4", texte())
+        self.jeu.run("SIM.ns.ShopAdd(1234)")
         # tout acheté : un message, une seule fois
         self.jeu.run("SIM.bags[2589] = 8 SIM.bags[999] = 2")
         self.jeu.sim.fire("BAG_UPDATE_DELAYED")
         self.jeu.sim.fire("BAG_UPDATE_DELAYED")
         self.assertEqual(self.jeu.sortie().count("tu as tout pour"), 1)
-        self.jeu.cmd("/chill courses vider")
-        self.jeu.cmd("/chill courses")
-        self.assertIn("vide", self.jeu.sortie().split("vidée")[-1])
+        self.assertIn("Linen Cloth  8/8", texte())
+        self.jeu.run("SIM.click('Vider la liste')")
+        self.assertIn("Vide", texte())
+        self.jeu.cmd("/chill courses")                                  # 2e fois : ferme
+        self.assertFalse(self.jeu.eval("ChillQuestShop:IsShown()"))
         self.sans_erreur()
     def test_reglages_propres_a_un_personnage(self):
         """Suggestion du 20/12 : un personnage peut avoir ses propres réglages."""
@@ -2210,7 +2217,7 @@ class Langues(Base):
         self.assertIsNone(self.jeu.db().ideas[1])
         self.jeu.run("SIM.enemy = nil SIM.npc = nil")
         self.jeu.cmd("/chill portée")                          # sans cible : le conseil, pas d'erreur
-        self.assertIn("Cible un ennemi", self.jeu.sortie())
+        self.assertIn("Cible d'abord un ennemi", self.jeu.sortie())
         self.jeu.cmd("/chill portee cadre")
         self.assertFalse(self.jeu.db().range.shown)
         self.sans_erreur()
@@ -7210,8 +7217,8 @@ class PetitsAddonsAbsorbes(Base):
         self.assertIn("|Haddon:ChillQuest:shoplist|h[Voir la liste]|h", out)
         self.assertNotIn("/chill courses", out)
         self.jeu.run("SIM.ns.OnLink('addon:ChillQuest:shoplist')")
-        self.assertIn("Lin  0/2", self.jeu.sortie())
-        self.jeu.run("SIM.ns.OnLink('addon:ChillQuest:shopclear')")
+        self.assertIn("Lin  0/2", self.jeu.eval("ChillQuestShop.fullText"))
+        self.jeu.run("SIM.click('Vider la liste')")
         self.assertIn("vidée", self.jeu.sortie())
         self.jeu.run("SIM.ns.OnLink('addon:Autre:truc') SIM.ns.OnLink('item:123')")    # liens des autres : ignorés
         self.sans_erreur()

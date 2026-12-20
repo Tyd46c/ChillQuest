@@ -473,11 +473,12 @@ local function ShopAdd(recipeID)
     if #list == 0 then return end
     DB.shop = DB.shop or {}
     local e = DB.shop[recipeID]
-    if e then e.n = e.n + 1 else DB.shop[recipeID] = { name = schem.name or ("#" .. recipeID), n = 1, reagents = list } end
+    if e then e.n = e.n + 1 else DB.shop[recipeID] = { name = schem.name or ("#" .. recipeID), n = 1, reagents = list, out = schem.outputItemID } end
     e = DB.shop[recipeID]
     e.done = nil
     Print(string.format(T("Ajouté à ta liste de courses : |cffffd100%s|r x%d  ", "Added to your shopping list: |cffffd100%s|r x%d  "), e.name, e.n)
-        .. CQ.Link("Voir la liste", "Show the list", "shoplist", function() CQ.ShopPrint() end))
+        .. CQ.Link("Voir la liste", "Show the list", "shoplist", function() CQ.ShopOpen() end))
+    if CQ.ShopRender then CQ.ShopRender() end
 end
 CQ.ShopAdd = function(id) safe("courses", ShopAdd, id) end
 
@@ -504,40 +505,144 @@ local function ShopTotals()
     return order
 end
 
-local function ShopPrint()
-    if not next(DB.shop or {}) then
-        Print(T("Ta liste de courses est vide. Dans la fenêtre des métiers, choisis une recette puis « + Courses ».",
-            "Your shopping list is empty. In the professions window, pick a recipe then \"+ Shopping\"."))
-        return
-    end
-    local names = {}
-    for _, e in pairs(DB.shop) do names[#names + 1] = e.name .. ((e.n or 1) > 1 and (" x" .. e.n) or "") end
-    table.sort(names)
-    Print(T("Liste de courses : ", "Shopping list: ") .. "|cffffd100" .. table.concat(names, ", ") .. "|r")
-    local missing = 0
-    for _, t in ipairs(ShopTotals()) do
-        local left = t.need - t.have
-        local line
-        if left <= 0 then
-            line = "|cff55ff55" .. t.name .. "  " .. t.need .. "/" .. t.need .. "|r"
-        else
-            missing = missing + 1
-            line = "|cffff5555" .. t.name .. "  " .. t.have .. "/" .. t.need .. string.format(T(" (il manque %d)", " (%d missing)"), left) .. "|r"
-            if t.alts > 0 then
-                line = line .. "|cff999999" .. string.format(T(" · %d chez tes autres personnages", " · %d on your other characters"), t.alts) .. "|r"
-            end
+-- La liste dans sa propre fenêtre (demandé le 20/12 : « mieux dans une fenêtre dédiée ») : les recettes
+-- (un clic sur la croix en retire une), puis les composants additionnés, rouges tant qu'il en manque.
+-- Elle se met à jour toute seule quand tes sacs changent.
+local shopWin
+local ShopRender
+local function ShopRow(i)
+    shopWin.rows = shopWin.rows or {}
+    local r = shopWin.rows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, shopWin)
+    r:SetSize(316, 18)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(16, 16)
+    r.icon:SetPoint("LEFT")
+    r.txt = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r.txt:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    r.txt:SetPoint("RIGHT", -22, 0)
+    r.txt:SetJustifyH("LEFT")
+    r.txt:SetWordWrap(false)
+    r.del = CreateFrame("Button", nil, r)
+    r.del:SetSize(16, 16)
+    r.del:SetPoint("RIGHT")
+    r.del.t = r.del:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    r.del.t:SetAllPoints()
+    r.del.t:SetText("|cffff5555x|r")
+    r.del:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(T("En retirer une", "Remove one"), 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    r.del:SetScript("OnLeave", TipHide)
+    r.del:SetScript("OnClick", function(self)
+        local e = DB.shop[self.rid]
+        if e then
+            e.n = (e.n or 1) - 1
+            if e.n <= 0 then DB.shop[self.rid] = nil end
         end
-        Print("  " .. line)
+        ShopRender()
+    end)
+    shopWin.rows[i] = r
+    return r
+end
+
+local function BuildShopWin()
+    shopWin = CreateFrame("Frame", "ChillQuestShop", UIParent)
+    shopWin:SetSize(340, 120)
+    shopWin:SetPoint("CENTER", -300, 60)
+    shopWin:SetFrameStrata("HIGH")
+    shopWin:EnableMouse(true)
+    shopWin:SetToplevel(true)
+    shopWin.bg = shopWin:CreateTexture(nil, "BACKGROUND")
+    shopWin.bg:SetAllPoints()
+    shopWin.bg:SetColorTexture(0.05, 0.05, 0.07, 0.92)
+    CQ.Skin(shopWin, true)
+    CQ.Movable(shopWin, "shop")
+    local title = shopWin:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", 0, -10)
+    SetL(title, "Liste de courses", "Shopping list")
+    shopWin.clear = CQ.MakeButton(shopWin, "Vider la liste", "Clear the list", 120, 0.45, 0.2, 0.2)
+    shopWin.clear:SetPoint("BOTTOMRIGHT", -12, 10)
+    shopWin.clear:SetScript("OnClick", function() CQ.ShopClear() end)
+    shopWin.status = shopWin:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    shopWin.status:SetPoint("BOTTOMLEFT", 14, 14)
+    shopWin:SetScript("OnHide", function() end)
+    if UISpecialFrames then table.insert(UISpecialFrames, "ChillQuestShop") end    -- Échap la ferme
+    shopWin:Hide()
+end
+
+ShopRender = function()
+    if not (shopWin and shopWin:IsShown()) then return end
+    local y, i, all = -32, 0, {}
+    local function Line(text, icon, rid, gap)
+        i = i + 1
+        local r = ShopRow(i)
+        r:ClearAllPoints()
+        y = y - (gap or 0)
+        r:SetPoint("TOPLEFT", 12, y)
+        r.icon:SetTexture(icon)
+        r.icon:SetShown(icon ~= nil)
+        r.txt:SetText(text)
+        r.del.rid = rid
+        r.del:SetShown(rid ~= nil)
+        r:Show()
+        y = y - 19
+        all[#all + 1] = text
     end
-    if missing == 0 then Print("|cff55ff55" .. T("Tu as tout !", "You have everything!") .. "|r") end
-    Print("  " .. CQ.Link("Vider la liste", "Clear the list", "shopclear", function() CQ.ShopClear() end))
+    local rec = {}
+    for rid, e in pairs(DB.shop or {}) do rec[#rec + 1] = { rid = rid, e = e } end
+    table.sort(rec, function(a, b) return a.e.name < b.e.name end)
+    if #rec == 0 then
+        Line("|cffaaaaaa" .. T("Vide. Dans la fenêtre des métiers : une recette, puis « + Courses ».",
+            "Empty. In the professions window: a recipe, then \"+ Shopping\".") .. "|r")
+    else
+        Line("|cffffd100" .. T("Recettes", "Recipes") .. "|r")
+        for _, x in ipairs(rec) do
+            local icon = x.e.out and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(x.e.out) or nil
+            Line(x.e.name .. ((x.e.n or 1) > 1 and ("  |cffaaaaaax" .. x.e.n .. "|r") or ""), icon, x.rid)
+        end
+        Line("|cffffd100" .. T("Composants", "Reagents") .. "|r", nil, nil, 6)
+        local missing = 0
+        for _, c in ipairs(ShopTotals()) do
+            local left = c.need - c.have
+            local txt
+            if left <= 0 then
+                txt = "|cff55ff55" .. c.name .. "  " .. c.need .. "/" .. c.need .. "|r"
+            else
+                missing = missing + 1
+                txt = "|cffff5555" .. c.name .. "  " .. c.have .. "/" .. c.need .. string.format(T(" (il manque %d)", " (%d missing)"), left) .. "|r"
+                if c.alts > 0 then txt = txt .. "|cff999999" .. string.format(T(" · %d chez tes autres personnages", " · %d on your other characters"), c.alts) .. "|r" end
+            end
+            Line(txt, C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(c.id) or nil)
+        end
+        shopWin.status:SetText(missing == 0 and ("|cff55ff55" .. T("Tu as tout !", "You have everything!") .. "|r") or "")
+    end
+    if #rec == 0 then shopWin.status:SetText("") end
+    for k = i + 1, #(shopWin.rows or {}) do shopWin.rows[k]:Hide() end
+    shopWin:SetHeight(-y + 44)
+    shopWin.fullText = table.concat(all, "\n")        -- texte complet (tests)
+end
+
+local function ShopPrint()                -- ouvre / ferme la fenêtre (le nom reste : boutons, lien, /chill courses)
+    if not shopWin then BuildShopWin() end
+    if shopWin:IsShown() then shopWin:Hide() return end
+    shopWin:Show()
+    ShopRender()
 end
 CQ.ShopPrint = function() safe("courses", ShopPrint) end
+CQ.ShopRender = function() safe("courses", ShopRender) end
+CQ.ShopOpen = function()
+    if not shopWin then BuildShopWin() end
+    shopWin:Show()
+    safe("courses", ShopRender)
+end
 CQ.ShopClear = function()
     DB.shop = {}
     Print(T("Liste de courses vidée.", "Shopping list cleared."))
+    safe("courses", ShopRender)
 end
-
 -- tout est là pour une recette de la liste : on le dit une fois
 local function ShopCheck()
     for _, e in pairs(DB.shop or {}) do
@@ -632,6 +737,7 @@ On("MERCHANT_SHOW", function() safe("vendeur", LearnVendor) end)
 On("BAG_UPDATE_DELAYED", function()
     if recipePanel and recipePanel:IsShown() then safe("recettes", RenderRecipePanel) end
     CQ.ShopCheck()
+    if CQ.ShopRender then CQ.ShopRender() end
 end)
 
 CQ.OnLanguage(function() if recipePanel and recipePanel:IsShown() then RenderRecipePanel() end end)

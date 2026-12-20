@@ -238,8 +238,8 @@ end
 
 local function NoBuild()
     Print(T("Pas encore de build pour ta classe dans ChillQuest.", "No build for your class in ChillQuest yet.")
-        .. " |cff999999" .. T("(/chill talents importer : ton propre build, lien du calculateur Icy Veins)",
-            "(/chill talents import: your own build, Icy Veins calculator link)") .. "|r")
+        .. "  " .. CQ.Link("Importer un build", "Import a build", "tal_import", function() CQ.TalentsCommand("importer", "importer") end))
+
 end
 
 local function PrintGuide()
@@ -249,7 +249,8 @@ local function PrintGuide()
     if not b then NoBuild() return end
     local n = #ClassBuilds()
     Print(T("Guide de talents : ", "Talent guide: ") .. "|cffffd100" .. BuildName(b) .. "|r"
-        .. (n > 1 and (" |cff999999" .. string.format(T("(%d builds : /chill talents liste)", "(%d builds: /chill talents list)"), n) .. "|r") or ""))
+        .. (n > 1 and ("  " .. CQ.Link("Voir les builds", "See the builds", "tal_list", function() CQ.TalentsCommand("liste", "liste") end)) or ""))
+
     local i, p, t = NextPoint(b, tree)
     if not i then
         Print(T("Build terminé : tous ses points sont placés.", "Build complete: all its points are placed."))
@@ -272,14 +273,14 @@ local function PrintBuilds()
     if #list == 0 then NoBuild() return end
     local cur, chosen = CurrentBuild()
     local mark = chosen and T("(choisi)", "(chosen)") or T("(suivi : le plus proche de tes talents)", "(followed: closest to your talents)")
-    Print(T("Builds de ta classe (/chill talents choisir N) :", "Builds for your class (/chill talents choose N):"))
+    Print(T("Builds de ta classe (un clic sur [Choisir] pour le suivre) :", "Builds for your class (click [Choose] to follow it):"))
     for i, b in ipairs(list) do
-        Print(string.format("  %d. %s%s%s", i, BuildName(b),
+        local links = (b ~= cur or not chosen) and ("  " .. CQ.Link("Choisir", "Choose", "tal_choose" .. i, function() Choose(i) end)) or ""
+        if b.own then links = links .. " " .. CQ.Link("Supprimer", "Delete", "tal_del" .. i, function() DeleteBuild(i) end) end
+        Print(string.format("  %d. %s%s%s%s", i, BuildName(b),
             b.own and (" |cff999999" .. (b.own.from and T("(enregistré)", "(saved)") or T("(importé)", "(imported)")) .. "|r") or "",
-            b == cur and (" |cff55ff55" .. mark .. "|r") or ""))
+            b == cur and (" |cff55ff55" .. mark .. "|r") or "", links))
     end
-    Print("  |cff999999" .. T("/chill talents importer : ton propre build (lien du calculateur Icy Veins) ; /chill talents enregistrer : l'arbre de ce personnage",
-        "/chill talents import: your own build (Icy Veins calculator link) ; /chill talents save: this character's tree") .. "|r")
 end
 
 ------------------------------------------------------------------ fenêtre des talents : cadre vert
@@ -642,8 +643,8 @@ local function ImportLink(text, name)
         safe("talents", RefreshGlow)
         PrintGuide()
     elseif new then
-        Print(string.format(T("Build de %s importé : %s (%d points). Tes personnages de cette classe le trouveront dans /chill talents liste.",
-            "%s build imported: %s (%d points). Your characters of that class will find it in /chill talents list."),
+        Print(string.format(T("Build de %s importé : %s (%d points). Tes personnages de cette classe le trouveront dans la liste des builds.",
+            "%s build imported: %s (%d points). Your characters of that class will find it in the build list."),
             ClassName(class), label, n))
     else
         Print(string.format(T("Ce build de %s est déjà là : %s.", "This %s build is already there: %s."), ClassName(class), label))
@@ -660,8 +661,8 @@ end
 local function DeleteBuild(n)
     local b = ClassBuilds()[n]
     if not (b and b.own) then
-        Print(T("Seuls tes builds importés ou enregistrés peuvent être supprimés (/chill talents liste : ils sont marqués).",
-            "Only your imported or saved builds can be deleted (/chill talents list: they are marked)."))
+        Print(T("Seuls tes builds importés ou enregistrés peuvent être supprimés (ils sont marqués dans la liste).",
+            "Only your imported or saved builds can be deleted (they are marked in the list)."))
         return
     end
     local list = DB.talents.custom[ClassToken() or ""] or {}
@@ -760,8 +761,8 @@ local function SaveTree(name)
         or T("Arbre enregistré : %s (%d points, dont %d dans l'ordre où tu les as placés).",
             "Tree saved: %s (%d points, %d of them in the order you placed them)."),
         "|cffffd100" .. entry.name .. "|r", #order, noted)
-        .. " |cff999999" .. T("Tes autres personnages de cette classe le trouveront dans /chill talents liste.",
-            "Your other characters of this class will find it in /chill talents list.") .. "|r")
+        .. " |cff999999" .. T("Tes autres personnages de cette classe le trouveront dans la liste des builds.",
+            "Your other characters of this class will find it in the build list.") .. "|r")
     return true
 end
 

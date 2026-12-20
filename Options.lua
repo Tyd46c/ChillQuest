@@ -423,8 +423,8 @@ local function ShowWelcome()
                 ApplyPreset(c[1])
                 DB.welcomed = true
                 welcome:Hide()
-                Print(T("C'est parti ! Tout se règle dans les options : |cffffd100/chill|r (ou la roue dentée de l'horloge).",
-                    "Let's go! Everything can be changed in the options: |cffffd100/chill|r (or the clock's gear)."))
+                Print(T("C'est parti ! Tout se règle dans les options (la roue dentée de l'horloge).",
+                    "Let's go! Everything can be changed in the options (the clock's gear)."))
             end)
             welcome["choice_" .. c[1]] = b
         end
@@ -690,9 +690,7 @@ local function SwitchLanguage(choice)
     CQ.SetLang(choice, true)
     local name = CQ.LANG_NAMES[CQ.Lang()] or CQ.Lang()
     if choice then
-        Print(string.format(T("Langue : %s.", "Language: %s."), name)
-            .. " |cff999999" .. T("(/chill langue fr | en | de | es | it | pt | ru | auto)",
-                "(/chill language fr | en | de | es | it | pt | ru | auto)") .. "|r")
+        Print(string.format(T("Langue : %s.", "Language: %s."), name))
     else
         Print(string.format(T("Langue : celle du jeu (%s).", "Language: same as the game (%s)."), name))
     end
@@ -1831,8 +1829,8 @@ On("PLAYER_LOGIN", function()
         end
         local n = CQ.ReadyCount()
         if n > 0 then
-            Print(string.format(T("%d quête(s) à rendre dans ton journal (|cffffd100/chill rendre|r).",
-                "%d quest(s) to turn in in your quest log (|cffffd100/chill turnin|r)."), n))
+            Print(string.format(T("%d quête(s) à rendre dans ton journal.  ", "%d quest(s) to turn in in your quest log.  "), n)
+                .. CQ.Link("Voir", "Show", "readylist", function() CQ.PrintReady() end))
         end
         safe("sorts", CQ.PrintLearnable, true, false)
     end)

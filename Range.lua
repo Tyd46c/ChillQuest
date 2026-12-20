@@ -326,7 +326,7 @@ end
 -- /chill portee : ce que le client répond pour la cible (pour savoir si la distance exacte est possible)
 local function PrintRangeDebug()
     if not (UnitExists and UnitExists("target")) then
-        Print(T("Cible un ennemi, puis retape |cffffd100/chill portee|r.", "Target an enemy, then type |cffffd100/chill range|r again."))
+        Print(T("Cible d'abord un ennemi.", "Target an enemy first."))
         return
     end
     local function show(v)

@@ -892,7 +892,7 @@ routeBtn:SetScript("OnEnter", function(self)
     Tip(self, T("Feuille de route", "Route"))
     GameTooltip:AddLine(T("Rappels, zones pour ton niveau, build de talents, macros.",
         "Reminders, zones for your level, talent build, macros."), 1, 1, 1)
-    GameTooltip:AddLine(T("Clic : ouvrir / fermer (comme /chill route)", "Click: open / close (same as /chill route)"), 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(T("Clic : ouvrir / fermer", "Click: open / close"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 routeBtn:SetScript("OnLeave", function(self) self:SetAlpha(0.7) TipHide() end)

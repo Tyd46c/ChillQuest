@@ -293,7 +293,7 @@ clock:SetScript("OnEnter", function(self)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(T("Clic droit : 12h / 24h", "Right-click: 12h / 24h"), 0.6, 0.6, 0.6)
-    GameTooltip:AddLine(T("Glisser : déplacer (/chill verrou)", "Drag: move (/chill lock)"), 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(T("Glisser : déplacer", "Drag: move"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 clock:SetScript("OnLeave", TipHide)
@@ -441,8 +441,8 @@ end
 local function PrintIdeas()
     local list = DB.ideas or {}
     if #list == 0 then
-        Print(T("Aucune idée enregistrée. Clique sur le bouton Idée de l'horloge ou tape /chill idee ton texte.",
-                "No idea saved yet. Click the clock's Idea button or type /chill idea your text."))
+        Print(T("Aucune idée enregistrée. Clique sur l'icône Idée sous l'horloge.",
+                "No idea saved yet. Click the Idea icon under the clock."))
         return
     end
     Print(string.format(T("%d idée(s) :", "%d idea(s):"), #list))
@@ -482,7 +482,7 @@ optBtn:SetScript("OnClick", function() CQ.ToggleOptions() end)
 optBtn:SetScript("OnEnter", function(self)
     self:SetAlpha(1)
     Tip(self, T("Options de ChillQuest", "ChillQuest options"))
-    GameTooltip:AddLine(T("Clic : ouvrir / fermer (comme /chill)", "Click: open / close (same as /chill)"), 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(T("Clic : ouvrir / fermer", "Click: open / close"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)
 optBtn:SetScript("OnLeave", function(self) self:SetAlpha(0.7) TipHide() end)
@@ -535,7 +535,7 @@ copyBtn:SetPoint("LEFT", reloadBtn, "RIGHT", 6, 0)
 copyBtn:SetScript("OnClick", function() CQ.ShowCopy("") end)
 copyBtn:SetScript("OnEnter", function(self)
     Tip(self, T("Copier le texte de la quête", "Copy the quest text"))
-    GameTooltip:AddLine(T("Pour le coller ailleurs (Ctrl+V). Comme /chill copier.", "To paste it elsewhere (Ctrl+V). Same as /chill copy."),
+    GameTooltip:AddLine(T("Pour le coller ailleurs (Ctrl+V).", "To paste it elsewhere (Ctrl+V)."),
         0.6, 0.6, 0.6)
     GameTooltip:Show()
 end)

@@ -60,8 +60,8 @@ local function Talents()
         if ok2 and type(s) == "string" and s ~= "" then lines[#lines + 1] = "talents=" .. s end
     end
     if #lines == 0 then
-        lines[#lines + 1] = "# " .. T("Talents pas encore donnés par le jeu : réessaie /chill simc dans un instant.",
-            "Talents not given by the game yet: try /chill simc again in a moment.")
+        lines[#lines + 1] = "# " .. T("Talents pas encore donnés par le jeu : réessaie dans un instant.",
+            "Talents not given by the game yet: try again in a moment.")
     end
     return lines
 end
