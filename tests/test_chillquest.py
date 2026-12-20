@@ -4806,7 +4806,7 @@ class OngletsDesOptions(Base):
         self.jeu.cmd("/chill")
         ordre = list(self.jeu.eval("SIM.ns.OptionTabOrder()").values())
         self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "general", "group", "clock",
-                                 "hud", "ui", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
+                                 "hud", "ui", "minimap", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
         # les deux onglets spéciaux ont une icône, pas les autres
         icones = self.jeu.eval("""(function() local n, autres = 0, 0
             for _, f in ipairs(SIM.frames) do

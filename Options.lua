@@ -700,7 +700,6 @@ local function BuildOptions()
     optFrame:HookScript("OnHide", function() langList:Hide() end)
     langRow:HookScript("OnHide", function() langList:Hide() end)
     Mod(p, "sound")
-    Mod(p, "minimap")
     Toggle(p, "Éléments à l'écran verrouillés", "On-screen elements locked", function() return DB.clock.locked end,
         function(v) DB.clock.locked = v end,
         "OUI : l'horloge, les marques, la portée, les buffs et les messages ne bougent plus quand on les tire. "
@@ -988,32 +987,8 @@ local function BuildOptions()
         "0: the size set in the game. Otherwise, the size of every chat window.")
 
     ---------------------------------------------------------------- Interface (les petits addons absorbés)
-    p = NewPage("ui", "Interface", "Interface", "Minicarte, fenêtres du jeu, Alt + clic sur les objets, export SimulationCraft.",
-        "Minimap, game windows, Alt + click on items, SimulationCraft export.")
-    Mod(p, "minibag")
-    Stepper(p, "Tiroir : boutons par ligne", "Drawer: buttons per row", function() return DB.minibag.perRow end,
-        function(v) DB.minibag.perRow = v; CQ.UpdateMinibag() end, 1, 1, 12,
-        "Combien de boutons d'addons côte à côte dans le tiroir.", "How many addon buttons side by side in the drawer.", "%d")
-    Toggle(p, "Tiroir : aussi le bouton ChillQuest", "Drawer: ChillQuest's button too", function() return DB.minibag.own end,
-        function(v) DB.minibag.own = v; CQ.UpdateMinibag() end,
-        "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
-    Toggle(p, "Tiroir : dans l'horloge", "Drawer: in the clock", function() return DB.minibag.clock ~= false end,
-        function(v) DB.minibag.clock = v; CQ.UpdateMinibag() end,
-        "OUI : le bouton du tiroir est dans l'horloge, à côté de la roue dentée. NON : au bord de la minicarte (Alt + glisser pour le déplacer).",
-        "YES: the drawer button sits in the clock, next to the gear. NO: at the edge of the minimap (Alt + drag to move it).")
-    Toggle(p, "Minicarte : tourne avec toi", "Minimap: turns with you", function() return GetCVar and GetCVar("rotateMinimap") == "1" end,
-        function(v)
-            if CQ.HudShown and CQ.HudShown() then CQ.ToggleHud(false) end      -- le HUD remettrait l'ancien réglage en se fermant
-            if SetCVar then SetCVar("rotateMinimap", v and "1" or "0") end
-            if Minimap_UpdateRotationSetting then pcall(Minimap_UpdateRotationSetting) end
-            if CQ.RefreshMinimapLetters then CQ.RefreshMinimapLetters() end
-        end,
-        "Réglage du jeu : OUI = le haut de ta minicarte est toujours devant toi. NON = le nord en haut. (Le HUD a son propre réglage.)",
-        "Game setting: YES = the top of your minimap is always in front of you. NO = north on top. (The HUD has its own setting.)")
-    Toggle(p, "Minicarte : lettres N, E, S, O", "Minimap: N, E, S, W letters", function() return DB.hud.mmLetters ~= false end,
-        function(v) DB.hud.mmLetters = v; CQ.RefreshMinimapLetters() end,
-        "Les points cardinaux sur le bord de ta minicarte (ils tournent avec elle si elle tourne).",
-        "The compass points on the edge of your minimap (they turn with it if it turns).")
+    p = NewPage("ui", "Interface", "Interface", "Fenêtres du jeu, Alt + clic sur les objets, score des objets, export SimulationCraft.",
+        "Game windows, Alt + click on items, item score, SimulationCraft export.")
     Mod(p, "move")
     Toggle(p, "Garder la place des fenêtres", "Keep window places", function() return DB.move.keep end, function(v) DB.move.keep = v end,
         "Oui : les fenêtres gardent leur place d'une connexion à l'autre. Non : jusqu'à la déconnexion.",
@@ -1031,6 +1006,36 @@ local function BuildOptions()
     Action(p, "Export SimulationCraft", "SimulationCraft export", function() CQ.SimcCommand() end,
         "Le texte de ton personnage (talents, équipement) à coller dans SimulationCraft ou Raidbots (/chill simc).",
         "Your character's text (talents, gear) to paste into SimulationCraft or Raidbots (/chill simc).", true)
+
+    ---------------------------------------------------------------- Minicarte (demandé le 20/12)
+    p = NewPage("minimap", "Minicarte", "Minimap", "Ta minicarte : rotation, points cardinaux, boutons des addons.",
+        "Your minimap: rotation, compass points, addon buttons.")
+    Toggle(p, "Minicarte : tourne avec toi", "Minimap: turns with you", function() return GetCVar and GetCVar("rotateMinimap") == "1" end,
+        function(v)
+            if CQ.HudShown and CQ.HudShown() then CQ.ToggleHud(false) end      -- le HUD remettrait l'ancien réglage en se fermant
+            if SetCVar then SetCVar("rotateMinimap", v and "1" or "0") end
+            if Minimap_UpdateRotationSetting then pcall(Minimap_UpdateRotationSetting) end
+            if CQ.RefreshMinimapLetters then CQ.RefreshMinimapLetters() end
+        end,
+        "Réglage du jeu : OUI = le haut de ta minicarte est toujours devant toi. NON = le nord en haut. (Le HUD a son propre réglage.)",
+        "Game setting: YES = the top of your minimap is always in front of you. NO = north on top. (The HUD has its own setting.)")
+    Toggle(p, "Minicarte : lettres N, E, S, O", "Minimap: N, E, S, W letters", function() return DB.hud.mmLetters ~= false end,
+        function(v) DB.hud.mmLetters = v; CQ.RefreshMinimapLetters() end,
+        "Les points cardinaux sur le bord de ta minicarte (ils tournent avec elle si elle tourne).",
+        "The compass points on the edge of your minimap (they turn with it if it turns).")
+    Mod(p, "minimap")
+    Heading(p, "Tiroir des addons", "Addon drawer")
+    Mod(p, "minibag")
+    Stepper(p, "Tiroir : boutons par ligne", "Drawer: buttons per row", function() return DB.minibag.perRow end,
+        function(v) DB.minibag.perRow = v; CQ.UpdateMinibag() end, 1, 1, 12,
+        "Combien de boutons d'addons côte à côte dans le tiroir.", "How many addon buttons side by side in the drawer.", "%d")
+    Toggle(p, "Tiroir : aussi le bouton ChillQuest", "Drawer: ChillQuest's button too", function() return DB.minibag.own end,
+        function(v) DB.minibag.own = v; CQ.UpdateMinibag() end,
+        "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
+    Toggle(p, "Tiroir : dans l'horloge", "Drawer: in the clock", function() return DB.minibag.clock ~= false end,
+        function(v) DB.minibag.clock = v; CQ.UpdateMinibag() end,
+        "OUI : le bouton du tiroir est dans l'horloge, à côté de la roue dentée. NON : au bord de la minicarte (Alt + glisser pour le déplacer).",
+        "YES: the drawer button sits in the clock, next to the gear. NO: at the edge of the minimap (Alt + drag to move it).")
 
     ---------------------------------------------------------------- HUD de récolte
     p = NewPage("hud", "HUD de récolte", "Gathering HUD", "La minicarte en grand au milieu de l'écran, pour les plantes et les filons.",
