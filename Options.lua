@@ -423,6 +423,39 @@ local function ShowTab(key)
     if DB then DB.optTab = key end
 end
 
+-- onglets par ordre alphabétique dans la langue choisie (demandé le 20/12), sauf « Tout d'un coup d'œil » puis
+-- « Raccourcis », toujours en dernier ; refait à chaque ouverture (la langue a pu changer)
+local TAIL = { all = 1, keys = 2 }
+local ACCENTS = { ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["á"] = "a", ["ç"] = "c", ["é"] = "e", ["è"] = "e", ["ê"] = "e",
+    ["ë"] = "e", ["î"] = "i", ["ï"] = "i", ["í"] = "i", ["ô"] = "o", ["ö"] = "o", ["ó"] = "o", ["ù"] = "u", ["û"] = "u",
+    ["ü"] = "u", ["ú"] = "u", ["ñ"] = "n", ["É"] = "e", ["À"] = "a", ["Ç"] = "c" }
+local function SortKey(s)
+    s = s:gsub("[\195][\128-\191]", function(c) return ACCENTS[c] or c end)
+    return s:lower()
+end
+local function SortTabs()
+    local order = {}
+    for i, p in ipairs(pages) do order[i] = { p = p, t = tabs[i], k = SortKey(T(p.fr, p.en)) } end
+    table.sort(order, function(a, b)
+        local ta, tb = TAIL[a.p.key], TAIL[b.p.key]
+        if ta or tb then
+            if ta and tb then return ta < tb end
+            return tb ~= nil
+        end
+        return a.k < b.k
+    end)
+    for i, o in ipairs(order) do
+        pages[i], tabs[i] = o.p, o.t
+        o.t:ClearAllPoints()
+        o.t:SetPoint("TOPLEFT", SIDE_X, TOP - (i - 1) * 28)
+    end
+end
+CQ.OptionTabOrder = function()
+    local out = {}
+    for i, p in ipairs(pages) do out[i] = p.key end
+    return out
+end
+
 local function NewPage(key, fr, en, dfr, den)
     local p = CreateFrame("Frame", nil, optFrame)
     p:SetPoint("TOPLEFT", PAGE_X, TOP)
@@ -438,6 +471,7 @@ local function NewPage(key, fr, en, dfr, den)
     d:SetJustifyH("LEFT")
     SetL(d, dfr, den)
     p.y, p.col = -40, 0
+    p.fr, p.en = fr, en
     pages[#pages + 1] = p
     local t = MakeButton(optFrame, fr, en, SIDE_W, 0.2, 0.2, 0.24)
     t:SetPoint("TOPLEFT", SIDE_X, TOP - (#pages - 1) * 28)
@@ -1022,7 +1056,7 @@ local function BuildOptions()
         "Hover a button and press a key. Delete: remove. Esc: done.")
 
     ---------------------------------------------------------------- Réglage d'une barre
-    p = NewPage("barconf", "Réglage des barres", "Bar setup", "Chaque barre à sa façon : nombre de boutons, colonnes, taille, forme, quand elle se montre.",
+    p = NewPage("barconf", "Barres d'action : réglage", "Action bars: setup", "Chaque barre à sa façon : nombre de boutons, colonnes, taille, forme, quand elle se montre.",
         "Each bar its own way: number of buttons, columns, size, shape, when it shows.")
     local function Cur() return CQ.BarDB(CQ.BarsSelected()) end
     local function Set(key) return function(v) Cur()[key] = v; CQ.UpdateBars() end end
@@ -1166,6 +1200,7 @@ local function BuildOptions()
 -- tab : l'onglet à montrer (sinon le dernier ouvert) ; la fenêtre ouverte sur un autre onglet y passe
 local function OpenOptions(tab)
     BuildOptions()
+    SortTabs()
     ShowTab(tab or (DB and DB.optTab) or "general")
     RefreshOptions()
     optFrame:Show()

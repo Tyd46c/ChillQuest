@@ -4801,6 +4801,13 @@ class OngletsDesOptions(Base):
             end return table.concat(out, ', ') end)()""")
         self.assertEqual(doubles, "")
 
+    def test_onglets_par_ordre_alphabetique_sauf_les_deux_derniers(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        ordre = list(self.jeu.eval("SIM.ns.OptionTabOrder()").values())
+        self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "general", "clock",
+                                 "ui", "perso", "plates", "progress", "quests", "bags", "chat", "all", "keys"])
+        self.sans_erreur()
     def test_moins_haute_qu_avant(self):
         self.assertLessEqual(self.jeu.eval("ChillQuestOptions:GetHeight()"), 520)
 
