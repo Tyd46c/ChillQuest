@@ -150,7 +150,13 @@ CE QUE FAIT L'ADDON
       « Minicarte » dans les options ; tiroir des addons et portails du mage dans l'horloge.
     Barre des consommables : à niveau égal, la nourriture achetée avant l'invoquée, puis la plus
       petite pile (pour vider les sacs) ; gemmes de mana du mage.
-    Réputation : une barre qui se remplit à l'écran. Suivi des quêtes plus propre.
+    Portraits joueur et cible (éteints par défaut). Infobulle : prix de vente au marchand, et
+      lequel de vos personnages a déjà l'objet (sacs, banque).
+    Horloge : pierre de foyer (lieu, recharge), sorts à apprendre chez le maître de classe,
+      portails du mage (téléportations et portails connus, runes restantes).
+    Réputation : une barre qui se remplit à l'écran. Suivi des quêtes : celui du jeu reste caché,
+      objectifs résumés ; texte des quêtes lisible sous les plaques de nom. « Sert à fabriquer » :
+      le métier d'un composant même sans recette apprise. Barre des consommables déplaçable.
     Options : onglets par ordre alphabétique, chaque module a son bouton et tous ses réglages,
       « Tout d'un coup d'œil » rangé par onglet. Portraits : Maj + glisser pour les déplacer.
     Corrigé : clic droit chez le marchand sur un équipement (ne vendait pas), erreurs en combat,

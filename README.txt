@@ -137,7 +137,13 @@ WHAT THE ADDON DOES
       in the options; addon drawer and mage portals inside the clock.
     Consumables bar: at equal level, bought food before conjured, then the smallest stack (to
       empty your bags); mage mana gems.
-    Reputation: an on-screen bar that fills up. Tidier quest tracker.
+    Player and target portraits (off by default). Tooltips: merchant sell price, and which of your
+      characters already has the item (bags, bank).
+    Clock: hearthstone (location, cooldown), spells to learn at your class trainer, mage portals
+      (known teleports and portals, runes left).
+    Reputation: an on-screen bar that fills up. Quest tracker: the game's tracker stays hidden,
+      summarized objectives; quest text readable under nameplates. "Used to craft": a reagent's
+      profession even without a known recipe. Movable consumables bar.
     Options: tabs in alphabetical order, every module has its toggle and all its settings,
       "At a glance" grouped by tab. Portraits: Shift + drag to move them.
     Fixed: right-click on equipment at a merchant (did not sell), errors in combat, empty HUD
