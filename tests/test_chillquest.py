@@ -4413,6 +4413,16 @@ class CacherLeTchat(Base):
         self.assertFalse(jeu3.eval("SIM.ns.SessionResumed()"))
         self.sans_erreur(jeu2)
         self.sans_erreur(jeu3)
+    def test_or_par_heure_sous_l_horloge(self):
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("SIM.ns.GoldText()"), "")             # pas les 5 premières minutes
+        self.jeu.run("SIM.now = SIM.now + 1800 SIM.player.money = SIM.player.money + 50000")
+        txt = self.jeu.eval("SIM.ns.GoldText()")
+        self.assertIn("/ h", txt)
+        self.assertIn("+", txt)                                              # 5 po en 30 min = 10 po / h
+        self.jeu.run("ChillQuestDB.clock.gph = false")
+        self.assertEqual(self.jeu.eval("SIM.ns.GoldText()"), "")
+        self.sans_erreur()
     def test_bouton_toujours_la(self):
         self.jeu.connexion()
         self.assertTrue(self.jeu.eval("ChatFrame1 ~= nil"))

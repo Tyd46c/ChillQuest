@@ -75,7 +75,7 @@ local DATA_VERSION = 2      -- version des données de la sauvegarde (2 : versio
 
 local defaults = {
     clock  = { shown = true, locked = false, h24 = true, scale = 1, point = "TOP", x = 0, y = -24, rested = true,
-               xph = true, hearth = true, btnReload = true, btnCopy = true, btnIdea = true, btnChat = false },                 -- xph : XP par heure et temps avant le niveau ; hearth : pierre de foyer
+               xph = true, hearth = true, gph = true, btnReload = true, btnCopy = true, btnIdea = true, btnChat = false },                 -- xph : XP par heure et temps avant le niveau ; hearth : pierre de foyer
     nextq  = { shown = true, point = "TOP", x = 0, y = -110 },
     read   = { enabled = true, scale = 1.25, dim = 0.55 },
     range  = { shown = true, point = "CENTER", x = 0, y = -150 },

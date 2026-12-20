@@ -752,6 +752,10 @@ local function BuildOptions()
         "A line under the clock: your rested XP (bonus after logging out at an inn).")
     Mod(p, "xph")
     Mod(p, "hearth")
+    Toggle(p, "Or gagné par heure", "Gold earned per hour", function() return DB.clock.gph ~= false end,
+        function(v) DB.clock.gph = v end,
+        "Une ligne sous l'horloge : l'or gagné par heure depuis le début de la session (dépenses déduites).",
+        "A line under the clock: gold earned per hour since the session started (spending deducted).")
     local function ClockBtn(key, fr, en, tfr, ten)
         Toggle(p, fr, en, function() return DB.clock[key] ~= false end,
             function(v) DB.clock[key] = v; CQ.LayoutClockRow1() end, tfr, ten)

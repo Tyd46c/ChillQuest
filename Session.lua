@@ -135,6 +135,9 @@ clock.rest:SetPoint("BOTTOM", 0, 21)
 clock.xph = clock:CreateFontString(nil, "OVERLAY")      -- XP par heure : une ligne de plus quand il y en a
 clock.xph:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 clock.xph:SetPoint("BOTTOM", 0, 35)
+clock.gold = clock:CreateFontString(nil, "OVERLAY")     -- or gagné par heure (20/12)
+clock.gold:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+clock.gold:SetPoint("BOTTOM", 0, 49)
 clock.hearth = clock:CreateFontString(nil, "OVERLAY")   -- pierre de foyer : où elle ramène, et quand elle sera prête
 clock.hearth:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 clock.hearth:SetPoint("BOTTOM", 0, 49)
@@ -216,6 +219,20 @@ local function XphText()
         Short(perH), Eta(eta)) .. "|r"
 end
 
+-- or gagné par heure depuis le début de la session (butin vendu, quêtes... moins les dépenses), arrondi à
+-- la pièce d'argent pour que le texte ne bouge pas à chaque seconde ; rien les 5 premières minutes
+local function GoldText()
+    if DB.clock.gph == false then return "" end
+    local dur = time() - S.start
+    if dur < 300 then return "" end
+    local gain = (GetMoney() or 0) - S.startMoney
+    local perH = math.floor(math.abs(gain) * 3600 / dur / 100) * 100
+    if perH == 0 then return "" end
+    return string.format(T("|cffe6cc80Or :|r %s%s|cffe6cc80 / h|r", "|cffe6cc80Gold:|r %s%s|cffe6cc80 / h|r"),
+        gain < 0 and "|cffff6666-|r" or "+", CQ.Money(perH))
+end
+CQ.GoldText = function() return DB and GoldText() or "" end
+
 local function HearthText()
     if not DB.clock.hearth then return "" end
     local where, left = Hearth()
@@ -284,7 +301,7 @@ clock:SetScript("OnLeave", TipHide)
 -- l'horloge se remet à jour une fois par seconde (seulement quand elle est affichée : le jeu n'appelle pas
 -- OnUpdate d'un cadre caché), et ne réécrit ses textes que quand ils changent (une fois par minute)
 local acc = 1
-local shownTime, shownSub, shownRest, shownXph, shownHearth
+local shownTime, shownSub, shownRest, shownXph, shownHearth, shownGold
 clock:SetScript("OnUpdate", function(self, el)
     acc = acc + el
     if acc < 1 or not DB then return end
@@ -301,12 +318,13 @@ clock:SetScript("OnUpdate", function(self, el)
         self.sub:SetText(sub)
     end
     local rest, xph, hearth = RestText(), XphText(), HearthText()
-    if rest ~= shownRest or xph ~= shownXph or hearth ~= shownHearth then
-        shownRest, shownXph, shownHearth = rest, xph, hearth
+    local gold = GoldText()
+    if rest ~= shownRest or xph ~= shownXph or hearth ~= shownHearth or gold ~= shownGold then
+        shownRest, shownXph, shownHearth, shownGold = rest, xph, hearth, gold
         -- les lignes présentes s'empilent au-dessus de « Session » ; l'horloge grandit d'une ligne par ligne
         -- en plus de la première
         local y, n = 21, 0
-        for _, l in ipairs({ { self.rest, rest }, { self.xph, xph }, { self.hearth, hearth } }) do
+        for _, l in ipairs({ { self.rest, rest }, { self.xph, xph }, { self.gold, gold }, { self.hearth, hearth } }) do
             l[1]:SetText(l[2])
             if l[2] ~= "" then
                 l[1]:ClearAllPoints()
