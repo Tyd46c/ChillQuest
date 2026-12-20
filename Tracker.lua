@@ -176,8 +176,34 @@ local function Refresh()
                 end
                 -- beaucoup d'objectifs (vu le 20/12 : les pages des « Vertes collines », quinze lignes
                 -- presque pareilles) : seulement ceux qui restent, trois au plus, et le compte du reste
+                -- même début pour tous (« Les vertes collines de Strangleronce… ») : la ligne coupée cachait
+                -- justement ce qui les distingue ; on retire ce début commun, mot entier
+                local cut = 0
+                if #list > 1 then
+                    local first = list[1].text
+                    cut = #first
+                    for k = 2, #list do
+                        local s, n = list[k].text, 0
+                        while n < cut and n < #s and s:byte(n + 1) == first:byte(n + 1) do n = n + 1 end
+                        cut = n
+                    end
+                    local sp = first:sub(1, cut):match("^.*()[%s,%-:]")      -- dernière coupure de mot
+                    cut = (sp and sp > 12) and sp or 0
+                    -- « …page 4 » plutôt que « …4 » : un nombre seul garde le mot d'avant
+                    if cut > 0 and first:sub(cut + 1):match("^%d") then
+                        local back = first:sub(1, cut - 1):match("^.*()[%s,%-:]")
+                        cut = (back and back > 12) and back or 0
+                    end
+                end
+                if cut > 0 then
+                    local copy = {}
+                    for k, o in ipairs(list) do
+                        copy[k] = { text = "…" .. o.text:sub(cut + 1):gsub("^[%s,%-:]+", ""), finished = o.finished }
+                    end
+                    list = copy
+                end
                 local shown, finished = list, 0
-                if #list > 4 then
+                if #list > 3 then
                     shown = {}
                     for _, o in ipairs(list) do
                         if o.finished then finished = finished + 1 elseif #shown < 3 then shown[#shown + 1] = o end
@@ -207,34 +233,68 @@ end
 -- Forever (vu le 20/12) : le jeu replace lui-même son suivi (mode Édition), ce qui annulait l'ancien
 -- « changer de parent » : les deux listes s'empilaient. Maintenant : on le cache, et on le recache à
 -- chaque fois qu'il se remontre (jamais en combat : le jeu l'interdit, on reprend à la sortie).
+-- 2e essai le même jour : cacher ne tenait toujours pas. En plus : rendu transparent (même si le jeu le
+-- remontre, on ne le voit plus), recaché un instant après chaque Show du jeu (pas pendant son propre
+-- calcul), et un relevé dans ChillQuestDB.tracker.diag pour comprendre s'il résiste encore.
 local function WantHidden() return Active() and DB.tracker.hideBlizzard end
-local function HideBlizzard()
-    for _, name in ipairs({ "QuestWatchFrame", "ObjectiveTrackerFrame", "WatchFrame" }) do
+local NAMES = { "QuestWatchFrame", "ObjectiveTrackerFrame", "WatchFrame" }
+local HideBlizzard
+
+local function HideOne(f)
+    if Busy() then dirty = true return end
+    pcall(f.SetAlpha, f, 0)
+    pcall(f.Hide, f)
+end
+
+local function Later()
+    if C_Timer and C_Timer.After then C_Timer.After(0.1, function() safe("suivi", HideBlizzard) end) end
+end
+
+HideBlizzard = function()
+    local diag = {}
+    for _, name in ipairs(NAMES) do
         local f = _G[name]
         if type(f) == "table" and f.Hide then
-            if not f.cqHooked and f.HookScript then
+            if not f.cqHooked then
                 f.cqHooked = true
-                pcall(f.HookScript, f, "OnShow", function(self)
-                    if WantHidden() and not Busy() then pcall(self.Hide, self) else dirty = true end
-                end)
+                local function Again() if WantHidden() then Later() end end
+                if f.HookScript then pcall(f.HookScript, f, "OnShow", Again) end
+                if hooksecurefunc then
+                    pcall(hooksecurefunc, f, "Show", Again)
+                    pcall(hooksecurefunc, f, "SetShown", Again)
+                    pcall(hooksecurefunc, f, "SetAlpha", function(self, a)
+                        if WantHidden() and a and a > 0 then Later() end
+                    end)
+                end
             end
             if WantHidden() then
-                if Busy() then dirty = true else pcall(f.Hide, f) end
+                HideOne(f)
             elseif f.cqWasHidden and not Busy() then
-                pcall(f.Show, f)                         -- l'option vient d'être décochée : on le rend
+                pcall(f.SetAlpha, f, 1)              -- l'option vient d'être décochée : on le rend
+                pcall(f.Show, f)
             end
             f.cqWasHidden = WantHidden() and true or nil
+            local okS, shown = pcall(f.IsShown, f)
+            local okA, alpha = pcall(f.GetAlpha, f)
+            diag[name] = { shown = okS and shown or "?", alpha = okA and alpha or "?" }
         end
+    end
+    if DB and DB.tracker then
+        diag.want, diag.combat = WantHidden() and true or false, Busy() and true or false
+        DB.tracker.diag = diag
     end
 end
 
-CQ.UpdateTracker = function() safe("suivi", Refresh) safe("suivi", HideBlizzard) end
+CQ.UpdateTracker = function() safe("suivi", Refresh) safe("suivi", function() HideBlizzard() end) end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" and not dirty then return end
     CQ.UpdateTracker()
+    if event == "PLAYER_ENTERING_WORLD" and C_Timer and C_Timer.After then
+        C_Timer.After(3, function() safe("suivi", HideBlizzard) end)    -- le jeu installe son suivi tard
+    end
 end)
 CQ.OnQuestLog = function() CQ.UpdateTracker() end       -- après chaque lecture du journal par Quests.lua
 CQ.OnLanguage(function() CQ.UpdateTracker() end)
