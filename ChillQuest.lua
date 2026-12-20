@@ -598,6 +598,48 @@ Movable(toast, "toast", true)                               -- grand message flo
 local dbUsers = {}
 local function UseDB(fn) dbUsers[#dbUsers + 1] = fn end
 
+-- Réglages propres à un personnage (suggestion du 20/12) : coché pour ce personnage, ses réglages sont
+-- gardés à part (ChillQuestCharDB, sauvegarde par personnage). À la connexion ils remplacent ceux du
+-- compte dans la même table DB (les modules n'y voient rien), et à la déconnexion les réglages du compte
+-- reprennent leur place. Ce qui sert à tous les personnages reste commun : liste de courses, « sert à
+-- fabriquer », inventaire des personnages, erreurs Lua, langue, bilans.
+local SHARED = { shop = true, usedin = true, alts = true, bugs = true }
+local function DeepCopy(v)
+    if type(v) ~= "table" then return v end
+    local o = {}
+    for k, w in pairs(v) do o[k] = DeepCopy(w) end
+    return o
+end
+local accountStash
+local function CharDB()
+    if type(ChillQuestCharDB) ~= "table" then ChillQuestCharDB = {} end
+    return ChillQuestCharDB
+end
+local function UseCharSettings(DB)
+    local C = CharDB()
+    if not C.own then return end
+    accountStash = {}
+    local saved = type(C.settings) == "table" and C.settings or nil
+    for k in pairs(defaults) do
+        if not SHARED[k] then
+            accountStash[k] = DB[k]
+            if saved and saved[k] ~= nil then DB[k] = saved[k] else DB[k] = DeepCopy(DB[k]) end
+        end
+    end
+end
+local function PutBackAccountSettings()
+    local DB = ChillQuestDB
+    local C = CharDB()
+    if not (accountStash and type(DB) == "table") then return end
+    C.settings = {}
+    for k, v in pairs(accountStash) do
+        C.settings[k] = DB[k]
+        DB[k] = v
+    end
+    accountStash = nil
+end
+CQ.OwnSettings = function() return CharDB().own == true end
+CQ.SetOwnSettings = function(v) CharDB().own = v and true or false end
 -- toujours le premier abonné à PLAYER_LOGIN (ce fichier est chargé en premier) : les modules
 -- trouvent la sauvegarde prête et la langue choisie
 On("PLAYER_LOGIN", function()
@@ -613,6 +655,10 @@ On("PLAYER_LOGIN", function()
         DB.arrowFeet = { on = DB.arrowFeet.on and true or false, y = -62, size = 46, v = 2 }
     end
     merge(DB, defaults)
+    UseCharSettings(DB)
+    merge(DB, defaults)
+    -- enregistré ici, après les modules : leurs PLAYER_LOGOUT passent avant que le compte reprenne ses réglages
+    On("PLAYER_LOGOUT", PutBackAccountSettings)
     CQ.db = DB
     for i = 1, #dbUsers do dbUsers[i](DB) end
     SetLang(DB.lang)

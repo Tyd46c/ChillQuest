@@ -705,6 +705,21 @@ local function BuildOptions()
     end
     optFrame:HookScript("OnHide", function() langList:Hide() end)
     langRow:HookScript("OnHide", function() langList:Hide() end)
+    Toggle(p, "Réglages propres à ce personnage", "Settings for this character only", function() return CQ.OwnSettings() end,
+        function(v)
+            CQ.SetOwnSettings(v)
+            StaticPopupDialogs.CHILLQUEST_RELOAD = StaticPopupDialogs.CHILLQUEST_RELOAD or {
+                button1 = YES or "Oui", button2 = NO or "Non", OnAccept = function() ReloadUI() end,
+                timeout = 0, whileDead = true, hideOnEscape = true,
+            }
+            StaticPopupDialogs.CHILLQUEST_RELOAD.text = T("ChillQuest : recharger l'interface maintenant pour appliquer ce choix ?",
+                "ChillQuest: reload the interface now to apply this choice?")
+            if StaticPopup_Show then StaticPopup_Show("CHILLQUEST_RELOAD") end
+        end,
+        "OUI : ce personnage a ses propres réglages (il part d'une copie des réglages actuels). NON : les mêmes pour tous. "
+            .. "La liste de courses, la langue et ce qui est appris (recettes, inventaires) restent communs. Demande un /reload.",
+        "YES: this character has its own settings (starting from a copy of the current ones). NO: the same for all. "
+            .. "The shopping list, the language and what is learnt (recipes, inventories) stay shared. Needs a /reload.")
     Mod(p, "sound")
     Toggle(p, "Éléments à l'écran verrouillés", "On-screen elements locked", function() return DB.clock.locked end,
         function(v) DB.clock.locked = v end,

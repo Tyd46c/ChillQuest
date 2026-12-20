@@ -30,7 +30,7 @@ LUA_FICHIERS = fichiers_lua()
 class Jeu:
     """Un client WoW simule, avec ChillQuest charge. langue : celle du client (frFR, enUS...)."""
 
-    def __init__(self, db_texte=None, langue="frFR"):
+    def __init__(self, db_texte=None, langue="frFR", perso_texte=None):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         with open(LUA_SIM, encoding="utf-8") as f:
             self.lua.execute(f.read())
@@ -39,6 +39,8 @@ class Jeu:
         self.lua.execute("GetLocale = function() return %r end" % langue)
         if db_texte is not None:            # sauvegarde d'une session precedente
             self.lua.execute("ChillQuestDB = " + db_texte)
+        if perso_texte is not None:         # sauvegarde propre au personnage
+            self.lua.execute("ChillQuestCharDB = " + perso_texte)
         self.sim.load_addon(self.lua.table(*LUA_FICHIERS))
 
     # --- raccourcis
@@ -67,6 +69,13 @@ class Jeu:
 
     def recharger(self):
         """Equivalent de /reload : nouvelle session, meme ChillQuestDB, meme client."""
+        self.sim.fire("PLAYER_LOGOUT")
+        perso = self.lua.globals().ChillQuestCharDB
+        return Jeu(db_texte=self.sim.serialize(self.db()), langue=self.langue,
+                   perso_texte=self.sim.serialize(perso) if perso is not None else None)
+
+    def autre_perso(self):
+        """Déconnexion puis un AUTRE personnage du compte : même ChillQuestDB, sa sauvegarde à lui (vide)."""
         self.sim.fire("PLAYER_LOGOUT")
         return Jeu(db_texte=self.sim.serialize(self.db()), langue=self.langue)
 
@@ -1485,6 +1494,28 @@ class Mort(Base):
         self.jeu.cmd("/chill courses")
         self.assertIn("vide", self.jeu.sortie().split("vidée")[-1])
         self.sans_erreur()
+    def test_reglages_propres_a_un_personnage(self):
+        """Suggestion du 20/12 : un personnage peut avoir ses propres réglages."""
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.clock.gph = true SIM.ns.SetOwnSettings(true) ChillQuestDB.shop = { [1] = { name = 'Sac', n = 1, reagents = {} } }")
+        mage = self.jeu.recharger()
+        mage.connexion()
+        self.assertTrue(mage.eval("SIM.ns.OwnSettings()"))
+        self.assertTrue(mage.eval("ChillQuestDB.clock.gph"))            # part d'une copie
+        mage.run("ChillQuestDB.clock.gph = false")                        # réglage du mage seulement
+        guerrier = mage.autre_perso()
+        guerrier.connexion()
+        self.assertTrue(guerrier.eval("ChillQuestDB.clock.gph"))         # le compte n'a pas bougé
+        self.assertEqual(guerrier.eval("ChillQuestDB.shop[1].name"), "Sac")   # commun
+        # le mage revient : il retrouve son réglage
+        guerrier.sim.fire("PLAYER_LOGOUT")
+        perso = mage.sim.serialize(mage.lua.globals().ChillQuestCharDB)
+        mage2 = Jeu(db_texte=guerrier.sim.serialize(guerrier.db()), perso_texte=perso)
+        mage2.connexion()
+        self.assertFalse(mage2.eval("ChillQuestDB.clock.gph"))
+        self.sans_erreur(mage)
+        self.sans_erreur(guerrier)
+        self.sans_erreur(mage2)
     def test_quete_distance_du_jeu_mot_et_couleur(self):
         self.quete()
         self.jeu.run("SIM.questDistSq[2] = 300 * 300")        # 300 m : zone courante, distance fournie par le jeu
