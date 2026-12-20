@@ -1516,6 +1516,25 @@ class Mort(Base):
         self.sans_erreur(mage)
         self.sans_erreur(guerrier)
         self.sans_erreur(mage2)
+    def test_accueil_au_premier_lancement(self):
+        """Suggestion du 20/12 : trois façons de commencer, au tout premier lancement seulement."""
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("ChillQuestWelcome ~= nil and ChillQuestWelcome:IsShown()"))
+        self.jeu.run("SIM.click(\"Minimum\")")
+        self.assertFalse(self.jeu.eval("ChillQuestWelcome:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestDB.mobs.on"))          # coupé par « Minimum »
+        self.assertTrue(self.jeu.eval("ChillQuestDB.clock.shown"))       # gardé
+        jeu2 = self.jeu.recharger()
+        jeu2.connexion()
+        self.assertFalse(jeu2.eval("ChillQuestWelcome ~= nil and ChillQuestWelcome:IsShown()"))
+        self.sans_erreur()
+        self.sans_erreur(jeu2)
+
+    def test_pas_d_accueil_pour_les_joueurs_d_avant(self):
+        jeu = Jeu(db_texte="{ dataVersion = 1, clock = { shown = true } }")
+        jeu.connexion()
+        self.assertFalse(jeu.eval("ChillQuestWelcome ~= nil and ChillQuestWelcome:IsShown()"))
+        self.sans_erreur(jeu)
     def test_quete_distance_du_jeu_mot_et_couleur(self):
         self.quete()
         self.jeu.run("SIM.questDistSq[2] = 300 * 300")        # 300 m : zone courante, distance fournie par le jeu

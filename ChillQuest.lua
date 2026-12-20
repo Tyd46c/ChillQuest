@@ -648,6 +648,7 @@ On("PLAYER_LOGIN", function()
     local DB = ChillQuestDB
     -- sauvegarde d'avant la version bilingue : le joueur avait l'addon en français, on le garde
     if old and not DB.dataVersion and DB.lang == nil then DB.lang = "fr" end
+    CQ.freshInstall = not old              -- tout premier lancement : la fenêtre d'accueil (Options.lua)
     DB.dataVersion = DATA_VERSION
     -- ancien réglage de la flèche (la flèche TomTom déplacée, avant la flèche au sol) : on repart des
     -- valeurs par défaut, en gardant seulement le choix marche/arrêt

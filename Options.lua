@@ -357,6 +357,86 @@ CQ.ModuleList = function() return MODULES end   -- (pour les tests)
 local MOD = {}
 for _, m in ipairs(MODULES) do MOD[m.id] = m end
 
+------------------------------------------------------------------ accueil (suggestion du 20/12)
+-- Au tout premier lancement, une petite fenêtre propose trois façons de commencer : tout, l'essentiel, ou
+-- le minimum. Chaque partie reste réglable ensuite dans les options. /chill accueil la rouvre.
+local KEEP_MIN = { clock = true, nextq = true, remind = true, corpse = true, repair = true, junk = true, bags = true,
+    mail = true, durability = true, bagsfull = true, bugs = true, minimap = true, sound = true, questtip = true,
+    sellprice = true }
+local OFF_ESSENTIAL = { actionbars = true, plates = true, frames = true, decurse = true, groupwatch = true, marks = true,
+    pings = true, minibag = true, move = true, salvage = true, score = true, mappins = true, thanks = true, fishing = true,
+    shot = true, tracking = true, rep = true, buffs = true, read = true, auto = true, ground = true, bars = true,
+    danger = true, pet = true, cons = true, loot = true, debuffs = true }
+local function ApplyPreset(kind)
+    for _, m in ipairs(MODULES) do
+        local want = true
+        if kind == "min" then want = KEEP_MIN[m.id] == true
+        elseif kind == "essential" then want = not OFF_ESSENTIAL[m.id] end
+        local ok, cur = pcall(m[5])
+        if ok and (cur and true or false) ~= want then safe("accueil", m[6], want) end
+    end
+end
+CQ.ApplyPreset = ApplyPreset
+
+local welcome
+local function ShowWelcome()
+    if not welcome then
+        welcome = CreateFrame("Frame", "ChillQuestWelcome", UIParent)
+        welcome:SetSize(440, 236)
+        welcome:SetPoint("CENTER", 0, 80)
+        welcome:SetFrameStrata("DIALOG")
+        welcome:EnableMouse(true)
+        welcome.bg = welcome:CreateTexture(nil, "BACKGROUND")
+        welcome.bg:SetAllPoints()
+        welcome.bg:SetColorTexture(0.05, 0.05, 0.07, 0.95)
+        CQ.Skin(welcome, true)
+        local title = welcome:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOP", 0, -18)
+        SetL(title, "Bienvenue dans ChillQuest !", "Welcome to ChillQuest!")
+        local txt = welcome:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        txt:SetPoint("TOP", 0, -48)
+        txt:SetWidth(400)
+        SetL(txt, "L'addon fait beaucoup de choses. Par quoi veux-tu commencer ?",
+            "The addon does a lot of things. How do you want to start?")
+        local choices = {
+            { "all", "Tout", "Everything", "Toutes les parties de l'addon.", "Every part of the addon.", 0.2, 0.45, 0.2 },
+            { "essential", "L'essentiel", "The essentials", "Quêtes, sacs, alertes, horloge : sans les barres, plaques, cadres ni le groupe.",
+              "Quests, bags, alerts, clock: without bars, nameplates, frames or group tools.", 0.2, 0.35, 0.55 },
+            { "min", "Minimum", "Minimum", "Juste l'horloge, la prochaine quête, les sacs et le marchand.",
+              "Just the clock, the next quest, the bags and the merchant.", 0.35, 0.3, 0.3 },
+        }
+        for i, c in ipairs(choices) do
+            local b = MakeButton(welcome, c[2], c[3], 128, c[6], c[7], c[8])
+            b:SetHeight(28)
+            b:SetPoint("TOPLEFT", 14 + (i - 1) * 140, -92)
+            local d = welcome:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            d:SetPoint("TOP", b, "BOTTOM", 0, -6)
+            d:SetWidth(128)
+            SetL(d, c[4], c[5])
+            b:SetScript("OnClick", function()
+                ApplyPreset(c[1])
+                DB.welcomed = true
+                welcome:Hide()
+                Print(T("C'est parti ! Tout se règle dans les options : |cffffd100/chill|r (ou la roue dentée de l'horloge).",
+                    "Let's go! Everything can be changed in the options: |cffffd100/chill|r (or the clock's gear)."))
+            end)
+            welcome["choice_" .. c[1]] = b
+        end
+        local foot = welcome:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        foot:SetPoint("BOTTOM", 0, 14)
+        SetL(foot, "Tu pourras tout changer plus tard : /chill (ou /chill accueil pour revoir cette fenêtre).",
+            "You can change everything later: /chill (or /chill welcome to see this window again).")
+        welcome:SetScript("OnHide", function() DB.welcomed = true end)
+    end
+    welcome:Show()
+end
+CQ.ShowWelcome = ShowWelcome
+On("PLAYER_LOGIN", function()
+    if DB.welcomed then return end
+    if not CQ.freshInstall then DB.welcomed = true return end      -- joueurs d'avant : rien ne change
+    C_Timer.After(3, function() if not DB.welcomed then safe("accueil", ShowWelcome) end end)
+end)
+
 ------------------------------------------------------------------ fenêtre d'options (/chill)
 -- Une seule fenêtre à onglets, comme les options du jeu : à gauche les sujets, à droite les réglages du
 -- sujet choisi (chacun a sa bulle d'aide au survol), puis les boutons qui écrivent dans le tchat.
@@ -1528,6 +1608,7 @@ local function Rest(msg) return (msg:match("^%s*%S+%s*(.-)%s*$")) or "" end
 Cmd("options option config", ToggleOptions)
 commands[""] = ToggleOptions
 Cmd("aide help ?", Help)
+Cmd("accueil welcome", function() ShowWelcome() end)
 Cmd("courses shopping liste", function(arg)
     if arg == "vider" or arg == "clear" then CQ.ShopClear() else CQ.ShopPrint() end
 end)
