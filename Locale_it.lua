@@ -338,6 +338,7 @@ CQ.L.it = {
     ["Drag a bag here to equip it."] = "Trascina qui una borsa per equipaggiarla.",
     ["Drag a bag onto it: replace it"] = "Trascina una borsa sopra: sostituiscila",
     ["Drag a game window (character, spells, quests...) to move it. Ctrl + wheel: its size. Shift + right-click: its original place."] = "Trascina una finestra del gioco (personaggio, incantesimi, missioni...) per spostarla. Ctrl + rotellina: dimensione. Maiusc + clic destro: posizione originale.",
+    ["Drag here to move it."] = "Trascina qui per spostarla.",
     ["Drag the bar's background: move it"] = "Trascina lo sfondo della barra: spostala",
     ["Drag the compass above your action bars"] = "Trascina la bussola sopra le barre azioni",
     ["Drag the spell from your spellbook to your bar; right-click: seen, stop showing it"] = "Trascina l'incantesimo dal libro alla barra; clic destro: visto, non mostrarlo più",

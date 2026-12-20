@@ -3,7 +3,8 @@
 -- bandage ; un clic l'utilise, le nombre est écrit dessus. Mage : en plus, Invocation d'eau et de nourriture
 -- (le plus haut rang connu).
 --   * l'objet choisi est celui du plus haut niveau requis que ton personnage peut utiliser ;
---   * la barre ne change qu'hors combat (le jeu l'interdit en combat) ; Alt + glisser pour la déplacer.
+--   * la barre ne change qu'hors combat (le jeu l'interdit en combat) ; la poignée à gauche (ou Alt +
+--     glisser sur le bord) la déplace.
 -- Idée de ForeverConsumables (Loyftwa), écrite pour ChillQuest : rien n'y est recopié.
 -- Si ForeverConsumables est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
@@ -74,11 +75,50 @@ end
 CQ.ConsScan = Scan
 
 ------------------------------------------------------------------ la barre
+-- un fond sombre qui regroupe les boutons, et une poignée à gauche pour la déplacer (vu le 20/12 : sans
+-- fond la barre se perdait dans le décor, et les boutons la couvraient en entier, donc « Alt + glisser »
+-- n'avait aucune prise)
+local PAD, GRIP, GAP = 4, 10, 4
+local FIRST = PAD + GRIP + GAP          -- où commence le premier bouton
 local bar = CreateFrame("Frame", "ChillQuestConsBar", UIParent)
-bar:SetSize(SIZE, SIZE)
+bar:SetSize(FIRST + SIZE + PAD, SIZE + 2 * PAD)
 bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 180)
 bar:Hide()
 if CQ.Movable then CQ.Movable(bar, "consbar", true) end
+
+local bg = bar:CreateTexture(nil, "BACKGROUND")
+bg:SetAllPoints()
+bg:SetColorTexture(0, 0, 0, 0.55)
+
+local grip = CreateFrame("Frame", nil, bar)
+grip:SetPoint("TOPLEFT", PAD, -PAD)
+grip:SetPoint("BOTTOMLEFT", PAD, PAD)
+grip:SetWidth(GRIP)
+grip:EnableMouse(true)
+grip:RegisterForDrag("LeftButton")
+for row = 1, 4 do                        -- quatre paires de points, comme une poignée
+    for col = 0, 1 do
+        local dot = grip:CreateTexture(nil, "ARTWORK")
+        dot:SetColorTexture(1, 0.82, 0, 0.8)
+        dot:SetSize(2, 2)
+        dot:SetPoint("CENTER", grip, "CENTER", col * 4 - 2, (row - 2.5) * 5)
+    end
+end
+grip:SetScript("OnDragStart", function()
+    local start = bar:GetScript("OnDragStart")       -- celui de Movable : respecte « éléments verrouillés »
+    if start then start(bar) else bar:StartMoving() end
+end)
+grip:SetScript("OnDragStop", function()
+    local stop = bar:GetScript("OnDragStop")         -- celui de Movable : garde la nouvelle place
+    if stop then stop(bar) else bar:StopMovingOrSizing() end
+end)
+grip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(T("Barre des consommables", "Consumables bar"))
+    GameTooltip:AddLine(T("Glisser ici pour la déplacer.", "Drag here to move it."), 1, 1, 1)
+    GameTooltip:Show()
+end)
+grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 local buttons = {}
 local function Button(i)
@@ -138,11 +178,11 @@ local function Refresh()
             b.count:SetText("")
         end
         b:ClearAllPoints()
-        b:SetPoint("LEFT", bar, "LEFT", (i - 1) * (SIZE + 4), 0)
+        b:SetPoint("LEFT", bar, "LEFT", FIRST + (i - 1) * (SIZE + GAP), 0)
         b:Show()
     end
     for i = #list + 1, #buttons do buttons[i]:Hide() end
-    bar:SetWidth(math.max(SIZE, #list * (SIZE + 4) - 4))
+    bar:SetWidth(FIRST + math.max(SIZE, #list * (SIZE + GAP) - GAP) + PAD)
     bar:SetShown(#list > 0)
 end
 CQ.UpdateConsBar = function() safe("consommables", Refresh) end

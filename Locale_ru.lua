@@ -338,6 +338,7 @@ CQ.L.ru = {
     ["Drag a bag here to equip it."] = "Перетащите сюда сумку, чтобы надеть её.",
     ["Drag a bag onto it: replace it"] = "Перетащить сумку сверху: заменить",
     ["Drag a game window (character, spells, quests...) to move it. Ctrl + wheel: its size. Shift + right-click: its original place."] = "Перетащите окно игры (персонаж, заклинания, задания...), чтобы переместить его. Ctrl + колесо: размер. Shift + ПКМ: исходное место.",
+    ["Drag here to move it."] = "Перетащите здесь, чтобы переместить.",
     ["Drag the bar's background: move it"] = "Тяните фон панели: переместить",
     ["Drag the compass above your action bars"] = "Перетащите компас над панелями команд",
     ["Drag the spell from your spellbook to your bar; right-click: seen, stop showing it"] = "Перетащите заклинание из книги на панель; правый щелчок: видел, больше не показывать",

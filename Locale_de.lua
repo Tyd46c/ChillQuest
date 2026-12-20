@@ -338,6 +338,7 @@ CQ.L.de = {
     ["Drag a bag here to equip it."] = "Zieh eine Tasche hierher, um sie anzulegen.",
     ["Drag a bag onto it: replace it"] = "Tasche darauf ziehen: sie ersetzen",
     ["Drag a game window (character, spells, quests...) to move it. Ctrl + wheel: its size. Shift + right-click: its original place."] = "Ein Fenster des Spiels (Charakter, Zauber, Quests...) ziehen, um es zu verschieben. Strg + Mausrad: Größe. Umschalt + Rechtsklick: ursprünglicher Platz.",
+    ["Drag here to move it."] = "Hier ziehen, um sie zu verschieben.",
     ["Drag the bar's background: move it"] = "Hintergrund der Leiste ziehen: verschieben",
     ["Drag the compass above your action bars"] = "Zieh den Kompass über deine Aktionsleisten",
     ["Drag the spell from your spellbook to your bar; right-click: seen, stop showing it"] = "Zieh den Zauber aus deinem Zauberbuch auf deine Leiste; Rechtsklick: gesehen, nicht mehr zeigen",

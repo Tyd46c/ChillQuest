@@ -180,7 +180,7 @@ local function Label(entries)
             parts[#parts + 1] = p
         end
     end
-    return table.concat(parts, "  ")
+    return table.concat(parts, " · ")
 end
 
 ------------------------------------------------------------------ cadre sur la plaque de nom
@@ -227,7 +227,13 @@ local function Deco(plate)
     d.text = d:CreateFontString(nil, "OVERLAY")
     d.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     d.text:SetTextColor(1, 0.82, 0)
-    d.text:SetPoint("LEFT", d, "RIGHT", 3, 0)
+    -- sous la barre, centré (vu le 20/12 : à droite, il passait sous le niveau de la plaque et les noms
+    -- de plusieurs objets se chevauchaient) ; deux lignes au plus
+    d.text:SetPoint("TOP", d, "BOTTOM", 0, -2)
+    d.text:SetWidth(200)
+    d.text:SetJustifyH("CENTER")
+    if d.text.SetWordWrap then d.text:SetWordWrap(true) end
+    if d.text.SetMaxLines then d.text:SetMaxLines(2) end
     d:SetScript("OnHide", function(self)
         self.pulse:Stop()
         self.bob:Stop()

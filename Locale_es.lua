@@ -338,6 +338,7 @@ CQ.L.es = {
     ["Drag a bag here to equip it."] = "Arrastra una bolsa aquí para equiparla.",
     ["Drag a bag onto it: replace it"] = "Arrastrar una bolsa encima: reemplazarla",
     ["Drag a game window (character, spells, quests...) to move it. Ctrl + wheel: its size. Shift + right-click: its original place."] = "Arrastra una ventana del juego (personaje, hechizos, misiones...) para moverla. Ctrl + rueda: su tamaño. Mayús + clic derecho: su posición original.",
+    ["Drag here to move it."] = "Arrastra aquí para moverla.",
     ["Drag the bar's background: move it"] = "Arrastra el fondo de la barra: moverla",
     ["Drag the compass above your action bars"] = "Arrastra la brújula encima de tus barras de acción",
     ["Drag the spell from your spellbook to your bar; right-click: seen, stop showing it"] = "Arrastra el hechizo del libro a tu barra; clic derecho: visto, no mostrarlo más",
