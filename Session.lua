@@ -615,10 +615,34 @@ CQ.UseDB(function() C_Timer.After(0, function() safe("horloge", LayoutRow1) end)
 LayoutRow1()
 
 ------------------------------------------------------------------ événements
+-- Un /reload (ou une reconnexion de moins de 2 minutes) ne recommence pas la session (vu le 20/12 :
+-- « Session 0 min » et plus d'XP/h après un /reload) : la session en cours est notée à la déconnexion
+-- (DB.live) et reprise ici, pour le même personnage.
+local RESUME = 120
+local function Me() return (UnitGUID and UnitGUID("player")) or UnitName("player") or "?" end
+local resumed = false
+local function Resume()
+    local L = DB.live
+    DB.live = nil
+    if type(L) ~= "table" or L.who ~= Me() or type(L.t) ~= "number" or time() - L.t > RESUME or time() < L.t then return end
+    for _, k in ipairs({ "start", "xp", "questXP", "levels", "quests", "startMoney", "bestQ" }) do
+        if type(L[k]) == "number" then S[k] = L[k] end
+    end
+    S.best = L.best
+    if type(L.zoneList) == "table" then
+        S.zoneList, S.zones = L.zoneList, {}
+        for _, z in ipairs(L.zoneList) do S.zones[z] = true end
+    end
+    if L.prevLast ~= nil then DB.last = L.prevLast end    -- « dernière session » = la vraie précédente
+    resumed = true
+end
+CQ.SessionResumed = function() return resumed end
+
 On("PLAYER_LOGIN", function()
     BuildLootPatterns()
     S.startMoney = GetMoney()
     S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))
+    safe("session", Resume)
     ApplyClock()
     RequestPlayed()
     -- tchat caché à la dernière session : on le recache (les fenêtres arrivent un peu après la connexion)
@@ -658,6 +682,11 @@ end)
 
 On("PLAYER_LOGOUT", function()
     if not DB then return end
+    DB.live = {
+        who = Me(), t = time(), start = S.start, xp = S.xp, questXP = S.questXP, levels = S.levels,
+        quests = S.quests, startMoney = S.startMoney, bestQ = S.bestQ, best = S.best, zoneList = S.zoneList,
+        prevLast = DB.last,
+    }
     DB.last = {
         t = time(), dur = time() - S.start, xp = S.xp, questXP = S.questXP,
         levels = S.levels, quests = S.quests, money = GetMoney() - S.startMoney,

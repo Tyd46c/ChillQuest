@@ -4395,6 +4395,24 @@ class CacherLeTchat(Base):
         self.jeu.run("ChillQuestDB.clock.btnReload = false SIM.ns.LayoutClockRow1()")
         self.assertFalse(self.jeu.eval("SIM.ns.reloadBtn:IsShown()"))     # retiré par son réglage
         self.sans_erreur()
+    def test_la_session_continue_apres_un_reload(self):
+        """Vu le 20/12 : après un /reload, « Session 0 min » et plus d'XP/h."""
+        self.jeu.connexion()
+        self.jeu.sim.advance(600)
+        debut = self.jeu.eval("time()")
+        jeu2 = self.jeu.recharger()
+        jeu2.run("SIM.now = %d" % (debut + 5))                        # quelques secondes de chargement
+        jeu2.connexion()
+        self.assertTrue(jeu2.eval("SIM.ns.SessionResumed()"))
+        jeu2.cmd("/chill bilan")
+        self.assertIn("10", jeu2.sortie())                             # les 10 minutes sont gardées
+        # longtemps après : une nouvelle session
+        jeu3 = jeu2.recharger()
+        jeu3.run("SIM.now = %d" % (debut + 5000))
+        jeu3.connexion()
+        self.assertFalse(jeu3.eval("SIM.ns.SessionResumed()"))
+        self.sans_erreur(jeu2)
+        self.sans_erreur(jeu3)
     def test_bouton_toujours_la(self):
         self.jeu.connexion()
         self.assertTrue(self.jeu.eval("ChatFrame1 ~= nil"))
