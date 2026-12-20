@@ -4579,6 +4579,17 @@ class SacsRefaits(Base):
         self.jeu.run("StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT.OnAccept()")
         self.assertEqual(self.jeu.eval("SIM.boughtTab"), 0)
         self.sans_erreur()
+    def test_clic_droit_du_jeu_chez_le_marchand(self):
+        """Vu en jeu le 20/12 : chez le marchand, le clic droit doit vendre (pas équiper)."""
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("SIM.ns.GameUsesRightClick()"))
+        for ouvre, ferme in (("MERCHANT_SHOW", "MERCHANT_CLOSED"), ("BANKFRAME_OPENED", "BANKFRAME_CLOSED"),
+                             ("MAIL_SHOW", "MAIL_CLOSED"), ("TRADE_SHOW", "TRADE_CLOSED")):
+            self.jeu.sim.fire(ouvre)
+            self.assertTrue(self.jeu.eval("SIM.ns.GameUsesRightClick()"), ouvre)
+            self.jeu.sim.fire(ferme)
+            self.assertFalse(self.jeu.eval("SIM.ns.GameUsesRightClick()"), ferme)
+        self.sans_erreur()
     def test_deposer_pile_d_un_autre_royaume(self):
         self.jeu.connexion()
         self.jeu.run("""

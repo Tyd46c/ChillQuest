@@ -288,8 +288,25 @@ do
     end
 end
 
+-- marchand, banque, courrier, échange, hôtel des ventes ouverts : le clic droit du jeu y vend, dépose,
+-- joint... alors que le bouton « utiliser » équiperait (vu en jeu le 20/12 : clic droit sur des gants chez
+-- le marchand = rien). Le bouton s'efface tant qu'une de ces fenêtres est ouverte.
+local openWin = {}
+for show, close in pairs({ MERCHANT_SHOW = "MERCHANT_CLOSED", BANKFRAME_OPENED = "BANKFRAME_CLOSED",
+                           MAIL_SHOW = "MAIL_CLOSED", TRADE_SHOW = "TRADE_CLOSED",
+                           AUCTION_HOUSE_SHOW = "AUCTION_HOUSE_CLOSED" }) do
+    On(show, function()
+        openWin[show] = true
+        if use and use:IsShown() and not Busy() then use:Hide() use.owner = nil end
+    end)
+    On(close, function() openWin[show] = nil end)
+end
+local function GameUsesRightClick() return next(openWin) ~= nil end
+CQ.GameUsesRightClick = GameUsesRightClick
+
 CQ.PlaceUse = function(b)
     if not use or Busy() then return end
+    if GameUsesRightClick() then use:Hide() use.owner = nil return end
     local bag, slot = b:GetParent():GetID(), b:GetID()
     if bag < 0 or not b.cqInfo or (b.cqGuard and b.cqGuard:IsShown()) then use:Hide() return end
     local l, bt, w, h = b:GetLeft(), b:GetBottom(), b:GetWidth(), b:GetHeight()
