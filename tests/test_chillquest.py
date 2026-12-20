@@ -4496,6 +4496,52 @@ class SacsRefaits(Base):
         self.sans_erreur()
 
 
+    def test_deposer_et_retirer_par_groupe(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.slots[0] = {}  SIM.slots[-1] = {}
+            SIM.itemClass = { [301] = 7, [302] = 2, [303] = 0, [6948] = 15 }
+            SIM.bag_item(0, 1, 301, 'Cuivre', 1, 5, 10)  SIM.items[301].stack = 20
+            SIM.bag_item(0, 2, 302, 'Épée', 2, 50, 1)
+            SIM.bag_item(0, 3, 303, 'Pain', 1, 1, 5)
+            SIM.bag_item(0, 4, 6948, 'Pierre de foyer', 1, 0, 1)
+            SIM.slots[-1][1] = { itemID = 301, stackCount = 15 }
+        """)
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.jeu.run("SIM.ns.BankMove(true, 'trade')")
+        self.jeu.sim.advance(3)
+        self.assertEqual(self.jeu.eval("SIM.slots[-1][1].stackCount"), 20)      # la pile de la banque complétée
+        self.assertEqual(self.jeu.eval("SIM.slots[-1][2].stackCount"), 5)       # le reste sur une case libre
+        self.assertIsNone(self.jeu.eval("SIM.slots[0][1]"))
+        self.assertIn("déposé", self.jeu.sortie())
+        self.jeu.run("SIM.ns.BankMove(true, 'all')")                             # tout : pas le pain ni la pierre
+        self.jeu.sim.advance(3)
+        self.assertIsNone(self.jeu.eval("SIM.slots[0][2]"))
+        self.assertEqual(self.jeu.eval("SIM.slots[0][3].itemID"), 303)
+        self.assertEqual(self.jeu.eval("SIM.slots[0][4].itemID"), 6948)
+        self.jeu.run("SIM.ns.BankMove(false, 'gear')")                           # l'épée revient
+        self.jeu.sim.advance(3)
+        bag = self.jeu.eval("(function() for s = 1, 16 do local i = SIM.slots[0][s] if i and i.itemID == 302 then return s end end end)()")
+        self.assertIsNotNone(bag)
+        self.sans_erreur()
+
+    def test_deposer_pile_d_un_autre_royaume(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.slots[0] = {}  SIM.slots[-1] = {}
+            SIM.itemClass = { [301] = 7 }
+            SIM.bag_item(0, 1, 301, 'Cuivre', 1, 5, 10)  SIM.items[301].stack = 20
+            SIM.slots[-1][1] = { itemID = 301, stackCount = 15 }
+            SIM.noMerge[301] = true
+        """)
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.jeu.run("SIM.ns.BankMove(true, 'trade')")
+        self.jeu.sim.advance(5)
+        self.assertEqual(self.jeu.eval("SIM.slots[-1][1].stackCount"), 15)      # combinaison refusée
+        self.assertEqual(self.jeu.eval("SIM.slots[-1][2].stackCount"), 10)      # posé à côté
+        self.assertIsNone(self.jeu.eval("SIM.slots[0][1]"))
+        self.sans_erreur()
+
 class ChangerDeSac(Base):
     """1.4.1 : un sac plus grand dans les sacs → bouton « Sac plus grand ! » ; glisser un sac sur une icône."""
 

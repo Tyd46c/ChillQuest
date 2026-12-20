@@ -601,7 +601,7 @@ C_Item.RequestLoadItemDataByID = function(id) SIM.itemLoads[id] = true end
 GetItemInfo = function(link)
     local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
     local it = id and SIM.items[id]
-    if it then return it.name, link, it.quality or 1, it.ilvl, nil, nil, it.subName, nil, it.loc, nil, it.price or 0, it.class, it.sub end
+    if it then return it.name, link, it.quality or 1, it.ilvl, nil, nil, it.subName, it.stack, it.loc, nil, it.price or 0, it.class, it.sub end
 end
 C_Item.GetItemInfo = GetItemInfo
 -- comme sur WoW Forever (1.60.1, vu en jeu le 19/12) : plus de GetItemInfo en fonction globale
@@ -618,9 +618,33 @@ end
 C_Container.ContainerIDToInventoryID = function(bag) return 30 + bag end
 -- curseur : un objet pris dans un sac ; PutItemInBag le pose comme sac (l'ancien sac va à sa place)
 SIM.cursor_item = nil
+-- objet en main + clic sur une case : posé (case libre), combiné (même objet, jusqu'à la pile pleine :
+-- le reste reste à sa place) ou échangé. SIM.noMerge[numero] : le jeu refuse de combiner (autre royaume).
+SIM.noMerge = {}
 C_Container.PickupContainerItem = function(bag, slot)
     local info = SIM.slots[bag] and SIM.slots[bag][slot]
-    if info then SIM.cursor_item = { bag = bag, slot = slot, info = info } end
+    local c = SIM.cursor_item
+    if not c then
+        if info then SIM.cursor_item = { bag = bag, slot = slot, info = info } end
+        return
+    end
+    SIM.cursor_item = nil
+    if c.bag == bag and c.slot == slot then return end
+    SIM.slots[bag] = SIM.slots[bag] or {}
+    if not info then
+        SIM.slots[bag][slot] = c.info
+        SIM.slots[c.bag][c.slot] = nil
+    elseif info.itemID == c.info.itemID then
+        if SIM.noMerge[info.itemID] then return end
+        local max = (SIM.items[info.itemID] or {}).stack or 1
+        local n = math.min(max - (info.stackCount or 1), c.info.stackCount or 1)
+        if n <= 0 then return end
+        info.stackCount = (info.stackCount or 1) + n
+        c.info.stackCount = (c.info.stackCount or 1) - n
+        if c.info.stackCount <= 0 then SIM.slots[c.bag][c.slot] = nil end
+    else
+        SIM.slots[bag][slot], SIM.slots[c.bag][c.slot] = c.info, info
+    end
 end
 CursorHasItem = function() return SIM.cursor_item ~= nil end
 SIM.equippedBag = {}     -- sac -> numéro de l'objet sac posé là

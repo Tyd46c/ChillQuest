@@ -152,9 +152,14 @@ local function SpecialTitle(group, items)
 end
 -- classes d'objets du jeu : 0 consommable, 2 arme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
 -- 9 recette, 11 carquois, 12 quête
+local ItemGroup
 local function GroupOf(bag, slot, info)
     if not info then return SpecialBag(bag) and "reserved" or "empty" end
     if DB and DB.bags.special and SpecialBag(bag) then return "special" end   -- option « sacs spéciaux à part »
+    return ItemGroup(bag, slot, info)
+end
+-- le groupe de l'objet lui-même, quel que soit le sac qui le porte
+ItemGroup = function(bag, slot, info)
     if info.quality == 0 then
         -- un objet gris que le marchand ne reprend pas (prix 0) n'est pas « à vendre » : il va dans Divers
         local price = info.itemID and C_Item and C_Item.GetItemInfo and select(11, C_Item.GetItemInfo(info.itemID))
@@ -1212,6 +1217,178 @@ bankSort:SetScript("OnClick", function()
 end)
 bankView = NewView(bankWin, BankBags, false, BANK_TOP)
 
+------------------------------------------------------------------ déposer / retirer par groupe
+-- « Déposer » : les objets d'un groupe passent des sacs à la banque ; « Retirer » : l'inverse. Chaque
+-- objet est pris puis posé sur une case (comme à la souris) : jamais « utilisé », même si la banque se
+-- ferme en route. D'abord sur une pile pas pleine du même objet, sinon sur une case libre d'un sac qui
+-- l'accepte (sac d'herbes pour les herbes...). Quelques objets à la fois, puis une petite pause le temps
+-- que le jeu confirme. Jamais : la pierre de foyer, les objets verrouillés (cadenas), les objets bloqués.
+-- Une pile que le jeu refuse de combiner (objets venus d'un autre royaume) n'est plus visée.
+local BANK_KINDS = {
+    { "all", "Tout (sauf quêtes et consommables)", "All (except quests and consumables)" },
+    { "trade", "Métiers", "Trade goods" },
+    { "gear", "Équipement", "Equipment" },
+    { "use", "Consommables", "Consumables" },
+    { "misc", "Divers", "Miscellaneous" },
+    { "quest", "Quêtes", "Quests" },
+}
+local HEARTHSTONE = 6948
+local MOVE_BATCH, MOVE_PAUSE, MOVE_STEPS = 8, 0.4, 80
+local bankOpen = false
+
+local function KindMatch(kind, group)
+    if kind == "all" then return group == "gear" or group == "trade" or group == "misc" end
+    return group == kind
+end
+local function BagBags() local l = {} for bag = 0, LAST do l[#l + 1] = bag end return l end
+local function MaxStack(id)
+    local n = id and C_Item and C_Item.GetItemInfo and select(8, C_Item.GetItemInfo(id))
+    return type(n) == "number" and n or 1
+end
+-- ce sac peut-il prendre cet objet ? (sac ordinaire, ou sac spécial de la bonne famille)
+local function Accepts(bag, id, group)
+    if REAGENT_BAG and bag == REAGENT_BAG then return group == "trade" end
+    local _, family = Box.GetContainerNumFreeSlots and Box.GetContainerNumFreeSlots(bag)
+    if type(family) ~= "number" or family == 0 then return true end
+    local f = C_Item and C_Item.GetItemFamily and C_Item.GetItemFamily(id)
+    return type(f) == "number" and bit and bit.band and bit.band(f, family) ~= 0 or false
+end
+
+local moving
+local function MoveDone(msg)
+    moving = nil
+    if msg then Print(msg) end
+end
+local function MoveStep()
+    local m = moving
+    if not m then return end
+    if not bankOpen or Busy() then return MoveDone(T("Rangement arrêté.", "Moving stopped.")) end
+    m.steps = m.steps + 1
+    -- ce qui n'a pas bougé au tour d'avant : le jeu a refusé, on ne vise plus cette case
+    for _, p in ipairs(m.last) do
+        local now = SlotInfo(p.sb, p.ss)
+        if now and now.itemID == p.id and (now.stackCount or 1) == p.count then
+            if p.merge then m.noMerge[p.tb .. ":" .. p.ts] = true else m.failed[p.sb .. ":" .. p.ss] = true end
+        else
+            m.moved = m.moved + 1
+        end
+    end
+    m.last = {}
+    -- cases d'arrivée : piles pas pleines (par objet) et cases libres
+    local partial, empty, used = {}, {}, {}
+    for _, bag in ipairs(m.to()) do
+        for slot = 1, NumSlots(bag) do
+            local info = SlotInfo(bag, slot)
+            if not info then
+                empty[#empty + 1] = { bag = bag, slot = slot }
+            elseif not info.isLocked and not m.noMerge[bag .. ":" .. slot]
+                and (info.stackCount or 1) < MaxStack(info.itemID) then
+                partial[info.itemID] = partial[info.itemID] or {}
+                table.insert(partial[info.itemID], { bag = bag, slot = slot })
+            end
+        end
+    end
+    local left = 0
+    for _, bag in ipairs(m.from()) do
+        for slot = 1, NumSlots(bag) do
+            local info = SlotInfo(bag, slot)
+            local id = info and info.itemID
+            if id and id ~= HEARTHSTONE and not (CQ.IsKept and CQ.IsKept(id)) and not m.failed[bag .. ":" .. slot]
+                and KindMatch(m.kind, ItemGroup(bag, slot, info)) then
+                if info.isLocked or #m.last >= MOVE_BATCH then
+                    left = left + 1
+                else
+                    local group, target, merge = ItemGroup(bag, slot, info), nil, false
+                    for _, t in ipairs(partial[id] or {}) do
+                        if not used[t.bag .. ":" .. t.slot] then target, merge = t, true break end
+                    end
+                    if not target then
+                        for _, t in ipairs(empty) do
+                            if not used[t.bag .. ":" .. t.slot] and Accepts(t.bag, id, group) then target = t break end
+                        end
+                    end
+                    if target then
+                        Box.PickupContainerItem(bag, slot)
+                        if CursorHasItem and CursorHasItem() then
+                            Box.PickupContainerItem(target.bag, target.slot)
+                            if CursorHasItem() and ClearCursor then ClearCursor() end      -- refusé : il revient
+                            used[target.bag .. ":" .. target.slot] = true
+                            table.insert(m.last, { sb = bag, ss = slot, id = id, count = info.stackCount or 1,
+                                                   tb = target.bag, ts = target.slot, merge = merge })
+                        end
+                    else
+                        m.full = m.full + 1
+                    end
+                end
+            end
+        end
+    end
+    if (#m.last > 0 or left > 0) and m.steps < MOVE_STEPS then
+        C_Timer.After(MOVE_PAUSE, function() safe("banque", MoveStep) end)
+        return
+    end
+    local msg = string.format(m.deposit and T("%d objet(s) déposé(s) à la banque.", "%d item(s) deposited in the bank.")
+        or T("%d objet(s) retiré(s) de la banque.", "%d item(s) taken from the bank."), m.moved)
+    if m.full > 0 then
+        msg = msg .. " " .. (m.deposit and T("Plus de place à la banque pour le reste.", "No more room in the bank for the rest.")
+            or T("Plus de place dans les sacs pour le reste.", "No more room in the bags for the rest."))
+    end
+    MoveDone(msg)
+end
+local function StartMove(deposit, kind)
+    if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
+    if not bankOpen or moving then return end
+    moving = { deposit = deposit, kind = kind, steps = 0, moved = 0, full = 0, last = {}, noMerge = {}, failed = {},
+               from = deposit and BagBags or BankBags, to = deposit and BankBags or BagBags }
+    MoveStep()
+end
+CQ.BankMove = StartMove
+
+-- les deux boutons et leur petite liste
+local function KindMenu(btn, deposit)
+    local list = CreateFrame("Frame", nil, btn)
+    list:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2)
+    list:SetSize(284, #BANK_KINDS * 21 + 4)
+    list.bg = list:CreateTexture(nil, "BACKGROUND")
+    list.bg:SetAllPoints()
+    list.bg:SetColorTexture(0.05, 0.05, 0.07, 0.97)
+    list:EnableMouse(true)
+    list:Hide()
+    for i, k in ipairs(BANK_KINDS) do
+        local it = CQ.MakeButton(list, k[2], k[3], 280, 0.15, 0.15, 0.18)
+        it:SetHeight(20)
+        it:SetPoint("TOPLEFT", 2, -2 - (i - 1) * 21)
+        it:SetScript("OnClick", function() list:Hide() StartMove(deposit, k[1]) end)
+    end
+    btn:SetScript("OnClick", function()
+        if list:IsShown() then list:Hide() return end
+        list:SetFrameLevel(bankWin:GetFrameLevel() + 50)
+        list:Show()
+    end)
+    btn:SetScript("OnHide", function() list:Hide() end)
+    btn.list = list
+end
+local bankPut = CQ.MakeButton(bankWin, "Déposer  v", "Deposit  v", 84, 0.2, 0.5, 0.25)
+bankPut:SetPoint("RIGHT", bankSort, "LEFT", -4, 0)
+KindMenu(bankPut, true)
+bankPut:SetScript("OnEnter", function(self)
+    Tip(self, T("Déposer à la banque", "Deposit in the bank"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Choisis un groupe : ses objets passent de tes sacs à la banque. Jamais la pierre de foyer ni les objets verrouillés (cadenas).",
+        "Pick a group: its items go from your bags to the bank. Never the hearthstone or locked items (padlock)."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+bankPut:SetScript("OnLeave", TipHide)
+local bankTake = CQ.MakeButton(bankWin, "Retirer  v", "Withdraw  v", 84, 0.5, 0.35, 0.15)
+bankTake:SetPoint("RIGHT", bankPut, "LEFT", -4, 0)
+KindMenu(bankTake, false)
+bankTake:SetScript("OnEnter", function(self)
+    Tip(self, T("Retirer de la banque", "Take from the bank"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Choisis un groupe : ses objets passent de la banque à tes sacs.",
+        "Pick a group: its items go from the bank to your bags."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+bankTake:SetScript("OnLeave", TipHide)
+
 local gameBank = { muted = false }
 -- la fenêtre de banque du jeu : invisible et minuscule (on = true), ou remise comme avant
 local function MuteGameBank(on)
@@ -1245,6 +1422,7 @@ end)
 bankWin:SetScript("OnShow", function() Refresh(bankView) end)
 
 On("BANKFRAME_OPENED", function()
+    bankOpen = true
     if not Active() then return end
     MuteGameBank(true)
     bankWin:SetScale(DB.bags.scale or 1)
@@ -1252,6 +1430,7 @@ On("BANKFRAME_OPENED", function()
     Layout(bankView)
 end)
 On("BANKFRAME_CLOSED", function()
+    bankOpen = false
     bankClosing = true
     bankWin:Hide()
     bankClosing = false
