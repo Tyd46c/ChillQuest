@@ -30,6 +30,7 @@ local function Help()
     line("|cffffd100bilan|r [dernier]  - bilan de la session (en cours ou précédente)",
          "|cffffd100summary|r [last]  - session summary (current or previous)")
     line("|cffffd100rendre|r  - quêtes terminées à rendre", "|cffffd100turnin|r  - completed quests to turn in")
+    line("|cffffd100partager|r / |cffffd100importer|r  - copier tes réglages / coller ceux d'un ami", "|cffffd100share|r / |cffffd100import|r  - copy your settings / paste a friend's")
     line("|cffffd100donner|r  - mage : donner eau et nourriture à ta cible", "|cffffd100give|r  - mage: give water and food to your target")
     line("|cffffd100courses|r [vider]  - liste de courses des métiers (ce qu'il manque)",
          "|cffffd100shopping|r [clear]  - professions shopping list (what's missing)")
@@ -1145,6 +1146,11 @@ local function BuildOptions()
     Action(p, "Export SimulationCraft", "SimulationCraft export", function() CQ.SimcCommand() end,
         "Le texte de ton personnage (talents, équipement) à coller dans SimulationCraft ou Raidbots (/chill simc).",
         "Your character's text (talents, gear) to paste into SimulationCraft or Raidbots (/chill simc).", true)
+    Action(p, "Partager mes réglages", "Share my settings", function() CQ.ShowExportSettings() end,
+        "Un code à copier (Ctrl+C) : un ami le colle avec « Importer des réglages » et retrouve ta configuration.",
+        "A code to copy (Ctrl+C): a friend pastes it with \"Import settings\" and gets your setup.")
+    Action(p, "Importer des réglages", "Import settings", function() CQ.ShowImportSettings() end,
+        "Coller le code d'un ami (ou de ton autre compte).", "Paste a friend's code (or your other account's).")
 
     ---------------------------------------------------------------- Minicarte (demandé le 20/12)
     p = NewPage("minimap", "Minicarte", "Minimap", "Ta minicarte : rotation, points cardinaux, boutons des addons.",
@@ -1620,6 +1626,8 @@ commands[""] = ToggleOptions
 Cmd("aide help ?", Help)
 Cmd("accueil welcome", function() ShowWelcome() end)
 Cmd("donner give", function() CQ.MageGive() end)
+Cmd("partager share export", function() CQ.ShowExportSettings() end)
+Cmd("importer import", function() CQ.ShowImportSettings() end)
 Cmd("courses shopping liste", function(arg)
     if arg == "vider" or arg == "clear" then CQ.ShopClear() else CQ.ShopPrint() end
 end)

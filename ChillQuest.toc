@@ -58,6 +58,7 @@ Plates.lua
 UsedIn.lua
 Consumables.lua
 MageGive.lua
+Share.lua
 Tracker.lua
 GroupWatch.lua
 SellPrice.lua

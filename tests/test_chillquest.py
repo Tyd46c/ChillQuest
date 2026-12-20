@@ -7181,6 +7181,24 @@ class PetitsAddonsAbsorbes(Base):
         self.jeu.sim.fire("QUEST_COMPLETE")
         self.assertIn("prends epee", self.jeu.sortie())
         self.sans_erreur()
+    def test_partager_ses_reglages(self):
+        """Suggestion du 20/12 : un code à copier-coller, seulement les réglages connus."""
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.clock.gph = false ChillQuestDB.plates.classIcon = false ChillQuestDB.score.spec = 2")
+        code = self.jeu.eval("(SIM.ns.ExportSettings())")
+        self.assertTrue(code.startswith("CQ1!"))
+        self.assertIn("clock.gph=f", code)
+        self.assertNotIn("pos.", code)
+        ami = Jeu()
+        ami.connexion()
+        n = ami.eval("SIM.ns.ImportSettings(%r .. ';pirate.x=t;clock.gph=n5')" % code)
+        self.assertEqual(n, 3)                                    # ni la clé inconnue ni le mauvais type
+        self.assertFalse(ami.eval("ChillQuestDB.clock.gph"))
+        self.assertEqual(ami.eval("ChillQuestDB.score.spec"), 2)
+        self.assertIsNone(ami.eval("ChillQuestDB.pirate"))
+        self.assertIsNone(ami.eval("(SIM.ns.ImportSettings('bonjour'))"))
+        self.sans_erreur()
+        self.sans_erreur(ami)
 class IntegrationsSuite(unittest.TestCase):
     def setUp(self):
         self.jeu = Jeu()
