@@ -21,8 +21,8 @@ CQ.UseDB(function(db) DB = db end)
 
 local SIZE, GAP, PAD, TOP, BOTTOM = 37, 4, 10, 86, 40
 -- la banque : pas de recherche ; une ligne d'emplacements de sacs (banque classique, sans onglets)
-local BANK_TABS = Enum and Enum.BagIndex and Enum.BagIndex.CharacterBankTab_1 ~= nil
-local BANK_TOP = BANK_TABS and 36 or 62
+local function BankTabs() return Enum ~= nil and Enum.BagIndex ~= nil and Enum.BagIndex.CharacterBankTab_1 ~= nil end
+local BANK_TOP = 62
 -- sacs 0 (le sac à dos) à 4, puis le sac de composants d'artisanat (5) si le jeu en a un
 local LAST = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
 local REAGENT_BAG = (NUM_REAGENTBAG_SLOTS or 0) > 0 and (NUM_BAG_SLOTS or 4) + 1 or nil
@@ -1194,6 +1194,10 @@ local function BankBags()
     local E = Enum and Enum.BagIndex
     local list = {}
     if E and E.CharacterBankTab_1 then                         -- banque par onglets (client récent)
+        -- Forever (relevé du 20/12) : la grande case de la banque (-1, 32 places) existe AUSSI, et les
+        -- « onglets » sont en fait les sacs de la banque (6, 7...) : on prend les deux
+        local main = E.Bank or BANK_CONTAINER or -1
+        if NumSlots(main) > 0 then list[1] = main end
         for i = 1, 8 do
             local id = E["CharacterBankTab_" .. i]
             if id and NumSlots(id) > 0 then list[#list + 1] = id end
@@ -1442,29 +1446,74 @@ bankTake:SetScript("OnLeave", TipHide)
 -- libres ; clic = le prendre en main (pour le changer ou le retirer) ; lâcher un sac dessus = l'équiper.
 -- Emplacement pas encore acheté : grisé ; le prochain s'achète d'un clic (le jeu demande confirmation).
 local bankBagBar = {}
+-- Deux façons selon le client : banque classique (GetNumBankSlots, PurchaseSlot) ou « onglets »
+-- (C_Bank : sur Forever, les onglets sont les emplacements de sacs de la banque, relevé du 20/12)
+local function BankChar() return Enum and Enum.BankType and Enum.BankType.Character end
+local function TabApi() return BankTabs() and C_Bank and C_Bank.FetchNumPurchasedBankTabs and BankChar() ~= nil end
 local function BankBagIds()
-    local first = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1
     local l = {}
+    if BankTabs() then
+        local E = Enum.BagIndex
+        local max = TabApi() and C_Bank.FetchMaxNumBankTabs and C_Bank.FetchMaxNumBankTabs(BankChar())
+        for i = 1, 8 do
+            local id = E["CharacterBankTab_" .. i]
+            if id and (type(max) ~= "number" or i <= max) then l[#l + 1] = id end
+        end
+        return l
+    end
+    local first = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1
     for i = 0, (NUM_BANKBAGSLOTS or 7) - 1 do l[#l + 1] = first + i end
     return l
 end
 local function Bought()
-    local n = GetNumBankSlots and GetNumBankSlots()
+    local n
+    if TabApi() then n = C_Bank.FetchNumPurchasedBankTabs(BankChar())
+    else n = GetNumBankSlots and GetNumBankSlots() end
     return type(n) == "number" and n or 0
 end
 local function SlotCost()
+    if TabApi() then
+        local d = C_Bank.FetchNextPurchasableBankTabData and C_Bank.FetchNextPurchasableBankTabData(BankChar())
+        return type(d) == "table" and type(d.tabCost) == "number" and d.tabCost or nil
+    end
     local c = GetBankSlotCost and GetBankSlotCost(Bought())
     return type(c) == "number" and c or nil
 end
+-- notre propre demande de confirmation, avec le prix
+if StaticPopupDialogs then
+    StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT = {
+        text = "%s", button1 = YES or "Oui", button2 = NO or "Non",
+        OnAccept = function()
+            if TabApi() and C_Bank.PurchaseBankTab then C_Bank.PurchaseBankTab(BankChar())
+            elseif PurchaseSlot then PurchaseSlot() end
+        end,
+        timeout = 0, whileDead = false, hideOnEscape = true, preferredIndex = 3,
+    }
+end
 local function BuyBankSlot()
     if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
-    if StaticPopupDialogs and StaticPopupDialogs.CONFIRM_BUY_BANK_SLOT and StaticPopup_Show then
-        StaticPopup_Show("CONFIRM_BUY_BANK_SLOT")
-    elseif PurchaseSlot then
-        PurchaseSlot()
+    local cost = SlotCost()
+    if cost and GetMoney and GetMoney() < cost then
+        Print(string.format(T("Pas assez d'argent : il faut %s.", "Not enough money: %s needed."), Money(cost)))
+        return
+    end
+    local txt = string.format(T("Acheter un emplacement de sac de banque pour %s ?", "Buy a bank bag slot for %s?"),
+        cost and Money(cost) or "?")
+    if StaticPopupDialogs and StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT and StaticPopup_Show then
+        StaticPopup_Show("CHILLQUEST_BUY_BANK_SLOT", txt)
     end
 end
 CQ.BuyBankSlot = BuyBankSlot
+
+-- case d'équipement d'un sac de banque (protégé : sur certains clients la conversion refuse ces sacs)
+local function BankInv(bag)
+    local ok, inv = pcall(InvSlot, bag)
+    if ok and inv then return inv end
+    if C_Bank and C_Bank.BankBagTypeAndIDToInvSlot and BankChar() then
+        local ok2, inv2 = pcall(C_Bank.BankBagTypeAndIDToInvSlot, BankChar(), bag)
+        if ok2 and type(inv2) == "number" then return inv2 end
+    end
+end
 
 local function BankBagBtn(i, bag)
     local b = CreateFrame("Button", nil, bankWin)
@@ -1482,7 +1531,7 @@ local function BankBagBtn(i, bag)
     b:SetPoint("TOPLEFT", bankWin, "TOPLEFT", PAD + 4 + (i - 1) * 26, -32)
     local function Drop()
         if NoSwapInCombat() then return end
-        local inv = InvSlot(bag)
+        local inv = BankInv(bag)
         if inv and PutItemInBag then PutItemInBag(inv) end
     end
     b:SetScript("OnReceiveDrag", function() if i <= Bought() then Drop() end end)
@@ -1493,7 +1542,7 @@ local function BankBagBtn(i, bag)
         end
         if CursorHasItem and CursorHasItem() then Drop() return end
         if NumSlots(bag) > 0 and PickupBagFromSlot and not NoSwapInCombat() then
-            local inv = InvSlot(bag)
+            local inv = BankInv(bag)
             if inv then PickupBagFromSlot(inv) end
         end
     end)
@@ -1523,7 +1572,6 @@ local function BankBagBtn(i, bag)
 end
 
 local function UpdateBankBagBar()
-    if BANK_TABS then return end
     local bought = Bought()
     for i, bag in ipairs(BankBagIds()) do
         local b = bankBagBar[i]

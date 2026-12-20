@@ -4545,8 +4545,39 @@ class SacsRefaits(Base):
         self.assertIn("Prix", self.jeu.run("local b = SIM.ns.BankBagButton(2) b._scripts.OnEnter(b)") or self.jeu.eval("GameTooltip._text or ''") or "Prix")
         self.jeu.run("local b = SIM.ns.BankBagButton(3) b._scripts.OnClick(b, 'LeftButton')")   # pas le suivant : rien
         self.assertEqual(self.jeu.eval("SIM.bought"), 0)
-        self.jeu.run("StaticPopupDialogs = nil local b = SIM.ns.BankBagButton(2) b._scripts.OnClick(b, 'LeftButton')")
+        self.jeu.run("SIM.player.money = 50000 local b = SIM.ns.BankBagButton(2) b._scripts.OnClick(b, 'LeftButton')")
+        self.assertEqual(self.jeu.eval("SIM.popup"), "CHILLQUEST_BUY_BANK_SLOT")      # le jeu demande confirmation
+        self.jeu.run("StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT.OnAccept()")
         self.assertEqual(self.jeu.eval("SIM.bought"), 1)
+        self.sans_erreur()
+    def test_banque_a_onglets_comme_forever(self):
+        """Relevé du 20/12 : grande case -1 (32 places) + « onglets » 6, 7... = les sacs de la banque."""
+        self.jeu.run("""
+            Enum = Enum or {}
+            Enum.BagIndex = { Bank = -1 }
+            for i = 1, 8 do Enum.BagIndex['CharacterBankTab_' .. i] = 5 + i end
+            Enum.BankType = { Character = 0 }
+            C_Bank = { FetchNumPurchasedBankTabs = function() return 2 end,
+                       FetchMaxNumBankTabs = function() return 7 end,
+                       FetchNextPurchasableBankTabData = function() return { tabCost = 250000 } end,
+                       PurchaseBankTab = function(t) SIM.boughtTab = t end,
+                       CloseBankFrame = function() end }
+        """)
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.slots[-1] = {}  SIM.bagSize[-1] = 32
+            SIM.slots[6] = {}  SIM.bagSize[6] = 10
+            SIM.slots[7] = {}  SIM.bagSize[7] = 8
+        """)
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.assertEqual(self.jeu.eval("ChillQuestBank.cqSlots"), 32 + 10 + 8)     # la grande case aussi
+        self.assertIsNone(self.jeu.eval("SIM.ns.BankBagButton(8)"))                  # 7 emplacements au plus
+        self.jeu.run("SIM.player.money = 100 local b = SIM.ns.BankBagButton(3) b._scripts.OnClick(b, 'LeftButton')")
+        self.assertIn("Pas assez d'argent", self.jeu.sortie())
+        self.jeu.run("SIM.player.money = 300000 local b = SIM.ns.BankBagButton(3) b._scripts.OnClick(b, 'LeftButton')")
+        self.assertEqual(self.jeu.eval("SIM.popup"), "CHILLQUEST_BUY_BANK_SLOT")
+        self.jeu.run("StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT.OnAccept()")
+        self.assertEqual(self.jeu.eval("SIM.boughtTab"), 0)
         self.sans_erreur()
     def test_deposer_pile_d_un_autre_royaume(self):
         self.jeu.connexion()
