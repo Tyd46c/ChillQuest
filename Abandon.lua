@@ -132,11 +132,17 @@ local function PrintList()
         Print(T("Aucune quête grise dans ton journal.", "No grey quests in your log."))
         return
     end
-    Print(T("Quêtes grises (|cffffd100/chill abandon garder N|r : mettre de côté ou reprendre) :",
-        "Grey quests (|cffffd100/chill abandon keep N|r: set aside or take back):"))
+    Print(T("Quêtes grises (un clic sur [Garder] : mise de côté, jamais abandonnée ; un 2e clic la rend abandonnable) :",
+        "Grey quests (click [Keep]: set aside, never abandoned; click again to make it abandonable):"))
     for i, g in ipairs(list) do
-        Print(string.format("  %d. [%d] %s%s", i, g.level, g.title,
-            g.kept and (" |cff55ff55" .. T("(gardée)", "(kept)") .. "|r") or ""))
+        local id = g.id
+        local link = CQ.Link(g.kept and "Ne plus garder" or "Garder", g.kept and "Stop keeping" or "Keep", "keep" .. id, function()
+            DB.abandon.keep[id] = (not DB.abandon.keep[id]) or nil
+            Print(string.format(DB.abandon.keep[id] and T("%s : mise de côté, jamais abandonnée.", "%s: set aside, never abandoned.")
+                or T("%s : de nouveau abandonnable.", "%s: can be abandoned again."), g.title))
+        end)
+        Print(string.format("  %d. [%d] %s%s  %s", i, g.level, g.title,
+            g.kept and (" |cff55ff55" .. T("(gardée)", "(kept)") .. "|r") or "", link))
     end
 end
 

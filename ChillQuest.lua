@@ -213,6 +213,29 @@ local function safe(name, fn, ...)
     return ok
 end
 
+-- Liens cliquables dans le tchat (demandé le 20/12 : « le moins possible de commandes à taper ») :
+-- CQ.Link("Voir la liste", "courses", fonction) rend « [Voir la liste] » en bleu ; un clic lance la fonction.
+-- Lien de type « addon » (prévu par le jeu pour les addons) ; le clic arrive par SetItemRef ou par l'événement
+-- « SetItemRef » d'EventRegistry selon la version : les deux sont suivis, un seul clic compté.
+local linkActions, lastLink, lastLinkAt = {}, nil, 0
+local function Link(fr, en, key, fn)
+    linkActions[key] = fn
+    return "|cff71d5ff|Haddon:ChillQuest:" .. key .. "|h[" .. T(fr, en) .. "]|h|r"
+end
+local function OnLink(link)
+    local key = type(link) == "string" and link:match("^addon:ChillQuest:(.+)$")
+    if not (key and linkActions[key]) then return end
+    local now = GetTime()
+    if key == lastLink and now - lastLinkAt < 0.3 then return end
+    lastLink, lastLinkAt = key, now
+    safe("lien", linkActions[key])
+end
+if hooksecurefunc and SetItemRef then pcall(hooksecurefunc, "SetItemRef", function(link) OnLink(link) end) end
+if EventRegistry and EventRegistry.RegisterCallback then
+    pcall(EventRegistry.RegisterCallback, EventRegistry, "SetItemRef", function(_, link) OnLink(link) end, linkActions)
+end
+CQ.Link, CQ.OnLink = Link, OnLink
+
 -- réécrit les textes dans la langue en cours ; full = aussi les textes calculés (changement en jeu)
 local function ApplyLanguage(full)
     for i = 1, #labels do

@@ -49,8 +49,8 @@ local function Notice(e)
     if lastNotice[e.message] and now - lastNotice[e.message] < 60 then return end
     if now - noticeAt < 5 then return end
     lastNotice[e.message], noticeAt = now, now
-    Print(string.format(T("|cffff9933Erreur Lua attrapée|r dans |cffffd100%s|r (|cffffd100/chill erreurs|r pour la lire, |cffffd100/reload|r pour l'écrire sur le disque).",
-        "|cffff9933Lua error caught|r in |cffffd100%s|r (|cffffd100/chill errors|r to read it, |cffffd100/reload|r to write it to disk)."), e.addon))
+    Print(string.format(T("|cffff9933Erreur Lua attrapée|r dans |cffffd100%s|r  ", "|cffff9933Lua error caught|r in |cffffd100%s|r  "), e.addon)
+        .. CQ.Link("Lire l'erreur", "Read it", "errors", function() CQ.ErrorsCommand("") end))
 end
 
 local function Store(e)

@@ -1821,8 +1821,8 @@ local function BagsCommand(arg)
         ApplyBags()
         Print(T("Sacs : place et taille par défaut.", "Bags: default place and size."))
     elseif not DB.bags.on then
-        Print(T("Les sacs dans une seule fenêtre sont désactivés (/chill sacs on).",
-                "Bags in a single window are off (/chill bags on)."))
+        Print(T("Les sacs dans une seule fenêtre sont désactivés  ", "Bags in a single window are off  ")
+            .. CQ.Link("Rallumer", "Turn back on", "bagson", function() CQ.BagsCommand("on") end))
     elseif ToggleAllBags then
         ToggleAllBags()
     end

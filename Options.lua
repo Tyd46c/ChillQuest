@@ -1822,9 +1822,10 @@ On("PLAYER_LOGIN", function()
     safe("minicarte", ApplyMinimapButton)
     C_Timer.After(6, function()
         if DB.last then
-            Print(string.format(T("Dernière session : %s, %d niveau(x), %d quête(s) rendue(s). |cffffd100/chill bilan dernier|r pour le détail.",
-                "Last session: %s, %d level(s), %d quest(s) turned in. |cffffd100/chill summary last|r for details."),
-                FmtDur(DB.last.dur), DB.last.levels, DB.last.quests))
+            Print(string.format(T("Dernière session : %s, %d niveau(x), %d quête(s) rendue(s).  ",
+                "Last session: %s, %d level(s), %d quest(s) turned in.  "),
+                FmtDur(DB.last.dur), DB.last.levels, DB.last.quests)
+                .. CQ.Link("Détail", "Details", "lastsession", function() CQ.PrintSummary(true) end))
         end
         local n = CQ.ReadyCount()
         if n > 0 then

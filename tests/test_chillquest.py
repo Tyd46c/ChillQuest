@@ -7199,6 +7199,20 @@ class PetitsAddonsAbsorbes(Base):
         self.assertIsNone(ami.eval("(SIM.ns.ImportSettings('bonjour'))"))
         self.sans_erreur()
         self.sans_erreur(ami)
+    def test_liens_cliquables_au_lieu_des_commandes(self):
+        """Demandé le 20/12 : le moins possible de commandes à taper."""
+        self.jeu.connexion()
+        self.jeu.run("SIM.items[1] = { name = 'Lin' } SIM.recipes[9] = { name = 'Sac', reagentSlotSchematics = { { reagents = { { itemID = 1 } }, quantityRequired = 2, reagentType = 1 } } }")
+        self.jeu.run("SIM.ns.ShopAdd(9)")
+        out = self.jeu.sortie()
+        self.assertIn("|Haddon:ChillQuest:shoplist|h[Voir la liste]|h", out)
+        self.assertNotIn("/chill courses", out)
+        self.jeu.run("SIM.ns.OnLink('addon:ChillQuest:shoplist')")
+        self.assertIn("Lin  0/2", self.jeu.sortie())
+        self.jeu.run("SIM.ns.OnLink('addon:ChillQuest:shopclear')")
+        self.assertIn("vidée", self.jeu.sortie())
+        self.jeu.run("SIM.ns.OnLink('addon:Autre:truc') SIM.ns.OnLink('item:123')")    # liens des autres : ignorés
+        self.sans_erreur()
 class IntegrationsSuite(unittest.TestCase):
     def setUp(self):
         self.jeu = Jeu()

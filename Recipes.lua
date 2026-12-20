@@ -476,8 +476,8 @@ local function ShopAdd(recipeID)
     if e then e.n = e.n + 1 else DB.shop[recipeID] = { name = schem.name or ("#" .. recipeID), n = 1, reagents = list } end
     e = DB.shop[recipeID]
     e.done = nil
-    Print(string.format(T("Ajouté à ta liste de courses : |cffffd100%s|r x%d  (|cffffd100/chill courses|r)",
-        "Added to your shopping list: |cffffd100%s|r x%d  (|cffffd100/chill shopping|r)"), e.name, e.n))
+    Print(string.format(T("Ajouté à ta liste de courses : |cffffd100%s|r x%d  ", "Added to your shopping list: |cffffd100%s|r x%d  "), e.name, e.n)
+        .. CQ.Link("Voir la liste", "Show the list", "shoplist", function() CQ.ShopPrint() end))
 end
 CQ.ShopAdd = function(id) safe("courses", ShopAdd, id) end
 
@@ -530,7 +530,7 @@ local function ShopPrint()
         Print("  " .. line)
     end
     if missing == 0 then Print("|cff55ff55" .. T("Tu as tout !", "You have everything!") .. "|r") end
-    Print("|cff999999" .. T("/chill courses vider : effacer la liste", "/chill shopping clear: empty the list") .. "|r")
+    Print("  " .. CQ.Link("Vider la liste", "Clear the list", "shopclear", function() CQ.ShopClear() end))
 end
 CQ.ShopPrint = function() safe("courses", ShopPrint) end
 CQ.ShopClear = function()

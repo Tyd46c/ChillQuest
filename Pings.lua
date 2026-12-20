@@ -305,7 +305,8 @@ local function Status()
         return
     end
     if not DB.ping.on then
-        Print(T("Pings à la souris |cffff5555désactivés|r (/chill ping on).", "Mouse pings |cffff5555off|r (/chill ping on)."))
+        Print(T("Pings à la souris |cffff5555désactivés|r  ", "Mouse pings |cffff5555off|r  ")
+            .. CQ.Link("Rallumer", "Turn back on", "pingon", function() CQ.PingCommand("on") end))
         return
     end
     Print(string.format(T("Ping avec : |cffffd100%s|r  (clic rapide : ping ; maintenu : la roue). Barres d'action : %s",

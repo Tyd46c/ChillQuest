@@ -410,12 +410,12 @@ local function GroundCommand(arg)
         if af.mode == "fixe" then
             Print(T("Boussole fixe : la même flèche, en bas de l'écran, quel que soit l'angle de la caméra.",
                     "Fixed compass: the same arrow, at the bottom of the screen, whatever the camera angle.")
-                .. " |cff999999" .. T("Pour la placer : /chill fleche regler. Retour au sol : /chill fleche sol.",
-                    "To place it: /chill arrow tune. Back to the ground: /chill arrow ground.") .. "|r")
+                .. "  " .. CQ.Link("Régler", "Adjust", "arrowtune", function() GroundCommand("regler") end)
+                .. " " .. CQ.Link("Au sol", "On the ground", "arrowground", function() GroundCommand("sol") end))
         else
             Print(T("Flèche au sol sous ton personnage.", "Ground arrow under your character.")
-                .. " |cff999999" .. T("Pour la boussole en bas de l'écran : /chill fleche fixe.",
-                    "For the compass at the bottom of the screen: /chill arrow fixed.") .. "|r")
+                .. "  " .. CQ.Link("Boussole en bas de l'écran", "Compass at the bottom of the screen", "arrowfixed",
+                    function() GroundCommand("fixe") end))
         end
         if not af.tuned then OpenTune() end              -- première fois : on ouvre le réglage
         return
@@ -426,8 +426,7 @@ local function GroundCommand(arg)
         local what = af.mode == "fixe" and T("Boussole fixe en bas de l'écran", "Fixed compass at the bottom of the screen")
             or T("Flèche au sol sous ton personnage", "Ground arrow under your character")
         Print(what .. T(" (la flèche habituelle de TomTom est masquée).", " (TomTom's usual arrow is hidden).")
-            .. " |cff999999" .. T("Réglage : bouton dans /chill (options) ou /chill fleche regler.",
-                "Settings: button in /chill (options) or /chill arrow tune.") .. "|r")
+            .. "  " .. CQ.Link("Régler", "Adjust", "arrowtune", function() GroundCommand("regler") end))
         if not af.tuned then OpenTune() end              -- première fois : on ouvre le réglage
     else
         tune:Hide()
