@@ -127,6 +127,21 @@ WHAT THE ADDON DOES
     Consumables bar (like ForeverConsumables), "used to craft" in tooltips (learned when you
       open your profession windows), quest tracker by zone (like EnhancedQuestTracker), group
       quests spotted in chat (like GroupQuestFinder).
+- New in 1.7.0:
+    Bank: "Deposit" and "Withdraw" buttons by group (trade goods, equipment, consumables,
+      miscellaneous, quests, or everything except quests and consumables); the bank's bag slots
+      (equip, swap, buy); the bank's main container is finally shown.
+    Buff about to end: a message and a small sound one minute before a buff of 5 minutes or more
+      runs out, even one cast by another player (threshold and sound adjustable).
+    Minimap: N, E, S, W letters around the minimap, rotation with your character, "Minimap" tab
+      in the options; addon drawer and mage portals inside the clock.
+    Consumables bar: at equal level, bought food before conjured, then the smallest stack (to
+      empty your bags); mage mana gems.
+    Reputation: an on-screen bar that fills up. Tidier quest tracker.
+    Options: tabs in alphabetical order, every module has its toggle and all its settings,
+      "At a glance" grouped by tab. Portraits: Shift + drag to move them.
+    Fixed: right-click on equipment at a merchant (did not sell), errors in combat, empty HUD
+      letters.
 - Everything that belongs to ChillQuest can be moved with the mouse (the message feed:
   Alt + drag).
 - Everything can be done with the mouse, without typing commands:

@@ -140,6 +140,21 @@ CE QUE FAIT L'ADDON
     Barre des consommables (comme ForeverConsumables), « sert à fabriquer » dans l'infobulle
       (appris en ouvrant vos fenêtres de métier), suivi des quêtes par zone (comme
       EnhancedQuestTracker), quêtes de groupe repérées dans le tchat (comme GroupQuestFinder).
+- Nouveau en 1.7.0 :
+    Banque : boutons « Déposer » et « Retirer » par groupe (métiers, équipement, consommables,
+      divers, quêtes, ou tout sauf quêtes et consommables) ; les emplacements de sacs de la banque
+      (poser, changer, acheter) ; la grande case de la banque s'affiche enfin.
+    Buff qui va finir : un message et un petit son une minute avant la fin d'un buff d'au moins
+      5 minutes, même donné par un autre joueur (seuil et son réglables).
+    Minicarte : lettres N, E, S, O autour de la minicarte, rotation avec le personnage, onglet
+      « Minicarte » dans les options ; tiroir des addons et portails du mage dans l'horloge.
+    Barre des consommables : à niveau égal, la nourriture achetée avant l'invoquée, puis la plus
+      petite pile (pour vider les sacs) ; gemmes de mana du mage.
+    Réputation : une barre qui se remplit à l'écran. Suivi des quêtes plus propre.
+    Options : onglets par ordre alphabétique, chaque module a son bouton et tous ses réglages,
+      « Tout d'un coup d'œil » rangé par onglet. Portraits : Maj + glisser pour les déplacer.
+    Corrigé : clic droit chez le marchand sur un équipement (ne vendait pas), erreurs en combat,
+      lettres du HUD vides.
 - Tout ce qui appartient à ChillQuest se déplace à la souris (le fil de messages : Alt +
   glisser).
 - Tout se fait à la souris, sans taper de commande :

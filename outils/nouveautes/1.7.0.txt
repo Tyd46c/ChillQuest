@@ -1,0 +1,9 @@
+**Nouveautés**
+- **Banque** : boutons **Déposer** et **Retirer** par groupe (métiers, équipement, consommables...), emplacements de sacs de la banque (poser, changer, **acheter**), et la grande case de la banque s'affiche enfin.
+- **Buff qui va finir** : message et petit son 1 min avant la fin d'un buff long, même donné par un autre joueur.
+- **Minicarte** : lettres N, E, S, O autour, rotation avec le personnage, onglet dédié dans les options ; tiroir des addons et portails du mage rangés dans l'horloge.
+- **Barre des consommables** : la nourriture achetée passe avant l'invoquée, puis la plus petite pile (pour vider les sacs).
+- **Réputation** : une barre qui se remplit à l'écran.
+- **Options** : onglets par ordre alphabétique, chaque module s'éteint et se règle entièrement.
+- Portraits : **Maj + glisser** pour les déplacer.
+**Corrigé** : clic droit chez le marchand sur un équipement, erreurs en combat, lettres du HUD.
