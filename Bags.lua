@@ -20,7 +20,9 @@ local DB
 CQ.UseDB(function(db) DB = db end)
 
 local SIZE, GAP, PAD, TOP, BOTTOM = 37, 4, 10, 86, 40
-local BANK_TOP = 36                 -- la banque : pas de recherche ni d'icônes de sacs en haut
+-- la banque : pas de recherche ; une ligne d'emplacements de sacs (banque classique, sans onglets)
+local BANK_TABS = Enum and Enum.BagIndex and Enum.BagIndex.CharacterBankTab_1 ~= nil
+local BANK_TOP = BANK_TABS and 36 or 62
 -- sacs 0 (le sac à dos) à 4, puis le sac de composants d'artisanat (5) si le jeu en a un
 local LAST = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
 local REAGENT_BAG = (NUM_REAGENTBAG_SLOTS or 0) > 0 and (NUM_BAG_SLOTS or 4) + 1 or nil
@@ -1389,6 +1391,121 @@ bankTake:SetScript("OnEnter", function(self)
 end)
 bankTake:SetScript("OnLeave", TipHide)
 
+------------------------------------------------------------------ emplacements de sacs de la banque
+-- Comme dans la fenêtre du jeu : une icône par emplacement de sac de la banque. Sac posé : ses places
+-- libres ; clic = le prendre en main (pour le changer ou le retirer) ; lâcher un sac dessus = l'équiper.
+-- Emplacement pas encore acheté : grisé ; le prochain s'achète d'un clic (le jeu demande confirmation).
+local bankBagBar = {}
+local function BankBagIds()
+    local first = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1
+    local l = {}
+    for i = 0, (NUM_BANKBAGSLOTS or 7) - 1 do l[#l + 1] = first + i end
+    return l
+end
+local function Bought()
+    local n = GetNumBankSlots and GetNumBankSlots()
+    return type(n) == "number" and n or 0
+end
+local function SlotCost()
+    local c = GetBankSlotCost and GetBankSlotCost(Bought())
+    return type(c) == "number" and c or nil
+end
+local function BuyBankSlot()
+    if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
+    if StaticPopupDialogs and StaticPopupDialogs.CONFIRM_BUY_BANK_SLOT and StaticPopup_Show then
+        StaticPopup_Show("CONFIRM_BUY_BANK_SLOT")
+    elseif PurchaseSlot then
+        PurchaseSlot()
+    end
+end
+CQ.BuyBankSlot = BuyBankSlot
+
+local function BankBagBtn(i, bag)
+    local b = CreateFrame("Button", nil, bankWin)
+    b:SetSize(22, 22)
+    b:RegisterForClicks("LeftButtonUp")
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.free = b:CreateFontString(nil, "OVERLAY")
+    b.free:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    b.free:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    b.hl:SetBlendMode("ADD")
+    b:SetPoint("TOPLEFT", bankWin, "TOPLEFT", PAD + 4 + (i - 1) * 26, -32)
+    local function Drop()
+        if NoSwapInCombat() then return end
+        local inv = InvSlot(bag)
+        if inv and PutItemInBag then PutItemInBag(inv) end
+    end
+    b:SetScript("OnReceiveDrag", function() if i <= Bought() then Drop() end end)
+    b:SetScript("OnClick", function()
+        if i > Bought() then
+            if i == Bought() + 1 then BuyBankSlot() end
+            return
+        end
+        if CursorHasItem and CursorHasItem() then Drop() return end
+        if NumSlots(bag) > 0 and PickupBagFromSlot and not NoSwapInCombat() then
+            local inv = InvSlot(bag)
+            if inv then PickupBagFromSlot(inv) end
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        if i > Bought() then
+            Tip(self, T("Emplacement de sac à acheter", "Bag slot to buy"), 1, 0.82, 0)
+            if i == Bought() + 1 then
+                local c = SlotCost()
+                if c then GameTooltip:AddLine(string.format(T("Prix : %s", "Price: %s"), Money(c)), 1, 1, 1) end
+                GameTooltip:AddLine(T("Clic : l'acheter", "Click: buy it"), 0.6, 0.6, 0.6)
+            else
+                GameTooltip:AddLine(T("Achète d'abord les emplacements d'avant.", "Buy the previous slots first."), 0.6, 0.6, 0.6)
+            end
+        elseif NumSlots(bag) == 0 then
+            Tip(self, T("Emplacement de sac vide", "Empty bag slot"), 1, 0.82, 0)
+            GameTooltip:AddLine(T("Glisse un sac ici pour l'équiper.", "Drag a bag here to equip it."), 1, 1, 1)
+        else
+            Tip(self, BagName(bag), 1, 0.82, 0)
+            GameTooltip:AddLine(string.format(T("%d cases, %d libre(s)", "%d slots, %d free"), NumSlots(bag), BagFree(bag)), 1, 1, 1)
+            GameTooltip:AddLine(T("Clic : le prendre en main (pour le changer ou le retirer)", "Click: pick it up (to swap or remove it)"), 0.6, 0.6, 0.6)
+            GameTooltip:AddLine(T("Glisser un sac dessus : le remplacer", "Drag a bag onto it: replace it"), 0.6, 0.6, 0.6)
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", TipHide)
+    return b
+end
+
+local function UpdateBankBagBar()
+    if BANK_TABS then return end
+    local bought = Bought()
+    for i, bag in ipairs(BankBagIds()) do
+        local b = bankBagBar[i]
+        if not b then b = BankBagBtn(i, bag) bankBagBar[i] = b end
+        b.icon:SetDesaturated(false)
+        b.icon:SetVertexColor(1, 1, 1)
+        if i > bought then                                          -- pas acheté
+            b.icon:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+            b.icon:SetVertexColor(1, 0.3, 0.3)
+            b.icon:SetAlpha(i == bought + 1 and 0.9 or 0.35)
+            b.free:SetText("")
+        elseif NumSlots(bag) == 0 then                              -- acheté, vide
+            b.icon:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+            b.icon:SetAlpha(0.6)
+            b.free:SetText("")
+        else
+            b.icon:SetTexture(BagIcon(bag))
+            b.icon:SetAlpha(1)
+            local free = BagFree(bag)
+            b.free:SetText(free)
+            b.free:SetTextColor(1, free == 0 and 0.33 or 1, free == 0 and 0.33 or 1)
+        end
+        b:Show()
+    end
+end
+CQ.UpdateBankBagBar = UpdateBankBagBar
+CQ.BankBagButton = function(i) return bankBagBar[i] end
+
 local gameBank = { muted = false }
 -- la fenêtre de banque du jeu : invisible et minuscule (on = true), ou remise comme avant
 local function MuteGameBank(on)
@@ -1428,6 +1545,7 @@ On("BANKFRAME_OPENED", function()
     bankWin:SetScale(DB.bags.scale or 1)
     bankWin:Show()
     Layout(bankView)
+    UpdateBankBagBar()
 end)
 On("BANKFRAME_CLOSED", function()
     bankOpen = false
@@ -1436,8 +1554,8 @@ On("BANKFRAME_CLOSED", function()
     bankClosing = false
     MuteGameBank(false)
 end)
-On("PLAYERBANKSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) end end)
-On("PLAYERBANKBAGSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) end end)
+On("PLAYERBANKSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) UpdateBankBagBar() end end)
+On("PLAYERBANKBAGSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) UpdateBankBagBar() end end)
 
 ------------------------------------------------------------------ événements
 On("PLAYER_LOGIN", function() ApplyBags() end)
@@ -1454,6 +1572,7 @@ On("BAG_UPDATE_DELAYED", function()
     if n ~= win.cqAllSlots or GroupSig(main) ~= main.sig then Layout(main) else Refresh(main) end
     if bankWin:IsShown() then
         if GroupSig(bankView) ~= bankView.sig then Layout(bankView) else Refresh(bankView) end
+        UpdateBankBagBar()
     end
 end)
 On("BAG_CONTAINER_UPDATE", function() if Active() then LayoutAll() end end)

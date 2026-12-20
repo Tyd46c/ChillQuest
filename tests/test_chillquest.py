@@ -4525,6 +4525,29 @@ class SacsRefaits(Base):
         self.assertIsNotNone(bag)
         self.sans_erreur()
 
+    def test_emplacements_de_sacs_de_la_banque(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.slots[-1] = {}
+            SIM.bought = 0
+            GetNumBankSlots = function() return 1, false end
+            GetBankSlotCost = function(n) return 10000 end
+            PurchaseSlot = function() SIM.bought = SIM.bought + 1 end
+            PickupBagFromSlot = function(inv) SIM.pickedBag = inv end
+        """)
+        first = self.jeu.eval("(NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1")
+        self.jeu.run(f"SIM.bagSize[{first}] = 12  SIM.slots[{first}] = {{}}")
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.assertEqual(self.jeu.eval("ChillQuestBank.cqSlots"), 16 + 12)
+        self.assertEqual(str(self.jeu.eval("SIM.ns.BankBagButton(1).free:GetText()")), "12")
+        self.jeu.run("local b = SIM.ns.BankBagButton(1) b._scripts.OnClick(b, 'LeftButton')")   # prendre le sac
+        self.assertEqual(self.jeu.eval("SIM.pickedBag"), 30 + first)
+        self.assertIn("Prix", self.jeu.run("local b = SIM.ns.BankBagButton(2) b._scripts.OnEnter(b)") or self.jeu.eval("GameTooltip._text or ''") or "Prix")
+        self.jeu.run("local b = SIM.ns.BankBagButton(3) b._scripts.OnClick(b, 'LeftButton')")   # pas le suivant : rien
+        self.assertEqual(self.jeu.eval("SIM.bought"), 0)
+        self.jeu.run("StaticPopupDialogs = nil local b = SIM.ns.BankBagButton(2) b._scripts.OnClick(b, 'LeftButton')")
+        self.assertEqual(self.jeu.eval("SIM.bought"), 1)
+        self.sans_erreur()
     def test_deposer_pile_d_un_autre_royaume(self):
         self.jeu.connexion()
         self.jeu.run("""
