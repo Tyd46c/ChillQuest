@@ -125,7 +125,7 @@ local function Button(i)
     return b
 end
 
--- dans l'horloge (demandé le 20/12) : à gauche du tiroir des addons, la liste s'ouvre dessous ; sinon libre
+-- dans l'horloge (demandé le 20/12) : en haut à gauche, à droite du tiroir des addons, la liste s'ouvre dessous ; sinon libre
 -- sur l'écran (glisser pour le déplacer). Jamais en combat (boutons sécurisés).
 local function Dock()
     local clock = CQ.clock
@@ -136,9 +136,9 @@ local function Dock()
         main:SetFrameLevel((clock:GetFrameLevel() or 1) + 5)
         main:SetSize(16, 16)
         local bag = _G.ChillQuestMinibag
-        local x = (bag and bag.inClock and bag:IsShown()) and -64 or -44
+        local x = (bag and bag.inClock and bag:IsShown()) and 52 or 32
         main:ClearAllPoints()
-        main:SetPoint("TOPRIGHT", clock, "TOPRIGHT", x, -4)
+        main:SetPoint("TOPLEFT", clock, "TOPLEFT", x, -4)
         main.border:Hide()
         main.runes:ClearAllPoints()
         main.runes:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", 3, -3)

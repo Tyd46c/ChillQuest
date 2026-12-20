@@ -71,7 +71,7 @@ local function Layout()
     local cols, rows = math.min(n, per), math.ceil(n / per)
     tray:SetSize(cols * (SIZE + GAP) + GAP, rows * (SIZE + GAP) + GAP)
     tray:ClearAllPoints()
-    if main.inClock then tray:SetPoint("TOPRIGHT", main, "BOTTOMRIGHT", 0, -2)   -- dans l'horloge : le tiroir s'ouvre dessous
+    if main.inClock then tray:SetPoint("TOPLEFT", main, "BOTTOMLEFT", 0, -2)   -- dans l'horloge : le tiroir s'ouvre dessous
     else tray:SetPoint("TOPRIGHT", main, "TOPLEFT", -2, 0) end
     main.count:SetText(#shown > 0 and #shown or "")
 end
@@ -146,7 +146,7 @@ main:SetScript("OnEnter", function(self)
 end)
 main:SetScript("OnLeave", TipHide)
 
--- dans l'horloge (demandé le 20/12) : à gauche des petites icônes du haut ; sinon au bord de la minicarte
+-- dans l'horloge (demandé le 20/12) : en haut à gauche, après « FR » ; sinon au bord de la minicarte
 local function Dock()
     local clock = CQ.clock
     local want = DB.minibag.clock ~= false and clock ~= nil
@@ -157,7 +157,7 @@ local function Dock()
         main:SetFrameLevel((clock:GetFrameLevel() or 1) + 5)
         main:SetSize(16, 16)
         main:ClearAllPoints()
-        main:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -44, -4)
+        main:SetPoint("TOPLEFT", clock, "TOPLEFT", 32, -4)   -- en haut à gauche, après « FR » (à droite, il touchait l'heure)
         main.bg:SetColorTexture(0, 0, 0, 0)
         main.icon:SetAllPoints()
         main:RegisterForDrag()                       -- pas de déplacement : sa place est dans l'horloge

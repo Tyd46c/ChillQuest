@@ -1034,8 +1034,8 @@ local function BuildOptions()
         "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
     Toggle(p, "Tiroir : dans l'horloge", "Drawer: in the clock", function() return DB.minibag.clock ~= false end,
         function(v) DB.minibag.clock = v; CQ.UpdateMinibag() end,
-        "OUI : le bouton du tiroir est dans l'horloge, à côté de la roue dentée. NON : au bord de la minicarte (Alt + glisser pour le déplacer).",
-        "YES: the drawer button sits in the clock, next to the gear. NO: at the edge of the minimap (Alt + drag to move it).")
+        "OUI : le bouton du tiroir est dans l'horloge, en haut à gauche. NON : au bord de la minicarte (Alt + glisser pour le déplacer).",
+        "YES: the drawer button sits in the clock, top left. NO: at the edge of the minimap (Alt + drag to move it).")
 
     ---------------------------------------------------------------- HUD de récolte
     p = NewPage("hud", "HUD de récolte", "Gathering HUD", "La minicarte en grand au milieu de l'écran, pour les plantes et les filons.",
