@@ -74,6 +74,10 @@ local function Deco(plate, bar)
     d.pct = d:CreateFontString(nil, "OVERLAY")
     d.pct:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
     d.pct:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    d.cls = d:CreateTexture(nil, "OVERLAY")                   -- icône de classe des joueurs, devant la barre
+    d.cls:SetSize(16, 16)
+    d.cls:SetPoint("RIGHT", bar, "LEFT", -3, 0)
+    d.cls:Hide()
     deco[plate] = d
     return d
 end
@@ -105,6 +109,23 @@ local function ClassColor(unit)
     if c and c.r then return c end
 end
 CQ.PlateClassColor = ClassColor
+-- l'image des classes du jeu (écran de création) : une case par classe
+local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+local COORDS = {
+    WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.49609375, 0, 0.25 }, ROGUE = { 0.49609375, 0.7421875, 0, 0.25 },
+    DRUID = { 0.7421875, 0.98828125, 0, 0.25 }, HUNTER = { 0, 0.25, 0.25, 0.5 }, SHAMAN = { 0.25, 0.49609375, 0.25, 0.5 },
+    PRIEST = { 0.49609375, 0.7421875, 0.25, 0.5 }, WARLOCK = { 0.7421875, 0.98828125, 0.25, 0.5 }, PALADIN = { 0, 0.25, 0.5, 0.75 },
+}
+local function ClassCoords(unit)
+    local ok, cls = pcall(function()
+        if not UnitIsPlayer(unit) then return nil end
+        local _, file = UnitClass(unit)
+        return file
+    end)
+    if not ok or not Plain(cls) or type(cls) ~= "string" then return nil end
+    return (CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[cls]) or COORDS[cls]
+end
+CQ.PlateClassCoords = ClassCoords
 
 local function Style(unit)
     local plate = units[unit]
@@ -137,6 +158,15 @@ local function Style(unit)
             local name = plate.UnitFrame and plate.UnitFrame.name
             if name and name.SetTextColor then pcall(name.SetTextColor, name, c.r, c.g, c.b) end
         end
+    end
+    -- et une petite icône de classe devant la barre : pas besoin de retenir les couleurs
+    local coords = DB.plates.classIcon and ClassCoords(unit)
+    if coords then
+        d.cls:SetTexture(CLASS_TEX)
+        d.cls:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+        d.cls:Show()
+    else
+        d.cls:Hide()
     end
     SetPercent(d, unit)
 end

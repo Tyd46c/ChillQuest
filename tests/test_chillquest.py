@@ -2613,6 +2613,8 @@ class MobsDeQuete(Base):
         """)
         self.assertAlmostEqual(self.jeu.eval("SIM.ns.PlateClassColor('nameplate9').r"), 0.25)
         self.assertIsNone(self.jeu.eval("SIM.ns.PlateClassColor('nameplate1')"))     # un monstre : rien
+        self.assertAlmostEqual(self.jeu.eval("SIM.ns.PlateClassCoords('nameplate9')[1]"), 0.25)   # icône du mage
+        self.assertIsNone(self.jeu.eval("SIM.ns.PlateClassCoords('nameplate1')"))
         self.jeu.run("UnitClass = function() error('secret') end")
         self.assertIsNone(self.jeu.eval("SIM.ns.PlateClassColor('nameplate9')"))     # valeur cachée : rien
         self.sans_erreur()

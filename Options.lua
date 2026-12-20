@@ -1152,6 +1152,9 @@ local function BuildOptions()
         function(v) DB.plates.classColor = v; CQ.UpdatePlates() end,
         "La barre et le nom des joueurs à la couleur de leur classe (mage bleu clair, paladin rose...).",
         "Players' bar and name in their class colour (mage light blue, paladin pink...).")
+    Toggle(p, "Joueurs : icône de classe", "Players: class icon", function() return DB.plates.classIcon end,
+        function(v) DB.plates.classIcon = v; CQ.UpdatePlates() end,
+        "Une petite icône de la classe devant la barre des joueurs.", "A small class icon in front of players' bars.")
     Stepper(p, "Opacité des autres plaques", "Other plates opacity", function() return math.floor(DB.plates.otherAlpha * 100 + 0.5) end,
         function(v) DB.plates.otherAlpha = v / 100; CQ.UpdatePlates() end, 10, 20, 100,
         "Quand tu as une cible, les autres plaques deviennent plus transparentes.", "When you have a target, other plates become more transparent.", "%d %%")
