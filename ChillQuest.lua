@@ -119,7 +119,7 @@ local defaults = {
              locked = {} },                 -- locked[numéro d'objet] = true : jamais vendu
     mail = { on = true },                        -- bouton « Tout prendre » de la boîte aux lettres (Mailbox.lua)
     rares = { on = true, sound = true },         -- alerte monstre rare (Rares.lua)
-    buffs = { on = true, tracking = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs et de détection (Buffs.lua)
+    buffs = { on = true, tracking = true, expire = true, expireSec = 60, expireSound = true, scale = 1, point = "CENTER", x = 0, y = -220 },   -- rappel de buffs et de détection (Buffs.lua)
     decurse = { on = true, scale = 1, pets = true, sound = true },
     -- barres d'action (ActionBars.lua) : éteintes tant qu'on ne les allume pas (elles remplacent celles du jeu)
     actionbars = { on = false, hideBlizzard = true, locked = true, hotkeys = true, shortKeys = true, colors = true,

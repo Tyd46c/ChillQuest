@@ -324,12 +324,63 @@ local function Update()
     holder:Show()
 end
 
+------------------------------------------------------------------ tous tes buffs qui vont finir (demandé le 20/12)
+-- Un message (et un petit son) quand un buff d'au moins 5 minutes passe sous le seuil, y compris ceux que les
+-- autres te donnent. Une seule fois par buff ; le jeu ne prévient pas quand le temps passe, alors on
+-- programme le prochain passage sous le seuil. Durées illisibles (valeurs secrètes) : rien.
+local warned, expToken = {}, 0
+local function LeftText(s)
+    if s >= 60 then return string.format(T("%d min", "%d min"), math.floor(s / 60 + 0.5)) end
+    return string.format(T("%d s", "%d s"), math.floor(s + 0.5))
+end
+local function WarnExpiring(name, left, icon)
+    local msg = string.format(T("%s : fin dans %s", "%s: ends in %s"), name, LeftText(left))
+    local ic = icon and ("|T" .. tostring(icon) .. ":16:16:0:0|t ") or ""
+    if CQ.Toast then CQ.Toast("|cffffaa33" .. ic .. msg .. "|r") end
+    Print("|cffffaa33" .. msg .. "|r")
+    if DB.sound and DB.buffs.expireSound and PlaySound then
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.ALARM_CLOCK_WARNING_2) or 12867)
+    end
+end
+local function CheckExpiring()
+    if not (DB and DB.buffs.expire) or not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    local lim, now = DB.buffs.expireSec or 60, GetTime()
+    local nextIn, seen = nil, {}
+    for i = 1, 40 do
+        local okA, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not okA or not a then break end
+        local ok, left, key = pcall(function()
+            if not a.duration or a.duration < LONG or not a.expirationTime or a.expirationTime == 0 then return nil end
+            return a.expirationTime - now, tostring(a.name) .. ":" .. math.floor(a.expirationTime)
+        end)
+        if ok and left then
+            seen[key] = true
+            if left <= lim then
+                if left > 1 and not warned[key] then
+                    warned[key] = true
+                    WarnExpiring(tostring(a.name), left, a.icon)
+                end
+            elseif not nextIn or left - lim < nextIn then
+                nextIn = left - lim
+            end
+        end
+    end
+    for k in pairs(warned) do if not seen[k] then warned[k] = nil end end
+    expToken = expToken + 1
+    if nextIn then
+        local mine = expToken
+        C_Timer.After(nextIn + 0.2, function() if mine == expToken then safe("buffs finissants", CheckExpiring) end end)
+    end
+end
+CQ.CheckExpiringBuffs = CheckExpiring
+
 -- les changements de buffs arrivent en rafale : on regarde une fois, un instant après
 local queued = false
 Soon = function()
     if queued then return end
     queued = true
-    C_Timer.After(0.3, function() queued = false safe("buffs", Update) end)
+    C_Timer.After(0.3, function() queued = false safe("buffs", Update) safe("buffs finissants", CQ.CheckExpiringBuffs) end)
 end
 
 local function Place()

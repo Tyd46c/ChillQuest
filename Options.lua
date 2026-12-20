@@ -228,6 +228,9 @@ local MODULES = {
     { "Alerte monstre rare", "Rare monster alert", "Message et son quand un rare apparaît près de toi.",
       "A message and a sound when a rare appears near you.",
       function() return DB.rares.on end, function(v) DB.rares.on = v end, id = "rares" },
+    { "Buff qui va finir", "Buff running out", "Un message et un petit son quand un de tes buffs (même donné par un autre) va bientôt se terminer.",
+      "A message and a small sound when one of your buffs (even one given by someone else) is about to end.",
+      function() return DB.buffs.expire end, function(v) DB.buffs.expire = v; CQ.CheckExpiringBuffs() end, id = "buffexpire" },
     { "Rappel de buffs", "Buff reminder", "Hors combat, une icône à cliquer quand un buff de ta classe manque.",
       "Out of combat, an icon to click when one of your class buffs is missing.",
       function() return DB.buffs.on end, function(v) DB.buffs.on = v; CQ.UpdateBuffs() end, id = "buffs" },
@@ -348,6 +351,7 @@ local MODULES = {
       function() return DB.sound end, function(v) DB.sound = v end, id = "sound" },
 }
 CQ.MODULES = MODULES
+CQ.ModuleList = function() return MODULES end   -- (pour les tests)
 local MOD = {}
 for _, m in ipairs(MODULES) do MOD[m.id] = m end
 
@@ -830,6 +834,12 @@ local function BuildOptions()
     Stepper(p, "Rappel de buffs : taille", "Buff reminder: size", function() return DB.buffs.scale end,
         function(v) DB.buffs.scale = v; CQ.UpdateBuffs() end, 0.1, 0.5, 3,
         "La taille de l'icône du buff qui manque.", "The size of the missing buff icon.")
+    Mod(p, "buffexpire")
+    Stepper(p, "Buff qui va finir : prévenir à", "Buff running out: warn at", function() return DB.buffs.expireSec end,
+        function(v) DB.buffs.expireSec = v; CQ.CheckExpiringBuffs() end, 30, 30, 300,
+        "Combien de secondes avant la fin du buff (pour les buffs d'au moins 5 minutes).", "How many seconds before the buff ends (for buffs of at least 5 minutes).", "%d s")
+    Toggle(p, "Buff qui va finir : son", "Buff running out: sound", function() return DB.buffs.expireSound end,
+        function(v) DB.buffs.expireSound = v end, "Un petit son avec le message (si le son général est allumé).", "A small sound with the message (if the general sound is on).")
     Mod(p, "debuffs")
     Mod(p, "decurse")
     Toggle(p, "Dissipation : familiers", "Dispel: pets", function() return DB.decurse.pets end,

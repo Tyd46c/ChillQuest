@@ -6794,6 +6794,25 @@ class PetitsAddonsAbsorbes(Base):
         self.jeu.run("SIM.shift = false IsAltKeyDown = function() return true end IsControlKeyDown = function() return true end " + drag)
         self.assertTrue(self.jeu.eval("SIM.moved == true"))
         self.sans_erreur()
+    def test_buff_qui_va_finir(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.printed = {}
+            local fin = SIM.now + 130
+            C_UnitAuras.GetAuraDataByIndex = function(unit, i)
+                if i == 1 then return { name = 'Robustesse', duration = 1800, expirationTime = fin, icon = 135987 } end
+                if i == 2 then return { name = 'Court', duration = 30, expirationTime = SIM.now + 10 } end
+            end
+            SIM.ns.CheckExpiringBuffs()""")
+        toast = "ChillQuestToast and ChillQuestToast.text and ChillQuestToast.text:GetText() or ''"
+        self.assertNotIn("Robustesse", self.jeu.eval("SIM.ns.ToastFrame.txt and SIM.ns.ToastFrame.txt:GetText() or ''") or "")
+        # 70 s plus tard : il reste 60 s -> message, une seule fois
+        self.jeu.sim.advance(71)
+        msgs = self.jeu.eval("table.concat(SIM.printed or {}, '|')") or ""
+        self.assertEqual(msgs.count("Robustesse"), 1)
+        self.assertNotIn("Court", msgs)            # buff trop court : pas de message
+        self.jeu.run("SIM.ns.CheckExpiringBuffs()")
+        self.assertEqual((self.jeu.eval("table.concat(SIM.printed or {}, '|')") or "").count("Robustesse"), 1)
+        self.sans_erreur()
     def test_score_des_objets(self):
         self.jeu.run("""
             UnitClass = function() return 'Mage', 'MAGE', 8 end
