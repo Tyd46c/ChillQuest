@@ -57,6 +57,7 @@ Danger.lua
 Plates.lua
 UsedIn.lua
 Consumables.lua
+MageGive.lua
 Tracker.lua
 GroupWatch.lua
 SellPrice.lua

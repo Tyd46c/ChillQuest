@@ -1535,6 +1535,43 @@ class Mort(Base):
         jeu.connexion()
         self.assertFalse(jeu.eval("ChillQuestWelcome ~= nil and ChillQuestWelcome:IsShown()"))
         self.sans_erreur(jeu)
+    def test_mage_donne_eau_et_nourriture(self):
+        """Demandé le 20/12 : un bouton pour donner vite l'eau et la nourriture de mage à un autre joueur."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            UnitClass = function() return "Mage", "MAGE", 8 end
+            SIM.units.target = { name = "Ami", player = true }
+            UnitExists = function(u) return u == "player" or u == "target" end
+            UnitLevel = function(u) return u == "target" and 25 or 40 end
+            UnitIsFriend = function() return true end
+            SIM.items[8077] = { name = "Eau minérale invoquée", minLevel = 35 }
+            SIM.items[3772] = { name = "Eau de source invoquée", minLevel = 25 }
+            SIM.items[1487] = { name = "Pain de seigle invoqué", minLevel = 25 }
+            SIM.slots[0] = { [1] = { itemID = 8077, stackCount = 20 }, [2] = { itemID = 3772, stackCount = 20 },
+                             [3] = { itemID = 1487, stackCount = 14 } }
+            local getInfo = GetItemInfo
+            GetItemInfo = function(id) local it = SIM.items[id] if it and it.minLevel then
+                return it.name, nil, 1, 1, it.minLevel end return getInfo(id) end
+            C_Item.GetItemInfo = GetItemInfo
+            SIM.trade, SIM.tradeOpen = {}, false
+            InitiateTrade = function() SIM.tradeOpen = true SIM.fire("TRADE_SHOW") end
+            GetTradePlayerItemLink = function(i) return SIM.trade[i] end
+            C_Container.PickupContainerItem = function(b, s) SIM.cursorItem = SIM.slots[b][s].itemID end
+            ClickTradeButton = function(i) SIM.trade[i] = "item:" .. tostring(SIM.cursorItem) SIM.cursorItem = nil end
+        """)
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertTrue(self.jeu.eval("ChillQuestMageGive:IsShown()"))
+        self.jeu.run("ChillQuestMageGive:GetScript('OnClick')(ChillQuestMageGive, 'LeftButton')")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.trade[1]"), "item:3772")          # l'eau de son niveau, pas la 35
+        self.assertEqual(self.jeu.eval("SIM.trade[2]"), "item:1487")
+        self.assertIn("clique sur « Échanger »", self.jeu.sortie())
+        # en combat : bouton caché
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")                         # le jeu prévient avant le verrou
+        self.jeu.run("SIM.combat = true")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertFalse(self.jeu.eval("ChillQuestMageGive:IsShown()"))
+        self.sans_erreur()
     def test_quete_distance_du_jeu_mot_et_couleur(self):
         self.quete()
         self.jeu.run("SIM.questDistSq[2] = 300 * 300")        # 300 m : zone courante, distance fournie par le jeu

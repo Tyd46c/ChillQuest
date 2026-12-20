@@ -30,6 +30,7 @@ local function Help()
     line("|cffffd100bilan|r [dernier]  - bilan de la session (en cours ou précédente)",
          "|cffffd100summary|r [last]  - session summary (current or previous)")
     line("|cffffd100rendre|r  - quêtes terminées à rendre", "|cffffd100turnin|r  - completed quests to turn in")
+    line("|cffffd100donner|r  - mage : donner eau et nourriture à ta cible", "|cffffd100give|r  - mage: give water and food to your target")
     line("|cffffd100courses|r [vider]  - liste de courses des métiers (ce qu'il manque)",
          "|cffffd100shopping|r [clear]  - professions shopping list (what's missing)")
     line("|cffffd100sorts|r  - sorts à apprendre chez ton maître (d'après ta dernière visite)",
@@ -349,6 +350,10 @@ local MODULES = {
     { "Bouton de la minicarte", "Minimap button", "Ouvre ces options d'un clic, même l'horloge cachée.",
       "Opens these options in one click, even with the clock hidden.",
       function() return DB.minimap.shown end, function(v) DB.minimap.shown = v; ApplyMinimapButton() end, id = "minimap" },
+    { "Mage : donner eau et nourriture", "Mage: give water and food",
+      "Un bouton quand tu cibles un joueur ami : un clic ouvre l'échange avec un tas d'eau et de nourriture du bon niveau.",
+      "A button when you target a friendly player: one click opens a trade with a stack of water and food of the right level.",
+      function() return DB.give.on end, function(v) DB.give.on = v; CQ.UpdateMageGive() end, id = "give" },
     { "Sons", "Sounds", "Les petits sons de l'addon (alertes, quête finie...).", "The addon's little sounds (alerts, quest done...).",
       function() return DB.sound end, function(v) DB.sound = v end, id = "sound" },
 }
@@ -1275,6 +1280,7 @@ local function BuildOptions()
         "La barre de réputation du jeu passe sur la dernière faction qui a progressé.",
         "The game's reputation bar switches to the last faction that went up.")
     Mod(p, "ports")
+    Mod(p, "give")
     Toggle(p, "Portails : dans l'horloge", "Portals: in the clock", function() return DB.ports.clock ~= false end,
         function(v) DB.ports.clock = v; CQ.UpdatePorts() end,
         "OUI : le bouton des portails est dans l'horloge, la liste s'ouvre dessous. NON : un bouton à part, à placer où tu veux (glisser).",
@@ -1609,6 +1615,7 @@ Cmd("options option config", ToggleOptions)
 commands[""] = ToggleOptions
 Cmd("aide help ?", Help)
 Cmd("accueil welcome", function() ShowWelcome() end)
+Cmd("donner give", function() CQ.MageGive() end)
 Cmd("courses shopping liste", function(arg)
     if arg == "vider" or arg == "clear" then CQ.ShopClear() else CQ.ShopPrint() end
 end)
