@@ -550,6 +550,20 @@ optFrame.title:SetText("ChillQuest - Options")
 optFrame:Hide()
 table.insert(UISpecialFrames, "ChillQuestOptions") -- Échap ferme la fenêtre
 CQ.Skin(optFrame, true)
+-- allure (21/12, « esthétiquement pas terrible ») : fond sombre et opaque sous la texture du jeu (on ne voit
+-- plus le paysage au travers), un panneau plus sombre pour les onglets, un filet doré entre eux et la page
+optFrame.under = optFrame:CreateTexture(nil, "BACKGROUND", nil, -8)
+optFrame.under:SetPoint("TOPLEFT", 5, -5)
+optFrame.under:SetPoint("BOTTOMRIGHT", -5, 5)
+optFrame.under:SetColorTexture(0.035, 0.035, 0.045, 0.97)
+-- l'opacité du fond se choisit (onglet Général, demandé le 21/12) : 1 = opaque, 0.3 = on voit le jeu au travers
+local function ApplyOptAlpha()
+    local a = tonumber(DB and DB.optAlpha) or 0.97
+    optFrame.under:SetColorTexture(0.035, 0.035, 0.045, a)
+    if optFrame.bg then optFrame.bg:SetAlpha(a) end
+end
+CQ.ApplyOptAlpha = ApplyOptAlpha
+optFrame:HookScript("OnShow", ApplyOptAlpha)
 
 local TOP = -40                                 -- sous le titre
 local SIDE_X, SIDE_W = 14, 260                  -- les onglets, à gauche, sur deux colonnes
@@ -560,6 +574,36 @@ local HOLDER_W = OPT_W - PAGE_X - 14            -- largeur de la page (avec sa b
 local HOLDER_H = OPT_H + TOP - 30               -- hauteur de la page (la ligne d'aide en dessous)
 local PAGE_W = HOLDER_W - 26                    -- largeur d'une ligne de réglage
 local HALF_W = math.floor((PAGE_W - 8) / 2)     -- largeur d'un bouton quand il y en a deux par ligne
+
+do
+    local side = optFrame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    side:SetPoint("TOPLEFT", SIDE_X - 6, TOP + 8)
+    side:SetPoint("BOTTOMLEFT", SIDE_X - 6, 12)
+    side:SetWidth(SIDE_W + 12)
+    side:SetColorTexture(0, 0, 0, 0.35)
+    local line = optFrame:CreateTexture(nil, "ARTWORK")
+    line:SetPoint("TOPLEFT", PAGE_X - 7, TOP + 8)
+    line:SetPoint("BOTTOMLEFT", PAGE_X - 7, 12)
+    line:SetWidth(1)
+    line:SetColorTexture(1, 0.82, 0, 0.25)
+end
+
+-- couleurs de la fenêtre
+local GOLD = { 1, 0.82, 0 }
+local ROW_BG = { 1, 1, 1, 0.035 }               -- fond d'une ligne de réglage, à peine visible
+local ACTION = { 0.16, 0.30, 0.50 }             -- boutons qui font quelque chose (bleu sourd)
+
+-- bouton « plat » : sans liseré ni lueur du jeu, juste un léger éclaircissement au survol
+local function Flat(b, bg)
+    if b.edge then b.edge:Hide() end
+    b.bg:SetColorTexture(unpack(bg or ROW_BG))
+    if b.hl then
+        b.hl:SetTexture(nil)
+        b.hl:SetColorTexture(1, 1, 1, 0.07)
+        if b.hl.SetBlendMode then b.hl:SetBlendMode("BLEND") end
+    end
+    return b
+end
 
 local optRows = {}
 local function RefreshOptions()
@@ -608,7 +652,15 @@ local function ShowTab(key)
     for i, p in ipairs(pages) do
         local on = p.key == key
         p:SetShown(on)
-        if on then tabs[i].bg:SetColorTexture(0.55, 0.42, 0.08, 0.95) else tabs[i].bg:SetColorTexture(0.2, 0.2, 0.24, 0.9) end
+        local t = tabs[i]
+        if on then t.bg:SetColorTexture(0.45, 0.34, 0.06, 0.45) else t.bg:SetColorTexture(0, 0, 0, 0) end
+        if t.mark then t.mark:SetShown(on) end
+        t.txt:SetTextColor(on and 1 or 0.86, on and 0.82 or 0.86, on and 0 or 0.86)
+        -- la barre de défilement seulement si la page ne tient pas
+        if on and p.scroll and p.body then
+            local sb = p.scroll.ScrollBar
+            if type(sb) == "table" and sb.SetShown then sb:SetShown(p.body:GetHeight() > p.scroll:GetHeight() + 2) end
+        end
     end
     optFrame.tab = key
     if DB then DB.optTab = key end
@@ -618,6 +670,16 @@ end
 -- « Raccourcis », toujours en dernier ; refait à chaque ouverture (la langue a pu changer)
 local TAIL = { all = 1, keys = 2 }
 local TAIL_ICONS = { all = "Interface\\Icons\\INV_Misc_Spyglass_02", keys = "Interface\\Icons\\INV_Misc_Key_03" }
+-- et une icône pour chaque onglet (21/12) : on repère un sujet d'un coup d'œil
+local TAB_ICONS = {
+    general = "INV_Misc_Gear_01", clock = "INV_Misc_PocketWatch_01", quests = "INV_Misc_Note_01",
+    dungeons = "INV_Misc_Head_Dragon_01", arrows = "Ability_Hunter_Pathfinding", combat = "Ability_DualWield",
+    group = "Spell_Holy_WordFortitude", bags = "INV_Misc_Bag_08", progress = "INV_Misc_Book_09",
+    alerts = "Ability_Warrior_BattleShout", chat = "INV_Letter_01", chatlook = "INV_Feather_01",
+    ui = "Trade_Engineering", minimap = "INV_Misc_Map_01", hud = "Trade_Herbalism", plus = "INV_Box_01",
+    conso = "INV_Drink_05", perso = "INV_Chest_Cloth_17", plates = "Ability_Hunter_SniperShot",
+    actionbars = "Ability_Rogue_Sprint", barconf = "INV_Misc_Wrench_01",
+}
 local ACCENTS = { ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["á"] = "a", ["ç"] = "c", ["é"] = "e", ["è"] = "e", ["ê"] = "e",
     ["ë"] = "e", ["î"] = "i", ["ï"] = "i", ["í"] = "i", ["ô"] = "o", ["ö"] = "o", ["ó"] = "o", ["ù"] = "u", ["û"] = "u",
     ["ü"] = "u", ["ú"] = "u", ["ñ"] = "n", ["É"] = "e", ["À"] = "a", ["Ç"] = "c" }
@@ -647,19 +709,27 @@ local function SortTabs()
         o.t:SetPoint("TOPLEFT", SIDE_X + col * (TAB_W + 4), TABS_TOP - row * step)
         o.t.txt:SetWidth(TAB_W - 8)
         if o.t.txt.SetWordWrap then o.t.txt:SetWordWrap(true) end
-        -- les deux onglets spéciaux (récapitulatifs) : une icône devant (demandé le 20/12)
+        -- les deux onglets spéciaux (récapitulatifs) : une icône devant (demandé le 20/12) ; les autres ont
+        -- la leur depuis le 21/12, plus petite et à demi éteinte quand l'onglet n'est pas choisi
         local icon = TAIL_ICONS[o.p.key]
         if icon and not o.t.cqIcon then
             o.t.cqIcon = o.t:CreateTexture(nil, "OVERLAY")
-            o.t.cqIcon:SetSize(14, 14)
-            o.t.cqIcon:SetPoint("LEFT", 4, 0)
+            o.t.cqIcon:SetSize(16, 16)
+            o.t.cqIcon:SetPoint("LEFT", 6, 0)
             o.t.cqIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             o.t.cqIcon:SetTexture(icon)
-            o.t.txt:ClearAllPoints()                      -- le texte se pousse à droite de l'icône
-            o.t.txt:SetPoint("LEFT", 22, 0)
-            o.t.txt:SetPoint("RIGHT", -4, 0)
+        elseif not icon and TAB_ICONS[o.p.key] and not o.t.icon then
+            o.t.icon = o.t:CreateTexture(nil, "OVERLAY")
+            o.t.icon:SetSize(16, 16)
+            o.t.icon:SetPoint("LEFT", 6, 0)
+            o.t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            o.t.icon:SetTexture("Interface\\Icons\\" .. TAB_ICONS[o.p.key])
         end
-        o.t.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+        o.t.txt:ClearAllPoints()                          -- le texte à gauche, après l'icône
+        o.t.txt:SetPoint("LEFT", 27, 0)
+        o.t.txt:SetPoint("RIGHT", -4, 0)
+        o.t.txt:SetJustifyH("LEFT")
+        o.t.txt:SetFont(STANDARD_TEXT_FONT, 11, "")
     end
 end
 CQ.OptionTabOrder = function()
@@ -696,8 +766,14 @@ local function NewPage(key, fr, en, dfr, den, fixed)
     p.y, p.col = -40, 0
     p.fr, p.en, p.dfr, p.den = fr, en, dfr, den
     pages[#pages + 1] = p
-    local t = MakeButton(optFrame, fr, en, TAB_W, 0.2, 0.2, 0.24)
+    local t = Flat(MakeButton(optFrame, fr, en, TAB_W, 0, 0, 0), { 0, 0, 0, 0 })
     t:SetPoint("TOPLEFT", SIDE_X, TABS_TOP - (#pages - 1) * TAB_STEP)
+    t.mark = t:CreateTexture(nil, "ARTWORK")
+    t.mark:SetPoint("TOPLEFT", 0, 0)
+    t.mark:SetPoint("BOTTOMLEFT", 0, 0)
+    t.mark:SetWidth(3)
+    t.mark:SetColorTexture(unpack(GOLD))
+    t.mark:Hide()
     t:SetScript("OnClick", function() ShowTab(key) end)
     SetHelp(t, fr, en, dfr, den)
     tabs[#tabs + 1] = t
@@ -724,22 +800,53 @@ end
 local function Heading(p, fr, en)
     EndLine(p)
     p.y = p.y - 4
+    p.y = p.y - 4
     local fs = Label(p, 12, 1, 0.82, 0)
     fs:SetPoint("TOPLEFT", 2, p.y)
     SetL(fs, fr, en)
-    p.y = p.y - 18
+    local line = p:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("LEFT", fs, "RIGHT", 8, 0)
+    line:SetPoint("RIGHT", p, "TOPLEFT", PAGE_W, p.y - 7)
+    line:SetColorTexture(1, 0.82, 0, 0.22)
+    p.y = p.y - 20
 end
 
 -- ligne cliquable : libellé à gauche, état à droite
-local function Row(p, fr, en, state, click, tfr, ten, x, w)
+-- check : pour un oui / non, la fonction qui dit s'il est allumé (une case à cocher au lieu de « OUI / NON »)
+local function Row(p, fr, en, state, click, tfr, ten, x, w, check)
     EndLine(p)
-    local b = MakeButton(p, fr, en, w or PAGE_W, 0.2, 0.2, 0.24)
+    local b = Flat(MakeButton(p, fr, en, w or PAGE_W, 0, 0, 0))
     b:SetPoint("TOPLEFT", x or 0, p.y)
     b.txt:ClearAllPoints()
     b.txt:SetPoint("LEFT", 8, 0)
+    b.txt:SetPoint("RIGHT", -60, 0)
+    b.txt:SetJustifyH("LEFT")
+    b.txt:SetFont(STANDARD_TEXT_FONT, 12, "")
     b.state = Label(b, 12, 1, 1, 1)
     b.state:SetPoint("RIGHT", -8, 0)
-    b.refresh = function() b.state:SetText(state()) end
+    if check then
+        b.box = b:CreateTexture(nil, "ARTWORK")
+        b.box:SetSize(22, 22)
+        b.box:SetPoint("LEFT", 2, 0)
+        b.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+        b.tick = b:CreateTexture(nil, "OVERLAY")
+        b.tick:SetAllPoints(b.box)
+        b.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        b.txt:SetPoint("LEFT", 28, 0)
+        b.txt:SetPoint("RIGHT", -8, 0)
+        b.state:Hide()                                  -- (gardé pour le texte, plus montré)
+    else
+        b.state:SetTextColor(unpack(GOLD))
+    end
+    b.refresh = function()
+        b.state:SetText(state())
+        if check then
+            local on = check() and true or false
+            b.tick:SetShown(on)
+            b.txt:SetTextColor(on and 1 or 0.72, on and 1 or 0.72, on and 1 or 0.72)
+        end
+    end
     b:SetScript("OnClick", function() click() RefreshOptions() end)
     SetHelp(b, fr, en, tfr, ten)
     optRows[#optRows + 1] = b
@@ -749,7 +856,7 @@ local function Row(p, fr, en, state, click, tfr, ten, x, w)
 end
 
 local function Toggle(p, fr, en, get, set, tfr, ten)
-    return Row(p, fr, en, function() return YesNo(get()) end, function() set(not get()) end, tfr, ten)
+    return Row(p, fr, en, function() return YesNo(get()) end, function() set(not get()) end, tfr, ten, nil, nil, get)
 end
 
 -- une partie de l'addon (même nom et même aide que dans l'onglet « Tout »)
@@ -769,17 +876,21 @@ local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten, fmt)
     row:EnableMouse(true)
     row.bg = row:CreateTexture(nil, "BACKGROUND")
     row.bg:SetAllPoints()
-    row.bg:SetColorTexture(0.2, 0.2, 0.24, 0.45)
+    row.bg:SetColorTexture(unpack(ROW_BG))
     local fs = Label(row, 12, 1, 1, 1)
+    fs:SetFont(STANDARD_TEXT_FONT, 12, "")
     fs:SetPoint("LEFT", 8, 0)
     SetL(fs, fr, en)
-    local plus = MakeButton(row, "+", "+", 30, 0.2, 0.2, 0.24)
-    plus:SetPoint("RIGHT", 0, 0)
+    local plus = Flat(MakeButton(row, "+", "+", 22, 0, 0, 0), { 1, 1, 1, 0.1 })
+    plus:SetHeight(18)
+    plus:SetPoint("RIGHT", -4, 0)
     local val = Label(row, 12, 1, 0.82, 0)
-    val:SetPoint("RIGHT", plus, "LEFT", -6, 0)
-    val:SetWidth(40)
-    local minus = MakeButton(row, "-", "-", 30, 0.2, 0.2, 0.24)
-    minus:SetPoint("RIGHT", val, "LEFT", -6, 0)
+    val:SetPoint("RIGHT", plus, "LEFT", -4, 0)
+    val:SetWidth(52)
+    val:SetJustifyH("CENTER")
+    local minus = Flat(MakeButton(row, "-", "-", 22, 0, 0, 0), { 1, 1, 1, 0.1 })
+    minus:SetHeight(18)
+    minus:SetPoint("RIGHT", val, "LEFT", -4, 0)
     local function change(d)
         local n = math.floor(((get() or 1) + d * step) * 100 + 0.5) / 100
         set(math.max(lo, math.min(hi, n)))
@@ -798,7 +909,7 @@ end
 -- bouton d'action, deux par ligne (wide = toute la largeur) ; le résultat s'affiche dans le tchat
 local function Action(p, fr, en, fn, tfr, ten, wide, r, g, b)
     if wide then EndLine(p) end
-    local btn = MakeButton(p, fr, en, wide and PAGE_W or HALF_W, r or 0.23, g or 0.44, b or 0.83)
+    local btn = MakeButton(p, fr, en, wide and PAGE_W or HALF_W, r or ACTION[1], g or ACTION[2], b or ACTION[3])
     btn:SetPoint("TOPLEFT", (p.col == 1) and (HALF_W + 8) or 0, p.y)
     btn:SetScript("OnClick", function() safe("options", fn) end)
     SetHelp(btn, fr, en, tfr, ten)
@@ -1085,6 +1196,11 @@ local function BuildOptions()
         function(v) DB.coinIcons = v; if CQ.ApplyLanguage then CQ.ApplyLanguage(true) end end,
         "OUI : les petites pièces d'or, d'argent et de cuivre, comme dans le jeu. NON : « 12 po 3 pa 4 pc » en lettres.",
         "YES: the small gold, silver and copper coins, like in the game. NO: \"12g 3s 4c\" in letters.")
+    Stepper(p, "Fenêtre des options : opacité du fond", "Options window: background opacity",
+        function() return tonumber(DB.optAlpha) or 0.97 end,
+        function(v) DB.optAlpha = v ApplyOptAlpha() end, 0.05, 0.3, 1,
+        "Plus bas : on voit le jeu à travers la fenêtre. 1 : fond tout à fait opaque.",
+        "Lower: you see the game through the window. 1: fully opaque background.", "%.2f")
     Mod(p, "bugs")
     Heading(p, "Petits plus", "Little extras")
     Mod(p, "mail")
@@ -1831,7 +1947,7 @@ local function BuildOptions()
                 local col = (i - 1) % 2
                 local y = c.y
                 Row(c, m[1], m[2], function() return YesNo(m[5]()) end, function() safe("modules", m[6], not m[5]()) end,
-                    m[3], m[4], col * (cw2 + 8), cw2)
+                    m[3], m[4], col * (cw2 + 8), cw2, m[5])
                 if col == 0 and i < #g.list then c.y = y end      -- la suivante sur la même ligne, à droite
             end
             c.y = c.y - 6

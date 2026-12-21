@@ -5341,6 +5341,18 @@ class OngletsDesOptions(Base):
                 self.assertEqual(self.jeu.eval("SIM.ns.OptionsFind(%r)[1].page.key" % mot), page)
         self.sans_erreur()
 
+    def test_allure_cases_a_cocher_et_opacite(self):
+        """21/12 : « esthétiquement pas terrible » puis « laisser le choix de l'opacité »."""
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        e = "SIM.ns.OptionsFind('Argent avec les pièces')[1].w"
+        self.assertTrue(self.jeu.eval(e + ".box ~= nil"))                  # une case à cocher
+        self.assertEqual(self.jeu.eval(e + ".tick:IsShown()"), self.jeu.eval("ChillQuestDB.coinIcons ~= false"))
+        self.assertEqual(self.jeu.eval("SIM.ns.OptionsFind('opacité du fond')[1].page.key"), "general")
+        self.jeu.run("ChillQuestDB.optAlpha = 0.5 SIM.ns.ApplyOptAlpha()")
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestOptions.bg:GetAlpha()"), 0.5)
+        self.sans_erreur()
+
     def test_verrou_bloque_les_messages(self):
         self.jeu.connexion()
         self.jeu.run("ChillQuestDB.clock.locked = true SIM.moved = nil "
