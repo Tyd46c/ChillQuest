@@ -130,16 +130,31 @@ local function Hook(name)
     f:HookScript("OnMouseWheel", function(self, d) safe("fenetres", OnMouseWheel, self, d) end)
 end
 
+-- en combat, le jeu refuse qu'on touche à ses fenêtres (vu le 21/12 : la fenêtre des métiers chargée
+-- par un clic sur une barre d'action en plein combat -> « action protégée refusée ») : on attend la fin
+local waitCombat = false
 local function HookAll()
     if not Active() then return end
+    if InCombatLockdown and InCombatLockdown() then waitCombat = true return end
     for _, name in ipairs(NAMES) do Hook(name) end
 end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON then return end
+    if event == "PLAYER_REGEN_ENABLED" then
+        if not waitCombat then return end
+        waitCombat = false
+    end
+    -- une fenêtre chargée par un clic sur une barre d'action l'est pendant ce clic « protégé » : le jeu
+    -- refuse alors qu'on y touche, même hors combat ; on attend la fin du clic (image suivante)
+    if event == "ADDON_LOADED" and C_Timer and C_Timer.After then
+        C_Timer.After(0, function() safe("fenetres", HookAll) end)
+        return
+    end
     safe("fenetres", HookAll)
 end)
 -- le jeu replace ses fenêtres côte à côte : on remet celles qui ont une place choisie

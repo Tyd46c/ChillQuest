@@ -4859,6 +4859,25 @@ class SacsRefaits(Base):
         self.jeu.run("StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT.OnAccept()")
         self.assertEqual(self.jeu.eval("SIM.boughtTab"), 0)
         self.sans_erreur()
+    def test_fenetre_du_jeu_chargee_en_combat(self):
+        """Vu en jeu le 21/12 : fenêtre des métiers chargée en plein combat -> action protégée refusée."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.combat = true
+            local f = CreateFrame('Frame', 'ProfessionsFrame', UIParent)
+            SIM.clamped = nil
+            f.SetClampedToScreen = function() if SIM.combat then SIM.bloque = true end SIM.clamped = true end
+        """)
+        self.jeu.sim.fire("ADDON_LOADED", "Blizzard_Professions")
+        self.assertIsNone(self.jeu.eval("SIM.clamped"))                   # rien pendant le clic
+        self.jeu.sim.advance(0.1)
+        self.assertIsNone(self.jeu.eval("SIM.clamped"))                   # ni en combat
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertTrue(self.jeu.eval("SIM.clamped"))                      # fait à la sortie
+        self.assertIsNone(self.jeu.eval("SIM.bloque"))
+        self.sans_erreur()
+
     def _banque_de_compte(self):
         self.jeu.run("""
             Enum = Enum or {}
