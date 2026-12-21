@@ -196,7 +196,7 @@ the game's language (a game in another language: English). To switch: the
 pt, ru. The button at the top left of the clock switches between English and the game's
 language. /chill language auto: back to the game's language.
 Languages other than English and French are machine-translated: found a mistake? Fix it on
-ChillQuest's CurseForge page (Localization tab), or report it on Discord. Russian is only
+ChillQuest's CurseForge page (Localization tab), or report it on GitHub (Issues tab). Russian is only
 offered in the list on a Russian game (other games' font has no Russian alphabet).
 Commands work in both languages: /chill arrow and /chill fleche do the same thing.
 
@@ -275,9 +275,11 @@ Nothing is hidden or compressed.
 OFFICIAL SOURCE
 ---------------
 ChillQuest is ONLY downloaded from two places:
-- the "ChillQuest" post of the "Addon" forum channel of the guild's Discord (Forever Hybris),
-  in a message from its author, Frederic;
-- the "ChillQuest" page on CurseForge (game: Forever), whose link is given in that same post.
+- the "ChillQuest" page on CurseForge (game: Forever):
+      https://www.curseforge.com/wow/addons/chillquest
+- its author's GitHub page, "Releases" tab:
+      https://github.com/Tyd46c/ChillQuest/releases
+(Since 1.8.0, ChillQuest is no longer shared on Discord.)
 Never download it anywhere else, nor from a link received in a private message,
 even from a guild member.
 
@@ -290,7 +292,8 @@ To compute the fingerprint of your zip:
 1. Right-click the Start menu > Terminal (or PowerShell).
 2. Type (adapting the path and the version):
       Get-FileHash "$HOME\Downloads\ChillQuest-1.8.0.zip"
-3. Compare the "Hash" line with the fingerprint published on Discord.
+3. Compare the "Hash" line with the fingerprint published with the version (release notes
+   on GitHub or CurseForge).
    Same: it is the official version. Different: do not install it.
 
 
@@ -301,7 +304,7 @@ MIT license (see LICENSE.txt) - (c) 2026 Tyd46c (Frederic).
 
 IDEAS AND BUGS
 --------------
-As a reply to the "ChillQuest" post of the "Addon" channel on Discord.
-(/chill idea keeps your ideas for yourself only: copy them into the post to share them.)
+On GitHub (Issues tab) or in the comments of the CurseForge page.
+(/chill idea keeps your ideas for yourself only: copy them there to share them.)
 For a bug, say what you were doing and paste the error report: options, General tab,
 "Lua errors (report)", then "Copy all" (or /chill errors).

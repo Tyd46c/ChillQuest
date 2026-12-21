@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Prepare le zip de distribution de ChillQuest (pour la guilde / Discord).
+"""Prepare le zip de distribution de ChillQuest (GitHub Releases et CurseForge ; plus Discord depuis 1.8.0).
 
 Garde-fous, dans l'ordre (le moindre probleme arrete tout, aucun zip n'est produit) :
   1. tous les tests passent ;
   2. le zip ne contient que des fichiers texte autorises (.toc, .lua, .txt, Bindings.xml) ;
   3. le code ne contient ni fonction d'envoi (tchat, courrier, messages) ni execution de code cache,
      sauf celles listees dans ENVOIS_AUTORISES (l'emote /merci, documentee dans les notices) ;
-  4. une version deja publiee (notee dans distribution\\versions_publiees.txt apres l'envoi sur Discord)
+  4. une version deja publiee (notee dans distribution\\versions_publiees.txt apres la publication)
      n'est jamais remplacee par un contenu different (changer ## Version).
 Le zip est reproductible : meme contenu -> meme empreinte SHA-256.
 
 Sortie : Documents\\ChillQuest Claude\\distribution\\
-  ChillQuest-<version>.zip, ChillQuest-<version>.sha256.txt, ChillQuest-<version>.discord.txt
+  ChillQuest-<version>.zip, ChillQuest-<version>.sha256.txt, ChillQuest-<version>.notes.txt (notes de version)
 
 Lancer avec le Python des tests :
   "%USERPROFILE%\\Documents\\ChillQuest Claude\\venv-tests\\Scripts\\python.exe" outils\\preparer_zip.py
@@ -25,7 +25,7 @@ import zipfile
 
 ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SORTIE = os.path.join(os.path.expanduser("~"), "Documents", "ChillQuest Claude", "distribution")
-# versions reellement publiees sur Discord ("1.0.0 <empreinte>" par ligne) : celles-la ne changent plus jamais
+# versions reellement publiees ("1.0.0 <empreinte>" par ligne) : celles-la ne changent plus jamais
 PUBLIEES = os.path.join(SORTIE, "versions_publiees.txt")
 NOTICES = ["LISEZMOI.txt", "README.txt", "LICENSE.txt"]     # notice francaise, notice anglaise, licence
 AUTRES = ["Bindings.xml"]          # touches du clavier : le jeu le lit tout seul, hors du .toc (1.4.0)
@@ -41,8 +41,7 @@ def fichiers_toc():
 # le zip : le .toc, tous les fichiers qu'il charge, les notices
 FICHIERS = ["ChillQuest.toc"] + fichiers_toc() + AUTRES + NOTICES
 DATE_FIXE = (2026, 1, 1, 0, 0, 0)          # dates identiques dans le zip -> empreinte reproductible
-NOUVEAUTES = os.path.join(ADDON, "outils", "nouveautes")      # <version>.txt : les nouveautes du message Discord
-LIMITE_DISCORD = 2000                       # caracteres par message sur Discord (sans Nitro)
+NOUVEAUTES = os.path.join(ADDON, "outils", "nouveautes")      # <version>.txt : les nouveautes (notes de version)
 
 # fonctions du jeu qui envoient quelque chose hors de l'addon, ou executent du code construit a la volee
 SURVEILLEES = ["SendChatMessage", "SendAddonMessage", "C_ChatInfo.SendAddonMessage", "BNSendWhisper",
@@ -134,7 +133,7 @@ def construire(ver):
 
 
 def nouveautes(ver):
-    """Ce qui change dans cette version (outils\\nouveautes\\<version>.txt, a la syntaxe de Discord), ou ''."""
+    """Ce qui change dans cette version (outils\\nouveautes\\<version>.txt, en Markdown), ou ''."""
     chemin = os.path.join(NOUVEAUTES, ver + ".txt")
     if not os.path.isfile(chemin):
         return ""
@@ -142,11 +141,11 @@ def nouveautes(ver):
         return f.read().strip()
 
 
-def message_discord(ver, empreinte, mise_a_jour):
-    """Le texte a coller dans le post Discord, avec le zip en piece jointe."""
+def message_notes(ver, empreinte, mise_a_jour):
+    """Les notes de version (Markdown) : a coller dans la Release GitHub, avec le zip joint."""
     lignes = [
         "**ChillQuest %s**" % ver,
-        "Fichier : ChillQuest-%s.zip (ci-joint)" % ver,
+        "Fichier : ChillQuest-%s.zip" % ver,
         "Empreinte SHA-256 :",
         "`%s`" % empreinte,
         "Vérifier : `Get-FileHash \"$HOME\\Downloads\\ChillQuest-%s.zip\"` dans PowerShell, "
@@ -164,8 +163,9 @@ def message_discord(ver, empreinte, mise_a_jour):
         "Installation et sécurité : voir LISEZMOI.txt." % len(FICHIERS),
         "In English: README.txt in the zip, and /chill language en in game.",
         "Code source lisible : https://github.com/Tyd46c/ChillQuest",
-        "Source officielle : ce post uniquement (messages de Frederic). Jamais par lien en message privé.",
-        "Idées et bugs : répondez dans ce post.",
+        "Sources officielles : GitHub (Releases) et CurseForge (https://www.curseforge.com/wow/addons/chillquest). "
+        "Jamais par lien en message privé.",
+        "Idées et bugs : onglet Issues de GitHub, ou les commentaires CurseForge.",
     ]
     return "\n".join(lignes) + "\n"
 
@@ -193,18 +193,12 @@ def main():
     print("deja publiee, identique -> OK" if ver in publiees else "pas encore publiee -> OK")
     with open(os.path.join(SORTIE, "ChillQuest-%s.sha256.txt" % ver), "w", encoding="utf-8") as f:
         f.write("%s  ChillQuest-%s.zip\n" % (empreinte, ver))
-    message = message_discord(ver, empreinte, mise_a_jour=bool(publiees))
-    with open(os.path.join(SORTIE, "ChillQuest-%s.discord.txt" % ver), "w", encoding="utf-8") as f:
+    message = message_notes(ver, empreinte, mise_a_jour=bool(publiees))
+    with open(os.path.join(SORTIE, "ChillQuest-%s.notes.txt" % ver), "w", encoding="utf-8") as f:
         f.write(message)
     print("\nZip     :", final)
     print("SHA-256 :", empreinte)
-    print("Message Discord pret :", os.path.join(SORTIE, "ChillQuest-%s.discord.txt" % ver))
-    taille = len(message)
-    if taille > LIMITE_DISCORD:
-        print("*** ATTENTION : le message fait %d caracteres, Discord en accepte %d sans Nitro : raccourcir "
-              "outils\\nouveautes\\%s.txt." % (taille, LIMITE_DISCORD, ver))
-    else:
-        print("Message Discord : %d caracteres (limite %d) -> OK" % (taille, LIMITE_DISCORD))
+    print("Notes de version (Release GitHub) :", os.path.join(SORTIE, "ChillQuest-%s.notes.txt" % ver))
 
 
 if __name__ == "__main__":

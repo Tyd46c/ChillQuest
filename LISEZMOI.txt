@@ -211,7 +211,7 @@ ru. Le bouton en haut à gauche de l'horloge passe de l'anglais à la langue du 
 /chill langue auto : revenir à la langue du jeu.
 Les langues autres que le français et l'anglais sont traduites automatiquement : une erreur ?
 Corrigez-la sur la page CurseForge de ChillQuest (onglet Localization), ou signalez-la sur
-Discord. Le russe n'est proposé dans la liste que sur un jeu en russe (la police des autres
+GitHub (onglet Issues). Le russe n'est proposé dans la liste que sur un jeu en russe (la police des autres
 jeux n'a pas l'alphabet russe).
 Si vous aviez déjà ChillQuest (versions 1.0), il reste en français.
 Les commandes marchent dans les deux langues, avec ou sans accents :
@@ -294,9 +294,11 @@ Rien n'est caché ni compressé.
 SOURCE OFFICIELLE
 -----------------
 ChillQuest se télécharge UNIQUEMENT depuis deux endroits :
-- le post « ChillQuest » du salon forum « Addon » du Discord de la guilde (Forever Hybris),
-  dans un message de son auteur, Frederic ;
-- la page « ChillQuest » de CurseForge (jeu Forever), dont le lien est donné dans ce même post.
+- la page « ChillQuest » de CurseForge (jeu Forever) :
+      https://www.curseforge.com/wow/addons/chillquest
+- la page GitHub de son auteur, onglet « Releases » :
+      https://github.com/Tyd46c/ChillQuest/releases
+(Depuis la 1.8.0, ChillQuest n'est plus diffusé sur Discord.)
 Ne le téléchargez jamais ailleurs, ni depuis un lien reçu en message privé,
 même d'un membre de la guilde.
 
@@ -309,7 +311,8 @@ Pour calculer l'empreinte de votre zip :
 1. Clic droit sur le menu Démarrer > Terminal (ou PowerShell).
 2. Tapez (en adaptant le chemin et la version) :
       Get-FileHash "$HOME\Downloads\ChillQuest-1.8.0.zip"
-3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
+3. Comparez la ligne « Hash » avec l'empreinte publiée avec la version (notes de la
+   version sur GitHub ou CurseForge).
    Identique : c'est bien la version officielle. Différente : ne l'installez pas.
 
 
@@ -320,7 +323,7 @@ Licence MIT (voir LICENSE.txt) - (c) 2026 Tyd46c (Frederic).
 
 IDÉES ET BUGS
 -------------
-En réponse au post « ChillQuest » du salon « Addon » sur Discord.
-(/chill idee garde vos idées pour vous seul : recopiez-les dans le post pour les partager.)
+Sur GitHub (onglet Issues) ou dans les commentaires de la page CurseForge.
+(/chill idee garde vos idées pour vous seul : recopiez-les là-bas pour les partager.)
 Pour un bug, dites ce que vous faisiez et collez le relevé des erreurs : options, onglet
 Général, « Erreurs Lua (relevé) », puis « Tout copier » (ou /chill erreurs).
