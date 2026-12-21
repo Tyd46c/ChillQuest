@@ -52,6 +52,11 @@ local function Save()
     local rec = Me()
     rec.bags = Count(MyBags())
     if bankOpen and CQ.BankBags then rec.bank = Count(CQ.BankBags()) end
+    -- la banque de compte (commune à tous) : retenue à chaque visite, pour la retrouver loin du banquier
+    if bankOpen and CQ.AccountBags then
+        local acc = CQ.AccountBags()
+        if #acc > 0 then DB.alts.warband = Count(acc) DB.alts.warbandT = time() end
+    end
     rec.t = time()
 end
 CQ.AltsSave = function() safe("personnages", Save) end
@@ -75,6 +80,27 @@ local function Owners(id, me)
     return out
 end
 CQ.AltsOwners = Owners
+
+-- recherche dans ce qui est retenu (21/12) : combien d'objets dont le nom contient le texte, dans
+-- ma banque et dans la banque de compte -> bank, warband
+local function RememberedFind(text)
+    if not DB then return 0, 0 end
+    local fold = CQ.Fold or string.lower
+    local want = fold(text or "")
+    if want == "" then return 0, 0 end
+    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local function N(map)
+        local n = 0
+        for id, c in pairs(type(map) == "table" and map or {}) do
+            local name = fn and fn(id)
+            if name and fold(name):find(want, 1, true) then n = n + (tonumber(c) or 0) end
+        end
+        return n
+    end
+    local me = DB.alts.chars[CharKey()]
+    return N(me and me.bank), N(DB.alts.warband)
+end
+CQ.RememberedFind = RememberedFind
 
 local function ClassColor(class)
     local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -104,6 +130,10 @@ local function AddLines(tip, data)
             list[#list + 1] = { name = T("Toi", "You"), class = o.class, bags = 0, bank = o.bank, total = o.bank }
         end
     end
+    local wb = (not bankOpen) and type(DB.alts.warband) == "table" and DB.alts.warband[id] or 0
+    if wb > 0 then
+        list[#list + 1] = { name = T("Banque de compte", "Warband bank"), bags = 0, bank = wb, total = wb, warband = true }
+    end
     if #list == 0 then return end
     tip:AddLine(" ")
     for i, o in ipairs(list) do
@@ -111,7 +141,8 @@ local function AddLines(tip, data)
             tip:AddLine("|cff999999" .. string.format(T("… et %d autres", "… and %d more"), #list - MAX_LINES) .. "|r")
             break
         end
-        tip:AddDoubleLine(ClassColor(o.class) .. o.name .. "|r", Detail(o), 1, 1, 1, 1, 1, 1)
+        local name = o.warband and ("|cff66ccff" .. o.name .. "|r") or (ClassColor(o.class) .. o.name .. "|r")
+        tip:AddDoubleLine(name, o.warband and tostring(o.total) or Detail(o), 1, 1, 1, 1, 1, 1)
     end
     tip:Show()
 end

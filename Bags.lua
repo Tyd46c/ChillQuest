@@ -20,9 +20,9 @@ local DB
 CQ.UseDB(function(db) DB = db end)
 
 local SIZE, GAP, PAD, TOP, BOTTOM = 37, 4, 10, 86, 40
--- la banque : pas de recherche ; une ligne d'emplacements de sacs (banque classique, sans onglets)
+-- la banque : une ligne d'emplacements de sacs, puis la recherche (la même que celle des sacs, 21/12)
 local function BankTabs() return Enum ~= nil and Enum.BagIndex ~= nil and Enum.BagIndex.CharacterBankTab_1 ~= nil end
-local BANK_TOP = 62
+local BANK_TOP = 86
 -- sacs 0 (le sac à dos) à 4, puis le sac de composants d'artisanat (5) si le jeu en a un
 local LAST = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
 local REAGENT_BAG = (NUM_REAGENTBAG_SLOTS or 0) > 0 and (NUM_BAG_SLOTS or 4) + 1 or nil
@@ -70,6 +70,10 @@ win.title:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
 win.title:SetTextColor(1, 0.82, 0)
 win.title:SetPoint("TOPLEFT", PAD, -9)
 SetL(win.title, "Sacs", "Bags")
+win.elsewhere = win:CreateFontString(nil, "OVERLAY")
+win.elsewhere:SetFont(STANDARD_TEXT_FONT, 11, "")
+win.elsewhere:SetPoint("LEFT", win.title, "RIGHT", 10, 0)
+win.elsewhere:SetTextColor(0.4, 1, 0.4)
 
 local sortBtn = CQ.MakeButton(win, "Trier", "Sort", 60, 0.23, 0.44, 0.83)
 sortBtn:SetPoint("RIGHT", win.closeX, "LEFT", -2, 0)
@@ -93,6 +97,20 @@ searchBox.hint:SetPoint("LEFT", 2, 0)
 SetL(searchBox.hint, "Rechercher...", "Search...")
 searchBox:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
 searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+
+-- la recherche regarde aussi la banque (du personnage et de compte) retenue à la dernière visite :
+-- « + banque 3 · compte 2 » à côté du titre (21/12). Chez le banquier, on la voit : pas besoin.
+local bankOpenNow = false
+CQ.UpdateElsewhere = function()
+    local t = searchBox:GetText() or ""
+    if t == "" or bankOpenNow or not CQ.RememberedFind then win.elsewhere:SetText("") return end
+    local bank, acc = CQ.RememberedFind(t)
+    local parts = {}
+    if bank > 0 then parts[#parts + 1] = string.format(T("banque %d", "bank %d"), bank) end
+    if acc > 0 then parts[#parts + 1] = string.format(T("compte %d", "warband %d"), acc) end
+    win.elsewhere:SetText(#parts > 0 and ("+ " .. table.concat(parts, " · ")) or "")
+end
+local function SetBankOpenNow(v) bankOpenNow = v end
 
 ------------------------------------------------------------------ apparence des cases
 local HEAD = 16                     -- hauteur d'un titre de groupe
@@ -634,6 +652,11 @@ local function Layout(v)
     local cols = math.max(4, DB.bags.columns or 10)
     local w = cols * (SIZE + GAP) - GAP
     local order, all = {}, 0
+    local listed = {}
+    for _, bag in ipairs(v.bagList()) do listed[bag] = true end
+    for bag, list in pairs(v.buttons) do
+        if not listed[bag] then for _, b in pairs(list) do b:Hide() end end
+    end
     for _, bag in ipairs(v.bagList()) do
         local n = NumSlots(bag)
         all = all + n
@@ -942,6 +965,8 @@ searchBox:SetScript("OnTextChanged", function(self)
     search = self:GetText() or ""
     searchBox.hint:SetShown(search == "")
     RefreshAll()
+    if CQ.SyncBankSearch then CQ.SyncBankSearch(search) end
+    if CQ.UpdateElsewhere then CQ.UpdateElsewhere() end
 end)
 
 -- « Par groupe » / « Par sac » : comment les cases sont rangées
@@ -1230,6 +1255,20 @@ local function BankBags()
 end
 CQ.BankBags = BankBags                 -- aussi pour l'inventaire des personnages (Alts.lua)
 
+-- la banque de compte (commune à tous les personnages, clients récents) : ses onglets achetés.
+-- Pas sûr que Forever l'ait : sans elle, la liste est vide et le bouton « Compte » ne se montre pas.
+local function AccountBags()
+    local E = Enum and Enum.BagIndex
+    local list = {}
+    if not E then return list end
+    for i = 1, 8 do
+        local id = E["AccountBankTab_" .. i]
+        if id and NumSlots(id) > 0 then list[#list + 1] = id end
+    end
+    return list
+end
+CQ.AccountBags = AccountBags
+
 -- relevé de la banque de ce client (vu le 20/12 : Forever annonce les onglets ; on regarde ce qu'il sait
 -- vraiment faire pour les emplacements de sacs et les achats), écrit dans la sauvegarde
 local function BankDiag()
@@ -1257,6 +1296,28 @@ local function BankDiag()
     if C_Bank and C_Bank.FetchNextPurchasableBankTabData and Enum and Enum.BankType then
         local ok, t = pcall(C_Bank.FetchNextPurchasableBankTabData, Enum.BankType.Character)
         d.nextTabCost = ok and type(t) == "table" and tostring(t.tabCost) or tostring(t)
+    end
+    -- la banque de compte (21/12) : ses onglets et ce que le jeu en dit
+    d.account = {}
+    for i = 1, 8 do
+        local id = E["AccountBankTab_" .. i]
+        if id then d.account[i] = id .. "=" .. NumSlots(id) end
+    end
+    if Enum and Enum.BankType then
+        d.bankTypes = {}
+        for k, v in pairs(Enum.BankType) do d.bankTypes[#d.bankTypes + 1] = k .. "=" .. tostring(v) end
+        table.sort(d.bankTypes)
+        local acc = Enum.BankType.Account
+        if acc ~= nil and C_Bank then
+            if C_Bank.CanViewBank then local ok, v = pcall(C_Bank.CanViewBank, acc) d.canViewAccount = tostring(v) end
+            if C_Bank.FetchPurchasedBankTabIDs then
+                local ok, ids = pcall(C_Bank.FetchPurchasedBankTabIDs, acc)
+                if ok and type(ids) == "table" then
+                    d.accountTabs = {}
+                    for _, id in ipairs(ids) do d.accountTabs[#d.accountTabs + 1] = id .. "=" .. NumSlots(id) end
+                end
+            end
+        end
     end
     DB.bags.bankDiag = d
 end
@@ -1305,11 +1366,77 @@ bankWin.title:SetPoint("TOPLEFT", PAD, -9)
 SetL(bankWin.title, "Banque", "Bank")
 local bankSort = CQ.MakeButton(bankWin, "Trier", "Sort", 60, 0.23, 0.44, 0.83)
 bankSort:SetPoint("RIGHT", bankWin.closeX, "LEFT", -2, 0)
+-- banque du personnage ou banque de compte (bouton « Compte » / « Personnage », 21/12)
+local bankMode = "char"
+local function CurBank() if bankMode == "account" then return AccountBags() end return BankBags() end
+CQ.CurBankBags = CurBank
 bankSort:SetScript("OnClick", function()
     if Busy() then Print(T("Pas de tri en combat.", "No sorting in combat.")) return end
-    if Box.SortBankBags then Box.SortBankBags() end
+    if bankMode == "account" then
+        if Box.SortAccountBankBags then Box.SortAccountBankBags() end
+    elseif Box.SortBankBags then Box.SortBankBags() end
 end)
-bankView = NewView(bankWin, BankBags, false, BANK_TOP)
+bankView = NewView(bankWin, CurBank, false, BANK_TOP)
+
+-- la recherche de la banque : la même que celle des sacs (taper dans l'une remplit l'autre)
+local bankSearch = CreateFrame("EditBox", "ChillQuestBankSearch", bankWin, "InputBoxTemplate")
+bankSearch:SetHeight(20)
+bankSearch:SetPoint("TOPLEFT", PAD + 6, -58)
+bankSearch:SetPoint("TOPRIGHT", -PAD - 98, -58)
+bankSearch:SetAutoFocus(false)
+bankSearch.hint = bankSearch:CreateFontString(nil, "OVERLAY")
+bankSearch.hint:SetFont(STANDARD_TEXT_FONT, 11, "")
+bankSearch.hint:SetTextColor(0.55, 0.55, 0.55)
+bankSearch.hint:SetPoint("LEFT", 2, 0)
+SetL(bankSearch.hint, "Rechercher dans la banque...", "Search the bank...")
+bankSearch:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+bankSearch:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+bankSearch:SetScript("OnTextChanged", function(self)
+    local t = self:GetText() or ""
+    self.hint:SetShown(t == "")
+    if t == search then return end
+    search = t
+    if searchBox:GetText() ~= t then searchBox:SetText(t) end
+    searchBox.hint:SetShown(t == "")
+    RefreshAll()
+    if CQ.UpdateElsewhere then CQ.UpdateElsewhere() end
+end)
+CQ.SyncBankSearch = function(t)
+    if (bankSearch:GetText() or "") ~= t then bankSearch:SetText(t) end
+    bankSearch.hint:SetShown(t == "")
+end
+
+local bankModeBtn = CQ.MakeButton(bankWin, "Compte", "Warband", 90, 0.35, 0.25, 0.5)
+bankModeBtn:SetPoint("TOPRIGHT", -PAD, -57)
+bankModeBtn:Hide()
+local UpdateBankBagBarLater                                    -- (plus bas)
+local function SetBankMode(mode)
+    bankMode = (mode == "account" and #AccountBags() > 0) and "account" or "char"
+    local acc = bankMode == "account"
+    SetL(bankWin.title, acc and "Banque de compte" or "Banque", acc and "Warband bank" or "Bank")
+    SetL(bankModeBtn.txt, acc and "Personnage" or "Compte", acc and "Character" or "Warband")
+    if bankWin:IsShown() then
+        Layout(bankView)
+        if UpdateBankBagBarLater then UpdateBankBagBarLater() end
+    end
+end
+CQ.SetBankMode = SetBankMode
+CQ.BankMode = function() return bankMode end
+bankModeBtn:SetScript("OnClick", function()
+    if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
+    SetBankMode(bankMode == "account" and "char" or "account")
+end)
+bankModeBtn:SetScript("OnEnter", function(self)
+    if bankMode == "account" then
+        Tip(self, T("Voir la banque du personnage", "Show the character bank"), 1, 0.82, 0)
+    else
+        Tip(self, T("Voir la banque de compte", "Show the warband bank"), 1, 0.82, 0)
+        GameTooltip:AddLine(T("La banque commune à tous tes personnages. Déposer et Retirer y travaillent aussi quand elle est affichée.",
+            "The bank shared by all your characters. Deposit and Withdraw work on it too while it is shown."), 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end)
+bankModeBtn:SetScript("OnLeave", TipHide)
 
 ------------------------------------------------------------------ déposer / retirer par groupe
 -- « Déposer » : les objets d'un groupe passent des sacs à la banque ; « Retirer » : l'inverse. Chaque
@@ -1433,7 +1560,7 @@ local function StartMove(deposit, kind)
     if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
     if not bankOpen or moving then return end
     moving = { deposit = deposit, kind = kind, steps = 0, moved = 0, full = 0, last = {}, noMerge = {}, failed = {},
-               from = deposit and BagBags or BankBags, to = deposit and BankBags or BagBags }
+               from = deposit and BagBags or CurBank, to = deposit and CurBank or BagBags }
     MoveStep()
 end
 CQ.BankMove = StartMove
@@ -1636,10 +1763,11 @@ local function UpdateBankBagBar()
             b.free:SetText(free)
             b.free:SetTextColor(1, free == 0 and 0.33 or 1, free == 0 and 0.33 or 1)
         end
-        b:Show()
+        b:SetShown(bankMode ~= "account")          -- les emplacements de sacs : ceux du personnage seulement
     end
 end
 CQ.UpdateBankBagBar = UpdateBankBagBar
+UpdateBankBagBarLater = UpdateBankBagBar
 CQ.BankBagButton = function(i) return bankBagBar[i] end
 
 local gameBank = { muted = false }
@@ -1676,16 +1804,24 @@ bankWin:SetScript("OnShow", function() PlaceBank() Refresh(bankView) end)
 
 On("BANKFRAME_OPENED", function()
     bankOpen = true
+    SetBankOpenNow(true)
+    CQ.UpdateElsewhere()
     if DB then safe("banque", BankDiag) end
     if not Active() then return end
     MuteGameBank(true)
     bankWin:SetScale(DB.bags.scale or 1)
+    bankMode = "char"
+    SetBankMode("char")
+    bankModeBtn:SetShown(#AccountBags() > 0)
+    CQ.SyncBankSearch(search)
     bankWin:Show()
     Layout(bankView)
     UpdateBankBagBar()
 end)
 On("BANKFRAME_CLOSED", function()
     bankOpen = false
+    SetBankOpenNow(false)
+    CQ.UpdateElsewhere()
     bankClosing = true
     bankWin:Hide()
     bankClosing = false
@@ -1711,6 +1847,7 @@ On("BAG_UPDATE_DELAYED", function()
         if GroupSig(bankView) ~= bankView.sig then Layout(bankView) else Refresh(bankView) end
         UpdateBankBagBar()
     end
+    if bankOpen and CQ.AltsSave then CQ.AltsSave() end       -- la banque de compte a pu changer
 end)
 On("BAG_CONTAINER_UPDATE", function() if Active() then LayoutAll() end end)
 On("ITEM_LOCK_CHANGED", function(bag, slot)

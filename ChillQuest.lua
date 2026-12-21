@@ -160,7 +160,7 @@ local defaults = {
     ports = { on = true, clock = true },                                            -- portails et téléportations du mage (MagePorts.lua)
     rep = { on = true, watch = true, bar = true, chat = false },      -- réputation : barre à l'écran, tchat, barre du jeu suivie (Reputation.lua)
     -- inventaire de tous tes personnages (Alts.lua) : chars["Nom-Royaume"] = { class, bags = {[id]=n}, bank = {[id]=n} }
-    alts = { on = true, chars = {} },
+    alts = { on = true, chars = {}, warband = {} },
     -- portraits du joueur et de la cible (UnitFrames.lua) : éteints tant qu'on ne les allume pas (ils
     -- remplacent ceux du jeu)
     frames = { on = false, hideBlizzard = true, scale = 1, tot = true },   -- tot : cible de la cible

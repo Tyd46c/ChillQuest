@@ -4859,6 +4859,57 @@ class SacsRefaits(Base):
         self.jeu.run("StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT.OnAccept()")
         self.assertEqual(self.jeu.eval("SIM.boughtTab"), 0)
         self.sans_erreur()
+    def _banque_de_compte(self):
+        self.jeu.run("""
+            Enum = Enum or {}
+            Enum.BagIndex = { Bank = -1, AccountBankTab_1 = 14, AccountBankTab_2 = 15 }
+            for i = 1, 8 do Enum.BagIndex['CharacterBankTab_' .. i] = 5 + i end
+            Enum.BankType = { Character = 0, Account = 2 }
+            C_Bank = { FetchNumPurchasedBankTabs = function() return 1 end, CloseBankFrame = function() end,
+                       CanViewBank = function() return true end,
+                       FetchPurchasedBankTabIDs = function(t) return t == 2 and { 14 } or { 6 } end }
+        """)
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.slots[-1] = {}  SIM.bagSize[-1] = 8
+            SIM.slots[14] = {}  SIM.bagSize[14] = 12
+            SIM.bag_item(-1, 1, 205, 'Lingot de cuivre', 1, 2, 10)
+            SIM.bag_item(14, 1, 206, 'Tissu de soie', 1, 2, 20)  SIM.slots[14][1].stackCount = 7
+        """)
+
+    def test_banque_de_compte(self):
+        """21/12 : « rechercher dans les sacs de banque de compte »."""
+        self._banque_de_compte()
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.assertTrue(self.jeu.eval("ChillQuestBank:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestBank.cqSlots"), 8)                 # la banque du personnage
+        self.assertEqual(self.jeu.eval("SIM.ns.BankMode()"), "char")
+        self.jeu.run("SIM.ns.SetBankMode('account')")                                # bouton « Compte »
+        self.assertEqual(self.jeu.eval("ChillQuestBank.cqSlots"), 12)
+        self.assertFalse(self.jeu.eval("SIM.ns.BankButtons[-1][1]:IsShown()"))       # l'autre banque cachée
+        self.assertEqual(self.jeu.eval("SIM.ns.CurBankBags()[1]"), 14)
+        # la recherche de la banque est celle des sacs
+        self.jeu.run("ChillQuestBankSearch:SetText('soie') ChillQuestBankSearch:GetScript('OnTextChanged')(ChillQuestBankSearch)")
+        self.assertEqual(self.jeu.eval("ChillQuestBagsSearch:GetText()"), "soie")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.alts.warband[206]"), 7)         # retenue
+        self.assertIn("banquecompte", self.jeu.eval("ChillQuestDB.bags.bankDiag.account[1] and 'banquecompte'") or "")
+        self.jeu.sim.fire("BANKFRAME_CLOSED")
+        self.assertEqual(self.jeu.eval("(SIM.ns.RememberedFind('SOIE'))"), 0)          # (0 pour ma banque...)
+        self.assertEqual(self.jeu.eval("select(2, SIM.ns.RememberedFind('soie'))"), 7)
+        self.jeu.run("ChillQuestBagsSearch:SetText('soie') ChillQuestBagsSearch:GetScript('OnTextChanged')(ChillQuestBagsSearch)")
+        self.assertIn("compte 7", self.jeu.eval("ChillQuestBags.elsewhere:GetText()"))
+        self.sans_erreur()
+
+    def test_sans_banque_de_compte_pas_de_bouton(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.slots[-1] = {}")
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.assertEqual(self.jeu.eval("SIM.ns.BankMode()"), "char")
+        self.jeu.run("SIM.ns.SetBankMode('account')")                                # rien à montrer : reste
+        self.assertEqual(self.jeu.eval("SIM.ns.BankMode()"), "char")
+        self.sans_erreur()
+
     def test_clic_droit_du_jeu_chez_le_marchand(self):
         """Vu en jeu le 20/12 : chez le marchand, le clic droit doit vendre (pas équiper)."""
         self.jeu.connexion()
