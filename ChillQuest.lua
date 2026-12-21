@@ -149,7 +149,7 @@ local defaults = {
     fadebars = { on = false, alpha = 0 },  -- barres d'action du jeu effacées hors combat (FadeBars.lua)
     winterveil = { on = true },            -- fête du Voile d'hiver (WinterVeil.lua)
     dungeonq = { on = true },              -- quêtes de chaque donjon (DungeonQuests.lua)
-    gather = { on = true, mini = true, nodes = {} },   -- plantes et filons récoltés, pour tous les personnages (Gather.lua)
+    gather = { on = true, mini = true, nodes = {}, shared = {}, share = true, gm = true },   -- plantes et filons : les tiens, ceux de la guilde (shared), GatherMate2 lu sur place (Gather.lua)
     inst = { on = true, list = {} },       -- limite de 5 donjons par heure, bilan des passages (Instances.lua)
     mapcoords = { on = true },             -- coordonnées sur la carte du monde (MapCoords.lua)
     threat = { on = true },                -- menace sur ta cible, en groupe (Threat.lua)

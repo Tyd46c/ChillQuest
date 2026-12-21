@@ -2,7 +2,12 @@
 -- chaque plante cueillie et chaque filon miné est noté (nom, endroit), pour tous tes personnages. Ils
 -- apparaissent ensuite sur la carte du monde et sur la minicarte : avec le temps, tu sais où repasser.
 -- Clic sur un point de la carte : la flèche y va. Clic droit : l'oublier.
--- Rien n'est importé : seulement ce que TU as récolté (pas de base de données à tenir à jour).
+-- Trois sources, montrées ensemble :
+--   * tes récoltes ;
+--   * celles de ta guilde : chaque membre qui a ChillQuest envoie ses nouvelles récoltes aux autres (canal
+--     caché des addons), et un bouton envoie toutes les tiennes d'un coup ;
+--   * celles de GatherMate2 et de GatherMate2_Data, s'ils sont installés : ChillQuest les lit sur place.
+--     Rien n'est recopié dans ChillQuest : ces données appartiennent à leurs auteurs.
 local ADDON, CQ = ...
 local T, safe, On, Print = CQ.T, CQ.safe, CQ.On, CQ.Print
 local DB
@@ -12,7 +17,9 @@ local HERB = { [2366] = true, [2368] = true, [3570] = true, [11993] = true }    
 local MINE = { [2575] = true, [2576] = true, [3564] = true, [10248] = true }      -- Minage (rangs)
 local ICONS = { herb = "Interface\\Icons\\INV_Misc_Flower_02", ore = "Interface\\Icons\\INV_Ore_Copper_01" }
 local NEAR = 0.004            -- deux récoltes plus proches que ça (en part de carte) : le même endroit
-local MAX_PER_MAP = 400
+local MAX_PER_MAP = 400       -- tes récoltes et celles de la guilde, par carte
+local MAX_MAP_PINS = 600      -- points dessinés sur la carte du monde
+local PREFIX = "ChillQuest"   -- canal caché des addons (16 lettres au plus)
 
 local function Enabled() return DB and DB.gather and DB.gather.on end
 
@@ -43,24 +50,147 @@ local function PlayerSpot()
     return m, x, y
 end
 
--- note une récolte : renvoie le point (nouveau ou déjà connu)
-local function Note(kind, name, m, x, y)
-    DB.gather.nodes = DB.gather.nodes or {}
-    local list = DB.gather.nodes[m] or {}
-    DB.gather.nodes[m] = list
+local function Round(v) return math.floor(v * 10000 + 0.5) / 10000 end
+
+-- ajoute (ou retrouve) un point dans une liste ; renvoie le point et s'il est nouveau
+local function Add(list, kind, name, x, y, by)
     for _, p in ipairs(list) do
-        if p.n == name and math.abs(p.x - x) < NEAR and math.abs(p.y - y) < NEAR then
-            p.c = (p.c or 1) + 1
-            p.t = time()
-            return p
-        end
+        if p.n == name and math.abs(p.x - x) < NEAR and math.abs(p.y - y) < NEAR then return p, false end
     end
     if #list >= MAX_PER_MAP then table.remove(list, 1) end
-    local p = { x = math.floor(x * 10000 + 0.5) / 10000, y = math.floor(y * 10000 + 0.5) / 10000, n = name, k = kind, c = 1, t = time() }
+    local p = { x = Round(x), y = Round(y), n = name, k = kind, c = 0, t = time(), by = by }
     list[#list + 1] = p
+    return p, true
+end
+
+local function ListFor(store, m)
+    DB.gather[store] = DB.gather[store] or {}
+    local list = DB.gather[store][m] or {}
+    DB.gather[store][m] = list
+    return list
+end
+
+local Share     -- plus bas : envoie une récolte à la guilde
+
+-- note une de tes récoltes : renvoie le point (nouveau ou déjà connu)
+local function Note(kind, name, m, x, y)
+    local p, new = Add(ListFor("nodes", m), kind, name, x, y)
+    p.c = (p.c or 0) + 1
+    p.t = time()
+    if new then Share(m, p) end
     return p
 end
 CQ.GatherNote = Note
+
+------------------------------------------------------------------ GatherMate2 (lu sur place, jamais recopié)
+local GM_TYPES = { Herb = { "Herb Gathering", "herb" }, Mine = { "Mining", "ore" } }
+local gmTables          -- { {table, kind, type}, ... } trouvées une fois
+local gmCache = {}      -- [carte] = points décodés
+
+local function GMTables()
+    if gmTables then return gmTables end
+    gmTables = {}
+    if type(_G.GatherMate2) ~= "table" then return gmTables end
+    for name, t in pairs(_G) do
+        if type(name) == "string" and type(t) == "table" then
+            local which = name:match("^GatherMate2(%a-)DB")       -- GatherMate2HerbDB, GatherMate2HerbDB<étiquette>...
+            local ty = which and GM_TYPES[which]
+            if ty then gmTables[#gmTables + 1] = { t, ty[2], ty[1] } end
+        end
+    end
+    return gmTables
+end
+
+local function GMNodes(m)
+    if DB.gather.gm == false then return nil end
+    if gmCache[m] then return gmCache[m] end
+    local out, gm = {}, _G.GatherMate2
+    for _, e in ipairs(GMTables()) do
+        local zone = e[1][m]
+        if type(zone) == "table" then
+            for coord, id in pairs(zone) do
+                if type(coord) == "number" then
+                    local x, y = math.floor(coord / 1000000) / 10000, math.floor(coord % 1000000 / 100) / 10000
+                    local name
+                    if gm and gm.GetNameForNode then
+                        local ok, n = pcall(gm.GetNameForNode, gm, e[3], id)
+                        if ok and type(n) == "string" then name = n end
+                    end
+                    out[#out + 1] = { x = x, y = y, n = name or "?", k = e[2], gm = true }
+                end
+            end
+        end
+    end
+    gmCache[m] = out
+    return out
+end
+
+-- tous les points d'une carte : les tiens, ceux de la guilde, ceux de GatherMate2
+local function Nodes(m)
+    local all = {}
+    for _, store in ipairs({ "nodes", "shared" }) do
+        local list = DB.gather[store] and DB.gather[store][m]
+        if list then
+            for _, p in ipairs(list) do p.store = store all[#all + 1] = p end
+        end
+    end
+    local gm = GMNodes(m)
+    if gm then for _, p in ipairs(gm) do all[#all + 1] = p end end
+    return all
+end
+CQ.GatherNodes = Nodes
+
+------------------------------------------------------------------ la guilde
+local function CanShare()
+    return Enabled() and DB.gather.share ~= false and IsInGuild and IsInGuild()
+        and C_ChatInfo and C_ChatInfo.SendAddonMessage and true or false
+end
+
+local function Encode(m, p)
+    return string.format("G1|%d|%.4f|%.4f|%s|%s", m, p.x, p.y, p.k == "ore" and "o" or "h", p.n)
+end
+
+local queue, sending = {}, false
+local function Pump()
+    local msg = table.remove(queue, 1)
+    if not msg then sending = false return end
+    if CanShare() then pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD") end
+    C_Timer.After(0.3, Pump)                  -- doucement : le jeu coupe ceux qui envoient trop vite
+end
+local function Send(msg)
+    queue[#queue + 1] = msg
+    if not sending then sending = true Pump() end
+end
+
+Share = function(m, p)
+    if CanShare() then Send(Encode(m, p)) end
+end
+
+-- un clic dans les options : toutes tes récoltes à la guilde
+CQ.GatherShareAll = function()
+    if not CanShare() then
+        Print(T("Pas de guilde, ou le partage est éteint.", "No guild, or sharing is off."))
+        return
+    end
+    local n = 0
+    for m, list in pairs(DB.gather.nodes or {}) do
+        for _, p in ipairs(list) do Send(Encode(m, p)) n = n + 1 end
+    end
+    Print(string.format(T("%d récolte(s) envoyée(s) à la guilde (cela prend %d s).", "%d gathering spot(s) sent to the guild (takes %d s)."),
+        n, math.ceil(n * 0.3)))
+end
+
+On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
+    if prefix ~= PREFIX or channel ~= "GUILD" or type(msg) ~= "string" or not Enabled() or DB.gather.share == false then return end
+    local who = type(sender) == "string" and sender:match("^[^-]+") or "?"
+    if who == UnitName("player") then return end
+    local m, x, y, k, name = msg:match("^G1|(%d+)|([%d%.]+)|([%d%.]+)|([ho])|(.+)$")
+    m, x, y = tonumber(m), tonumber(x), tonumber(y)
+    if not (m and x and y and x > 0 and x < 1 and y > 0 and y < 1 and #name <= 60) then return end
+    local p = Add(ListFor("shared", m), k == "o" and "ore" or "herb", name, x, y, who)
+    p.c = (p.c or 0) + 1
+    if CQ.GatherRefresh then CQ.GatherRefresh() end
+end)
 
 ------------------------------------------------------------------ repérer une récolte
 local pending = {}            -- [castGUID] = { kind, name }
@@ -85,18 +215,26 @@ On("UNIT_SPELLCAST_FAILED", function(unit, castGUID) if unit == "player" and cas
 ------------------------------------------------------------------ carte du monde
 local mapPins = {}
 local function Forget(map, p)
-    local list = DB.gather.nodes and DB.gather.nodes[map]
+    local list = p.store and DB.gather[p.store] and DB.gather[p.store][map]
     if not list then return end
     for i, q in ipairs(list) do if q == p then table.remove(list, i) break end end
     Print(string.format(T("Oublié : %s.", "Forgotten: %s."), p.n))
     if CQ.GatherRefresh then CQ.GatherRefresh() end
 end
+CQ.GatherForget = Forget
 
 local function PinTooltip(self)
     local p = self.p
     CQ.Tip(self, p.n, 1, 0.82, 0)
-    GameTooltip:AddLine(string.format(T("Récolté %d fois ici", "Gathered %d time(s) here"), p.c or 1), 1, 1, 1)
-    GameTooltip:AddLine(T("Clic : la flèche. Clic droit : l'oublier.", "Click: the arrow. Right-click: forget it."), 0.6, 0.8, 1)
+    if p.gm then
+        GameTooltip:AddLine(T("D'après GatherMate2", "From GatherMate2"), 0.7, 0.7, 0.7)
+    elseif p.store == "shared" then
+        GameTooltip:AddLine(string.format(T("Partagé par %s (guilde)", "Shared by %s (guild)"), p.by or "?"), 0.25, 1, 0.25)
+    else
+        GameTooltip:AddLine(string.format(T("Récolté %d fois ici", "Gathered %d time(s) here"), p.c or 1), 1, 1, 1)
+    end
+    GameTooltip:AddLine(p.gm and T("Clic : la flèche.", "Click: the arrow.")
+        or T("Clic : la flèche. Clic droit : l'oublier.", "Click: the arrow. Right-click: forget it."), 0.6, 0.8, 1)
     GameTooltip:Show()
 end
 
@@ -106,12 +244,13 @@ local function RefreshMap()
     local wm = WorldMapFrame
     if not (wm and wm:IsShown() and wm.GetMapID and wm.GetCanvas) then return end
     local map = wm:GetMapID()
-    local list = DB.gather.nodes and DB.gather.nodes[map]
-    if not list then return end
+    local list = map and Nodes(map)
+    if not list or #list == 0 then return end
     local canvas = wm:GetCanvas()
     local w, h = canvas:GetWidth(), canvas:GetHeight()
     local scale = (wm.GetCanvasScale and wm:GetCanvasScale()) or 1
     for i, p in ipairs(list) do
+        if i > MAX_MAP_PINS then break end
         local pin = mapPins[i]
         if not pin then
             pin = CreateFrame("Button", nil, canvas)
@@ -122,13 +261,14 @@ local function RefreshMap()
             pin:SetScript("OnEnter", PinTooltip)
             pin:SetScript("OnLeave", CQ.TipHide)
             pin:SetScript("OnClick", function(self, button)
-                if button == "RightButton" then Forget(self.map, self.p) return end
+                if button == "RightButton" then if not self.p.gm then Forget(self.map, self.p) end return end
                 CQ.TomTom:AddWaypoint(self.map, self.p.x, self.p.y, { title = self.p.n, from = "ChillQuest", persistent = false, crazy = true })
             end)
             mapPins[i] = pin
         end
         pin.p, pin.map = p, map
         pin.tex:SetTexture(ICONS[p.k] or ICONS.herb)
+        pin.tex:SetAlpha(p.gm and 0.7 or 1)
         pin:SetParent(canvas)
         pin:SetFrameLevel(canvas:GetFrameLevel() + 35)
         pin:SetScale(1 / scale)
@@ -173,10 +313,12 @@ local function MiniPin(i)
     return pin
 end
 
+local miniMap, miniList          -- liste de la carte en cours, refaite seulement quand la carte change
 local function RefreshMini()
     local used = 0
     local m, px, py = PlayerSpot()
-    local list = m and DB.gather.nodes and DB.gather.nodes[m]
+    if m ~= miniMap then miniMap, miniList = m, m and Nodes(m) or nil end
+    local list = miniList
     local w, h = nil, nil
     if list then w, h = MapSize(m) end
     if list and w and Minimap and Minimap.GetZoom then
@@ -189,14 +331,16 @@ local function RefreshMini()
             if okF and CQ.Plain(f) and f then rot = -f end
         end
         local c, s = math.cos(rot), math.sin(rot)
+        local r2 = (radius * 0.92) ^ 2
         for _, p in ipairs(list) do
             local dx, dy = (p.x - px) * w, (p.y - py) * h            -- mètres : vers l'est, vers le sud
-            if dx * dx + dy * dy < (radius * 0.92) ^ 2 and used < 40 then
+            if dx * dx + dy * dy < r2 and used < 40 then
                 used = used + 1
                 local rx, ry = dx * c - dy * s, dx * s + dy * c
                 local pin = MiniPin(used)
                 pin.p = p
                 pin.tex:SetTexture(ICONS[p.k] or ICONS.herb)
+                pin.tex:SetAlpha(p.gm and 0.7 or 1)
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", Minimap, "CENTER", rx * ppy, -ry * ppy)
                 pin:Show()
@@ -206,7 +350,7 @@ local function RefreshMini()
     for i = used + 1, #miniPins do miniPins[i]:Hide() end
 end
 
--- moteur de la minicarte : tourne seulement s'il y a des récoltes notées sur ta carte
+-- moteur de la minicarte : tourne seulement s'il y a des récoltes connues sur ta carte
 local driver = CreateFrame("Frame", "ChillQuestGatherMini", UIParent)
 driver:Hide()
 local acc = 0
@@ -220,24 +364,28 @@ end)
 local function UpdateDriver()
     local on = Enabled() and DB.gather.mini ~= false
     local m = on and PlayerSpot()
-    local has = m and DB.gather.nodes and DB.gather.nodes[m] and #DB.gather.nodes[m] > 0
+    local has = m and #Nodes(m) > 0
     driver:SetShown(has and true or false)
     if not has then for _, pin in ipairs(miniPins) do pin:Hide() end end
 end
 
 CQ.GatherRefresh = function()
+    miniMap, miniList = nil, nil
+    gmCache = {}
     safe("récoltes", RefreshMap)
     safe("récoltes", UpdateDriver)
 end
 CQ.GatherMiniRefresh = RefreshMini
 
 On("PLAYER_LOGIN", function()
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
     local wm = WorldMapFrame
     if wm and wm.HookScript then
         wm:HookScript("OnShow", CQ.GatherRefresh)
         if hooksecurefunc and wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", CQ.GatherRefresh) end
         if hooksecurefunc and wm.OnCanvasScaleChanged then hooksecurefunc(wm, "OnCanvasScaleChanged", CQ.GatherRefresh) end
     end
+    gmTables = nil                -- GatherMate2 et ses données sont chargés maintenant
     CQ.GatherRefresh()
 end)
 On("ZONE_CHANGED_NEW_AREA", CQ.GatherRefresh)

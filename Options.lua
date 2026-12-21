@@ -1369,7 +1369,18 @@ local function BuildOptions()
     Mod(p, "gather")
     Toggle(p, "Plantes et filons : minicarte", "Herbs and veins: minimap", function() return DB.gather.mini ~= false end,
         function(v) DB.gather.mini = v; CQ.GatherRefresh() end,
-        "Les plantes et filons déjà récoltés apparaissent aussi sur la minicarte.", "Herbs and veins you already gathered also show on the minimap.")
+        "Les plantes et filons déjà récoltés apparaissent aussi sur la minicarte.", "Herbs and veins you already gathered also show on the minimap.")    Toggle(p, "Plantes et filons : partager avec la guilde", "Herbs and veins: share with the guild", function() return DB.gather.share ~= false end,
+        function(v) DB.gather.share = v end,
+        "Tes nouvelles récoltes sont envoyées aux membres de ta guilde qui ont ChillQuest, et tu reçois les leurs (en vert sur la carte).",
+        "Your new gathering spots are sent to guild members who have ChillQuest, and you get theirs (green on the map).")
+    Action(p, "Envoyer mes récoltes à la guilde", "Send my gathering spots to the guild", function() CQ.GatherShareAll() end,
+        "Toutes les plantes et tous les filons que tu as notés, d'un coup, pour remplir les cartes de ta guilde.",
+        "Every herb and vein you recorded, all at once, to fill your guild's maps.")
+    Toggle(p, "Plantes et filons : lire GatherMate2", "Herbs and veins: read GatherMate2", function() return DB.gather.gm ~= false end,
+        function(v) DB.gather.gm = v; CQ.GatherRefresh() end,
+        "Si GatherMate2 et GatherMate2_Data sont installés, leurs emplacements s'affichent aussi (un peu pâles). Rien n'est recopié dans ChillQuest.",
+        "If GatherMate2 and GatherMate2_Data are installed, their spots show too (a bit faded). Nothing is copied into ChillQuest.")
+
 
     ---------------------------------------------------------------- Petits plus (Plumber)
     p = NewPage("plus", "Butin et familier", "Loot and pet", "Ramassage rapide, liste du butin, bonheur du familier, objets de quête.",

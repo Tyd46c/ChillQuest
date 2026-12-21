@@ -7945,6 +7945,62 @@ class IdeesDesListesDAddons2(Base):
         self.assertIsNone(self.jeu.eval("ChillQuestDB.gather.nodes[1411]"))
         self.sans_erreur()
 
+    def test_recoltes_lues_dans_gathermate2(self):
+        self.jeu.run("""
+            GatherMate2 = { GetNameForNode = function(_, ty, id) return (ty == 'Herb Gathering' and id == 401) and 'Pacifique' or 'Filon de cuivre' end }
+            GatherMate2HerbDB = { [1429] = { [2500 * 1000000 + 7500 * 100] = 401 } }
+            GatherMate2MineDBElwynn = { [1429] = { [3000 * 1000000 + 2000 * 100] = 201 } }
+            GatherMate2DB = { profiles = {} }
+        """)
+        self.jeu.connexion()
+        res = self.jeu.eval("""(function() local t = {}
+            local l = SIM.ns.GatherNodes(1429)
+            table.sort(l, function(a, b) return a.x < b.x end)
+            for _, p in ipairs(l) do t[#t + 1] = p.n .. ':' .. p.k .. ':' .. p.x .. ':' .. p.y end
+            return table.concat(t, ',') end)()""")
+        self.assertEqual(res, "Pacifique:herb:0.25:0.75,Filon de cuivre:ore:0.3:0.2")
+        self.assertTrue(self.jeu.eval("ChillQuestGatherMini:IsShown()"))
+        self.jeu.run("ChillQuestDB.gather.gm = false SIM.ns.GatherRefresh()")
+        self.assertEqual(self.jeu.eval("#SIM.ns.GatherNodes(1429)"), 0)
+        self.assertFalse(self.jeu.eval("ChillQuestGatherMini:IsShown()"))
+        self.sans_erreur()
+
+    def test_recoltes_partagees_avec_la_guilde(self):
+        self.jeu.run("""SIM.sent = {} IsInGuild = function() return true end
+            C_ChatInfo = C_ChatInfo or {}
+            C_ChatInfo.RegisterAddonMessagePrefix = function(p) SIM.prefix = p return true end
+            C_ChatInfo.SendAddonMessage = function(p, m, ch) table.insert(SIM.sent, p .. '>' .. ch .. '>' .. m) end""")
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("SIM.prefix"), "ChillQuest")
+        self.recolte(self.jeu, "g1", 2366, "Feuillargent")
+        self.recolte(self.jeu, "g2", 2366, "Feuillargent")                       # déjà connu : pas renvoyé
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("table.concat(SIM.sent, ',')"), "ChillQuest>GUILD>G1|1429|0.4000|0.6000|h|Feuillargent")
+        # réception d'un autre membre ; ses propres messages et les messages faux sont ignorés
+        self.jeu.sim.fire("CHAT_MSG_ADDON", "ChillQuest", "G1|1429|0.7000|0.1000|o|Filon d'étain", "GUILD", "Agla-Forever")
+        self.jeu.sim.fire("CHAT_MSG_ADDON", "ChillQuest", "G1|1429|0.7000|0.1000|o|Filon d'étain", "GUILD", "Agla-Forever")
+        self.jeu.sim.fire("CHAT_MSG_ADDON", "ChillQuest", "G1|1429|5|0.1|o|Faux", "GUILD", "Bob")
+        self.jeu.sim.fire("CHAT_MSG_ADDON", "ChillQuest", "G1|1429|0.2|0.2|h|Moi", "GUILD", "Testeur-Forever")
+        self.jeu.sim.fire("CHAT_MSG_ADDON", "Autre", "G1|1429|0.2|0.2|h|Autre", "GUILD", "Bob")
+        res = self.jeu.eval("""(function() local t = {}
+            for _, p in ipairs(ChillQuestDB.gather.shared[1429]) do t[#t + 1] = p.n .. ':' .. p.k .. ':' .. p.by .. ':' .. p.c end
+            return table.concat(t, ',') end)()""")
+        self.assertEqual(res, "Filon d'étain:ore:Agla:2")
+        self.assertEqual(self.jeu.eval("#SIM.ns.GatherNodes(1429)"), 2)
+        # tout envoyer d'un coup, doucement
+        self.jeu.run("SIM.sent = {} SIM.ns.GatherNote('ore', 'Filon de cuivre', 1411, 0.5, 0.5) SIM.sent = {}")
+        self.jeu.run("SIM.ns.GatherShareAll()")
+        self.assertIn("2 récolte(s) envoyée(s) à la guilde", self.jeu.sortie())
+        self.jeu.sim.advance(2)
+        self.assertEqual(self.jeu.eval("#SIM.sent"), 2)
+        # partage éteint : rien ne part, rien n'arrive
+        self.jeu.run("ChillQuestDB.gather.share = false SIM.sent = {}")
+        self.recolte(self.jeu, "g3", 2575, "Filon neuf")
+        self.jeu.sim.fire("CHAT_MSG_ADDON", "ChillQuest", "G1|1429|0.9|0.9|h|Rien", "GUILD", "Agla")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("#SIM.sent"), 0)
+        self.assertEqual(self.jeu.eval("#ChillQuestDB.gather.shared[1429]"), 1)
+        self.sans_erreur()
     def entrer(self, jeu, nom):
         jeu.run("SIM.inst = %s" % ("nil" if nom is None else "'" + nom + "'"))
         jeu.sim.fire("PLAYER_ENTERING_WORLD")
