@@ -7192,6 +7192,56 @@ class PetitsAddonsAbsorbes(Base):
         self.jeu.sim.fire("QUEST_COMPLETE")
         self.assertIn("prends epee", self.jeu.sortie())
         self.sans_erreur()
+    def test_prendre_et_rendre_les_quetes_tout_seul(self):
+        """Idée du 21/12 (Auto Quests, Turn In) : éteint au départ ; Shift = rien ; récompense conseillée prise."""
+        self.jeu.run("""
+            SIM.got = {}
+            C_GossipInfo = C_GossipInfo or {}
+            C_GossipInfo.GetActiveQuests = function() return { { questID = 7, isComplete = true } } end
+            C_GossipInfo.GetAvailableQuests = function() return { { questID = 8, isTrivial = true }, { questID = 9 } } end
+            C_GossipInfo.SelectActiveQuest = function(id) table.insert(SIM.got, 'rendre' .. id) end
+            C_GossipInfo.SelectAvailableQuest = function(id) table.insert(SIM.got, 'prendre' .. id) end
+            AcceptQuest = function() table.insert(SIM.got, 'accepte') end
+            IsQuestCompletable = function() return true end
+            CompleteQuest = function() table.insert(SIM.got, 'complete') end
+            GetQuestReward = function(i) table.insert(SIM.got, 'recompense' .. tostring(i)) end
+            UnitClass = function() return 'Mage', 'MAGE', 8 end
+            local stats = { robe = { ITEM_MOD_INTELLECT_SHORT = 30 }, epee = { ITEM_MOD_STRENGTH_SHORT = 40 } }
+            C_Item.GetItemStats = function(link) return stats[link] end
+            local info = { robe = 'INVTYPE_CHEST', epee = 'INVTYPE_WEAPON' }
+            C_Item.GetItemInfo = function(l) return l, l, 2, 20, 1, 'Armure', 'Tissu', 1, info[l], 0, 10 end
+            GetItemInfo = C_Item.GetItemInfo
+            GetInventoryItemLink = function() return nil end
+            SIM.choices = {}
+            GetNumQuestChoices = function() return #SIM.choices end
+            GetQuestItemLink = function(_, i) return SIM.choices[i] end
+            GetQuestItemInfo = function(_, i) return SIM.choices[i], 1, 1, 2, true end
+        """)
+        self.jeu.connexion()
+        for e in ("GOSSIP_SHOW", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE"):
+            self.jeu.sim.fire(e)
+        self.assertEqual(self.jeu.eval("#SIM.got"), 0)                      # éteint au départ
+        self.jeu.run("ChillQuestDB.autoq.accept = true ChillQuestDB.autoq.turnin = true")
+        self.jeu.sim.fire("GOSSIP_SHOW")
+        self.assertEqual(self.jeu.eval("SIM.got[1]"), "rendre7")            # rendre d'abord
+        self.jeu.run("C_GossipInfo.GetActiveQuests = function() return {} end")
+        self.jeu.sim.fire("GOSSIP_SHOW")
+        self.assertEqual(self.jeu.eval("SIM.got[2]"), "prendre9")           # pas la grise
+        self.jeu.sim.fire("QUEST_DETAIL")
+        self.jeu.sim.fire("QUEST_PROGRESS")
+        self.jeu.sim.fire("QUEST_COMPLETE")                                  # sans choix : tout de suite
+        self.assertEqual([self.jeu.eval("SIM.got[%d]" % k) for k in (3, 4, 5)], ["accepte", "complete", "recompense0"])
+        self.jeu.run("SIM.choices = { 'epee', 'robe' }")
+        self.jeu.sim.fire("QUEST_COMPLETE")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.got[6]"), "recompense2")        # la robe, conseillée au mage
+        self.assertIn("récompense prise : robe", self.jeu.sortie())
+        self.jeu.run("SIM.shift = true SIM.got = {}")
+        for e in ("GOSSIP_SHOW", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE"):
+            self.jeu.sim.fire(e)
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("#SIM.got"), 0)                      # Shift : rien
+        self.sans_erreur()
     def test_partager_ses_reglages(self):
         """Suggestion du 20/12 : un code à copier-coller, seulement les réglages connus."""
         self.jeu.connexion()

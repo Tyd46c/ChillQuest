@@ -260,6 +260,9 @@ local function AdviseReward()
         return
     end
     adviceTries = 0
+    if CQ.OnRewardAdvised and (bestUp or cash) then         -- rendre tout seul (AutoQuest.lua)
+        safe("rendre", CQ.OnRewardAdvised, bestUp or cash, links[bestUp or cash])
+    end
     if bestUp then
         Mark(bestUp, 0.1, 0.9, 0.1)
         CQ.Print(string.format(T("Récompense conseillée : %s  |cff20ff20%s|r pour %s.", "Advised reward: %s  |cff20ff20%s|r for %s."),

@@ -49,6 +49,7 @@ Salvage.lua
 Simc.lua
 Hud.lua
 ItemScore.lua
+AutoQuest.lua
 MapPins.lua
 Loot.lua
 Pet.lua

@@ -889,6 +889,14 @@ local function BuildOptions()
     Toggle(p, "Quête terminée : flèche vers le donneur", "Quest complete: arrow to the giver", function() return DB.questReadyArrow ~= false end,
         function(v) DB.questReadyArrow = v end,
         "La flèche part vers celui qui reprend la quête.", "The arrow points to whoever takes the quest back.")
+    Toggle(p, "Prendre les quêtes tout seul", "Accept quests automatically", function() return DB.autoq.accept end,
+        function(v) DB.autoq.accept = v end,
+        "En parlant à un personnage, ses quêtes sont acceptées (pas les grises ni les répétables). Shift enfoncé : rien d'automatique.",
+        "When you talk to a character, its quests are accepted (not grey or repeatable ones). Hold Shift: nothing automatic.")
+    Toggle(p, "Rendre les quêtes tout seul", "Turn in quests automatically", function() return DB.autoq.turnin end,
+        function(v) DB.autoq.turnin = v end,
+        "Les quêtes finies sont rendues. S'il faut choisir, ChillQuest prend la récompense conseillée. Shift enfoncé : rien d'automatique.",
+        "Completed quests are turned in. If there is a choice, ChillQuest takes the advised reward. Hold Shift: nothing automatic.")
     Mod(p, "chains")
     Mod(p, "read")
     Stepper(p, "Mode lecture : taille de la fenêtre", "Reading mode: window size", function() return DB.read.scale end,

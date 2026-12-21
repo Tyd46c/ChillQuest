@@ -138,6 +138,7 @@ local defaults = {
     usedin = { on = true, map = {} },                                 -- « sert à fabriquer » (UsedIn.lua)
     cons = { on = true, mage = true },
     give = { on = true },                  -- mage : bouton « donner eau et nourriture » (MageGive.lua)
+    autoq = { accept = false, turnin = false },   -- prendre / rendre les quêtes tout seul (AutoQuest.lua)
     sellprice = { on = true },                                        -- prix de vente dans l'infobulle (SellPrice.lua)
     ports = { on = true, clock = true },                                            -- portails et téléportations du mage (MagePorts.lua)
     rep = { on = true, watch = true, bar = true, chat = false },      -- réputation : barre à l'écran, tchat, barre du jeu suivie (Reputation.lua)
