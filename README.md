@@ -5,6 +5,8 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 
 ## Fonctions
 
+> La liste complète, version par version, est dans [LISEZMOI.txt](LISEZMOI.txt) (anglais : [README.txt](README.txt)). Depuis la 1.6.0, ChillQuest regroupe aussi l'équivalent simple de nombreux addons (sacs et banque, barres d'action, tchat, récoltes, menace...), chacun désactivable. Ci-dessous, les fonctions d'origine.
+
 - **Quêtes** : rappel des quêtes à rendre quand on quitte une zone, bouton « prochaine quête » avec l'objectif suivant et la distance, flèche TomTom.
 - **Mobs de quête en évidence** : cadre doré qui pulse sur la plaque de nom des monstres utiles à une quête, grand « ! » doré qui flotte au-dessus de leur tête, avec ce qu'il reste à faire (« 3/8 », « Patte de gnoll 2/8 »), et une ligne dans leur infobulle. Plaques de Blizzard ou Plater ; avec Questie, aussi les monstres qui lâchent un objet de quête (`/chill mobs liste`). Seul un monstre qui a une plaque de nom peut être mis en évidence : si le jeu ne les affiche que pour la cible, une petite fenêtre à la connexion propose de les afficher pour tous les ennemis, d'un clic (aussi dans les options, ou `/chill mobs plaques`).
 - **Bilan de session** : XP, quêtes rendues, argent, zones visitées, meilleur objet.
@@ -51,9 +53,9 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 ## Sécurité
 
 - Le zip distribué ne contient **que des fichiers texte** : `ChillQuest.toc`, les fichiers `.lua` ci-dessus, `LISEZMOI.txt`, `README.txt`, `LICENSE.txt`. Aucun programme.
-- L'addon **n'envoie aucun message** : ni tchat, ni courrier. Seuls l'émote « merci » quand on reçoit un buff (désactivable) et les pings lancés par le joueur se voient des autres. Il enregistre uniquement vos réglages et ce qu'il a vu en jeu, sur votre ordinateur (`WTF\...\SavedVariables\ChillQuest.lua`).
+- Jamais de courrier, rien hors du jeu. Ce qui se voit ou s'envoie : l'émote « merci » quand on reçoit un buff (désactivable), les pings et le décompte « Pull » lancés par le joueur, et **depuis la 1.8.0 les récoltes partagées avec la guilde** ([Gather.lua](Gather.lua), canal caché des addons, préfixe `ChillQuest` : carte, position, plante ou filon, nom ; désactivable). Le détail est dans [LISEZMOI.txt](LISEZMOI.txt), « Ce que ChillQuest envoie ». L'addon enregistre vos réglages et ce qu'il a vu en jeu, sur votre ordinateur (`WTF\...\SavedVariables\ChillQuest.lua`).
 - Chaque version publiée est accompagnée de son empreinte **SHA-256** pour vérifier le zip (`Get-FileHash` dans PowerShell).
-- Le zip est fabriqué par [outils/preparer_zip.py](outils/preparer_zip.py), qui refuse de le produire si un test échoue, si un fichier autre que du texte s'y glisse ou si le code contient une fonction d'envoi.
+- Le zip est fabriqué par [outils/preparer_zip.py](outils/preparer_zip.py), qui refuse de le produire si un test échoue, si un fichier autre que du texte s'y glisse ou si le code contient une fonction d'envoi autre que celles listées et documentées (`ENVOIS_AUTORISES`).
 
 ## Pour les curieux : les tests
 
@@ -73,4 +75,5 @@ A comfort addon for relaxed questing on **WoW Forever**, in **English and French
 - Everything is reachable with the mouse: the clock's gear or the minimap button opens the options (all settings, plus one-click summary, quests to turn in, spells, ideas, help).
 - Commands (optional): `/chill help` in game. Optional addons: **Questie** and **TomTom**.
 - Install: copy the `ChillQuest` folder from the zip into `World of Warcraft\_forever_\Interface\AddOns\` with the game closed. Details in [README.txt](README.txt).
-- The zip only contains text files and the addon sends no message anywhere; only the "thank" emote when buffed (can be turned off) and the pings you send yourself are seen by others.
+- The full feature list, version by version, is in [README.txt](README.txt).
+- The zip only contains text files. Never any mail, nothing outside the game. Seen or sent: the "thank" emote when buffed (can be turned off), the pings and "Pull" countdown you send yourself, and since 1.8.0 your gathering spots shared with your guild (hidden addon channel: map, position, herb or vein, name; can be turned off).

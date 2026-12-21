@@ -1,0 +1,10 @@
+**Nouveautés**
+- **Options refaites** : recherche d'un réglage, pages qui défilent, cases à cocher, curseur d'opacité. Accueil : tout / l'essentiel / minimum.
+- **Quêtes** : prendre et rendre tout seul (éteint au départ), récompense conseillée, flèche vers le donneur, quêtes de chaque donjon, Voile d'hiver.
+- **Métiers** : liste de courses, prix de l'HV retenus, profit des recettes, désenchantement.
+- **Récoltes** : plantes et filons sur la carte, **partagés avec la guilde** (à couper dans l'onglet HUD de récolte).
+- **Banque** : recherche, banque de compte, contenu retenu loin du banquier.
+- **Combat** : menace, points de combo, règle des 5 s, cible de la cible, « Pull » en groupe.
+- **Tchat** : niveaux, anti-spam, ton nom mis en valeur. Plaques de nom à la couleur de la classe.
+- Or/heure, 5 donjons/heure et caractéristiques dans l'horloge.
+**Corrigé** : erreur de la fenêtre des métiers ouverte depuis une barre d'action.

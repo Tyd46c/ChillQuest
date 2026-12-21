@@ -148,12 +148,37 @@ WHAT THE ADDON DOES
       "At a glance" grouped by tab. Portraits: Shift + drag to move them.
     Fixed: right-click on equipment at a merchant (did not sell), errors in combat, empty HUD
       letters.
+- New in 1.8.0:
+    Options redone: a search box at the top left finds a setting in every tab and takes you
+      there; every page scrolls with the mouse wheel; checkboxes, an icon per tab, and a
+      background opacity slider at the bottom left. Welcome window on first launch: everything,
+      the essentials or the minimum. Per-character settings, and sharing your settings by a code.
+    Quests: accept and turn in automatically (off by default, Shift = nothing automatic), with
+      the recommended reward; quest ready to turn in: message, sound and arrow to the giver.
+      Quests of each dungeon in a window (right-click a dungeon entrance on the map), Feast of
+      Winter Veil (with Questie). The 5 dungeons per hour limit counted in the clock.
+    Professions: shopping list (counting your other characters), auction house prices remembered
+      and shown in tooltips, recipe profit, what disenchanting gives.
+    Gathering: herbs and veins recorded when gathered, on the map and minimap; shared with the
+      guild (see "What ChillQuest sends"); GatherMate2's read if it is installed.
+    Bank: search (the same as the bags'), warband bank if the game has one, its contents
+      remembered ("+ bank · warband" when searching your bags away from the banker); the bank
+      window moves on its own.
+    Combat: threat bar in a group, combo points, five-second rule (mana), red or blue frame around
+      the portrait when health or mana is critical, target of target, "Pull" countdown in a group.
+    Chat: player levels, font and outline, your name highlighted, whisper sound, anti-spam filter
+      (hidden messages can be read again), clickable links instead of commands.
+    Also: nameplates in class colour with its icon; gold per hour and your stats in the clock;
+      other players' item level on hover; coordinates on the world map; mage: give water and food
+      in one click; "CQ Repas" macro; decline duels, camera further away, game bars that fade out
+      of combat (off by default). A /reload no longer resets the session.
+    Fixed: error when the professions window opened from an action bar.
 - Everything that belongs to ChillQuest can be moved with the mouse (the message feed:
   Alt + drag).
 - Everything can be done with the mouse, without typing commands:
     gear at the top right of the clock, or the ChillQuest minimap button: the options.
-    They are sorted in tabs (General, Clock, Quests and arrows, Combat, Bags and merchant,
-    Progression, Alerts, Chat, At a glance, Shortcuts). Hover a setting to see what it does. Each
+    They are sorted in tabs, with a search box at the top left (type "bank", "arrow"...).
+    Hover a setting to see what it does. Each
     module is turned on or off in one click. The "Shortcuts" tab lists every click and key
     of ChillQuest.
     "EN" at the top left of the clock (or right-click on the minimap button): switch language.
@@ -198,10 +223,8 @@ Recommended addons (optional):
 SECURITY
 --------
 The official zip contains ONLY text files:
-      ChillQuest.toc   the .lua files (ChillQuest, Errors, Quests, QuestMobs, Session, Corpse,
-      GroundArrow, Range, Trainer, Recipes, Builds, Talents, Route, Marks, Pings,
-      Merchant, Bags, Mailbox, Rares, Buffs, Bars, Abandon, Thanks, Fishing, Alerts,
-      Options, and the translations Locale_de, Locale_es, Locale_it, Locale_pt, Locale_ru)
+      ChillQuest.toc   the .lua files it names (one per feature, and the translations
+      Locale_de, Locale_es, Locale_it, Locale_pt, Locale_ru)
       Bindings.xml (the names of the keyboard keys)
       LISEZMOI.txt   README.txt   LICENSE.txt
 No program. If you find an .exe, .bat, .cmd, .ps1, .dll, .vbs, .js file or an "installer",
@@ -223,16 +246,25 @@ What ChillQuest saves, only on YOUR computer, in the file
 - the ideas you write with /chill idea;
 - where you moved the windows, the hidden bags, the grey quests kept aside, the new spells
   already pointed out, the gear you chose to keep and the locked items;
-- the Lua errors caught (the error text, for the report to copy).
+- the Lua errors caught (the error text, for the report to copy);
+- the herbs and veins gathered (yours and those received from the guild), the prices seen at
+  the auction house, the contents of your characters' bags and bank, the shopping list, your
+  dungeon entries of the last hour.
 To erase everything: delete this file while the game is closed.
 
-What ChillQuest sends: no message to anyone, not in chat, not by mail, nowhere else.
-Only two things can be seen by other players, as if you did them yourself:
+What ChillQuest sends: never any mail, never anything outside the game. Since 1.8.0 there
+is an exchange with the guild; here is EVERYTHING that can be seen or is sent:
 - the "thank" emote (/thank) when a player buffs you, out of combat, once per player every
   10 minutes; turn it off with /chill thanks or in the options (General tab);
-- pings, only when you send them yourself (Alt + click).
-(If a future version adds an exchange with the guild, this notice will say so clearly,
-with what is exchanged.)
+- pings, only when you send them yourself (Alt + click);
+- the "Pull" countdown, only when you click it in a group: the game's countdown, or failing
+  that a few lines ("Pull in 10"...) in the group chat;
+- NEW: your gathering spots shared with the guild. When you pick a herb or mine a vein,
+  ChillQuest sends to the guild members who have ChillQuest, through the hidden addon channel
+  (not visible in chat): the map, the position (x, y), the kind (herb or vein) and the name of
+  the node. Nothing else: not your name beyond what the game attaches to any message, not your
+  bags, not your gold. You receive theirs the same way.
+  To turn it off: options, "Gathering HUD" tab, "Herbs and veins: share with the guild".
 
 Anyone can read the code: open the .lua files with Notepad (ChillQuest.lua, the core of
 the addon, lists what each file does), or on GitHub, with the history of every change:
@@ -257,7 +289,7 @@ single character of the zip is modified.
 To compute the fingerprint of your zip:
 1. Right-click the Start menu > Terminal (or PowerShell).
 2. Type (adapting the path and the version):
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.1.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.8.0.zip"
 3. Compare the "Hash" line with the fingerprint published on Discord.
    Same: it is the official version. Different: do not install it.
 

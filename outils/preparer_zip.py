@@ -50,8 +50,12 @@ SURVEILLEES = ["SendChatMessage", "SendAddonMessage", "C_ChatInfo.SendAddonMessa
                "RegisterAddonMessagePrefix", "C_ChatInfo.RegisterAddonMessagePrefix",
                "DoEmote", "C_ChatInfo.PerformEmote"]
 # envois autorises, documentes dans LISEZMOI.txt / README.txt (« Ce que ChillQuest envoie ») :
-# l'emote /merci de Thanks.lua (desactivable), visible des joueurs proches
-ENVOIS_AUTORISES = {"DoEmote", "C_ChatInfo.PerformEmote"}
+# - l'emote /merci de Thanks.lua (desactivable), visible des joueurs proches ;
+# - 1.8.0 : le decompte « Pull » (Pull.lua) dans le tchat du groupe, seulement sur clic du joueur ;
+# - 1.8.0 : le partage des recoltes avec la guilde (Gather.lua), canal cache des addons, prefixe
+#   « ChillQuest », desactivable (carte, x, y, plante/filon, nom : rien d'autre).
+ENVOIS_AUTORISES = {"DoEmote", "C_ChatInfo.PerformEmote", "SendChatMessage",
+                    "C_ChatInfo.SendAddonMessage", "C_ChatInfo.RegisterAddonMessagePrefix"}
 
 
 def stop(msg):

@@ -161,13 +161,39 @@ CE QUE FAIT L'ADDON
       « Tout d'un coup d'œil » rangé par onglet. Portraits : Maj + glisser pour les déplacer.
     Corrigé : clic droit chez le marchand sur un équipement (ne vendait pas), erreurs en combat,
       lettres du HUD vides.
+- Nouveau en 1.8.0 :
+    Options refaites : une recherche en haut à gauche trouve un réglage dans tous les onglets et
+      y emmène ; chaque page défile à la molette ; cases à cocher, une icône par onglet, et un
+      curseur d'opacité du fond en bas à gauche. Accueil au premier lancement : tout, l'essentiel
+      ou le minimum. Réglages propres à un personnage, et partage de vos réglages par un code.
+    Quêtes : prendre et rendre tout seul (éteint au départ, Maj = rien d'automatique), avec la
+      récompense conseillée ; quête prête à rendre : message, son et flèche vers le donneur.
+      Fenêtre des quêtes de chaque donjon (clic droit sur l'entrée d'un donjon sur la carte), fête
+      du Voile d'hiver (avec Questie). Limite des 5 donjons par heure comptée dans l'horloge.
+    Métiers : liste de courses (en comptant vos autres personnages), prix de l'hôtel des ventes
+      retenus et affichés dans l'infobulle, profit des recettes, ce que donne le désenchantement.
+    Récoltes : plantes et filons notés à la récolte, sur la carte et la minicarte ; partagés avec
+      la guilde (voir « Ce que ChillQuest envoie ») ; ceux de GatherMate2 lus s'il est installé.
+    Banque : recherche (la même que celle des sacs), banque de compte si le jeu en a une, son
+      contenu retenu (« + banque · compte » en cherchant dans les sacs, loin du banquier) ; la
+      fenêtre de banque se déplace seule.
+    Combat : barre de menace en groupe, points de combo, règle des 5 secondes (mana), cadre rouge
+      ou bleu autour du portrait quand la vie ou la mana est critique, cible de la cible,
+      compte à rebours « Pull » en groupe.
+    Tchat : niveau des joueurs, police et contour, votre nom mis en valeur, son des chuchotements,
+      filtre anti-spam (messages cachés relisibles), liens cliquables au lieu de commandes.
+    Et aussi : plaques de nom à la couleur de la classe, avec son icône ; or gagné par heure et
+      vos caractéristiques dans l'horloge ; niveau d'équipement des autres joueurs au survol ;
+      coordonnées sur la carte ; mage : donner eau et nourriture d'un clic ; macro « CQ Repas » ;
+      refuser les duels, caméra plus loin, barres du jeu qui s'effacent hors combat (éteints au
+      départ). Une session n'est plus remise à zéro par un /reload.
+    Corrigé : erreur quand la fenêtre des métiers s'ouvrait depuis une barre d'action.
 - Tout ce qui appartient à ChillQuest se déplace à la souris (le fil de messages : Alt +
   glisser).
 - Tout se fait à la souris, sans taper de commande :
     roue dentée en haut à droite de l'horloge, ou bouton ChillQuest de la minicarte : les options.
-    Elles sont rangées par onglets (Général, Horloge, Quêtes et flèches, Combat, Sacs et
-    marchand, Progression, Alertes, Tchat, Tout d'un coup d'œil, Raccourcis). Passez la souris sur un
-    réglage pour savoir ce qu'il fait. Chaque module s'allume ou s'éteint d'un clic.
+    Elles sont rangées par onglets, avec une recherche en haut à gauche (tapez « banque »,
+    « flèche »...). Passez la souris sur un réglage pour savoir ce qu'il fait. Chaque module s'allume ou s'éteint d'un clic.
     L'onglet « Raccourcis » rappelle tous les clics et touches de ChillQuest.
     « FR » en haut à gauche de l'horloge (ou clic droit sur le bouton de la minicarte) : changer
     de langue. Clic droit sur le bouton « Idée » : la liste de vos idées.
@@ -214,10 +240,8 @@ Addons conseillés (facultatifs) :
 SÉCURITÉ
 --------
 Le zip officiel ne contient QUE des fichiers texte :
-      ChillQuest.toc   les fichiers .lua (ChillQuest, Errors, Quests, QuestMobs, Session, Corpse,
-      GroundArrow, Range, Trainer, Recipes, Builds, Talents, Route, Marks, Pings,
-      Merchant, Bags, Mailbox, Rares, Buffs, Bars, Abandon, Thanks, Fishing, Alerts,
-      Options, et les traductions Locale_de, Locale_es, Locale_it, Locale_pt, Locale_ru)
+      ChillQuest.toc   les fichiers .lua qu'il nomme (un par fonction, et les traductions
+      Locale_de, Locale_es, Locale_it, Locale_pt, Locale_ru)
       Bindings.xml (les noms des touches du clavier)
       LISEZMOI.txt   README.txt   LICENSE.txt
 Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un
@@ -240,17 +264,25 @@ Ce que ChillQuest enregistre, uniquement sur VOTRE ordinateur, dans le fichier
 - la place des fenêtres déplacées, les sacs cachés, les quêtes grises mises de côté, les
   sorts nouveaux déjà signalés, l'équipement que vous avez choisi de garder et les objets
   verrouillés ;
-- les erreurs Lua attrapées (le texte de l'erreur, pour le relevé à copier).
+- les erreurs Lua attrapées (le texte de l'erreur, pour le relevé à copier) ;
+- les plantes et filons récoltés (les vôtres et ceux reçus de la guilde), les prix vus à
+  l'hôtel des ventes, le contenu des sacs et de la banque de vos personnages, la liste de
+  courses, vos entrées en donjon de la dernière heure.
 Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 
-Ce que ChillQuest envoie : aucun message à personne, ni dans le tchat, ni par courrier,
-ni ailleurs. Deux choses seulement se voient par les autres joueurs, comme si vous les
-faisiez vous-même :
+Ce que ChillQuest envoie : jamais de courrier, jamais rien hors du jeu. Depuis la 1.8.0,
+il y a un échange avec la guilde ; voici TOUT ce qui se voit ou s'envoie :
 - l'émote « merci » (/merci) quand un joueur vous donne un buff, hors combat, une fois
   par joueur toutes les 10 minutes ; à couper avec /chill merci ou dans les options (onglet Général) ;
-- les pings, seulement quand vous les lancez vous-même (Alt + clic).
-(Si une future version ajoute un échange avec la guilde, cette notice le dira clairement,
-avec ce qui est échangé.)
+- les pings, seulement quand vous les lancez vous-même (Alt + clic) ;
+- le compte à rebours « Pull », seulement quand vous cliquez dessus en groupe : le décompte du
+  jeu, ou à défaut quelques lignes (« Pull dans 10 »...) dans le tchat du groupe ;
+- NOUVEAU : vos récoltes partagées avec la guilde. Quand vous cueillez une plante ou minez un
+  filon, ChillQuest envoie aux membres de la guilde qui ont ChillQuest, par le canal caché des
+  addons (invisible dans le tchat) : la carte, la position (x, y), le type (plante ou filon) et
+  le nom de la récolte. Rien d'autre : ni votre nom en plus de ce que le jeu joint à tout
+  message, ni vos sacs, ni votre or. Vous recevez les leurs de la même façon.
+  À couper : options, onglet « HUD de récolte », « Plantes et filons : partager avec la guilde ».
 
 Le code est lisible par tous : ouvrez les fichiers .lua avec le Bloc-notes
 (ChillQuest.lua, le cœur de l'addon, liste ce que fait chaque fichier),
@@ -276,7 +308,7 @@ qui change si un seul caractère du zip est modifié.
 Pour calculer l'empreinte de votre zip :
 1. Clic droit sur le menu Démarrer > Terminal (ou PowerShell).
 2. Tapez (en adaptant le chemin et la version) :
-      Get-FileHash "$HOME\Downloads\ChillQuest-1.4.1.zip"
+      Get-FileHash "$HOME\Downloads\ChillQuest-1.8.0.zip"
 3. Comparez la ligne « Hash » avec l'empreinte publiée sur Discord.
    Identique : c'est bien la version officielle. Différente : ne l'installez pas.
 
