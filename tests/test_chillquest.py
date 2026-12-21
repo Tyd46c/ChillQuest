@@ -7579,3 +7579,270 @@ class NouveautesDu20Decembre(Base):
         self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
         self.assertTrue(self.jeu.eval("ChillQuestPlayerFrame:IsShown()"))
         self.sans_erreur()
+
+class IdeesDesListesDAddons(Base):
+    """Idées du 21/12 tirées des listes d'addons CurseForge : désenchantement, profit des métiers,
+    caractéristiques, compte à rebours, équipement des autres, barres qui s'effacent, Voile d'hiver."""
+
+    def infobulle_objet(self, id_objet):
+        return self.jeu.eval("""(function()
+            GameTooltip:SetOwner()
+            SIM.ns.DisenchantTip(GameTooltip, { id = %d })
+            return table.concat(SIM.tooltip, "\\n")
+        end)()""" % id_objet)
+
+    def test_desenchantement_dans_l_infobulle(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.items[500] = { name = "Bottes vertes", quality = 2, ilvl = 22, class = 4, loc = "INVTYPE_FEET" }
+            SIM.items[501] = { name = "Épée bleue", quality = 3, ilvl = 33, class = 2, loc = "INVTYPE_WEAPON" }
+            SIM.items[502] = { name = "Chemise verte", quality = 2, ilvl = 22, class = 4, loc = "INVTYPE_BODY" }
+            SIM.items[503] = { name = "Pain", quality = 1, ilvl = 22, class = 0 }
+        """)
+        t = self.infobulle_objet(500)
+        self.assertIn("Désenchanter :|r 4-6 Poussière étrange |cff999999" "75 %|r", t)
+        self.assertIn("1-2 Essence astrale inférieure", t)
+        self.assertIn("1 Petit éclat scintillant", t)
+        self.assertNotIn("Valeur à l'hôtel des ventes", t)                 # prix inconnus
+        self.jeu.run("SIM.ns.AHNote(10940, 100) SIM.ns.AHNote(10998, 1000) SIM.ns.AHNote(10978, 500)")
+        t = self.infobulle_objet(500)
+        self.assertIn("Valeur à l'hôtel des ventes", t)
+        self.assertIn(self.jeu.eval("SIM.ns.Money(700)"), t)              # 5 x 100 x 75 % + 1,5 x 1000 x 20 % + 500 x 5 %
+        self.assertIn("Désenchanter :|r 1 Petit éclat luisant", self.infobulle_objet(501))
+        self.assertNotIn("Désenchanter", self.infobulle_objet(502))       # chemise
+        self.assertNotIn("Désenchanter", self.infobulle_objet(503))       # pas une arme ni une armure
+        self.jeu.run("ChillQuestDB.detip.on = false")
+        self.assertNotIn("Désenchanter", self.infobulle_objet(500))
+        self.sans_erreur()
+
+    def test_desenchantement_arme_verte_donne_surtout_de_l_essence(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.items[504] = { name = 'Hache', quality = 2, ilvl = 12, class = 2 }")
+        res = self.jeu.eval("""(function() local o = SIM.ns.DisenchantOutcome(504)
+            return o[1][1] .. ':' .. o[1][4] .. ',' .. o[2][1] .. ':' .. o[2][4] end)()""")
+        self.assertEqual(res, "10938:75,10940:20")
+        self.sans_erreur()
+
+    def test_profit_des_metiers(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.items[600] = { name = 'Sac en lin', price = 250 }")
+        rows = lambda c, u: self.jeu.eval("""(function()
+            local r = SIM.ns.CraftProfitRows({ outputItemID = 600, quantityMin = 1 }, %d, %d)
+            if not r then return '' end
+            local t = {} for _, x in ipairs(r) do t[#t + 1] = x.text end return table.concat(t, '\\n') end)()""" % (c, u))
+        self.assertEqual(rows(0, 2), "")                                   # aucun prix connu : rien
+        t = rows(240, 0)                                                   # vaut 250 chez le marchand
+        self.assertIn("Profit de la fabrication", t)
+        self.assertIn("(marchand)", t)
+        self.assertIn("Gain : " + self.jeu.eval("SIM.ns.Money(10)"), t)
+        self.jeu.run("SIM.ns.AHNote(600, 1000)")
+        t = rows(240, 0)
+        self.assertIn("(hôtel des ventes)", t)
+        self.assertIn("Gain : " + self.jeu.eval("SIM.ns.Money(760)"), t)
+        t = rows(2000, 0)
+        self.assertIn("Perte : " + self.jeu.eval("SIM.ns.Money(1000)"), t)
+        t = rows(240, 1)
+        self.assertIn("1 composant(s) sans prix", t)
+        self.assertNotIn("Gain", t)                                       # un prix manque : pas de résultat faux
+        self.sans_erreur()
+
+    def test_profit_dans_le_panneau_des_composants(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.items[2589] = { name = "Linen Cloth" }
+            SIM.items[600] = { name = "Linen Bag", price = 50 }
+            SIM.recipes[1234] = { name = "Linen Bag", outputItemID = 600, quantityMin = 1, reagentSlotSchematics = {
+                { reagents = { { itemID = 2589 } }, quantityRequired = 4, reagentType = 1 } } }
+            SIM.ns.AHNote(2589, 60) SIM.ns.AHNote(600, 1000)
+        """)
+        self.jeu.sim.open_professions()
+        self.jeu.sim.select_recipe(1234)
+        self.jeu.sim.advance(1)
+        self.assertIsNotNone(self.jeu.sim.find_text("Profit de la fabrication"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Gain"))
+        self.sans_erreur()
+
+    def test_caracteristiques_dans_l_horloge(self):
+        self.jeu.run("""
+            UnitAttackPower = function() return 100, 20, 0 end
+            GetCritChance = function() return 5.26 end
+            GetDodgeChance = function() return 4 end
+            GetParryChance = function() return 0 end
+            UnitArmor = function() return 500, 650 end
+        """)
+        self.jeu.connexion()
+        self.jeu.run("GameTooltip:SetOwner() SIM.ns.StatsTip(GameTooltip)")
+        t = self.jeu.eval("table.concat(SIM.tooltip, '\\n')")
+        self.assertIn("Tes caractéristiques", t)
+        self.assertIn("Puissance d'attaque | 120", t)
+        self.assertIn("Critique (mêlée) | 5,3 %", t)
+        self.assertIn("Esquive | 4,0 %", t)
+        self.assertIn("Armure | 650", t)
+        self.assertNotIn("Parade", t)                                      # nulle : pas de ligne
+        self.assertNotIn("Puissance des sorts", t)                         # pas une classe à mana
+        self.jeu.run("ChillQuestDB.stats.on = false GameTooltip:SetOwner() SIM.ns.StatsTip(GameTooltip)")
+        self.assertNotIn("Tes caractéristiques", self.jeu.eval("table.concat(SIM.tooltip, '\\n')"))
+        self.sans_erreur()
+
+    def test_caracteristiques_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.run("GetCritChance = function() return 5.26 end")
+        jeu.connexion()
+        jeu.run("GameTooltip:SetOwner() SIM.ns.StatsTip(GameTooltip)")
+        self.assertIn("Crit (melee) | 5.3%", jeu.eval("table.concat(SIM.tooltip, '\\n')"))
+        self.sans_erreur(jeu)
+
+    def test_bouton_pull_en_groupe(self):
+        self.jeu.run("SIM.cd = nil C_PartyInfo = { DoCountdown = function(s) SIM.cd = s end }")
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("ChillQuestPull:IsShown()"))       # seul : rien
+        self.jeu.run("SIM.group = true")
+        self.jeu.sim.fire("GROUP_ROSTER_UPDATE")
+        self.assertTrue(self.jeu.eval("ChillQuestPull:IsShown()"))
+        self.jeu.run("ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'LeftButton')")
+        self.assertEqual(self.jeu.eval("SIM.cd"), 10)
+        self.jeu.run("ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'RightButton')")
+        self.assertEqual(self.jeu.eval("SIM.cd"), 0)
+        self.jeu.run("ChillQuestDB.pull.on = false SIM.ns.UpdatePull()")
+        self.assertFalse(self.jeu.eval("ChillQuestPull:IsShown()"))
+        self.sans_erreur()
+
+    def test_pull_sans_decompte_du_jeu_passe_par_le_tchat(self):
+        self.jeu.run("SIM.said = {} SendChatMessage = function(m, ch) table.insert(SIM.said, ch .. ':' .. m) end")
+        self.jeu.connexion()
+        self.jeu.run("SIM.group = true")
+        self.jeu.run("ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'LeftButton')")
+        self.jeu.sim.advance(11)
+        said = self.jeu.eval("table.concat(SIM.said, '|')")
+        self.assertEqual(said, "PARTY:Pull dans 10 s|PARTY:5|PARTY:3|PARTY:2|PARTY:1|PARTY:>> Go ! <<")
+        self.jeu.run("SIM.said = {} ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'LeftButton')")
+        self.jeu.sim.advance(2)
+        self.jeu.run("ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'RightButton')")
+        self.jeu.sim.advance(10)
+        self.assertEqual(self.jeu.eval("table.concat(SIM.said, '|')"), "PARTY:Pull dans 10 s|PARTY:Pull annulé")
+        self.sans_erreur()
+
+    def test_equipement_des_autres_joueurs(self):
+        self.jeu.run("""
+            SIM.inspected = nil
+            CanInspect = function() return true end
+            NotifyInspect = function(u) SIM.inspected = u end
+            ClearInspectPlayer = function() SIM.cleared = true end
+            SIM.items[101] = { name = "a", ilvl = 40 } SIM.items[102] = { name = "b", ilvl = 42 }
+            SIM.items[103] = { name = "c", ilvl = 44 } SIM.items[200] = { name = "d", ilvl = 30 }
+            GetInventoryItemLink = function(u, slot)
+                if u == "mouseover" and slot <= 3 then return "|Hitem:" .. (100 + slot) .. "|h" end
+                if u == "player" and slot == 1 then return "|Hitem:200|h" end
+            end
+        """)
+        self.jeu.connexion()
+        self.jeu.run("SIM.units.mouseover = { name = 'Agla', player = true }")
+        t = self.jeu.sim.hover_unit("mouseover")
+        self.assertNotIn("Équipement", t)                                  # pas encore inspecté
+        self.assertEqual(self.jeu.eval("SIM.inspected"), "mouseover")
+        self.jeu.sim.fire("INSPECT_READY", "Player-0-00000002")
+        self.assertTrue(self.jeu.eval("SIM.cleared"))
+        t = self.jeu.sim.hover_unit("mouseover")
+        self.assertIn("Équipement | niveau moyen 42 (3 pièces)", t)
+        self.assertIn("toi : 30", t)
+        self.jeu.run("SIM.inspected = nil ChillQuestDB.inspect.on = false")
+        self.assertNotIn("Équipement", self.jeu.sim.hover_unit("mouseover"))
+        self.sans_erreur()
+
+    def test_pas_d_inspection_en_combat(self):
+        self.jeu.run("CanInspect = function() return true end NotifyInspect = function(u) SIM.inspected = u end")
+        self.jeu.connexion()
+        self.jeu.run("SIM.units.mouseover = { name = 'Agla', player = true } SIM.combat = true SIM.inspected = nil")
+        self.jeu.sim.hover_unit("mouseover")
+        self.assertIsNone(self.jeu.eval("SIM.inspected"))
+        self.sans_erreur()
+
+    def test_barres_du_jeu_qui_s_effacent(self):
+        self.jeu.run("SIM.fight = false UnitAffectingCombat = function() return SIM.fight end")
+        self.jeu.connexion()
+        self.jeu.run("MultiBarBottomLeft = CreateFrame('Frame', 'MultiBarBottomLeft', UIParent)")
+        self.assertFalse(self.jeu.eval("ChillQuestFadeBars:IsShown()"))     # éteint au départ : rien ne tourne
+        self.jeu.run("ChillQuestDB.fadebars.on = true SIM.ns.UpdateFadeBars()")
+        self.jeu.sim.onupdate(0.2)
+        self.assertEqual(self.jeu.eval("MultiBarBottomLeft:GetAlpha()"), 0)
+        self.jeu.run("SIM.fight = true")
+        self.jeu.sim.onupdate(0.2)
+        self.assertEqual(self.jeu.eval("MultiBarBottomLeft:GetAlpha()"), 1)
+        self.jeu.run("SIM.fight = false")
+        self.jeu.sim.onupdate(0.2)
+        self.assertEqual(self.jeu.eval("MultiBarBottomLeft:GetAlpha()"), 0)
+        self.jeu.run("ChillQuestDB.fadebars.on = false SIM.ns.UpdateFadeBars()")
+        self.assertEqual(self.jeu.eval("MultiBarBottomLeft:GetAlpha()"), 1)     # éteint : les barres reviennent
+        self.assertFalse(self.jeu.eval("ChillQuestFadeBars:IsShown()"))
+        self.sans_erreur()
+
+    def monde_voile_d_hiver(self, jeu, jour=21, mois=12):
+        jeu.run("""
+            local realdate = date
+            date = function(f, t) if f == '*t' then return { year = 2026, month = %d, day = %d } end return realdate(f, t) end
+            SIM.player.faction = 'Alliance'
+            local Q = {
+                [7022] = { name = "Greatfather Winter is Here!", requiredRaces = 77, startedBy = { { 13444 } } },
+                [6961] = { name = "Great-father Winter is Here!", requiredRaces = 178, startedBy = { { 13445 } } },
+                [7025] = { name = "Treats for Greatfather Winter", requiredRaces = 77, startedBy = { { 13444 } } },
+                [8744] = { name = "A Carefully Wrapped Present", requiredRaces = 0, startedBy = { nil, { 180746 } } },
+            }
+            local N = { [13444] = { name = "Greatfather Winter", zoneID = 1537 }, [13445] = { name = "Great-father Winter" } }
+            local O = { [180746] = { name = "Gently Shaken Gift" } }
+            LibQuestieDB = {
+                Quest = { Get = function(id, f) return Q[id] and Q[id][f] end },
+                Npc = { Get = function(id, f) return N[id] and N[id][f] end },
+                Object = { Get = function(id, f) return O[id] and O[id][f] end },
+                Item = { Get = function() end },
+            }
+            C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 7022 end
+        """ % (mois, jour))
+
+    def test_voile_d_hiver_liste_des_quetes(self):
+        self.monde_voile_d_hiver(self.jeu)
+        self.jeu.connexion()
+        res = self.jeu.eval("""(function() local t = {}
+            for _, e in ipairs(SIM.ns.WinterVeilList()) do t[#t + 1] = e.id .. ':' .. e.state end
+            return table.concat(t, ',') end)()""")
+        self.assertEqual(res, "7022:done,7025:todo,8744:later")          # pas la quête de la Horde
+        self.assertIn("C'est la fête du Voile d'hiver : 1 quête(s) à faire.", self.jeu.sortie())
+        self.assertIn("[Voir la liste]", self.jeu.sortie())
+        self.jeu.run("SIM.ns.OnLink('addon:ChillQuest:winterveil')")      # le lien ouvre la fenêtre
+        self.assertTrue(self.jeu.eval("ChillQuestWinterVeil:IsShown()"))
+        self.assertIsNotNone(self.jeu.sim.find_text("1 à faire"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Treats for Greatfather Winter"))
+        self.jeu.sim.click("|cffff5555X|r")
+        self.sans_erreur()
+
+    def test_voile_d_hiver_message_une_fois_par_jour(self):
+        self.monde_voile_d_hiver(self.jeu)
+        self.jeu.connexion()
+        jeu2 = self.jeu.recharger()
+        self.monde_voile_d_hiver(jeu2)
+        jeu2.connexion()
+        self.assertNotIn("C'est la fête du Voile d'hiver", jeu2.sortie())
+        self.sans_erreur(jeu2)
+
+    def test_voile_d_hiver_hors_de_la_fete(self):
+        self.monde_voile_d_hiver(self.jeu, jour=10, mois=11)
+        self.jeu.connexion()
+        self.assertNotIn("Voile d'hiver", self.jeu.sortie())
+        self.jeu.run("SIM.ns.WinterVeilOpen()")
+        self.assertIsNotNone(self.jeu.sim.find_text("La fête a lieu du 15 décembre au 2 janvier"))
+        self.sans_erreur()
+
+    def test_voile_d_hiver_cadeaux_le_25(self):
+        self.monde_voile_d_hiver(self.jeu, jour=25)
+        self.jeu.connexion()
+        res = self.jeu.eval("""(function() for _, e in ipairs(SIM.ns.WinterVeilList()) do
+            if e.id == 8744 then return e.state end end end)()""")
+        self.assertEqual(res, "todo")
+        self.sans_erreur()
+
+    def test_voile_d_hiver_clic_met_la_fleche(self):
+        self.monde_voile_d_hiver(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.WinterVeilOpen()")
+        self.jeu.run("""for _, r in ipairs(SIM.ns.WinterVeilRows) do if r.e and r.e.id == 7025 then r:GetScript('OnClick')(r) end end""")
+        self.assertTrue("Greatfather Winter" in self.jeu.sortie())
+        self.sans_erreur()

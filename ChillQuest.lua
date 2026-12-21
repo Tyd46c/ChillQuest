@@ -141,7 +141,13 @@ local defaults = {
     give = { on = true },
     fsr = { on = true },                   -- règle des 5 secondes, classes à mana (FiveSecond.lua)                  -- mage : bouton « donner eau et nourriture » (MageGive.lua)
     autoq = { accept = false, turnin = false },   -- prendre / rendre les quêtes tout seul (AutoQuest.lua)
-    ah = { on = true, prices = {} },       -- prix de l'hôtel des ventes (Auction.lua), pour tous les personnages
+    ah = { on = true, prices = {}, profit = true },   -- prix de l'hôtel des ventes (Auction.lua), pour tous les personnages ; profit : métiers (Recipes.lua)
+    detip = { on = true },                 -- ce que donne le désenchantement, dans l'infobulle (Disenchant.lua)
+    stats = { on = true },                 -- caractéristiques dans l'infobulle de l'horloge (Stats.lua)
+    pull = { on = true, sec = 10 },        -- bouton « Pull » en groupe (Pull.lua)
+    inspect = { on = true },               -- niveau d'équipement des autres joueurs (Inspect.lua)
+    fadebars = { on = false, alpha = 0 },  -- barres d'action du jeu effacées hors combat (FadeBars.lua)
+    winterveil = { on = true },            -- fête du Voile d'hiver (WinterVeil.lua)
     sellprice = { on = true },                                        -- prix de vente dans l'infobulle (SellPrice.lua)
     ports = { on = true, clock = true },                                            -- portails et téléportations du mage (MagePorts.lua)
     rep = { on = true, watch = true, bar = true, chat = false },      -- réputation : barre à l'écran, tchat, barre du jeu suivie (Reputation.lua)

@@ -65,6 +65,12 @@ Tracker.lua
 GroupWatch.lua
 SellPrice.lua
 Auction.lua
+Disenchant.lua
+Stats.lua
+Pull.lua
+Inspect.lua
+FadeBars.lua
+WinterVeil.lua
 Alts.lua
 Reputation.lua
 MagePorts.lua

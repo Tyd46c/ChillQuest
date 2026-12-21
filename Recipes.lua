@@ -179,6 +179,9 @@ local function PointToSource(t)
         title, mapName, p[2] * 100, p[3] * 100))
 end
 
+CQ.PointToSource = PointToSource        -- (aussi pour la fête du Voile d'hiver, WinterVeil.lua)
+CQ.QDB, CQ.AreaName = QDB, AreaName
+
 local function ItemHave(id)
     local ok, n = pcall(function()
         if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id, true, false, true) end
@@ -198,11 +201,14 @@ local function BuildRecipeRows(recipeID)
     if not ok or type(schem) ~= "table" or not schem.reagentSlotSchematics then return nil end
     local basic = (Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic) or 1
     local rows, pending = {}, false
+    local cost, unknown = 0, 0         -- coût des composants (prix de l'hôtel des ventes), composants sans prix
     for _, slot in ipairs(schem.reagentSlotSchematics) do
         local r = slot.reagents and slot.reagents[1]
         local id = r and r.itemID
         if id and (slot.reagentType == nil or slot.reagentType == basic) then
             local need = slot.quantityRequired or 1
+            local p = CQ.AHPrice and CQ.AHPrice(id)
+            if p then cost = cost + p * need else unknown = unknown + 1 end
             local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
             if not name then
                 pending = true
@@ -222,7 +228,45 @@ local function BuildRecipeRows(recipeID)
         end
     end
     if #rows == 0 then return nil end
+    local profit = CQ.CraftProfitRows and CQ.CraftProfitRows(schem, cost, unknown)
+    if profit then
+        rows[#rows + 1] = { text = " ", gap = true }
+        for _, row in ipairs(profit) do rows[#rows + 1] = row end
+    end
     return rows, pending
+end
+
+-- profit d'une fabrication (idée du 21/12, comme CraftProfit) : ce que coûtent les composants à l'hôtel des
+-- ventes, ce que vaut l'objet fabriqué (hôtel des ventes, sinon le marchand), et la différence. Rien si
+-- ChillQuest ne connaît aucun prix (aller voir l'hôtel des ventes pour qu'il les retienne).
+function CQ.CraftProfitRows(schem, cost, unknown)
+    if not (DB and DB.ah and DB.ah.on and DB.ah.profit ~= false) then return nil end
+    local out = schem.outputItemID
+    if not out then return nil end
+    local qty = ((schem.quantityMin or 1) + (schem.quantityMax or schem.quantityMin or 1)) / 2
+    local value, src = CQ.AHPrice and CQ.AHPrice(out), T("hôtel des ventes", "auction house")
+    if cost == 0 and not value then return nil end       -- aucun prix de l'hôtel des ventes : rien à dire
+    if not value then
+        local okI, _, _, _, _, _, _, _, _, _, _, sell = pcall(C_Item.GetItemInfo, out)
+        if okI and tonumber(sell) and sell > 0 then value, src = sell, T("marchand", "vendor") end
+    end
+    local M = CQ.Money
+    local rows = { { text = "|cffffd100" .. T("Profit de la fabrication", "Crafting profit") .. "|r" } }
+    local partial = unknown > 0 and string.format(T(" |cff999999(%d composant(s) sans prix)|r", " |cff999999(%d reagent(s) without a price)|r"), unknown) or ""
+    rows[#rows + 1] = { text = "   " .. T("Coût des composants : ", "Reagents cost: ") .. M(cost) .. partial }
+    if value then
+        local total = math.floor(value * qty + 0.5)
+        rows[#rows + 1] = { text = "   " .. T("Valeur de l'objet : ", "Item value: ") .. M(total) .. " |cff999999(" .. src .. ")|r" }
+        if unknown == 0 then
+            local diff = total - cost
+            rows[#rows + 1] = { text = "   " .. (diff >= 0 and ("|cff55ff55" .. T("Gain : ", "Profit: ") .. M(diff))
+                or ("|cffff5555" .. T("Perte : ", "Loss: ") .. M(-diff))) .. "|r" }
+        end
+    else
+        rows[#rows + 1] = { text = "   |cff999999" .. T("Valeur de l'objet inconnue : regarde-le à l'hôtel des ventes.",
+            "Item value unknown: look it up at the auction house.") .. "|r" }
+    end
+    return rows
 end
 
 local function GetRow(i)

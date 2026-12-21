@@ -362,6 +362,34 @@ local MODULES = {
       "Classes à mana : après un sort qui coûte de la mana, une petite barre compte les 5 secondes pendant lesquelles ta mana ne remonte presque pas. Alt + glisser pour la déplacer.",
       "Mana classes: after a spell that costs mana, a small bar counts the 5 seconds during which your mana barely comes back. Alt + drag to move it.",
       function() return DB.fsr.on end, function(v) DB.fsr.on = v; if not v then CQ.FiveSecondBar:Hide() end end, id = "fsr" },
+    { "Désenchantement (infobulle)", "Disenchanting (tooltip)",
+      "Au survol d'une arme ou d'une armure verte, bleue ou violette : ce que le désenchantement donnerait (poussière, essence, éclat), et sa valeur à l'hôtel des ventes si ChillQuest en connaît les prix.",
+      "Hovering a green, blue or purple weapon or armor: what disenchanting would give (dust, essence, shard), and its auction house value if ChillQuest knows the prices.",
+      function() return DB.detip.on end, function(v) DB.detip.on = v end, id = "detip" },
+    { "Profit des métiers", "Crafting profit",
+      "Dans le panneau des composants : ce que coûtent les composants à l'hôtel des ventes, ce que vaut l'objet fabriqué, et le gain ou la perte. Il faut d'abord regarder les prix à l'hôtel des ventes.",
+      "In the reagents panel: what the reagents cost at the auction house, what the crafted item is worth, and the profit or loss. Look at the auction house prices first.",
+      function() return DB.ah.profit ~= false end, function(v) DB.ah.profit = v; safe("recettes", CQ.RenderRecipePanel) end, id = "profit" },
+    { "Caractéristiques (horloge)", "Stats (clock)",
+      "Au survol de l'horloge : tes chances de critique et de toucher, ta puissance d'attaque ou des sorts, esquive, parade, blocage, armure, mana par seconde.",
+      "Hovering the clock: your crit and hit chances, your attack or spell power, dodge, parry, block, armor, mana per second.",
+      function() return DB.stats.on end, function(v) DB.stats.on = v end, id = "stats" },
+    { "Compte à rebours (Pull)", "Countdown (Pull)",
+      "En groupe, un petit bouton « Pull » : un clic lance 10 secondes de décompte pour tout le groupe avant d'attaquer, clic droit l'annule. Glisser pour le déplacer.",
+      "In a group, a small « Pull » button: one click starts a 10-second countdown for the whole group before attacking, right-click cancels it. Drag to move it.",
+      function() return DB.pull.on end, function(v) DB.pull.on = v; CQ.UpdatePull() end, id = "pull" },
+    { "Équipement des autres joueurs", "Other players' gear",
+      "Au survol d'un joueur proche : le niveau moyen de son équipement, et le tien pour comparer. Pratique pour un groupe de donjon.",
+      "Hovering a nearby player: the average level of their gear, and yours to compare. Handy for a dungeon group.",
+      function() return DB.inspect.on end, function(v) DB.inspect.on = v end, id = "inspect" },
+    { "Barres du jeu qui s'effacent", "Game bars fade out",
+      "Les barres d'action du jeu deviennent transparentes hors combat, et reviennent en combat, au survol de la souris ou avec un sort à poser. Les touches marchent toujours. (Les barres ChillQuest ont leur propre réglage.)",
+      "The game's action bars become transparent out of combat, and come back in combat, on mouse hover or with a spell to place. Keys still work. (ChillQuest bars have their own setting.)",
+      function() return DB.fadebars.on end, function(v) DB.fadebars.on = v; CQ.UpdateFadeBars() end, id = "fadebars" },
+    { "Fête du Voile d'hiver", "Feast of Winter Veil",
+      "Pendant la fête (15 décembre - 2 janvier) : un message à la connexion et une fenêtre avec les quêtes de la fête, faites ou à faire ; un clic met la flèche sur leur donneur. Il faut la base QuestieDB.",
+      "During the festival (December 15 - January 2): a message at login and a window with the festival quests, done or to do; a click puts the arrow on their giver. Needs the QuestieDB database.",
+      function() return DB.winterveil.on end, function(v) DB.winterveil.on = v end, id = "winterveil" },
     { "Sons", "Sounds", "Les petits sons de l'addon (alertes, quête finie...).", "The addon's little sounds (alerts, quest done...).",
       function() return DB.sound end, function(v) DB.sound = v end, id = "sound" },
 }
@@ -379,7 +407,7 @@ local KEEP_MIN = { clock = true, nextq = true, remind = true, corpse = true, rep
 local OFF_ESSENTIAL = { actionbars = true, plates = true, frames = true, decurse = true, groupwatch = true, marks = true,
     pings = true, minibag = true, move = true, salvage = true, score = true, mappins = true, thanks = true, fishing = true,
     shot = true, tracking = true, rep = true, buffs = true, read = true, auto = true, ground = true, bars = true,
-    danger = true, pet = true, cons = true, loot = true, debuffs = true }
+    danger = true, pet = true, cons = true, loot = true, debuffs = true, pull = true, inspect = true, fadebars = true }
 local function ApplyPreset(kind)
     for _, m in ipairs(MODULES) do
         local want = true
@@ -862,6 +890,7 @@ local function BuildOptions()
         "A line under the clock: your rested XP (bonus after logging out at an inn).")
     Mod(p, "xph")
     Mod(p, "hearth")
+    Mod(p, "stats")
     Toggle(p, "Or gagné par heure", "Gold earned per hour", function() return DB.clock.gph ~= false end,
         function(v) DB.clock.gph = v end,
         "Une ligne sous l'horloge : l'or gagné par heure depuis le début de la session (dépenses déduites).",
@@ -905,6 +934,9 @@ local function BuildOptions()
         "Les quêtes finies sont rendues. S'il faut choisir, ChillQuest prend la récompense conseillée. Shift enfoncé : rien d'automatique.",
         "Completed quests are turned in. If there is a choice, ChillQuest takes the advised reward. Hold Shift: nothing automatic.")
     Mod(p, "chains")
+    Mod(p, "winterveil")
+    Action(p, "Voile d'hiver : voir les quêtes", "Winter Veil: see the quests", function() CQ.WinterVeilOpen() end,
+        "La fenêtre des quêtes de la fête : faites, en cours, à faire.", "The festival quests window: done, in progress, to do.")
     Mod(p, "read")
     Stepper(p, "Mode lecture : taille de la fenêtre", "Reading mode: window size", function() return DB.read.scale end,
         function(v) DB.read.scale = v end, 0.1, 1, 2,
@@ -999,6 +1031,8 @@ local function BuildOptions()
     Stepper(p, "Dissipation : taille", "Dispel: size", function() return DB.decurse.scale end,
         function(v) DB.decurse.scale = v; CQ.UpdateDecurse() end, 0.1, 0.5, 3,
         "La taille des carrés du groupe.", "The size of the group squares.")
+    Mod(p, "pull")
+    Mod(p, "inspect")
     Mod(p, "pings")
     Row(p, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
         function() CQ.NextPingCombo() end,
@@ -1310,6 +1344,8 @@ local function BuildOptions()
     Mod(p, "usedin")
     Mod(p, "sellprice")
     Mod(p, "ah")
+    Mod(p, "profit")
+    Mod(p, "detip")
     Mod(p, "alts")
     Mod(p, "groupwatch")
     Toggle(p, "Quêtes du groupe : son", "Group quests: sound", function() return DB.groupwatch.sound end, function(v) DB.groupwatch.sound = v end,
@@ -1392,6 +1428,7 @@ local function BuildOptions()
     p = NewPage("actionbars", "Barres d'action", "Action bars", "Tes barres à toi : placement, touches, lisibilité (si Bartender est chargé, il garde la main).",
         "Your own bars: placement, keys, readability (if Bartender is loaded, it stays in charge).")
     Mod(p, "actionbars")
+    Mod(p, "fadebars")
     local function BarToggle(key, fr, en, tfr, ten)
         Toggle(p, fr, en, function() return DB.actionbars[key] end, function(v) DB.actionbars[key] = v; CQ.UpdateBars() end, tfr, ten)
     end
