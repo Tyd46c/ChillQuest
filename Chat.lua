@@ -283,6 +283,98 @@ local function MentionFilter(_, event, msg, author, ...)
     return false, out, author, ...
 end
 
+------------------------------------------------------------------ filtre anti-spam (idée du 21/12, comme Global Ignore List)
+-- Cache, dans les canaux publics, le dire, le crier et les chuchotements d'inconnus :
+--   * les vendeurs d'or et de « boost » : une adresse de site ou un prix en vraie monnaie, ET un mot de
+--     vente (gold, boost, powerlevel...) ; les deux à la fois, pour ne jamais cacher une vraie discussion ;
+--   * le même message du même joueur répété dans la minute.
+-- Jamais : toi, ta guilde, tes amis, ton groupe. Les messages cachés restent lisibles (bouton « Voir »).
+local SPAM_EVENTS = { "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_EMOTE" }
+local SELL_WORDS = { "gold", "g0ld", "go1d", "boost", "power%s*l[e]?v[e]?l", "powerlvl", "carry", "cheap", "discount",
+    "delivery", "livraison", "pas cher", "promo", "wts", "sell" }
+local SITE = { "w%s*w%s*w%s*[%.,]", "[%w]%s*[%.,]%s*c%s*[o0]%s*m%f[%A]", "[%w]%s*[%.,]%s*n%s*e%s*t%f[%A]",
+    "%$", "€", "%f[%a]usd%f[%A]", "%f[%a]eur%f[%A]", "paypal", "discord%.gg" }
+local function LooksLikeSpam(msg)
+    local low = msg:lower()
+    local site
+    for _, p in ipairs(SITE) do if low:find(p) then site = true break end end
+    if not site then return false end
+    for _, p in ipairs(SELL_WORDS) do if low:find(p) then return true end end
+    return false
+end
+CQ.ChatLooksLikeSpam = LooksLikeSpam
+
+local function Trusted(author, guid)
+    if type(author) ~= "string" or author == "" then return true end
+    local short = author:match("^([^%-]+)") or author
+    if short == UnitName("player") then return true end
+    if guid and type(guid) == "string" then
+        if C_FriendList and C_FriendList.IsFriend then
+            local ok, f = pcall(C_FriendList.IsFriend, guid)
+            if ok and f == true then return true end
+        end
+        if IsGuildMember then
+            local ok, g = pcall(IsGuildMember, guid)
+            if ok and g == true then return true end
+        end
+    end
+    if UnitInParty and (UnitInParty(short) or (UnitInRaid and UnitInRaid(short))) then return true end
+    return false
+end
+
+local verdict, verdictOrder = {}, {}                -- lineID -> true/false : une fenêtre de tchat = un appel
+local recent, recentN = {}, 0                        -- auteur .. message -> heure
+local hidden, hiddenCount = {}, 0                    -- les derniers messages cachés, pour les relire
+local function Remember(id, v)
+    verdict[id] = v
+    verdictOrder[#verdictOrder + 1] = id
+    if #verdictOrder > 200 then verdict[table.remove(verdictOrder, 1)] = nil end
+    return v
+end
+local function Decide(event, msg, author, lineID, guid)
+    if Trusted(author, guid) then return false end
+    local why
+    if DB.chat.spam and LooksLikeSpam(msg) then why = T("vente", "selling") end
+    if not why and DB.chat.repeats and event ~= "CHAT_MSG_WHISPER" then
+        local key = author .. "\1" .. msg:lower():gsub("%s+", " ")
+        local now = GetTime()
+        if recent[key] and now - recent[key] < 60 then why = T("répété", "repeated") end
+        recent[key] = now
+        recentN = recentN + 1
+        if recentN > 300 then                                   -- un peu de ménage de temps en temps
+            recentN = 0
+            for k, t in pairs(recent) do if now - t > 120 then recent[k] = nil end end
+        end
+    end
+    if not why then return false end
+    hiddenCount = hiddenCount + 1
+    hidden[#hidden + 1] = date("%H:%M ") .. "[" .. why .. "] " .. (author:match("^([^%-]+)") or author) .. " : " .. msg
+    if #hidden > 50 then table.remove(hidden, 1) end
+    return true
+end
+local function SpamFilter(_, event, msg, author, ...)
+    if not (DB and (DB.chat.spam or DB.chat.repeats)) or Deferred() then return false end
+    if not (Plain(msg) and Plain(author)) or type(msg) ~= "string" or type(author) ~= "string" then return false end
+    local lineID, guid = select(9, ...), select(10, ...)
+    if lineID ~= nil and not Plain(lineID) then lineID = nil end
+    if guid ~= nil and not Plain(guid) then guid = nil end
+    if lineID and verdict[lineID] ~= nil then return verdict[lineID] end
+    local ok, v = pcall(Decide, event, msg, author, lineID, guid)
+    v = ok and v or false
+    if lineID then Remember(lineID, v) end
+    return v
+end
+CQ.ChatSpamFilter = SpamFilter
+
+CQ.ChatHiddenCount = function() return hiddenCount end
+CQ.ShowChatHidden = function()
+    if #hidden == 0 then
+        Print(T("Aucun message caché par le filtre anti-spam depuis la connexion.", "No message hidden by the spam filter since login."))
+        return
+    end
+    ShowCopy(string.format(T("Messages cachés (%d)", "Hidden messages (%d)"), hiddenCount), table.concat(hidden, "\n"), true)
+end
+
 -- chuchotement reçu : un petit son (le jeu n'en met pas toujours)
 local function WhisperSound()
     if On_("whisperSound") and DB.sound and PlaySound then
@@ -423,6 +515,7 @@ local function ApplyAll()
             "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_CHANNEL", "CHAT_MSG_INSTANCE_CHAT" }) do
             ChatFrame_AddMessageEventFilter(e, MentionFilter)
         end
+        for _, e in ipairs(SPAM_EVENTS) do ChatFrame_AddMessageEventFilter(e, SpamFilter) end
         HookLinks()
     end
 end

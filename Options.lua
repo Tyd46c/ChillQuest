@@ -1130,6 +1130,15 @@ local function BuildOptions()
     ChatToggle("mention", "Ton nom cité", "Your name mentioned", "Quand quelqu'un écrit ton nom : il passe en orange, avec un petit son.",
         "When someone writes your name: it turns orange, with a small sound.")
     ChatToggle("whisperSound", "Son des chuchotements", "Whisper sound", "Un petit son quand on te chuchote.", "A small sound when someone whispers to you.")
+    ChatToggle("spam", "Cacher les vendeurs d'or", "Hide gold sellers",
+        "Les pubs pour de l'or ou du « boost » contre de l'argent (un site ou un prix en euros ET un mot de vente). Jamais ta guilde, tes amis ni ton groupe.",
+        "Ads for gold or \"boosts\" for real money (a website or a real-money price AND a selling word). Never your guild, friends or group.")
+    ChatToggle("repeats", "Cacher les messages répétés", "Hide repeated messages",
+        "Le même message du même joueur, répété dans la minute (canaux publics, dire, crier).",
+        "The same message from the same player, repeated within a minute (public channels, say, yell).")
+    Action(p, "Voir les messages cachés", "See hidden messages", function() CQ.ShowChatHidden() end,
+        "Ce que le filtre a caché depuis la connexion, pour vérifier qu'il ne cache rien d'important.",
+        "What the filter hid since login, to check it hides nothing important.")
 
     ---------------------------------------------------------------- Tchat : apparence
     p = NewPage("chatlook", "Tchat : apparence", "Chat: look", "Police, taille, contour, ombre, espace entre les lignes.",

@@ -7294,6 +7294,24 @@ class PetitsAddonsAbsorbes(Base):
         self.assertEqual(self.jeu.eval("SIM.ns.Plural('Tigre : 0/10 |4personnage tué:personnages tués;')"), "Tigre : 0/10 personnages tués")
         self.assertEqual(self.jeu.eval("SIM.ns.Plural('Patte : 0/1 |4objet:objets;')"), "Patte : 0/1 objet")
         self.sans_erreur()
+    def test_filtre_anti_spam_du_tchat(self):
+        """Idée du 21/12 (Global Ignore List) : vendeurs d'or et messages répétés, jamais les amis ; on peut relire."""
+        self.jeu.connexion()
+        f = "SIM.ns.ChatSpamFilter(nil, %r, %r, %r, nil, nil, nil, nil, nil, nil, nil, nil, %d, %r)"
+        spam = "CHEAP GOLD 10000g = 5$ visit www.g0ldshop.com"
+        self.assertTrue(self.jeu.eval(f % ("CHAT_MSG_CHANNEL", spam, "Bot-Royaume", 1, "Player-1")))
+        self.assertTrue(self.jeu.eval(f % ("CHAT_MSG_CHANNEL", spam, "Bot-Royaume", 1, "Player-1")))   # même ligne, autre fenêtre
+        for k, (msg) in enumerate(["WTS [Lotus pourpre] 20g pièce", "qui vend de l'or ? lol", "cherche chasseur pour BB, sell les verts"]):
+            self.assertFalse(self.jeu.eval(f % ("CHAT_MSG_CHANNEL", msg, "Bob", 10 + k, "Player-2")), msg)
+        self.assertFalse(self.jeu.eval(f % ("CHAT_MSG_CHANNEL", "LFM BB", "Max", 20, "Player-3")))
+        self.assertTrue(self.jeu.eval(f % ("CHAT_MSG_CHANNEL", "LFM  bb", "Max", 21, "Player-3")))     # répété
+        self.jeu.run("C_FriendList = C_FriendList or {} C_FriendList.IsFriend = function(g) return g == 'Player-9' end")
+        self.assertFalse(self.jeu.eval(f % ("CHAT_MSG_CHANNEL", spam, "Ami", 30, "Player-9")))         # un ami : jamais
+        self.jeu.run("ChillQuestDB.chat.spam = false")
+        self.assertFalse(self.jeu.eval(f % ("CHAT_MSG_WHISPER", spam, "Bot2", 31, "Player-5")))
+        self.assertEqual(self.jeu.eval("SIM.ns.ChatHiddenCount()"), 2)
+        self.jeu.run("SIM.ns.ShowChatHidden()")
+        self.sans_erreur()
 class IntegrationsSuite(unittest.TestCase):
     def setUp(self):
         self.jeu = Jeu()
