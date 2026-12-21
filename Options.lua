@@ -1195,6 +1195,9 @@ local function BuildOptions()
         "A code to copy (Ctrl+C): a friend pastes it with \"Import settings\" and gets your setup.")
     Action(p, "Importer des réglages", "Import settings", function() CQ.ShowImportSettings() end,
         "Coller le code d'un ami (ou de ton autre compte).", "Paste a friend's code (or your other account's).")
+    Action(p, "Fenêtre d'accueil", "Welcome window", function() ShowWelcome() end,
+        "Rouvre le choix du premier lancement : tout, l'essentiel ou le minimum.",
+        "Reopens the first-launch choice: everything, the essentials or the minimum.")
 
     ---------------------------------------------------------------- Minicarte (demandé le 20/12)
     p = NewPage("minimap", "Minicarte", "Minimap", "Ta minicarte : rotation, points cardinaux, boutons des addons.",
