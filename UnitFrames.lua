@@ -222,21 +222,44 @@ end
 ------------------------------------------------------------------ mise en place
 local player = NewFrame("player", "ChillQuestPlayerFrame", "uf_player", "CENTER", -250, -160)
 local target = NewFrame("target", "ChillQuestTargetFrame", "uf_target", "CENTER", 250, -160)
-local watched = false
+-- cible de ta cible (idée du 21/12, comme X-Perl) : en plus petit, sous la cible. Le jeu ne prévient pas quand
+-- elle change : mise à jour 3 fois par seconde, seulement quand elle est affichée.
+local tot = NewFrame("targettarget", "ChillQuestToTFrame", "uf_tot", "CENTER", 330, -225)
+tot.small = true
+do
+    local acc = 0
+    tot:SetScript("OnUpdate", function(self, dt)
+        acc = acc + dt
+        if acc < 0.3 then return end
+        acc = 0
+        if UnitExists("targettarget") then safe("portraits", UpdateInfo, self) safe("portraits", UpdateCombat, self) end
+    end)
+end
+CQ.ToTFrame = tot
+local watched, totWatched = false, false
 
 local dirty = false
 local function Apply()
     if Busy() then dirty = true return end
     dirty = false
-    for _, f in ipairs(frames) do f:SetScale(DB.frames.scale or 1) end
+    for _, f in ipairs(frames) do f:SetScale((DB.frames.scale or 1) * (f.small and 0.65 or 1)) end
     if Active() then
         player:Show()
         if not watched and RegisterUnitWatch then RegisterUnitWatch(target) watched = true end   -- montré / caché par le jeu, même en combat
         if not RegisterUnitWatch then target:SetShown(UnitExists("target") and true or false) end
+        local wantTot = DB.frames.tot ~= false
+        if RegisterUnitWatch then
+            if wantTot and not totWatched then RegisterUnitWatch(tot) totWatched = true
+            elseif not wantTot and totWatched then UnregisterUnitWatch(tot) totWatched = false tot:Hide() end
+        else
+            tot:SetShown(wantTot and UnitExists("targettarget") and true or false)
+        end
         for _, f in ipairs(frames) do UpdateInfo(f) UpdateCombat(f) end
         HideBlizzard()
     else
         if watched and UnregisterUnitWatch then UnregisterUnitWatch(target) watched = false end
+        if totWatched and UnregisterUnitWatch then UnregisterUnitWatch(tot) totWatched = false end
+        tot:Hide()
         player:Hide()
         target:Hide()
     end

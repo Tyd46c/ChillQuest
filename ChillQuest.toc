@@ -71,6 +71,14 @@ Pull.lua
 Inspect.lua
 FadeBars.lua
 WinterVeil.lua
+DungeonQuests.lua
+Gather.lua
+Instances.lua
+MapCoords.lua
+Threat.lua
+FoodMacro.lua
+Comfort.lua
+Combo.lua
 Alts.lua
 Reputation.lua
 MagePorts.lua

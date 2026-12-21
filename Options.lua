@@ -390,6 +390,42 @@ local MODULES = {
       "Pendant la fête (15 décembre - 2 janvier) : un message à la connexion et une fenêtre avec les quêtes de la fête, faites ou à faire ; un clic met la flèche sur leur donneur. Il faut la base QuestieDB.",
       "During the festival (December 15 - January 2): a message at login and a window with the festival quests, done or to do; a click puts the arrow on their giver. Needs the QuestieDB database.",
       function() return DB.winterveil.on end, function(v) DB.winterveil.on = v end, id = "winterveil" },
+    { "Quêtes des donjons", "Dungeon quests",
+      "Une fenêtre avec les quêtes de chaque donjon : à prendre (et où), dans ton journal, déjà faites. Clic droit sur l'entrée d'un donjon (carte du monde) : ses quêtes. Il faut la base QuestieDB.",
+      "A window with each dungeon's quests: to pick up (and where), in your log, already done. Right-click a dungeon entrance (world map): its quests. Needs the QuestieDB database.",
+      function() return DB.dungeonq.on end, function(v) DB.dungeonq.on = v end, id = "dungeonq" },
+    { "Plantes et filons récoltés", "Gathered herbs and veins",
+      "Chaque plante cueillie et chaque filon miné est noté, puis montré sur la carte du monde et la minicarte. Clic sur un point : la flèche ; clic droit : l'oublier.",
+      "Every herb picked and every vein mined is recorded, then shown on the world map and the minimap. Click a point: the arrow; right-click: forget it.",
+      function() return DB.gather.on end, function(v) DB.gather.on = v; CQ.GatherRefresh() end, id = "gather" },
+    { "Limite des donjons", "Dungeon limit",
+      "Le jeu n'accepte que 5 donjons par heure : ChillQuest compte tes entrées, prévient quand tu approches de la limite et quand une place se libère, et fait le bilan de chaque passage (durée, or, XP).",
+      "The game only allows 5 dungeons per hour: ChillQuest counts your entries, warns when you get close to the limit and when a slot frees up, and sums up each run (time, gold, XP).",
+      function() return DB.inst.on end, function(v) DB.inst.on = v end, id = "inst" },
+    { "Coordonnées sur la carte", "Coordinates on the map",
+      "En bas de la carte du monde : tes coordonnées et celles de la souris, comme dans les guides.",
+      "At the bottom of the world map: your coordinates and the mouse's, like in guides.",
+      function() return DB.mapcoords.on end, function(v) DB.mapcoords.on = v; CQ.UpdateMapCoords() end, id = "mapcoords" },
+    { "Menace sur ta cible", "Threat on your target",
+      "En groupe et en combat : une petite barre avec ta menace sur ta cible, et une alerte quand tu vas reprendre le monstre au tank. Alt + glisser pour la déplacer.",
+      "In a group and in combat: a small bar with your threat on your target, and a warning when you're about to pull aggro from the tank. Alt + drag to move it.",
+      function() return DB.threat.on end, function(v) DB.threat.on = v; CQ.UpdateThreat() end, id = "threat" },
+    { "Macro manger / boire", "Eat / drink macro",
+      "Une macro « CQ Repas » qui utilise ta meilleure boisson (classes à mana) ou nourriture, et l'autre avec Maj. Elle se tient à jour toute seule : pose-la une fois sur une barre.",
+      "A « CQ Repas » macro that uses your best drink (mana classes) or food, and the other one with Shift. It keeps itself up to date: put it on a bar once.",
+      function() return DB.foodmacro.on end, function(v) DB.foodmacro.on = v; if v then CQ.UpdateFoodMacro(true) end end, id = "foodmacro" },
+    { "Refuser les duels", "Decline duels",
+      "Les demandes de duel sont refusées toutes seules ; un message dit qui t'a défié.",
+      "Duel requests are declined automatically; a message says who challenged you.",
+      function() return DB.comfort.noDuel end, function(v) DB.comfort.noDuel = v end, id = "noduel" },
+    { "Caméra plus loin", "Camera farther away",
+      "La molette recule la caméra plus loin que d'habitude, pour mieux voir autour de toi. Éteindre remet le réglage d'avant.",
+      "The mouse wheel pulls the camera farther back than usual, to see more around you. Turning it off restores the previous setting.",
+      function() return DB.comfort.farCamera end, function(v) DB.comfort.farCamera = v; CQ.ApplyCamera() end, id = "farcam" },
+    { "Points de combo", "Combo points",
+      "Voleur et druide : 5 grosses pastilles qui s'allument avec tes points de combo, rouges à 5. Alt + glisser pour les déplacer.",
+      "Rogue and druid: 5 big dots that light up with your combo points, red at 5. Alt + drag to move them.",
+      function() return DB.combo.on end, function(v) DB.combo.on = v; CQ.UpdateCombo() end, id = "combo" },
     { "Sons", "Sounds", "Les petits sons de l'addon (alertes, quête finie...).", "The addon's little sounds (alerts, quest done...).",
       function() return DB.sound end, function(v) DB.sound = v end, id = "sound" },
 }
@@ -408,13 +444,17 @@ local OFF_ESSENTIAL = { actionbars = true, plates = true, frames = true, decurse
     pings = true, minibag = true, move = true, salvage = true, score = true, mappins = true, thanks = true, fishing = true,
     shot = true, tracking = true, rep = true, buffs = true, read = true, auto = true, ground = true, bars = true,
     danger = true, pet = true, cons = true, loot = true, debuffs = true, pull = true, inspect = true, fadebars = true }
+-- goûts personnels (macro créée, duels refusés, caméra, barres du jeu effacées) : l'accueil n'y touche pas
+local NO_PRESET = { foodmacro = true, noduel = true, farcam = true, fadebars = true }
 local function ApplyPreset(kind)
     for _, m in ipairs(MODULES) do
-        local want = true
-        if kind == "min" then want = KEEP_MIN[m.id] == true
-        elseif kind == "essential" then want = not OFF_ESSENTIAL[m.id] end
-        local ok, cur = pcall(m[5])
-        if ok and (cur and true or false) ~= want then safe("accueil", m[6], want) end
+        if not NO_PRESET[m.id] then
+            local want = true
+            if kind == "min" then want = KEEP_MIN[m.id] == true
+            elseif kind == "essential" then want = not OFF_ESSENTIAL[m.id] end
+            local ok, cur = pcall(m[5])
+            if ok and (cur and true or false) ~= want then safe("accueil", m[6], want) end
+        end
     end
 end
 CQ.ApplyPreset = ApplyPreset
@@ -934,9 +974,6 @@ local function BuildOptions()
         "Les quêtes finies sont rendues. S'il faut choisir, ChillQuest prend la récompense conseillée. Shift enfoncé : rien d'automatique.",
         "Completed quests are turned in. If there is a choice, ChillQuest takes the advised reward. Hold Shift: nothing automatic.")
     Mod(p, "chains")
-    Mod(p, "winterveil")
-    Action(p, "Voile d'hiver : voir les quêtes", "Winter Veil: see the quests", function() CQ.WinterVeilOpen() end,
-        "La fenêtre des quêtes de la fête : faites, en cours, à faire.", "The festival quests window: done, in progress, to do.")
     Mod(p, "read")
     Stepper(p, "Mode lecture : taille de la fenêtre", "Reading mode: window size", function() return DB.read.scale end,
         function(v) DB.read.scale = v end, 0.1, 1, 2,
@@ -957,12 +994,25 @@ local function BuildOptions()
     Action(p, "Quêtes grises (liste)", "Grey quests (list)", function() CQ.AbandonCommand("liste") end,
         "Juste la liste des quêtes grises, sans rien abandonner.", "Just the list of grey quests, abandoning nothing.")
 
+    ---------------------------------------------------------------- Donjons et fêtes
+    p = NewPage("dungeons", "Donjons et fêtes", "Dungeons and festivals", "Les quêtes de chaque donjon, la limite de 5 donjons par heure, la fête du moment.",
+        "Each dungeon's quests, the 5 dungeons per hour limit, the current festival.")
+    Mod(p, "winterveil")
+    Action(p, "Voile d'hiver : voir les quêtes", "Winter Veil: see the quests", function() CQ.WinterVeilOpen() end,
+        "La fenêtre des quêtes de la fête : faites, en cours, à faire.", "The festival quests window: done, in progress, to do.")
+    Mod(p, "dungeonq")
+    Action(p, "Quêtes des donjons : la fenêtre", "Dungeon quests: the window", function() CQ.DungeonQuestsOpen() end,
+        "Les quêtes du donjon le plus proche de ton niveau ; les flèches < > changent de donjon.",
+        "The quests of the dungeon closest to your level; the < > arrows change dungeon.")
+    Mod(p, "inst")
+
     ---------------------------------------------------------------- Flèches
     p = NewPage("arrows", "Flèches", "Arrows", "Trouver ton chemin : flèche vers la quête, vers ton corps, au sol.",
         "Find your way: arrow to the quest, to your corpse, on the ground.")
     Mod(p, "auto")
     Mod(p, "corpse")
     Mod(p, "ground")
+    Mod(p, "mapcoords")
     Stepper(p, "Flèche de navigation : taille", "Navigation arrow: size", function() return DB.nav.scale end,
         function(v) DB.nav.scale = v; if ChillQuestNavArrow then ChillQuestNavArrow:SetScale(v) end end, 0.1, 0.5, 2,
         "La flèche qui montre la direction de ta destination (sans TomTom).", "The arrow pointing to your destination (without TomTom).")
@@ -987,6 +1037,8 @@ local function BuildOptions()
         "Game setting: the name above every enemy. Without it, quest mobs can't be highlighted.")
     Mod(p, "range")
     Mod(p, "fsr")
+    Mod(p, "threat")
+    Mod(p, "combo")
     Mod(p, "marks")
     Toggle(p, "Marques : barre horizontale", "Marks: horizontal bar", function() return DB.marks.horizontal end,
         function(v) DB.marks.horizontal = v; CQ.ApplyMarks() end,
@@ -1033,6 +1085,7 @@ local function BuildOptions()
         "La taille des carrés du groupe.", "The size of the group squares.")
     Mod(p, "pull")
     Mod(p, "inspect")
+    Mod(p, "give")
     Mod(p, "pings")
     Row(p, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
         function() CQ.NextPingCombo() end,
@@ -1258,6 +1311,9 @@ local function BuildOptions()
         "Rouvre le choix du premier lancement : tout, l'essentiel ou le minimum.",
         "Reopens the first-launch choice: everything, the essentials or the minimum.")
 
+    Mod(p, "noduel")
+    Mod(p, "farcam")
+
     ---------------------------------------------------------------- Minicarte (demandé le 20/12)
     p = NewPage("minimap", "Minicarte", "Minimap", "Ta minicarte : rotation, points cardinaux, boutons des addons.",
         "Your minimap: rotation, compass points, addon buttons.")
@@ -1310,6 +1366,11 @@ local function BuildOptions()
     Stepper(p, "HUD : opacité de la carte", "HUD: map opacity", function() return DB.hud.alpha end, function(v) DB.hud.alpha = v; CQ.UpdateHud() end, 0.1, 0, 1,
         "0 : seuls les points (plantes, filons, groupe) se voient. 1 : la carte entière.", "0: only the dots (herbs, veins, group) show. 1: the whole map.")
 
+    Mod(p, "gather")
+    Toggle(p, "Plantes et filons : minicarte", "Herbs and veins: minimap", function() return DB.gather.mini ~= false end,
+        function(v) DB.gather.mini = v; CQ.GatherRefresh() end,
+        "Les plantes et filons déjà récoltés apparaissent aussi sur la minicarte.", "Herbs and veins you already gathered also show on the minimap.")
+
     ---------------------------------------------------------------- Petits plus (Plumber)
     p = NewPage("plus", "Butin et familier", "Loot and pet", "Ramassage rapide, liste du butin, bonheur du familier, objets de quête.",
         "Fast looting, loot list, pet happiness, quest items.")
@@ -1339,6 +1400,10 @@ local function BuildOptions()
     p = NewPage("conso", "Consommables et métiers", "Consumables and crafting", "Barre des consommables, recettes qui utilisent un composant.",
         "Consumables bar, recipes that use a reagent.")
     Mod(p, "cons")
+    Mod(p, "foodmacro")
+    Action(p, "Prendre la macro CQ Repas", "Pick up the CQ Repas macro", function() CQ.PickupFoodMacro() end,
+        "La macro « manger / boire » sous la souris : pose-la sur une barre d'action.",
+        "The « eat / drink » macro on your cursor: drop it on an action bar.")
     Toggle(p, "Mage : boutons d'invocation", "Mage: conjure buttons", function() return DB.cons.mage end, function(v) DB.cons.mage = v; CQ.UpdateConsBar() end,
         "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
     Mod(p, "usedin")
@@ -1360,6 +1425,10 @@ local function BuildOptions()
     p = NewPage("perso", "Personnage", "Character", "Portraits, vie et mana critiques, réputation, portails du mage.",
         "Portraits, critical health and mana, reputation, mage portals.")
     Mod(p, "frames")
+    Toggle(p, "Portraits : cible de la cible", "Portraits: target of target", function() return DB.frames.tot ~= false end,
+        function(v) DB.frames.tot = v; CQ.UpdateUnitFrames() end,
+        "Un petit portrait sous ta cible : qui ta cible regarde (le tank, toi, un soigneur...).",
+        "A small portrait under your target: who your target is looking at (the tank, you, a healer...).")
     Toggle(p, "Portraits : cacher ceux du jeu", "Portraits: hide the game's", function() return DB.frames.hideBlizzard end,
         function(v) DB.frames.hideBlizzard = v; CQ.UpdateUnitFrames() end,
         "Cache les portraits du jeu quand ceux de ChillQuest sont allumés (/reload pour les remettre).",
@@ -1399,7 +1468,6 @@ local function BuildOptions()
         "La barre de réputation du jeu passe sur la dernière faction qui a progressé.",
         "The game's reputation bar switches to the last faction that went up.")
     Mod(p, "ports")
-    Mod(p, "give")
     Toggle(p, "Portails : dans l'horloge", "Portals: in the clock", function() return DB.ports.clock ~= false end,
         function(v) DB.ports.clock = v; CQ.UpdatePorts() end,
         "OUI : le bouton des portails est dans l'horloge, la liste s'ouvre dessous. NON : un bouton à part, à placer où tu veux (glisser).",

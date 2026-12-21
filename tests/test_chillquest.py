@@ -4167,8 +4167,8 @@ class PingsALaSouris(Base):
                 self.assertEqual(attr(self.jeu, cadre, "cqping-button"), "LeftButton")
         self.jeu.sim.advance(2)                                           # balayage des cadres (1 s après)
         # pas les boutons des marques ; mais les portraits de ChillQuest (joueur, cible) : le ping marche dessus aussi
-        self.assertEqual(self.jeu.eval("#SIM.wraps"), 4)
-        self.assertEqual(attr(self.jeu, "ChillQuestPingHeader", "nunits"), 3)    # les cadres d'unité, pour le combat
+        self.assertEqual(self.jeu.eval("#SIM.wraps"), 5)                       # + cible de la cible (21/12)
+        self.assertEqual(attr(self.jeu, "ChillQuestPingHeader", "nunits"), 4)    # les cadres d'unité (+ cible de la cible), pour le combat
         self.sans_erreur()
 
     def test_changer_de_combinaison(self):
@@ -5213,7 +5213,7 @@ class OngletsDesOptions(Base):
         self.jeu.connexion()
         self.jeu.cmd("/chill")
         ordre = list(self.jeu.eval("SIM.ns.OptionTabOrder()").values())
-        self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "arrows", "general", "group", "clock",
+        self.assertEqual(ordre, ["alerts", "actionbars", "barconf", "plus", "combat", "conso", "dungeons", "arrows", "general", "group", "clock",
                                  "hud", "ui", "minimap", "perso", "plates", "progress", "quests", "bags", "chat", "chatlook", "all", "keys"])
         # les deux onglets spéciaux ont une icône, pas les autres
         icones = self.jeu.eval("""(function() local n, autres = 0, 0
@@ -7845,4 +7845,241 @@ class IdeesDesListesDAddons(Base):
         self.jeu.run("SIM.ns.WinterVeilOpen()")
         self.jeu.run("""for _, r in ipairs(SIM.ns.WinterVeilRows) do if r.e and r.e.id == 7025 then r:GetScript('OnClick')(r) end end""")
         self.assertTrue("Greatfather Winter" in self.jeu.sortie())
+        self.sans_erreur()
+
+
+class IdeesDesListesDAddons2(Base):
+    """Deuxième fournée du 21/12 : quêtes des donjons, plantes et filons, limite des donjons, coordonnées,
+    menace, macro manger / boire, duels et caméra, points de combo, cible de la cible."""
+
+    def monde_donjons(self, jeu):
+        jeu.run("""
+            local Q = {
+                [214] = { name = "Red Silk Bandanas", zoneOrSort = 1581, questLevel = 17, requiredLevel = 14, startedBy = { { 4791 } } },
+                [166] = { name = "The Defias Brotherhood", zoneOrSort = 1581, questLevel = 22, requiredLevel = 25, startedBy = { { 4791 } } },
+                [168] = { name = "Collecting Memories", zoneOrSort = 1581, questLevel = 18, requiredLevel = 13, startedBy = { { 4791 } } },
+                [167] = { name = "Oh Brother...", zoneOrSort = 1581, questLevel = 20, requiredLevel = 15, requiredRaces = 178, startedBy = { { 4791 } } },
+                [373] = { name = "The Unsent Letter", zoneOrSort = 1581, questLevel = 22, requiredLevel = 16, startedBy = { nil, nil, { 2874 } } },
+                [999] = { name = "Ailleurs", zoneOrSort = 12, questLevel = 5 },
+                [800] = { name = "Shadowfang", zoneOrSort = 209, questLevel = 25, requiredLevel = 20, requiredClasses = 1, startedBy = { { 4791 } } },
+            }
+            local N = { [4791] = { name = "Scout Riell", zoneID = 40 } }
+            local I = { [2874] = { name = "An Unsent Letter" } }
+            LibQuestieDB = {
+                Quest = { Get = function(id, f) return Q[id] and Q[id][f] end,
+                          GetAllIds = function() return { 166, 167, 168, 214, 373, 800, 999 } end },
+                Npc = { Get = function(id, f) return N[id] and N[id][f] end },
+                Object = { Get = function() end },
+                Item = { Get = function(id, f) return I[id] and I[id][f] end },
+            }
+            local Z = { GetDungeons = function() return { [1581] = { "The Deadmines" }, [209] = { "Shadowfang Keep" }, [717] = { "The Stockade" } } end,
+                        GetLocalizedDungeonName = function(_, a) return a == 1581 and "Les Mortemines" or nil end }
+            QuestieLoader = { ImportModule = function(_, name) if name == "ZoneDB" then return Z end end }
+            C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 168 end
+            C_QuestLog.GetLogIndexForQuestID = function(id) return id == 214 and 3 or nil end
+        """)
+
+    def test_quetes_des_donjons(self):
+        self.monde_donjons(self.jeu)
+        self.jeu.connexion()
+        res = self.jeu.eval("""(function() local t = {}
+            for _, d in ipairs(SIM.ns.DungeonList()) do t[#t + 1] = d.name .. '=' .. d.level .. '/' .. #d.quests end
+            return table.concat(t, ',') end)()""")
+        self.assertEqual(res, "Les Mortemines=20/5,Shadowfang Keep=25/1")            # pas la prison : aucune quête
+        res = self.jeu.eval("""(function() local t = {}
+            for _, e in ipairs(SIM.ns.DungeonQuestsOf(SIM.ns.DungeonList()[1])) do t[#t + 1] = e.id .. ':' .. e.state end
+            return table.concat(t, ',') end)()""")
+        self.assertEqual(res, "214:log,373:todo,166:low,168:done")                  # pas la quête de la Horde
+        self.assertEqual(self.jeu.eval("#SIM.ns.DungeonQuestsOf(SIM.ns.DungeonList()[2])"), 1)   # guerrier : oui
+        self.jeu.run("SIM.class = 'MAGE'")
+        self.assertEqual(self.jeu.eval("#SIM.ns.DungeonQuestsOf(SIM.ns.DungeonList()[2])"), 0)   # mage : non
+        self.sans_erreur()
+
+    def test_fenetre_des_quetes_des_donjons(self):
+        self.monde_donjons(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.DungeonQuestsOpen()")
+        self.assertTrue(self.jeu.eval("ChillQuestDungeons:IsShown()"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Les Mortemines"))           # niveau 20 : le plus proche
+        self.assertIsNotNone(self.jeu.sim.find_text("2 à prendre, 1 dans ton journal, 1 faite"))
+        self.assertIsNotNone(self.jeu.sim.find_text("objet : An Unsent Letter"))
+        self.jeu.run("""for _, r in ipairs(SIM.ns.DungeonRows) do if r.e and r.e.id == 214 then r:GetScript('OnClick')(r) end end""")
+        self.assertIn("Scout Riell", self.jeu.sortie())                          # la flèche vers le donneur
+        self.jeu.run("SIM.ns.DungeonQuestsOpen(209)")                             # clic droit sur l'entrée d'Ombrecroc
+        self.assertIsNotNone(self.jeu.sim.find_text("Shadowfang Keep"))
+        self.assertEqual(self.jeu.eval("table.concat({SIM.ns.DungeonQuestCount(1581)}, ',')"), "2,1")
+        self.sans_erreur()
+
+    def test_quetes_des_donjons_sans_questie(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.DungeonQuestsOpen()")
+        self.assertIsNotNone(self.jeu.sim.find_text("Il faut la base QuestieDB"))
+        self.sans_erreur()
+
+    def recolte(self, jeu, guid, sort, nom):
+        jeu.sim.fire("UNIT_SPELLCAST_SENT", "player", nom, guid, sort)
+        jeu.sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", guid, sort)
+
+    def test_plantes_et_filons_notes(self):
+        self.jeu.connexion()
+        self.recolte(self.jeu, "g1", 2366, "Feuillargent")
+        self.recolte(self.jeu, "g2", 2366, "Feuillargent")                       # même endroit : compté deux fois
+        self.jeu.run("SIM.playerX = 0.5")
+        self.recolte(self.jeu, "g3", 2575, "Filon de cuivre")
+        self.jeu.sim.fire("UNIT_SPELLCAST_SENT", "player", "Pacifique", "g4", 133)  # un autre sort : rien
+        self.jeu.sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g4", 133)
+        res = self.jeu.eval("""(function() local t = {}
+            for _, p in ipairs(ChillQuestDB.gather.nodes[1429]) do t[#t + 1] = p.n .. ':' .. p.k .. ':' .. p.c .. ':' .. p.x end
+            return table.concat(t, ',') end)()""")
+        self.assertEqual(res, "Feuillargent:herb:2:0.4,Filon de cuivre:ore:1:0.5")
+        self.assertTrue(self.jeu.eval("ChillQuestGatherMini:IsShown()"))       # des points sur cette carte : la minicarte suit
+        self.jeu.run("Minimap.GetZoom = function() return 0 end SIM.ns.GatherMiniRefresh()")
+        self.assertGreaterEqual(self.jeu.eval("""(function() local n = 0
+            for _, f in ipairs(SIM.frames) do if f._parent == Minimap and f.p and f:IsShown() then n = n + 1 end end
+            return n end)()"""), 1)
+        self.jeu.run("SIM.playerMap = 1411")
+        self.jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
+        self.assertFalse(self.jeu.eval("ChillQuestGatherMini:IsShown()"))      # rien de noté ici : rien ne tourne
+        self.jeu.run("ChillQuestDB.gather.on = false")
+        self.recolte(self.jeu, "g5", 2366, "Pacifique")
+        self.assertIsNone(self.jeu.eval("ChillQuestDB.gather.nodes[1411]"))
+        self.sans_erreur()
+
+    def entrer(self, jeu, nom):
+        jeu.run("SIM.inst = %s" % ("nil" if nom is None else "'" + nom + "'"))
+        jeu.sim.fire("PLAYER_ENTERING_WORLD")
+
+    def test_limite_des_donjons(self):
+        self.jeu.run("""IsInInstance = function() return SIM.inst ~= nil, SIM.inst and 'party' or 'none' end
+            GetInstanceInfo = function() return SIM.inst end""")
+        self.jeu.connexion()
+        self.entrer(self.jeu, "Mortemines")
+        self.assertIn("Donjon 1 sur 5 cette heure-ci (Mortemines).", self.jeu.sortie())
+        self.jeu.run("SIM.player.money = SIM.player.money + 1234")
+        self.jeu.sim.advance(600)
+        self.entrer(self.jeu, None)
+        self.assertIn("Fin de Mortemines : ", self.jeu.sortie())
+        self.entrer(self.jeu, "Mortemines")                                     # on y revient : ça ne compte pas
+        self.assertNotIn("Donjon 2 sur 5", self.jeu.sortie())
+        self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Mortemines has been reset.")
+        for i, nom in enumerate(["Mortemines", "Ombrecroc", "Prison", "Uldaman"]):
+            self.entrer(self.jeu, None)
+            self.entrer(self.jeu, nom)
+        self.assertIn("Donjon 4 sur 5 cette heure-ci (Prison). |cffffd100Plus qu'une place.", self.jeu.sortie())
+        self.assertIn("Donjon 5 sur 5 cette heure-ci (Uldaman). |cffff7777Limite atteinte : prochaine place dans 50 min.", self.jeu.sortie())
+        self.jeu.run("GameTooltip:SetOwner() SIM.ns.InstanceTip(GameTooltip)")
+        self.assertIn("Donjons cette heure | 5 / 5 (place dans 50 min)", self.jeu.eval("table.concat(SIM.tooltip, '\\n')"))
+        self.jeu.sim.advance(3100)
+        self.assertIn("Une place de donjon s'est libérée.", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_coordonnees_sur_la_carte(self):
+        self.jeu.run("""
+            WorldMapFrame = CreateFrame('Frame', 'WorldMapFrame', UIParent)
+            WorldMapFrame.GetMapID = function() return 1429 end
+            WorldMapFrame.ScrollContainer = CreateFrame('Frame', nil, WorldMapFrame)
+            WorldMapFrame.ScrollContainer.GetNormalizedCursorPosition = function() return 0.255, 0.5 end
+            WorldMapFrame.ScrollContainer.IsMouseOver = function() return SIM.over end
+        """)
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("ChillQuestMapCoords:IsShown()"))
+        self.assertEqual(self.jeu.eval("SIM.ns.MapCoordsText()"), "|cffffd100Toi :|r 40.0, 60.0")
+        self.jeu.run("SIM.over = true")
+        self.assertIn("Souris :|r 25.5, 50.0", self.jeu.eval("SIM.ns.MapCoordsText()"))
+        self.jeu.run("ChillQuestDB.mapcoords.on = false SIM.ns.UpdateMapCoords()")
+        self.assertFalse(self.jeu.eval("ChillQuestMapCoords:IsShown()"))
+        self.sans_erreur()
+
+    def test_menace_en_groupe(self):
+        self.jeu.run("""SIM.fight = true UnitAffectingCombat = function() return SIM.fight end
+            SIM.threat = { false, 1, 50 }
+            UnitDetailedThreatSituation = function() return SIM.threat[1], SIM.threat[2], SIM.threat[3] end""")
+        self.jeu.connexion()
+        self.jeu.run("SIM.enemy = { name = 'Ogre', dist = 5 }")
+        self.jeu.sim.fire("UNIT_THREAT_LIST_UPDATE", "target")
+        self.assertFalse(self.jeu.eval("ChillQuestThreat:IsShown()"))           # seul : rien
+        self.jeu.run("SIM.group = true")
+        self.jeu.sim.fire("UNIT_THREAT_LIST_UPDATE", "target")
+        self.assertTrue(self.jeu.eval("ChillQuestThreat:IsShown()"))
+        self.assertIsNotNone(self.jeu.sim.find_text("Menace : 50 %"))
+        self.jeu.run("SIM.threat = { false, 2, 95 }")
+        self.jeu.sim.fire("UNIT_THREAT_LIST_UPDATE", "target")
+        self.jeu.sim.fire("UNIT_THREAT_LIST_UPDATE", "target")
+        self.assertEqual(self.jeu.sortie().count("tu vas reprendre le monstre au tank"), 1)   # une seule fois
+        self.jeu.run("SIM.threat = { true, 3, 100 }")
+        self.jeu.sim.fire("UNIT_THREAT_LIST_UPDATE", "target")
+        self.assertIsNotNone(self.jeu.sim.find_text("tu tiens le monstre"))
+        self.jeu.run("SIM.fight = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertFalse(self.jeu.eval("ChillQuestThreat:IsShown()"))
+        self.sans_erreur()
+
+    def test_macro_manger_boire(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.ConsScan = function() return { food = { id = 4540 }, drink = { id = 159 } } end")
+        self.assertEqual(self.jeu.eval("GetMacroIndexByName('CQ Repas')"), 0)    # éteint au départ : pas de macro
+        self.jeu.run("ChillQuestDB.foodmacro.on = true SIM.ns.UpdateFoodMacro()")
+        self.assertIn("Macro « CQ Repas » créée", self.jeu.sortie())
+
+        self.assertEqual(self.jeu.eval("SIM.macros[GetMacroIndexByName('CQ Repas')].body"),
+                         "#showtooltip\n/use [mod:shift] item:159; item:4540")   # guerrier : la nourriture d'abord
+        self.jeu.run("SIM.class = 'MAGE' UnitPowerType = function() return 0, 'MANA' end SIM.ns.UpdateFoodMacro()")
+        self.assertEqual(self.jeu.eval("SIM.macros[GetMacroIndexByName('CQ Repas')].body"),
+                         "#showtooltip\n/use [mod:shift] item:4540; item:159")   # mage : la boisson d'abord
+        self.jeu.run("SIM.combat = true SIM.ns.ConsScan = function() return { food = { id = 4541 } } end")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.sim.advance(2)
+        self.assertIn("item:159", self.jeu.eval("SIM.macros[GetMacroIndexByName('CQ Repas')].body"))   # en combat : on attend
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertEqual(self.jeu.eval("SIM.macros[GetMacroIndexByName('CQ Repas')].body"), "#showtooltip\n/use item:4541")
+        self.sans_erreur()
+
+    def test_refuser_les_duels(self):
+        self.jeu.run("SIM.cancel = 0 CancelDuel = function() SIM.cancel = SIM.cancel + 1 end")
+        self.jeu.connexion()
+        self.jeu.sim.fire("DUEL_REQUESTED", "Bagarreur")
+        self.assertEqual(self.jeu.eval("SIM.cancel"), 0)                         # éteint au départ
+        self.jeu.run("ChillQuestDB.comfort.noDuel = true")
+        self.jeu.sim.fire("DUEL_REQUESTED", "Bagarreur")
+        self.assertEqual(self.jeu.eval("SIM.cancel"), 1)
+        self.assertIn("Duel de Bagarreur refusé", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_camera_plus_loin(self):
+        self.jeu.run("SIM.cvars.cameraDistanceMaxZoomFactor = '1.9'")
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("GetCVar('cameraDistanceMaxZoomFactor')"), "1.9")
+        self.jeu.run("ChillQuestDB.comfort.farCamera = true SIM.ns.ApplyCamera()")
+        self.assertEqual(self.jeu.eval("GetCVar('cameraDistanceMaxZoomFactor')"), "2.6")
+        self.jeu.run("ChillQuestDB.comfort.farCamera = false SIM.ns.ApplyCamera()")
+        self.assertEqual(self.jeu.eval("GetCVar('cameraDistanceMaxZoomFactor')"), "1.9")     # le réglage d'avant
+        self.sans_erreur()
+
+    def test_points_de_combo(self):
+        self.jeu.run("SIM.cp = 0 GetComboPoints = function() return SIM.cp end SIM.class = 'ROGUE'")
+        self.jeu.connexion()
+        self.assertFalse(self.jeu.eval("ChillQuestCombo:IsShown()"))
+        self.jeu.run("SIM.cp = 3")
+        self.jeu.sim.fire("UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+        self.assertTrue(self.jeu.eval("ChillQuestCombo:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestCombo.dots[3]:GetAlpha()"), 1)
+        self.assertEqual(self.jeu.eval("ChillQuestCombo.dots[4]:GetAlpha()"), 0.5)
+        self.jeu.run("SIM.cp = 0")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertFalse(self.jeu.eval("ChillQuestCombo:IsShown()"))
+        self.jeu.run("SIM.class = 'WARRIOR' SIM.cp = 2")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertFalse(self.jeu.eval("ChillQuestCombo:IsShown()"))             # guerrier : jamais
+        self.sans_erreur()
+
+    def test_cible_de_la_cible(self):
+        self.jeu.connexion()
+        self.assertIsNotNone(self.jeu.eval("ChillQuestToTFrame"))
+        self.jeu.run("ChillQuestDB.frames.on = true SIM.ns.UpdateUnitFrames()")
+        self.assertLess(self.jeu.eval("ChillQuestToTFrame:GetScale()"), self.jeu.eval("ChillQuestTargetFrame:GetScale()"))
+        self.jeu.run("ChillQuestDB.frames.tot = false SIM.ns.UpdateUnitFrames()")
+        self.assertFalse(self.jeu.eval("ChillQuestToTFrame:IsShown()"))
+        self.jeu.run("ChillQuestDB.frames.on = false SIM.ns.UpdateUnitFrames()")
+        self.assertFalse(self.jeu.eval("ChillQuestToTFrame:IsShown()"))
         self.sans_erreur()

@@ -1240,6 +1240,7 @@ CreateMacro = function(name, icon, body, perChar)
     SIM.fire("UPDATE_MACROS")
     return #SIM.macros
 end
+GetMacroInfo = function(i) local m = SIM.macros[i] if m then return m.name, m.icon, m.body end end
 EditMacro = function(i, name, icon, body)
     local m = SIM.macros[i]
     if not m then error("macro inconnue") end

@@ -291,6 +291,7 @@ clock:SetScript("OnEnter", function(self)
         GameTooltip:AddDoubleLine(T("Pierre de foyer", "Hearthstone"), where, 1, 1, 1, 1, 1, 1)
         GameTooltip:AddDoubleLine(T("Prête dans", "Ready in"), left > 0 and Eta(left) or T("prête", "ready"), 1, 1, 1, 1, 1, 1)
     end
+    if CQ.InstanceTip then safe("donjons", CQ.InstanceTip, GameTooltip) end        -- Instances.lua
     if CQ.StatsTip then safe("caractéristiques", CQ.StatsTip, GameTooltip) end      -- Stats.lua
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(T("Clic droit : 12h / 24h", "Right-click: 12h / 24h"), 0.6, 0.6, 0.6)

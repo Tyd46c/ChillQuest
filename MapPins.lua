@@ -36,7 +36,7 @@ local function Build()
                     local okM, m = pcall(Z.GetUiMapIdByAreaId, Z, e[1])
                     if okM and type(m) == "number" then
                         byMap[m] = byMap[m] or {}
-                        table.insert(byMap[m], { x = e[2] / 100, y = e[3] / 100, name = name, map = m })
+                        table.insert(byMap[m], { x = e[2] / 100, y = e[3] / 100, name = name, map = m, area = areaId })
                     end
                 end
             end
@@ -69,11 +69,22 @@ local function Refresh()
             p:SetScript("OnEnter", function(self)
                 CQ.Tip(self, self.d.name, 1, 0.82, 0)
                 GameTooltip:AddLine(T("Entrée du donjon. Clic : flèche vers l'entrée.", "Dungeon entrance. Click: arrow to the entrance."), 1, 1, 1, true)
+                local todo, log = nil, nil
+                if CQ.DungeonQuestCount then todo, log = CQ.DungeonQuestCount(self.d.area) end
+                if todo then
+                    GameTooltip:AddLine(string.format(T("Quêtes : %d à prendre, %d dans ton journal", "Quests: %d to pick up, %d in your log"), todo, log), 1, 0.82, 0)
+                    GameTooltip:AddLine(T("Clic droit : les quêtes de ce donjon", "Right-click: this dungeon's quests"), 0.6, 0.8, 1)
+                end
                 GameTooltip:Show()
             end)
             p:SetScript("OnLeave", CQ.TipHide)
-            p:SetScript("OnClick", function(self)
+            p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            p:SetScript("OnClick", function(self, button)
                 local d2 = self.d
+                if button == "RightButton" then
+                    if CQ.DungeonQuestsOpen and d2.area then CQ.DungeonQuestsOpen(d2.area) end
+                    return
+                end
                 CQ.TomTom:AddWaypoint(d2.map, d2.x, d2.y, { title = d2.name, from = "ChillQuest", persistent = false, crazy = true })
             end)
             pins[i] = p

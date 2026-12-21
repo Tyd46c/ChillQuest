@@ -148,6 +148,14 @@ local defaults = {
     inspect = { on = true },               -- niveau d'équipement des autres joueurs (Inspect.lua)
     fadebars = { on = false, alpha = 0 },  -- barres d'action du jeu effacées hors combat (FadeBars.lua)
     winterveil = { on = true },            -- fête du Voile d'hiver (WinterVeil.lua)
+    dungeonq = { on = true },              -- quêtes de chaque donjon (DungeonQuests.lua)
+    gather = { on = true, mini = true, nodes = {} },   -- plantes et filons récoltés, pour tous les personnages (Gather.lua)
+    inst = { on = true, list = {} },       -- limite de 5 donjons par heure, bilan des passages (Instances.lua)
+    mapcoords = { on = true },             -- coordonnées sur la carte du monde (MapCoords.lua)
+    threat = { on = true },                -- menace sur ta cible, en groupe (Threat.lua)
+    foodmacro = { on = false },            -- macro « CQ Repas » tenue à jour (FoodMacro.lua)
+    comfort = { noDuel = false, farCamera = false },   -- refuser les duels, caméra plus loin (Comfort.lua)
+    combo = { on = true },                 -- points de combo bien visibles (Combo.lua)
     sellprice = { on = true },                                        -- prix de vente dans l'infobulle (SellPrice.lua)
     ports = { on = true, clock = true },                                            -- portails et téléportations du mage (MagePorts.lua)
     rep = { on = true, watch = true, bar = true, chat = false },      -- réputation : barre à l'écran, tchat, barre du jeu suivie (Reputation.lua)
@@ -155,7 +163,7 @@ local defaults = {
     alts = { on = true, chars = {} },
     -- portraits du joueur et de la cible (UnitFrames.lua) : éteints tant qu'on ne les allume pas (ils
     -- remplacent ceux du jeu)
-    frames = { on = false, hideBlizzard = true, scale = 1 },
+    frames = { on = false, hideBlizzard = true, scale = 1, tot = true },   -- tot : cible de la cible
     groupwatch = { on = true, sound = true },                         -- quêtes de groupe dans le tchat (GroupWatch.lua)
     tracker = { on = true, hideBlizzard = true, max = 30 },           -- suivi des quêtes (Tracker.lua)                                -- barre des consommables (Consumables.lua)
     plates = { on = true, threat = true, percent = true, otherAlpha = 0.7, classColor = true, classIcon = true },  -- plaques de nom (Plates.lua)                  -- « sors de là ! », GTFO simple (Danger.lua)                                         -- objets de quête dans l'infobulle (QuestItemTip.lua)                                          -- entrées des donjons sur la carte (MapPins.lua)
