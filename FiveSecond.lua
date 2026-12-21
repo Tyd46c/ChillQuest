@@ -30,7 +30,7 @@ bar:SetScript("OnUpdate", function(self)
     local left = untilT - GetTime()
     if left <= 0 then self:Hide() return end
     self:SetValue(left)
-    self.txt:SetText(string.format(T("Mana : reprise dans %.1f s", "Mana: regen in %.1f s"), left))
+    self.txt:SetText(string.format(T("Régénération de mana dans %.1f s", "Mana: regen in %.1f s"), left))
 end)
 
 -- ce sort coûte-t-il de la mana ? (le montant peut être caché : le type suffit)

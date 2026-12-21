@@ -1838,6 +1838,13 @@ local function BuildOptions()
         function(v) DB.frames.tot = v; CQ.UpdateUnitFrames() end,
         "Un petit portrait sous ta cible : qui ta cible regarde (le tank, toi, un soigneur...).",
         "A small portrait under your target: who your target is looking at (the tank, you, a healer...).")
+    Action(p, "Placer la cible de la cible", "Place the target of target", function() CQ.PlaceToT() end,
+        "Elle ne s'affiche qu'en combat, où elle ne peut pas bouger : un cadre bleu prend sa place, glisse-le où tu veux (clic droit : annuler).",
+        "It only shows in combat, where it cannot move: a blue frame takes its place, drag it where you want (right-click: cancel).", true)
+    Toggle(p, "Portraits : buffs et debuffs de la cible", "Portraits: target's buffs and debuffs", function() return DB.frames.auras ~= false end,
+        function(v) DB.frames.auras = v; CQ.UpdateTargetAuras() end,
+        "Sous le portrait de la cible : ses debuffs (les tiens plus grands, bord à la couleur du type), puis ses buffs. Survol : leur description.",
+        "Under the target's portrait: its debuffs (yours bigger, border in the type's colour), then its buffs. Hover: their description.")
     Toggle(p, "Portraits : cacher ceux du jeu", "Portraits: hide the game's", function() return DB.frames.hideBlizzard end,
         function(v) DB.frames.hideBlizzard = v; CQ.UpdateUnitFrames() end,
         "Cache les portraits du jeu quand ceux de ChillQuest sont allumés (/reload pour les remettre).",

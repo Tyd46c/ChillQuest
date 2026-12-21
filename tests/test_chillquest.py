@@ -2845,6 +2845,48 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("SIM.ns.LowBorders.health:IsShown()"))
         self.sans_erreur()
 
+    def test_buffs_et_debuffs_de_la_cible(self):
+        """Demandé le 21/12 : voir les buffs et debuffs sur le cadre de l'ennemi."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            ChillQuestDB.frames.on = true
+            SIM.auras = { HARMFUL = { { icon = 1, applications = 3, duration = 10, expirationTime = 20,
+                                        dispelName = 'Magic', isFromPlayerOrPlayerPet = true, auraInstanceID = 7 } },
+                          HELPFUL = { { icon = 2, applications = 0, duration = 0, auraInstanceID = 8 },
+                                      { icon = 3, auraInstanceID = 9 } } }
+            C_UnitAuras = { GetAuraDataByIndex = function(u, i, f) return SIM.auras[f] and SIM.auras[f][i] end }
+            UnitExists = function() return true end
+            SIM.ns.UpdateUnitFrames()
+            SIM.ns.UpdateTargetAuras()
+        """)
+        box = "ChillQuestTargetFrame.auraBox"
+        self.assertTrue(self.jeu.eval(box + ":IsShown()"))
+        self.assertEqual(self.jeu.eval("#ChillQuestTargetFrame.debuffs"), 1)
+        self.assertEqual(self.jeu.eval("#ChillQuestTargetFrame.buffs"), 2)
+        self.assertEqual(str(self.jeu.eval("ChillQuestTargetFrame.debuffs[1].count:GetText()")), "3")
+        self.assertEqual(self.jeu.eval("ChillQuestTargetFrame.debuffs[1]:GetWidth()"), 25)     # le mien, plus grand
+        # valeurs cachées du jeu : pas d'erreur, l'icône quand même
+        self.jeu.run("""SIM.auras.HARMFUL[1].applications = setmetatable({}, { __lt = function() error('secret') end })
+                        SIM.ns.UpdateTargetAuras()""")
+        self.assertEqual(self.jeu.eval("ChillQuestTargetFrame.debuffs[1].count:GetText()"), "")
+        self.jeu.run("ChillQuestDB.frames.auras = false SIM.ns.UpdateTargetAuras()")
+        self.assertFalse(self.jeu.eval(box + ":IsShown()"))
+        self.sans_erreur()
+
+    def test_placer_la_cible_de_la_cible(self):
+        """Vu le 21/12 : la cible de la cible n'apparaît qu'en combat, où elle ne peut pas bouger."""
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.PlaceToT()")
+        self.assertTrue(self.jeu.eval("ChillQuestToTGhost:IsShown()"))
+        self.jeu.run("""local g = ChillQuestToTGhost g:ClearAllPoints() g:SetPoint('CENTER', UIParent, 'CENTER', 100, -50)
+                        g:GetScript('OnDragStop')(g)""")
+        self.assertFalse(self.jeu.eval("ChillQuestToTGhost:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestDB.pos.uf_tot.x"), 100)
+        self.assertEqual(self.jeu.eval("(select(4, ChillQuestToTFrame:GetPoint(1)))"), 100)
+        self.jeu.run("SIM.combat = true SIM.ns.PlaceToT()")                  # en combat : rien
+        self.assertFalse(self.jeu.eval("ChillQuestToTGhost:IsShown()"))
+        self.sans_erreur()
+
     def test_cadre_de_mana_pas_au_dessus_de_la_carte(self):
         """Vu en jeu le 21/12 : le cadre bleu restait seul au milieu de la carte du monde ouverte."""
         self.jeu.connexion()

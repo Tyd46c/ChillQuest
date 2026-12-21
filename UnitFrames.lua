@@ -12,6 +12,7 @@ local DB
 CQ.UseDB(function(db) DB = db end)
 
 local W, H, PORTRAIT = 232, 58, 50
+local AURA_BOX_H = 50
 local TEX = "Interface\\TargetingFrame\\UI-StatusBar"
 
 local function Busy() return InCombatLockdown and InCombatLockdown() end
@@ -237,6 +238,177 @@ do
 end
 CQ.ToTFrame = tot
 local watched, totWatched = false, false
+target.auraBox = CreateFrame("Frame", nil, target)
+target.auraBox:SetPoint("TOPLEFT", target, "BOTTOMLEFT", 0, -4)
+target.auraBox:SetSize(W, AURA_BOX_H or 50)
+target.debuffs, target.buffs = {}, {}
+
+------------------------------------------------------------------ buffs et debuffs de la cible
+-- Demandé le 21/12 : sous le portrait de la cible, ses debuffs (bord à la couleur du type : magie, poison...,
+-- les tiens un peu plus grands), puis ses buffs. Survol : l'infobulle du jeu. Forever peut cacher certaines
+-- valeurs (durée, nombre) : l'icône s'affiche quand même, le reste seulement si le jeu le permet.
+local AURA, AURA_GAP, AURA_MAX = 21, 2, 10
+local function GetAura(unit, i, filter)
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
+        return ok and type(d) == "table" and d or nil
+    end
+    if UnitAura then
+        local ok, name, icon, count, dtype, duration, expires, source = pcall(UnitAura, unit, i, filter)
+        if ok and name then
+            return { name = name, icon = icon, applications = count, dispelName = dtype, duration = duration,
+                     expirationTime = expires, sourceUnit = source }
+        end
+    end
+end
+CQ.TargetAura = GetAura
+
+local function AuraButton(parent)
+    local b = CreateFrame("Frame", nil, parent)
+    b:SetSize(AURA, AURA)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.edge = b:CreateTexture(nil, "BACKGROUND")
+    b.edge:SetAllPoints()
+    local okC, cd = pcall(CreateFrame, "Cooldown", nil, b, "CooldownFrameTemplate")
+    if okC and cd then
+        cd:SetAllPoints(b.icon)
+        if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+        if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+        cd:SetReverse(true)
+        b.cd = cd
+    end
+    b.count = b:CreateFontString(nil, "OVERLAY")
+    b.count:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    b.count:SetPoint("BOTTOMRIGHT", 1, -1)
+    b:EnableMouse(true)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        local done = false
+        if self.id and GameTooltip.SetUnitAuraByAuraInstanceID then
+            done = pcall(GameTooltip.SetUnitAuraByAuraInstanceID, GameTooltip, "target", self.id)
+        end
+        if not done and GameTooltip.SetUnitAura then pcall(GameTooltip.SetUnitAura, GameTooltip, "target", self.index, self.filter) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
+local function FillAura(b, d, unit, filter, index)
+    b.index, b.filter, b.id = index, filter, d.auraInstanceID
+    b.icon:SetTexture(d.icon)
+    -- bord : couleur du type de debuff (magie bleue, poison vert...), gris sinon ; buff : noir
+    local r, g, bl = 0, 0, 0
+    if filter == "HARMFUL" then
+        r, g, bl = 0.8, 0, 0
+        pcall(function()
+            local c = d.dispelName and DebuffTypeColor and DebuffTypeColor[d.dispelName]
+            if c then r, g, bl = c.r, c.g, c.b end
+        end)
+    end
+    b.edge:SetColorTexture(r, g, bl, 1)
+    local okN = pcall(function()
+        if d.applications and d.applications > 1 then b.count:SetText(d.applications) else b.count:SetText("") end
+    end)
+    if not okN then b.count:SetText("") end
+    if b.cd then
+        local okD = pcall(function()
+            if d.duration and d.duration > 0 and d.expirationTime then
+                b.cd:SetCooldown(d.expirationTime - d.duration, d.duration)
+                b.cd:Show()
+            else
+                b.cd:Hide()
+            end
+        end)
+        if not okD then                                     -- valeurs cachées : le jeu sait faire sans qu'on lise
+            local okO = pcall(function()
+                local obj = C_UnitAuras.GetAuraDuration(unit, d.auraInstanceID)
+                b.cd:SetCooldownFromDurationObject(obj)
+                b.cd:Show()
+            end)
+            if not okO then b.cd:Hide() end
+        end
+    end
+    -- mes debuffs un peu plus grands : on voit tout de suite les siens
+    local mine = false
+    pcall(function() mine = filter == "HARMFUL" and (d.isFromPlayerOrPlayerPet or d.sourceUnit == "player") and true or false end)
+    b:SetSize(mine and AURA + 4 or AURA, mine and AURA + 4 or AURA)
+    b:Show()
+end
+
+local function AuraRow(f, list, filter, y)
+    local n, x = 0, 0
+    for i = 1, 40 do
+        if n >= AURA_MAX then break end
+        local d = GetAura(f.unit, i, filter)
+        if not d then break end
+        n = n + 1
+        local b = list[n] or AuraButton(f.auraBox)
+        list[n] = b
+        FillAura(b, d, f.unit, filter, i)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f.auraBox, "TOPLEFT", x, -y)
+        x = x + b:GetWidth() + AURA_GAP
+    end
+    for i = n + 1, #list do list[i]:Hide() end
+    return n
+end
+
+local function UpdateAuras(f)
+    if not f.auraBox then return end
+    if not (Active() and DB.frames.auras ~= false and UnitExists(f.unit)) then f.auraBox:Hide() return end
+    f.auraBox:Show()
+    local nd = AuraRow(f, f.debuffs, "HARMFUL", 0)
+    AuraRow(f, f.buffs, "HELPFUL", nd > 0 and (AURA + 6) or 0)
+end
+CQ.UpdateTargetAuras = function() safe("portraits", UpdateAuras, target) end
+
+------------------------------------------------------------------ placer la cible de la cible
+-- Demandé le 21/12 : la cible de la cible ne s'affiche qu'en combat, et un cadre sécurisé ne bouge pas en
+-- combat : on ne pouvait jamais la placer. Un bouton des options montre à sa place un « fantôme » de la
+-- même taille (pas sécurisé, donc libre) : on le glisse, et la vraie cible de la cible prend sa place.
+local ghost = CreateFrame("Frame", "ChillQuestToTGhost", UIParent)
+ghost:SetSize(W, H)
+ghost:SetFrameStrata("DIALOG")
+ghost:SetMovable(true)
+ghost:SetClampedToScreen(true)
+ghost:EnableMouse(true)
+ghost:RegisterForDrag("LeftButton")
+ghost.bg = ghost:CreateTexture(nil, "BACKGROUND")
+ghost.bg:SetAllPoints()
+ghost.bg:SetColorTexture(0.1, 0.4, 0.9, 0.45)
+ghost.txt = ghost:CreateFontString(nil, "OVERLAY")
+ghost.txt:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
+ghost.txt:SetPoint("CENTER")
+ghost.txt:SetWidth(W - 10)
+ghost:Hide()
+local function GhostDone(self)
+    self:StopMovingOrSizing()
+    self:Hide()
+    if Busy() then return end
+    local p, _, _, x, y = self:GetPoint(1)
+    if not p then return end
+    x, y = math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5)
+    tot:ClearAllPoints()
+    tot:SetPoint(p, UIParent, p, x, y)
+    if type(DB.pos) == "table" then DB.pos.uf_tot = { point = p, x = x, y = y } end
+end
+ghost:SetScript("OnDragStart", function(self) self:StartMoving() end)
+ghost:SetScript("OnDragStop", GhostDone)
+ghost:SetScript("OnMouseUp", function(self, b) if b == "RightButton" then self:Hide() end end)
+CQ.PlaceToT = function()
+    if Busy() then CQ.Print(T("Pas en combat.", "Not in combat.")) return end
+    ghost:SetScale(tot:GetScale() or 1)
+    ghost:ClearAllPoints()
+    local p, _, rp, x, y = tot:GetPoint(1)
+    ghost:SetPoint(p or "CENTER", UIParent, rp or p or "CENTER", x or 0, y or 0)
+    ghost.txt:SetText(T("Cible de la cible\nglisse-moi, puis lâche", "Target of target\ndrag me, then let go"))
+    ghost:Show()
+end
+CQ.ToTGhost = ghost
 
 local dirty = false
 local function Apply()
@@ -255,6 +427,7 @@ local function Apply()
             tot:SetShown(wantTot and UnitExists("targettarget") and true or false)
         end
         for _, f in ipairs(frames) do UpdateInfo(f) UpdateCombat(f) end
+        UpdateAuras(target)
         HideBlizzard()
     else
         if watched and UnregisterUnitWatch then UnregisterUnitWatch(target) watched = false end
@@ -271,7 +444,7 @@ local byUnit = { player = player, target = target }
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_PORTRAIT_UPDATE",
-    "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_FLAGS", "UNIT_CLASSIFICATION_CHANGED" }) do
+    "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_FLAGS", "UNIT_CLASSIFICATION_CHANGED", "UNIT_AURA" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, unit)
@@ -281,6 +454,9 @@ ev:SetScript("OnEvent", function(_, event, unit)
     if event == "PLAYER_TARGET_CHANGED" then
         if not RegisterUnitWatch and not Busy() then target:SetShown(UnitExists("target") and true or false) end
         safe("portraits", UpdateInfo, target) safe("portraits", UpdateCombat, target)
+        safe("portraits", UpdateAuras, target)
+    elseif event == "UNIT_AURA" then
+        if unit == "target" then safe("portraits", UpdateAuras, target) end
     elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
         for _, f in ipairs(frames) do safe("portraits", UpdateCombat, f) end
     elseif unit and byUnit[unit] then

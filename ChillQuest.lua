@@ -163,7 +163,7 @@ local defaults = {
     alts = { on = true, chars = {}, warband = {} },
     -- portraits du joueur et de la cible (UnitFrames.lua) : éteints tant qu'on ne les allume pas (ils
     -- remplacent ceux du jeu)
-    frames = { on = false, hideBlizzard = true, scale = 1, tot = true },   -- tot : cible de la cible
+    frames = { on = false, hideBlizzard = true, scale = 1, tot = true, auras = true },   -- tot : cible de la cible ; auras : buffs / debuffs de la cible
     groupwatch = { on = true, sound = true },                         -- quêtes de groupe dans le tchat (GroupWatch.lua)
     tracker = { on = true, hideBlizzard = true, max = 30 },           -- suivi des quêtes (Tracker.lua)                                -- barre des consommables (Consumables.lua)
     plates = { on = true, threat = true, percent = true, otherAlpha = 0.7, classColor = true, classIcon = true },  -- plaques de nom (Plates.lua)                  -- « sors de là ! », GTFO simple (Danger.lua)                                         -- objets de quête dans l'infobulle (QuestItemTip.lua)                                          -- entrées des donjons sur la carte (MapPins.lua)
