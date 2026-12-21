@@ -2844,6 +2844,15 @@ class MobsDeQuete(Base):
         self.jeu.run("ChillQuestDB.alerts.low = false SIM.ns.CheckLow()")
         self.assertFalse(self.jeu.eval("SIM.ns.LowBorders.health:IsShown()"))
         self.sans_erreur()
+
+    def test_cadre_de_mana_pas_au_dessus_de_la_carte(self):
+        """Vu en jeu le 21/12 : le cadre bleu restait seul au milieu de la carte du monde ouverte."""
+        self.jeu.connexion()
+        self.jeu.run("PlayerFrame = SIM.NewRegion('Frame', 'PlayerFrame', UIParent) "
+                     "PlayerFrame:SetFrameStrata('LOW') SIM.ns.CheckLow()")
+        self.assertEqual(self.jeu.eval("SIM.ns.LowBorders.mana:GetFrameStrata()"), "LOW")   # celui du portrait
+        self.assertNotEqual(self.jeu.eval("ChillQuestLowIcons:GetFrameStrata()"), "HIGH")
+        self.sans_erreur()
     def test_plaque_retiree_puis_recyclee(self):
         journal_mobs(self.jeu)
         self.jeu.connexion()

@@ -303,7 +303,7 @@ local ICON = 36
 
 local lowHolder = CreateFrame("Frame", "ChillQuestLowIcons", UIParent)
 lowHolder:SetSize(ICON * 2 + 6, ICON)
-lowHolder:SetFrameStrata("HIGH")
+lowHolder:SetFrameStrata("MEDIUM")         -- pas au-dessus de la carte du monde (vu le 21/12)
 lowHolder:Hide()
 
 local gates = {}                   -- gates.health / gates.mana : voyant dont la transparence dit s'il est allumé
@@ -340,7 +340,7 @@ local borders = {}
 local THICK = 3
 for i, key in ipairs({ "health", "mana" }) do
     local b = CreateFrame("Frame", nil, UIParent)
-    b:SetFrameStrata("HIGH")
+    b:SetFrameStrata("MEDIUM")
     b:Hide()
     local inner = CreateFrame("Frame", nil, b)               -- l'intérieur clignote, la transparence reste au cadre
     inner:SetAllPoints()
@@ -379,6 +379,10 @@ local function PlaceBorders()
     for key, b in pairs(borders) do
         if p and p.IsShown and p:IsShown() and BorderOn(key) then
             b:ClearAllPoints()
+            -- au niveau du portrait, juste devant lui : la carte du monde ouverte le cache avec le
+            -- portrait (vu le 21/12 : le cadre bleu restait seul au milieu de la carte)
+            if p.GetFrameStrata then b:SetFrameStrata(p:GetFrameStrata() or "MEDIUM") end
+            if p.GetFrameLevel then b:SetFrameLevel((p:GetFrameLevel() or 1) + 5) end
             b:SetPoint("TOPLEFT", p, "TOPLEFT", -b.out, b.out)
             b:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", b.out, -b.out)
             if not b:IsShown() then b:Show() b.anim:Play() end
