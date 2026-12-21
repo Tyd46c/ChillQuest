@@ -5239,12 +5239,17 @@ class OngletsDesOptions(Base):
     def test_rien_ne_deborde_de_sa_page(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill")
+        # chaque page défile : le cadre de ses réglages est assez haut pour le dernier (la molette va jusqu'en bas),
+        # et la page elle-même reste dans la fenêtre
         bas = self.jeu.eval("""(function() local out = {}
             for _, f in ipairs(SIM.frames) do
                 local p = f._parent
-                if p and p._parent == ChillQuestOptions and rawget(p, 'key') then
+                if p and rawget(p, 'page') and rawget(p, 'key') and f._type ~= 'FontString' then   -- (le simulateur donne 100 de haut aux textes)
                     local _, _, _, _, y = f:GetPoint(1)
                     if y and (-y + f:GetHeight()) > p:GetHeight() then out[#out + 1] = p.key end
+                end
+                if p == ChillQuestOptions and rawget(f, 'key') and f:GetHeight() > ChillQuestOptions:GetHeight() - 40 then
+                    out[#out + 1] = f.key .. ' (page)'
                 end
             end return table.concat(out, ', ') end)()""")
         self.assertEqual(bas, "")
@@ -5257,6 +5262,84 @@ class OngletsDesOptions(Base):
                 end
             end return n end)()""")
         self.assertEqual(hors, 0)
+
+    def test_recherche_d_un_reglage(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.jeu.run("SIM.ns.OptionsSearch('peche')")                     # sans accent, en minuscules
+        self.assertIsNotNone(self.jeu.sim.find_text("Recherche : « peche »"))
+        self.assertIsNotNone(self.jeu.sim.find_text("réglage(s) trouvé(s)"))
+        n = self.jeu.eval("""(function() local n = 0
+            for _, f in ipairs(SIM.frames) do if f._parent == ChillQuestOptions and rawget(f, 'key') and f:IsShown() then n = n + 1 end end
+            return n end)()""")
+        self.assertEqual(n, 0)                                             # les pages s'effacent devant les résultats
+        premier = self.jeu.eval("""(function() local e = SIM.ns.OptionsFind('peche')[1] return e.page.key .. '|' .. e.fr end)()""")
+        self.assertEqual(premier.split("|")[1][:5], "Pêche")               # le nom d'abord, l'aide ensuite
+        self.jeu.run("SIM.ns.OptionsGoTo(SIM.ns.OptionsFind('peche')[1])")
+        self.assertEqual(self.jeu.eval("ChillQuestOptions.tab"), premier.split("|")[0])
+        self.assertIsNone(self.jeu.eval("(function() for _, f in ipairs(SIM.frames) do if f._text == 'Recherche : « peche »' and f._parent:IsShown() then return true end end end)()"))
+        self.jeu.run("SIM.ns.OptionsSearch('zzzz')")
+        self.assertIsNotNone(self.jeu.sim.find_text("Aucun réglage ne correspond"))
+        self.jeu.run("SIM.ns.OptionsSearch('')")                          # effacé : retour à l'onglet
+        self.assertTrue(self.jeu.eval("(function() for _, f in ipairs(SIM.frames) do if f._parent == ChillQuestOptions and rawget(f, 'key') == ChillQuestOptions.tab then return f:IsShown() end end end)()"))
+        self.sans_erreur()
+
+    def test_recherche_emmene_et_fait_defiler(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        # un réglage tout en bas d'une longue page : la page défile jusqu'à lui
+        res = self.jeu.eval("""(function()
+            local best
+            for _, e in ipairs(SIM.ns.OptionsFind('')) do
+                if e.page.scroll and (not best or e.y < best.y) then best = e end
+            end
+            e = best
+            ChillQuestOptions.lastSearch = e
+            SIM.ns.OptionsGoTo(e)
+            return e.page.key .. '|' .. e.page.scroll:GetVerticalScroll() .. '|' .. tostring(e.w.cqFlash and e.w.cqFlash:IsShown())
+        end)()""")
+        key, scroll, flash = res.split("|")
+        self.assertEqual(self.jeu.eval("ChillQuestOptions.tab"), key)
+        self.assertGreater(float(scroll), 0)
+        self.assertEqual(flash, "true")
+        self.jeu.sim.advance(2)
+        self.assertFalse(self.jeu.eval("ChillQuestOptions.lastSearch.w.cqFlash:IsShown()"))
+        # la molette : vers le bas puis tout en haut, sans dépasser
+        self.jeu.run("local sf = ChillQuestOptions.lastSearch.page.scroll sf:GetScript('OnMouseWheel')(sf, 50)")
+        self.assertEqual(self.jeu.eval("ChillQuestOptions.lastSearch.page.scroll:GetVerticalScroll()"), 0)
+        self.sans_erreur()
+
+    def test_recherche_couvre_les_raccourcis_et_pas_la_vue_d_ensemble(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        self.assertIn("keys", self.jeu.eval("(function() local t = {} for _, e in ipairs(SIM.ns.OptionsFind('double-clic droit')) do t[#t + 1] = e.page.key end return table.concat(t, ',') end)()"))
+        self.assertNotIn("all", self.jeu.eval("(function() local t = {} for _, e in ipairs(SIM.ns.OptionsFind('')) do t[e.page.key] = 1 end local o = {} for k in pairs(t) do o[#o + 1] = k end return table.concat(o, ',') end)()").split(","))
+        # chaque partie de l'addon se retrouve par son nom
+        oublies = self.jeu.eval("""(function() local out = {}
+            for _, m in ipairs(SIM.ns.MODULES) do
+                local ok = false
+                for _, e in ipairs(SIM.ns.OptionsFind(m[1])) do if e.fr == m[1] then ok = true end end
+                if not ok then out[#out + 1] = m[1] end
+            end return table.concat(out, ', ') end)()""")
+        self.assertEqual(oublies, "")
+        self.sans_erreur()
+
+    def test_recherche_en_anglais(self):
+        jeu = Jeu(langue="enUS")
+        jeu.connexion()
+        jeu.cmd("/chill")
+        jeu.run("SIM.ns.OptionsSearch('fishing')")
+        self.assertIsNotNone(jeu.sim.find_text("Search: « fishing »"))
+        self.assertIsNotNone(jeu.sim.find_text("Fishing"))
+        self.sans_erreur(jeu)
+
+    def test_reglages_ajoutes_pull_et_barres_effacees(self):
+        self.jeu.connexion()
+        self.jeu.cmd("/chill")
+        for mot, page in (("durée du décompte", "group"), ("Barres effacées : transparence", "actionbars")):
+            with self.subTest(mot=mot):
+                self.assertEqual(self.jeu.eval("SIM.ns.OptionsFind(%r)[1].page.key" % mot), page)
+        self.sans_erreur()
 
     def test_verrou_bloque_les_messages(self):
         self.jeu.connexion()

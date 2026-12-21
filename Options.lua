@@ -524,7 +524,11 @@ end)
 -- Une seule fenêtre à onglets, comme les options du jeu : à gauche les sujets, à droite les réglages du
 -- sujet choisi (chacun a sa bulle d'aide au survol), puis les boutons qui écrivent dans le tchat.
 -- Elle s'ouvre avec la roue dentée de l'horloge, le bouton de la minicarte, ou /chill.
-local OPT_W, OPT_H = 680, 520
+-- Refaite le 21/12 (demandé : « tous les réglages, chaque onglet pratique, sans qu'on s'y perde ») : fenêtre
+-- plus large (pas plus haute : elle doit tenir sur l'écran), les onglets sur deux colonnes (plus de noms
+-- tassés), chaque page défile à la molette (plus rien ne déborde), une recherche en haut à gauche qui trouve
+-- un réglage dans tous les onglets et y emmène, une ligne d'aide en bas.
+local OPT_W, OPT_H = 860, 520
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
 optFrame:SetSize(OPT_W, OPT_H)
 optFrame:SetPoint("CENTER", 0, 40)
@@ -548,9 +552,13 @@ table.insert(UISpecialFrames, "ChillQuestOptions") -- Échap ferme la fenêtre
 CQ.Skin(optFrame, true)
 
 local TOP = -40                                 -- sous le titre
-local SIDE_X, SIDE_W = 14, 150                  -- liste des onglets, à gauche
+local SIDE_X, SIDE_W = 14, 260                  -- les onglets, à gauche, sur deux colonnes
+local TAB_W, TAB_STEP = 128, 32                 -- un onglet : largeur, place en hauteur (deux lignes de texte)
+local TABS_TOP = TOP - 30                       -- les onglets commencent sous la recherche
 local PAGE_X = SIDE_X + SIDE_W + 12             -- début de la page, à droite
-local PAGE_W = OPT_W - PAGE_X - 14              -- largeur d'une ligne de réglage
+local HOLDER_W = OPT_W - PAGE_X - 14            -- largeur de la page (avec sa barre de défilement)
+local HOLDER_H = OPT_H + TOP - 30               -- hauteur de la page (la ligne d'aide en dessous)
+local PAGE_W = HOLDER_W - 26                    -- largeur d'une ligne de réglage
 local HALF_W = math.floor((PAGE_W - 8) / 2)     -- largeur d'un bouton quand il y en a deux par ligne
 
 local optRows = {}
@@ -582,11 +590,21 @@ end
 
 -- une page par onglet ; p.y = où poser la ligne suivante, p.col = 1 si un bouton attend son voisin à droite
 local pages, tabs = {}, {}
+local searchIndex = {}     -- chaque réglage : { page, w = son cadre, fr, en, tfr, ten, y } (pour la recherche)
+local results              -- la page des résultats de la recherche (plus bas)
+
+-- note un réglage dans l'index de la recherche (pas ceux de « Tout d'un coup d'œil » : ce sont des doubles)
+local function Index(p, w, fr, en, tfr, ten, y)
+    local page = rawget(p, "page") or (rawget(p, "key") and p)
+    if not page or page.key == "all" then return end
+    searchIndex[#searchIndex + 1] = { page = page, w = w, fr = fr, en = en, tfr = tfr, ten = ten, y = y }
+end
 
 local function ShowTab(key)
     local found = false
     for _, p in ipairs(pages) do if p.key == key then found = true end end
     if not found then key = pages[1].key end
+    if results then results:Hide() end
     for i, p in ipairs(pages) do
         local on = p.key == key
         p:SetShown(on)
@@ -621,10 +639,14 @@ local function SortTabs()
     for i, o in ipairs(order) do
         pages[i], tabs[i] = o.p, o.t
         o.t:ClearAllPoints()
-        -- beaucoup d'onglets : on les resserre pour rester dans la fenêtre
-        local step = math.min(28, math.floor((OPT_H + TOP - 14) / #order))
-        if step < 28 then o.t:SetHeight(step - 2) end
-        o.t:SetPoint("TOPLEFT", SIDE_X, TOP - (i - 1) * step)
+        -- deux colonnes, de haut en bas puis à droite ; beaucoup d'onglets : on les resserre
+        local rows = math.ceil(#order / 2)
+        local step = math.min(TAB_STEP, math.floor((OPT_H + TABS_TOP - 12) / rows))
+        local col, row = math.floor((i - 1) / rows), (i - 1) % rows
+        o.t:SetSize(TAB_W, step - 2)
+        o.t:SetPoint("TOPLEFT", SIDE_X + col * (TAB_W + 4), TABS_TOP - row * step)
+        o.t.txt:SetWidth(TAB_W - 8)
+        if o.t.txt.SetWordWrap then o.t.txt:SetWordWrap(true) end
         -- les deux onglets spéciaux (récapitulatifs) : une icône devant (demandé le 20/12)
         local icon = TAIL_ICONS[o.p.key]
         if icon and not o.t.cqIcon then
@@ -637,7 +659,7 @@ local function SortTabs()
             o.t.txt:SetPoint("LEFT", 22, 0)
             o.t.txt:SetPoint("RIGHT", -4, 0)
         end
-        if step < 28 then o.t.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE") end   -- onglets serrés : texte un peu plus petit
+        o.t.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     end
 end
 CQ.OptionTabOrder = function()
@@ -646,10 +668,21 @@ CQ.OptionTabOrder = function()
     return out
 end
 
-local function NewPage(key, fr, en, dfr, den)
+-- la molette fait défiler une page (pas de 48 points, sans dépasser le bas)
+local function Wheel(sf, child)
+    sf:EnableMouseWheel(true)
+    sf:SetScript("OnMouseWheel", function(self, d)
+        local max = math.max(0, child:GetHeight() - self:GetHeight())
+        self:SetVerticalScroll(math.max(0, math.min(max, (self:GetVerticalScroll() or 0) - d * 48)))
+    end)
+end
+
+-- une page : son titre et sa phrase restent en haut ; dessous, les réglages défilent à la molette.
+-- Renvoie le cadre où poser les réglages (p.page = la page) ; fixed : la page fait son défilement elle-même.
+local function NewPage(key, fr, en, dfr, den, fixed)
     local p = CreateFrame("Frame", nil, optFrame)
     p:SetPoint("TOPLEFT", PAGE_X, TOP)
-    p:SetSize(PAGE_W, OPT_H + TOP - 14)
+    p:SetSize(HOLDER_W, HOLDER_H)
     p:Hide()
     p.key = key
     local h = Label(p, 13, 1, 0.82, 0)
@@ -657,18 +690,30 @@ local function NewPage(key, fr, en, dfr, den)
     SetL(h, fr, en)
     local d = Label(p, 11, 0.75, 0.75, 0.75)
     d:SetPoint("TOPLEFT", 2, -18)
-    d:SetWidth(PAGE_W - 4)
+    d:SetWidth(HOLDER_W - 4)
     d:SetJustifyH("LEFT")
     SetL(d, dfr, den)
     p.y, p.col = -40, 0
-    p.fr, p.en = fr, en
+    p.fr, p.en, p.dfr, p.den = fr, en, dfr, den
     pages[#pages + 1] = p
-    local t = MakeButton(optFrame, fr, en, SIDE_W, 0.2, 0.2, 0.24)
-    t:SetPoint("TOPLEFT", SIDE_X, TOP - (#pages - 1) * 28)
+    local t = MakeButton(optFrame, fr, en, TAB_W, 0.2, 0.2, 0.24)
+    t:SetPoint("TOPLEFT", SIDE_X, TABS_TOP - (#pages - 1) * TAB_STEP)
     t:SetScript("OnClick", function() ShowTab(key) end)
     SetHelp(t, fr, en, dfr, den)
     tabs[#tabs + 1] = t
-    return p
+    if fixed then return p end
+    local sf = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 0, -38)
+    sf:SetPoint("BOTTOMRIGHT", -24, 0)
+    sf:SetSize(HOLDER_W - 24, HOLDER_H - 38)
+    local c = CreateFrame("Frame", nil, sf)
+    c:SetSize(PAGE_W, 10)
+    if sf.SetScrollChild then sf:SetScrollChild(c) end
+    c.key, c.page = key, p
+    c.y, c.col = -2, 0
+    Wheel(sf, c)
+    p.body, p.scroll = c, sf
+    return c
 end
 
 local function EndLine(p)
@@ -698,6 +743,7 @@ local function Row(p, fr, en, state, click, tfr, ten, x, w)
     b:SetScript("OnClick", function() click() RefreshOptions() end)
     SetHelp(b, fr, en, tfr, ten)
     optRows[#optRows + 1] = b
+    Index(p, b, fr, en, tfr, ten, p.y)
     p.y = p.y - 26
     return b
 end
@@ -745,6 +791,7 @@ local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten, fmt)
     SetHelp(plus, fr, en, tfr, ten)
     SetHelp(minus, fr, en, tfr, ten)
     optRows[#optRows + 1] = { refresh = function() val:SetText(string.format(fmt or "%.2f", get() or 1)) end }
+    Index(p, row, fr, en, tfr, ten, p.y)
     p.y = p.y - 26
 end
 
@@ -755,6 +802,7 @@ local function Action(p, fr, en, fn, tfr, ten, wide, r, g, b)
     btn:SetPoint("TOPLEFT", (p.col == 1) and (HALF_W + 8) or 0, p.y)
     btn:SetScript("OnClick", function() safe("options", fn) end)
     SetHelp(btn, fr, en, tfr, ten)
+    Index(p, btn, fr, en, tfr, ten, p.y)
     if wide or p.col == 1 then p.y, p.col = p.y - 26, 0 else p.col = 1 end
     return btn
 end
@@ -794,6 +842,151 @@ local function OtherLanguage()
 end
 
 local function Hide(fn) return function() optFrame:Hide(); fn() end end
+
+------------------------------------------------------------------ recherche d'un réglage (21/12)
+-- On tape un mot (sans se soucier des accents ni des majuscules) : la liste des réglages qui en parlent,
+-- dans tous les onglets (le nom ou l'explication). Un clic emmène à l'onglet, fait défiler jusqu'au réglage
+-- et le fait briller un instant. Entrée : le premier ; Échap : effacer.
+local MAX_RESULTS = 20
+local search = CreateFrame("EditBox", "ChillQuestOptionsSearch", optFrame, "InputBoxTemplate")
+search:SetSize(SIDE_W - 10, 20)
+search:SetPoint("TOPLEFT", SIDE_X + 8, TOP + 2)
+search:SetAutoFocus(false)
+search:SetMaxLetters(40)
+search.hint = Label(search, 11, 0.55, 0.55, 0.55)
+search.hint:SetPoint("LEFT", 2, 0)
+SetL(search.hint, "Rechercher un réglage...", "Search a setting...")
+SetHelp(search, "Rechercher un réglage", "Search a setting",
+    "Tape un mot (par exemple « pêche », « taille », « tchat ») : tous les réglages qui en parlent, dans tous les onglets. Un clic t'y emmène.",
+    "Type a word (for example « fishing », « size », « chat »): every setting about it, in every tab. One click takes you there.")
+
+results = CreateFrame("Frame", nil, optFrame)
+results:SetPoint("TOPLEFT", PAGE_X, TOP)
+results:SetSize(HOLDER_W, HOLDER_H)
+results:Hide()
+results.title = Label(results, 13, 1, 0.82, 0)
+results.title:SetPoint("TOPLEFT", 2, 0)
+results.sub = Label(results, 11, 0.75, 0.75, 0.75)
+results.sub:SetPoint("TOPLEFT", 2, -18)
+results.sub:SetWidth(HOLDER_W - 4)
+results.sub:SetJustifyH("LEFT")
+results.rows = {}
+
+local function Flash(w)
+    if not w then return end
+    if not w.cqFlash then
+        w.cqFlash = w:CreateTexture(nil, "OVERLAY")
+        w.cqFlash:SetAllPoints()
+        w.cqFlash:SetColorTexture(1, 0.82, 0, 0.35)
+    end
+    w.cqFlash:Show()
+    C_Timer.After(1.5, function() w.cqFlash:Hide() end)
+end
+
+local Search
+-- emmène au réglage : son onglet, défilé pour qu'il soit en vue, et il brille
+local function GoTo(e)
+    search:SetText("")
+    search:ClearFocus()
+    Search("")
+    ShowTab(e.page.key)
+    local sf, body = e.page.scroll, e.page.body
+    if sf and e.y then
+        local view = sf:GetHeight()
+        local max = math.max(0, body:GetHeight() - view)
+        sf:SetVerticalScroll(math.max(0, math.min(max, -e.y - view / 3)))
+    end
+    Flash(e.w)
+end
+CQ.OptionsGoTo = GoTo
+
+local function ResultRow(i)
+    local b = results.rows[i]
+    if b then return b end
+    b = MakeButton(results, nil, nil, HOLDER_W - 4, 0.2, 0.2, 0.24)
+    b:SetPoint("TOPLEFT", 0, -40 - (i - 1) * 24)
+    b.txt:ClearAllPoints()
+    b.txt:SetPoint("LEFT", 8, 0)
+    b.txt:SetPoint("RIGHT", -8, 0)
+    b.txt:SetJustifyH("LEFT")
+    b:SetScript("OnClick", function(self) if self.e then GoTo(self.e) end end)
+    b:SetScript("OnEnter", function(self)
+        local e = self.e
+        if not e then return end
+        CQ.Tip(self, T(e.fr, e.en), 1, 0.82, 0, "ANCHOR_RIGHT")
+        if e.tfr then GameTooltip:AddLine(T(e.tfr, e.ten), 1, 1, 1, true) end
+        GameTooltip:AddLine(T("Clic : y aller", "Click: go there"), 0.6, 0.8, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", CQ.TipHide)
+    results.rows[i] = b
+    return b
+end
+
+-- les réglages qui parlent de ce mot : d'abord ceux dont le NOM le contient, puis ceux dont l'aide en parle
+local function Find(q)
+    local byName, byHelp = {}, {}
+    for _, e in ipairs(searchIndex) do
+        e.nameKey = e.nameKey or Fold(e.fr .. " " .. (e.en or ""))
+        e.helpKey = e.helpKey or Fold((e.tfr or "") .. " " .. (e.ten or ""))
+        if e.nameKey:find(q, 1, true) then byName[#byName + 1] = e
+        elseif e.helpKey:find(q, 1, true) then byHelp[#byHelp + 1] = e end
+    end
+    for _, e in ipairs(byHelp) do byName[#byName + 1] = e end
+    return byName
+end
+CQ.OptionsFind = function(text) return Find(Fold(text)) end
+
+Search = function(text)
+    text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    search.hint:SetShown(text == "" and not (search.HasFocus and search:HasFocus()))
+    if #text < 2 then
+        if results:IsShown() then results:Hide() ShowTab(optFrame.tab) end
+        return
+    end
+    local found = Find(Fold(text))
+    for _, p in ipairs(pages) do p:Hide() end
+    for _, t in ipairs(tabs) do t.bg:SetColorTexture(0.2, 0.2, 0.24, 0.9) end
+    results.title:SetText(string.format(T("Recherche : « %s »", "Search: « %s »"), text))
+    if #found == 0 then
+        results.sub:SetText(T("Aucun réglage ne correspond. Essaie un autre mot, ou survole les onglets à gauche.",
+            "No setting matches. Try another word, or hover the tabs on the left."))
+    elseif #found > MAX_RESULTS then
+        results.sub:SetText(string.format(T("%d réglages trouvés, voici les %d premiers : précise ta recherche pour les autres.",
+            "%d settings found, here are the first %d: be more precise for the others."), #found, MAX_RESULTS))
+    else
+        results.sub:SetText(string.format(T("%d réglage(s) trouvé(s). Un clic : y aller.", "%d setting(s) found. One click: go there."), #found))
+    end
+    for i = 1, math.min(#found, MAX_RESULTS) do
+        local e, b = found[i], ResultRow(i)
+        b.e = e
+        b.txt:SetText("|cffaaaaaa" .. T(e.page.fr, e.page.en) .. "  >|r  " .. T(e.fr, e.en))
+        b:Show()
+    end
+    for i = math.min(#found, MAX_RESULTS) + 1, #results.rows do results.rows[i]:Hide() end
+    results:Show()
+end
+CQ.OptionsSearch = function(text) search:SetText(text or "") Search(text) end
+
+search:SetScript("OnTextChanged", function(self) Search(self:GetText()) end)
+search:SetScript("OnEditFocusGained", function() search.hint:Hide() end)
+search:SetScript("OnEditFocusLost", function(self) search.hint:SetShown((self:GetText() or "") == "") end)
+search:SetScript("OnEscapePressed", function(self)
+    if (self:GetText() or "") ~= "" then self:SetText("") Search("") else self:ClearFocus() end
+end)
+search:SetScript("OnEnterPressed", function(self)
+    local first = results:IsShown() and results.rows[1] and results.rows[1]:IsShown() and results.rows[1].e
+    if first then GoTo(first) else self:ClearFocus() end
+end)
+optFrame:HookScript("OnHide", function() search:SetText("") search:ClearFocus() Search("") end)
+
+-- en bas : de quoi ne pas se perdre
+local foot = Label(optFrame, 10, 0.6, 0.6, 0.6)
+foot:SetPoint("BOTTOMLEFT", PAGE_X, 10)
+foot:SetWidth(HOLDER_W)
+foot:SetJustifyH("LEFT")
+SetL(foot, "Survole un réglage : son explication. Molette : faire défiler. Échap : fermer.",
+    "Hover a setting: its explanation. Mouse wheel: scroll. Esc: close.")
 
 local function BuildOptions()
     if optFrame.built then return end
@@ -925,6 +1118,7 @@ local function BuildOptions()
     Stepper(p, "Taille de l'horloge", "Clock size", function() return DB.clock.scale end,
         function(v) DB.clock.scale = v; CQ.ApplyClock() end, 0.25, 0.5, 3,
         "Plus petite ou plus grande (de 0,5 à 3).", "Smaller or bigger (from 0.5 to 3).")
+    Heading(p, "Lignes sous l'horloge", "Lines under the clock")
     Toggle(p, "XP de repos", "Rested XP", function() return DB.clock.rested end, function(v) DB.clock.rested = v end,
         "Une ligne sous l'horloge : ton XP de repos (bonus quand tu t'es déconnecté à l'auberge).",
         "A line under the clock: your rested XP (bonus after logging out at an inn).")
@@ -935,6 +1129,7 @@ local function BuildOptions()
         function(v) DB.clock.gph = v end,
         "Une ligne sous l'horloge : l'or gagné par heure depuis le début de la session (dépenses déduites).",
         "A line under the clock: gold earned per hour since the session started (spending deducted).")
+    Heading(p, "Icônes sous l'horloge", "Icons under the clock")
     local function ClockBtn(key, fr, en, tfr, ten)
         Toggle(p, fr, en, function() return DB.clock[key] ~= false end,
             function(v) DB.clock[key] = v; CQ.LayoutClockRow1() end, tfr, ten)
@@ -954,10 +1149,17 @@ local function BuildOptions()
         "Le même bilan, pour ta session précédente.", "The same summary, for your previous session.")
 
     ---------------------------------------------------------------- Quêtes et flèches
-    p = NewPage("quests", "Quêtes", "Quests", "Suivre tes quêtes : la prochaine, celles à rendre, les chaînes, le mode lecture.",
-        "Follow your quests: the next one, those to turn in, chains, reading mode.")
+    p = NewPage("quests", "Quêtes", "Quests", "Suivre tes quêtes : la prochaine, le suivi, celles à rendre, les chaînes, le groupe, le mode lecture.",
+        "Follow your quests: the next one, the tracker, those to turn in, chains, the group, reading mode.")
+    Heading(p, "Suivre tes quêtes", "Following your quests")
     Mod(p, "nextq")
     Mod(p, "remind")
+    Mod(p, "tracker")
+    Toggle(p, "Suivi : cacher celui du jeu", "Tracker: hide the game's", function() return DB.tracker.hideBlizzard end, function(v) DB.tracker.hideBlizzard = v; CQ.UpdateTracker() end,
+        "Cache le suivi de quêtes du jeu (/reload pour le remettre).", "Hides the game's quest tracker (/reload to bring it back).")
+    Stepper(p, "Suivi : lignes au plus", "Tracker: max lines", function() return DB.tracker.max end, function(v) DB.tracker.max = v; CQ.UpdateTracker() end, 5, 10, 60,
+        "Le suivi s'arrête après ce nombre de lignes.", "The tracker stops after this many lines.", "%d")
+    Heading(p, "Quête terminée", "Quest complete")
     Toggle(p, "Quête terminée : message et son", "Quest complete: message and sound", function() return DB.questReady ~= false end,
         function(v) DB.questReady = v end,
         "Quand le dernier objectif d'une quête est rempli : un grand message, une ligne dans le tchat et un petit son.",
@@ -965,6 +1167,7 @@ local function BuildOptions()
     Toggle(p, "Quête terminée : flèche vers le donneur", "Quest complete: arrow to the giver", function() return DB.questReadyArrow ~= false end,
         function(v) DB.questReadyArrow = v end,
         "La flèche part vers celui qui reprend la quête.", "The arrow points to whoever takes the quest back.")
+    Heading(p, "Tout seul", "Automatic")
     Toggle(p, "Prendre les quêtes tout seul", "Accept quests automatically", function() return DB.autoq.accept end,
         function(v) DB.autoq.accept = v end,
         "En parlant à un personnage, ses quêtes sont acceptées (pas les grises ni les répétables). Shift enfoncé : rien d'automatique.",
@@ -973,7 +1176,13 @@ local function BuildOptions()
         function(v) DB.autoq.turnin = v end,
         "Les quêtes finies sont rendues. S'il faut choisir, ChillQuest prend la récompense conseillée. Shift enfoncé : rien d'automatique.",
         "Completed quests are turned in. If there is a choice, ChillQuest takes the advised reward. Hold Shift: nothing automatic.")
+    Heading(p, "Chaînes et groupe", "Chains and group")
     Mod(p, "chains")
+    Mod(p, "groupwatch")
+    Toggle(p, "Quêtes du groupe : son", "Group quests: sound", function() return DB.groupwatch.sound end, function(v) DB.groupwatch.sound = v end,
+        "Un petit son quand un membre du groupe avance dans une quête que tu as aussi.", "A small sound when a group member progresses a quest you also have.")
+
+    Heading(p, "Mode lecture", "Reading mode")
     Mod(p, "read")
     Stepper(p, "Mode lecture : taille de la fenêtre", "Reading mode: window size", function() return DB.read.scale end,
         function(v) DB.read.scale = v end, 0.1, 1, 2,
@@ -1023,6 +1232,7 @@ local function BuildOptions()
     ---------------------------------------------------------------- Combat
     p = NewPage("combat", "Combat", "Combat", "Repérer les monstres (de quête et rares), marquer les cibles.",
         "Spot monsters (quest and rare ones), mark targets.")
+    Heading(p, "Monstres de quête", "Quest mobs")
     Mod(p, "mobs")
     Toggle(p, "Mobs de quête : ligne d'infobulle", "Quest mobs: tooltip line", function() return DB.mobs.tip end,
         function(v) DB.mobs.tip = v end,
@@ -1035,10 +1245,12 @@ local function BuildOptions()
         function(v) CQ.SetAllPlates(v) end,
         "Réglage du jeu : le nom au-dessus de chaque ennemi. Sans lui, les mobs de quête ne peuvent pas être mis en évidence.",
         "Game setting: the name above every enemy. Without it, quest mobs can't be highlighted.")
+    Heading(p, "Pendant le combat", "During combat")
     Mod(p, "range")
     Mod(p, "fsr")
     Mod(p, "threat")
     Mod(p, "combo")
+    Heading(p, "Marques de cible", "Target marks")
     Mod(p, "marks")
     Toggle(p, "Marques : barre horizontale", "Marks: horizontal bar", function() return DB.marks.horizontal end,
         function(v) DB.marks.horizontal = v; CQ.ApplyMarks() end,
@@ -1053,6 +1265,7 @@ local function BuildOptions()
         function(v) DB.marks.alpha = v; CQ.ApplyMarks() end, 0.1, 0, 1,
         "Le fond derrière les marques : 0 = invisible, 1 = noir.", "The background behind the marks: 0 = invisible, 1 = black.")
     -- (rares déplacé ici : la page Alertes débordait)
+    Heading(p, "Monstres rares", "Rare monsters")
     Mod(p, "rares")
     Toggle(p, "Monstre rare : son", "Rare monster: sound", function() return DB.rares.sound end, function(v) DB.rares.sound = v end,
         "Un son d'alerte quand un monstre rare est repéré (si le son général est allumé).", "A warning sound when a rare monster is spotted (if the general sound is on).")
@@ -1060,6 +1273,7 @@ local function BuildOptions()
     ---------------------------------------------------------------- Groupe et buffs
     p = NewPage("group", "Groupe et buffs", "Group and buffs", "Rappel de buffs, debuffs, dissipation du groupe et pings.",
         "Buff reminder, debuffs, group dispel and pings.")
+    Heading(p, "Buffs", "Buffs")
     Mod(p, "buffs")
     Stepper(p, "Rappel de buffs : taille", "Buff reminder: size", function() return DB.buffs.scale end,
         function(v) DB.buffs.scale = v; CQ.UpdateBuffs() end, 0.1, 0.5, 3,
@@ -1070,6 +1284,7 @@ local function BuildOptions()
         "Combien de secondes avant la fin du buff (pour les buffs d'au moins 5 minutes).", "How many seconds before the buff ends (for buffs of at least 5 minutes).", "%d s")
     Toggle(p, "Buff qui va finir : son", "Buff running out: sound", function() return DB.buffs.expireSound end,
         function(v) DB.buffs.expireSound = v end, "Un petit son avec le message (si le son général est allumé).", "A small sound with the message (if the general sound is on).")
+    Heading(p, "Debuffs et dissipation", "Debuffs and dispel")
     Mod(p, "debuffs")
     Mod(p, "decurse")
     Toggle(p, "Dissipation : familiers", "Dispel: pets", function() return DB.decurse.pets end,
@@ -1083,9 +1298,15 @@ local function BuildOptions()
     Stepper(p, "Dissipation : taille", "Dispel: size", function() return DB.decurse.scale end,
         function(v) DB.decurse.scale = v; CQ.UpdateDecurse() end, 0.1, 0.5, 3,
         "La taille des carrés du groupe.", "The size of the group squares.")
+    Heading(p, "En groupe", "In a group")
     Mod(p, "pull")
+    Stepper(p, "Pull : durée du décompte", "Pull: countdown length", function() return DB.pull.sec or 10 end,
+        function(v) DB.pull.sec = v end, 1, 3, 20,
+        "Combien de secondes entre le clic sur « Pull » et l'attaque (de 3 à 20).",
+        "How many seconds between clicking « Pull » and the attack (from 3 to 20).", "%d s")
     Mod(p, "inspect")
     Mod(p, "give")
+    Heading(p, "Pings", "Pings")
     Mod(p, "pings")
     Row(p, "Ping avec", "Ping with", function() return "|cffffd100" .. CQ.PingComboText() .. "|r" end,
         function() CQ.NextPingCombo() end,
@@ -1097,8 +1318,8 @@ local function BuildOptions()
         "Pings also work by clicking a spell on your bars (to say « I have it » / « it's ready »).")
 
     ---------------------------------------------------------------- Sacs et marchand
-    p = NewPage("bags", "Sacs et marchand", "Bags and merchant", "Tes sacs, le marchand et les métiers.",
-        "Your bags, the merchant and professions.")
+    p = NewPage("bags", "Sacs et marchand", "Bags and merchant", "Tes sacs, ce que portent tes autres personnages, le marchand et les métiers.",
+        "Your bags, what your other characters carry, the merchant and professions.")
     Heading(p, "Sacs", "Bags")
     Mod(p, "bags")
     Toggle(p, "Sacs : rangés par groupes", "Bags: sorted by groups", function() return DB.bags.groups end,
@@ -1118,6 +1339,7 @@ local function BuildOptions()
         "Plus petite ou plus grande (de 0,5 à 2).", "Smaller or bigger (from 0.5 to 2).")
     Action(p, "Ouvrir les sacs", "Open the bags", Hide(function() CQ.BagsCommand("") end),
         "Ouvre la fenêtre des sacs.", "Opens the bag window.", true)
+    Mod(p, "alts")
     Heading(p, "Marchand", "Merchant")
     Mod(p, "repair")
     Mod(p, "junk")
@@ -1204,6 +1426,7 @@ local function BuildOptions()
     local function ChatToggle(key, fr, en, tfr, ten)
         Toggle(p, fr, en, function() return DB.chat[key] end, function(v) DB.chat[key] = v; CQ.ApplyChat() end, tfr, ten)
     end
+    Heading(p, "Confort", "Comfort")
     ChatToggle("copy", "Bouton copier", "Copy button", "Une petite icône en haut à droite de chaque fenêtre de tchat : son texte, prêt à copier.",
         "A small icon at the top right of each chat window: its text, ready to copy.")
     ChatToggle("urls", "Liens web cliquables", "Clickable web links", "Les adresses web deviennent des liens bleus : un clic pour les copier.",
@@ -1220,11 +1443,13 @@ local function BuildOptions()
         "Shift + wheel: to the very top or bottom of the chat.")
     ChatToggle("lines", "Garder 1000 lignes", "Keep 1000 lines", "Plus de messages gardés pour remonter le tchat (à la prochaine connexion).",
         "More messages kept to scroll back (from the next login).")
+    Heading(p, "Messages", "Messages")
     ChatToggle("levels", "Niveau des joueurs", "Players' level", "Le niveau devant le nom ([40:Agla]), en couleur de difficulté : ta guilde, ton groupe, tes amis et les joueurs ciblés ou survolés.",
         "The level before the name ([40:Agla]), in difficulty colour: your guild, group, friends and players you target or hover.")
     ChatToggle("mention", "Ton nom cité", "Your name mentioned", "Quand quelqu'un écrit ton nom : il passe en orange, avec un petit son.",
         "When someone writes your name: it turns orange, with a small sound.")
     ChatToggle("whisperSound", "Son des chuchotements", "Whisper sound", "Un petit son quand on te chuchote.", "A small sound when someone whispers to you.")
+    Heading(p, "Anti-spam", "Anti-spam")
     ChatToggle("spam", "Cacher les vendeurs d'or", "Hide gold sellers",
         "Les pubs pour de l'or ou du « boost » contre de l'argent (un site ou un prix en euros ET un mot de vente). Jamais ta guilde, tes amis ni ton groupe.",
         "Ads for gold or \"boosts\" for real money (a website or a real-money price AND a selling word). Never your guild, friends or group.")
@@ -1281,6 +1506,7 @@ local function BuildOptions()
     ---------------------------------------------------------------- Interface (les petits addons absorbés)
     p = NewPage("ui", "Interface", "Interface", "Fenêtres du jeu, Alt + clic sur les objets, score des objets, export SimulationCraft.",
         "Game windows, Alt + click on items, item score, SimulationCraft export.")
+    Heading(p, "Fenêtres du jeu", "Game windows")
     Mod(p, "move")
     Toggle(p, "Garder la place des fenêtres", "Keep window places", function() return DB.move.keep end, function(v) DB.move.keep = v end,
         "Oui : les fenêtres gardent leur place d'une connexion à l'autre. Non : jusqu'à la déconnexion.",
@@ -1288,6 +1514,7 @@ local function BuildOptions()
     Toggle(p, "Fenêtres : Maj pour déplacer", "Windows: Shift to move", function() return DB.move.shift end, function(v) DB.move.shift = v end,
         "Oui : il faut tenir Maj pour déplacer une fenêtre (pas de déplacement par erreur).",
         "Yes: hold Shift to move a window (no moving by mistake).")
+    Heading(p, "Objets et carte", "Items and map")
     Mod(p, "salvage")
     Mod(p, "mappins")
     Mod(p, "score")
@@ -1299,6 +1526,7 @@ local function BuildOptions()
         function(v) DB.score.reward = v end,
         "À la fin d'une quête à choix : la récompense qui améliore le plus ton équipement pour ta spé est encadrée en vert ; sinon celle qui se vend le plus cher, en jaune.",
         "When finishing a quest with a choice: the reward that improves your gear the most for your spec gets a green frame; otherwise the one that sells for the most, in yellow.")
+    Heading(p, "Partager et importer", "Share and import")
     Action(p, "Export SimulationCraft", "SimulationCraft export", function() CQ.SimcCommand() end,
         "Le texte de ton personnage (talents, équipement) à coller dans SimulationCraft ou Raidbots (/chill simc).",
         "Your character's text (talents, gear) to paste into SimulationCraft or Raidbots (/chill simc).", true)
@@ -1311,6 +1539,7 @@ local function BuildOptions()
         "Rouvre le choix du premier lancement : tout, l'essentiel ou le minimum.",
         "Reopens the first-launch choice: everything, the essentials or the minimum.")
 
+    Heading(p, "Confort", "Comfort")
     Mod(p, "noduel")
     Mod(p, "farcam")
 
@@ -1347,6 +1576,7 @@ local function BuildOptions()
     ---------------------------------------------------------------- HUD de récolte
     p = NewPage("hud", "HUD de récolte", "Gathering HUD", "La minicarte en grand au milieu de l'écran, pour les plantes et les filons.",
         "The minimap, big in the middle of the screen, for herbs and veins.")
+    Heading(p, "HUD de récolte", "Gathering HUD")
     Action(p, "Allumer / éteindre le HUD", "Turn the HUD on / off", function() CQ.ToggleHud() end,
         "La minicarte en grand et transparente au centre de l'écran : plantes et filons sans quitter le jeu des yeux (/chill hud, ou une touche).",
         "The minimap, big and transparent in the middle of the screen: herbs and veins without looking away (/chill hud, or a key).")
@@ -1366,6 +1596,7 @@ local function BuildOptions()
     Stepper(p, "HUD : opacité de la carte", "HUD: map opacity", function() return DB.hud.alpha end, function(v) DB.hud.alpha = v; CQ.UpdateHud() end, 0.1, 0, 1,
         "0 : seuls les points (plantes, filons, groupe) se voient. 1 : la carte entière.", "0: only the dots (herbs, veins, group) show. 1: the whole map.")
 
+    Heading(p, "Plantes et filons", "Herbs and veins")
     Mod(p, "gather")
     Toggle(p, "Plantes et filons : minicarte", "Herbs and veins: minimap", function() return DB.gather.mini ~= false end,
         function(v) DB.gather.mini = v; CQ.GatherRefresh() end,
@@ -1385,6 +1616,7 @@ local function BuildOptions()
     ---------------------------------------------------------------- Petits plus (Plumber)
     p = NewPage("plus", "Butin et familier", "Loot and pet", "Ramassage rapide, liste du butin, bonheur du familier, objets de quête.",
         "Fast looting, loot list, pet happiness, quest items.")
+    Heading(p, "Butin", "Loot")
     Mod(p, "loot")
     Toggle(p, "Butin : ramassage éclair", "Loot: instant pickup", function() return DB.loot.fast end, function(v) DB.loot.fast = v end,
         "Oui : tout est pris d'un coup, sans attendre l'ouverture de la fenêtre de butin.", "Yes: everything is taken at once, without waiting for the loot window.")
@@ -1398,8 +1630,10 @@ local function BuildOptions()
         CQ.LootFeedAdd(T("Lin", "Linen Cloth"), 132889, 1, 3)
         CQ.LootFeedAdd(T("Épée de démonstration", "Demo sword"), 135274, 3, 1)
     end, "Montre la liste avec deux objets pour la placer (Alt + glisser).", "Shows the list with two items so you can place it (Alt + drag).", true)
+    Heading(p, "Familier et infobulles", "Pet and tooltips")
     Mod(p, "pet")
     Mod(p, "questtip")
+    Heading(p, "Danger", "Danger")
     Mod(p, "danger")
     Toggle(p, "Sors de là : son", "Get out: sound", function() return DB.danger.sound end, function(v) DB.danger.sound = v end,
         "Un son en plus du message à l'écran.", "A sound on top of the on-screen message.")
@@ -1408,8 +1642,9 @@ local function BuildOptions()
     Action(p, "Essayer l'alarme", "Try the alarm", function() CQ.DangerTest() end, "Fait sonner l'alarme une fois.", "Sounds the alarm once.", true)
 
     ---------------------------------------------------------------- Consommables et métiers
-    p = NewPage("conso", "Consommables et métiers", "Consumables and crafting", "Barre des consommables, recettes qui utilisent un composant.",
-        "Consumables bar, recipes that use a reagent.")
+    p = NewPage("conso", "Consommables et métiers", "Consumables and crafting", "Barre des consommables, macro manger / boire, et ce que valent tes objets (prix, profit, désenchantement).",
+        "Consumables bar, eat / drink macro, and what your items are worth (prices, profit, disenchanting).")
+    Heading(p, "Consommables", "Consumables")
     Mod(p, "cons")
     Mod(p, "foodmacro")
     Action(p, "Prendre la macro CQ Repas", "Pick up the CQ Repas macro", function() CQ.PickupFoodMacro() end,
@@ -1417,24 +1652,18 @@ local function BuildOptions()
         "The « eat / drink » macro on your cursor: drop it on an action bar.")
     Toggle(p, "Mage : boutons d'invocation", "Mage: conjure buttons", function() return DB.cons.mage end, function(v) DB.cons.mage = v; CQ.UpdateConsBar() end,
         "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
+    Heading(p, "Objets : prix et infobulles", "Items: prices and tooltips")
     Mod(p, "usedin")
     Mod(p, "sellprice")
     Mod(p, "ah")
     Mod(p, "profit")
     Mod(p, "detip")
-    Mod(p, "alts")
-    Mod(p, "groupwatch")
-    Toggle(p, "Quêtes du groupe : son", "Group quests: sound", function() return DB.groupwatch.sound end, function(v) DB.groupwatch.sound = v end,
-        "Un petit son quand un membre du groupe avance dans une quête que tu as aussi.", "A small sound when a group member progresses a quest you also have.")
-    Mod(p, "tracker")
-    Toggle(p, "Suivi : cacher celui du jeu", "Tracker: hide the game's", function() return DB.tracker.hideBlizzard end, function(v) DB.tracker.hideBlizzard = v; CQ.UpdateTracker() end,
-        "Cache le suivi de quêtes du jeu (/reload pour le remettre).", "Hides the game's quest tracker (/reload to bring it back).")
-    Stepper(p, "Suivi : lignes au plus", "Tracker: max lines", function() return DB.tracker.max end, function(v) DB.tracker.max = v; CQ.UpdateTracker() end, 5, 10, 60,
-        "Le suivi s'arrête après ce nombre de lignes.", "The tracker stops after this many lines.", "%d")
+
 
     ---------------------------------------------------------------- Personnage : portraits, réputation, portails
     p = NewPage("perso", "Personnage", "Character", "Portraits, vie et mana critiques, réputation, portails du mage.",
         "Portraits, critical health and mana, reputation, mage portals.")
+    Heading(p, "Portraits", "Portraits")
     Mod(p, "frames")
     Toggle(p, "Portraits : cible de la cible", "Portraits: target of target", function() return DB.frames.tot ~= false end,
         function(v) DB.frames.tot = v; CQ.UpdateUnitFrames() end,
@@ -1447,6 +1676,7 @@ local function BuildOptions()
     Stepper(p, "Portraits : taille", "Portraits: size", function() return DB.frames.scale end,
         function(v) DB.frames.scale = v; CQ.UpdateUnitFrames() end, 0.05, 0.6, 2,
         "1 : taille normale. Change hors combat seulement.", "1: normal size. Changes out of combat only.")
+    Heading(p, "Vie et mana critiques", "Critical health and mana")
     Mod(p, "low")
     Stepper(p, "Vie critique sous (%)", "Critical health below (%)", function() return DB.alerts.lowHealth end,
         function(v) DB.alerts.lowHealth = v if CQ.CheckLow then CQ.CheckLow() end end, 5, 10, 60,
@@ -1467,6 +1697,7 @@ local function BuildOptions()
     LowToggle("lowIcons", "Vie et mana critiques : voyants (potions)", "Critical health and mana: lights (potions)",
         "Les deux potions qui clignotent à côté du portrait. Éteintes : seulement les cadres.",
         "The two flashing potions next to the portrait. Off: only the frames.")
+    Heading(p, "Réputation", "Reputation")
     Mod(p, "rep")
     Toggle(p, "Réputation : barre à l'écran", "Reputation: on-screen bar", function() return DB.rep.bar end,
         function(v) DB.rep.bar = v end,
@@ -1478,6 +1709,7 @@ local function BuildOptions()
         function(v) DB.rep.watch = v end,
         "La barre de réputation du jeu passe sur la dernière faction qui a progressé.",
         "The game's reputation bar switches to the last faction that went up.")
+    Heading(p, "Mage", "Mage")
     Mod(p, "ports")
     Toggle(p, "Portails : dans l'horloge", "Portals: in the clock", function() return DB.ports.clock ~= false end,
         function(v) DB.ports.clock = v; CQ.UpdatePorts() end,
@@ -1506,8 +1738,8 @@ local function BuildOptions()
     ---------------------------------------------------------------- Barres d'action (comme Bartender)
     p = NewPage("actionbars", "Barres d'action", "Action bars", "Tes barres à toi : placement, touches, lisibilité (si Bartender est chargé, il garde la main).",
         "Your own bars: placement, keys, readability (if Bartender is loaded, it stays in charge).")
+    Heading(p, "Barres ChillQuest", "ChillQuest bars")
     Mod(p, "actionbars")
-    Mod(p, "fadebars")
     local function BarToggle(key, fr, en, tfr, ten)
         Toggle(p, fr, en, function() return DB.actionbars[key] end, function(v) DB.actionbars[key] = v; CQ.UpdateBars() end, tfr, ten)
     end
@@ -1531,6 +1763,12 @@ local function BuildOptions()
         "Survole un bouton et appuie sur une touche. Suppr : enlever. Échap : terminer.",
         "Hover a button and press a key. Delete: remove. Esc: done.")
 
+    Heading(p, "Barres du jeu (barres ChillQuest éteintes)", "Game bars (ChillQuest bars off)")
+    Mod(p, "fadebars")
+    Stepper(p, "Barres effacées : transparence", "Faded bars: transparency", function() return DB.fadebars.alpha or 0 end,
+        function(v) DB.fadebars.alpha = v; CQ.UpdateFadeBars() end, 0.1, 0, 0.8,
+        "Ce qui reste visible des barres du jeu hors combat : 0 = elles disparaissent, 0,8 = presque normales.",
+        "How much of the game bars stays visible out of combat: 0 = they disappear, 0.8 = almost normal.", "%.1f")
     ---------------------------------------------------------------- Réglage d'une barre
     p = NewPage("barconf", "Barres d'action : réglage", "Action bars: setup", "Chaque barre à sa façon : nombre de boutons, colonnes, taille, forme, quand elle se montre.",
         "Each bar its own way: number of buttons, columns, size, shape, when it shows.")
@@ -1560,7 +1798,7 @@ local function BuildOptions()
 
     ---------------------------------------------------------------- Tout d'un coup d'œil (l'ancienne fenêtre des modules)
     p = NewPage("all", "Tout d'un coup d'œil", "At a glance", "Chaque partie de l'addon : un clic l'allume ou l'éteint.",
-        "Every part of the addon: one click turns it on or off.")
+        "Every part of the addon: one click turns it on or off.", true)
     -- rangée par onglet (dans l'ordre des onglets), deux colonnes, et la molette pour défiler (demandé le 20/12 :
     -- 60 lignes serrées dans une page, ce n'était plus lisible)
     do
@@ -1578,7 +1816,7 @@ local function BuildOptions()
             if pg.key ~= "all" and pg.key ~= "keys" then
                 local g = { fr = pg.fr, en = pg.en, list = {} }
                 for _, m in ipairs(MODULES) do
-                    if MOD_PAGE[m.id] == pg then g.list[#g.list + 1] = m seen[m] = true end
+                    if MOD_PAGE[m.id] and MOD_PAGE[m.id] == (pg.body or pg) then g.list[#g.list + 1] = m seen[m] = true end
                 end
                 if #g.list > 0 then groups[#groups + 1] = g end
             end
@@ -1640,6 +1878,8 @@ local function BuildOptions()
             zone:SetSize(PAGE_W, STEP)
             zone:EnableMouse(true)
             SetHelp(zone, lastKey[1], lastKey[2], lastTip[1], lastTip[2])
+            -- aussi dans la recherche : « Pêche > Double-clic droit : pêcher »
+            Index(p, zone, lastKey[1] .. " : " .. dfr, lastKey[2] .. ": " .. den, lastTip[1], lastTip[2], p.y)
         end
         p.y = p.y - STEP
     end
@@ -1698,14 +1938,25 @@ local function BuildOptions()
     KeyLine(nil, nil, "Maj + clic : tout mettre au meilleur rang", "Shift + click: set everything to the best rank")
     KeyLine("Barre des marques", "Mark bar", "Clic : sur la cible ; clic droit : au sol", "Click: on the target; right-click: on the ground",
         "La barre des marques de raid (tête de mort, croix...) : une marque sur ta cible, ou au sol.",
-        "The raid mark bar (skull, cross...): a mark on your target, or on the ground.")    KeyLine("Icônes des sacs", "Bag icons", "Clic : montrer / cacher ; Maj : ce sac seul", "Click: show / hide; Shift: this bag only",
+        "The raid mark bar (skull, cross...): a mark on your target, or on the ground.")
+    KeyLine("Icônes des sacs", "Bag icons", "Clic : montrer / cacher ; Maj : ce sac seul", "Click: show / hide; Shift: this bag only",
         "Les petits sacs en bas de la fenêtre des sacs de ChillQuest.", "The small bags at the bottom of ChillQuest's bag window.")
     KeyLine("Provisions du mage", "Mage supplies", "Clic : eau ; clic droit : nourriture", "Click: water; right-click: food",
         "L'icône qui apparaît quand tu manques d'eau ou de nourriture invoquée.", "The icon that shows up when you run low on conjured water or food.")
     KeyLine("Bouton Idée", "Idea button", "Clic : écrire ; clic droit : la liste", "Click: write; right-click: the list",
         "Le bouton Idée sous l'horloge : note une idée pour améliorer ChillQuest.", "The Idea button under the clock: write down an idea to improve ChillQuest.")
     KeyLine("Minicarte", "Minimap", "Clic : options ; clic droit : langue", "Click: options; right-click: language",
-        "Le bouton ChillQuest au bord de la minicarte.", "The ChillQuest button on the edge of the minimap.")end
+        "Le bouton ChillQuest au bord de la minicarte.", "The ChillQuest button on the edge of the minimap.")
+
+    -- chaque page défilante : la hauteur de ses réglages (la molette s'arrête au dernier)
+    for _, pg in ipairs(pages) do
+        local c = pg.body
+        if c then
+            EndLine(c)
+            c:SetHeight(-c.y + 8)
+        end
+    end
+end
 
 -- tab : l'onglet à montrer (sinon le dernier ouvert) ; la fenêtre ouverte sur un autre onglet y passe
 local function OpenOptions(tab)

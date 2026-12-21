@@ -156,6 +156,10 @@ function M:GetValue() return self._value or 0 end
 function M:GetMinMaxValues() return self._min or 0, self._max or 1 end
 function M:SetMinMaxValues(a, b) self._min, self._max = a, b end
 function M:IsMouseOver() return false end
+function M:SetVerticalScroll(v) self._vscroll = v end
+function M:GetVerticalScroll() return self._vscroll or 0 end
+function M:SetScrollChild(c) self._scrollChild = c end
+function M:GetScrollChild() return self._scrollChild end
 function M:GetFrameStrata() return self._strata or "MEDIUM" end
 function M:SetFrameStrata(s) self._strata = s end
 function M:GetFrameLevel() return 1 end
