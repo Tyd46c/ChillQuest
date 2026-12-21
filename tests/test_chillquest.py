@@ -1462,6 +1462,22 @@ class Mort(Base):
         self.jeu.sim.advance(1)
         self.assertEqual(self.jeu.sortie().count("Quête prête à rendre"), 1)
         self.sans_erreur()
+    def test_banque_deplacable_seule(self):
+        """Demandé le 21/12 : la fenêtre de la banque se déplace seule et garde sa place ; Maj + clic droit la recolle."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            ChillQuestBank:Show()
+            ChillQuestBank:GetScript('OnDragStart')(ChillQuestBank)
+            ChillQuestBank:ClearAllPoints() ChillQuestBank:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', 50, -60)
+            ChillQuestBank:GetScript('OnDragStop')(ChillQuestBank)
+            ChillQuestBank:Hide() ChillQuestBank:Show()
+        """)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.bags.bankPos.x"), 50)
+        self.assertEqual(self.jeu.eval("(select(4, ChillQuestBank:GetPoint(1)))"), 50)
+        self.jeu.run("SIM.shift = true ChillQuestBank:GetScript('OnMouseUp')(ChillQuestBank, 'RightButton') SIM.shift = false")
+        self.assertIsNone(self.jeu.eval("ChillQuestDB.bags.bankPos"))
+        self.assertTrue(self.jeu.eval("select(2, ChillQuestBank:GetPoint(1)) == ChillQuestBags"))
+        self.sans_erreur()
     def test_prix_de_l_hotel_des_ventes(self):
         """Idée du 21/12 (Auctionator) : prix retenus, coût des courses, bouton HV, liste ouverte à l'HV."""
         self.jeu.connexion()

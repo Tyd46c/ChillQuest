@@ -1270,6 +1270,31 @@ bankWin.bg = bankWin:CreateTexture(nil, "BACKGROUND")
 bankWin.bg:SetAllPoints()
 bankWin.bg:SetColorTexture(0.05, 0.05, 0.07, 0.92)
 bankWin:SetPoint("BOTTOMRIGHT", win, "BOTTOMLEFT", -8, 0)
+-- la banque se déplace seule (demandé le 21/12) : glisser la pose où tu veux, et elle y reste ;
+-- Maj + clic droit : elle revient collée à gauche des sacs
+local function BankNextToBags()
+    bankWin:ClearAllPoints()
+    bankWin:SetPoint("BOTTOMRIGHT", win, "BOTTOMLEFT", -8, 0)
+end
+bankWin:SetMovable(true)
+bankWin:RegisterForDrag("LeftButton")
+bankWin:SetScript("OnDragStart", function(self) if not Busy() then self:StartMoving() end end)
+bankWin:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    if DB then
+        DB.bags.bankPos = DB.bags.bankPos or {}
+        CQ.SavePos(self, DB.bags.bankPos)
+    end
+end)
+bankWin:SetScript("OnMouseUp", function(self, button)
+    if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and DB then
+        DB.bags.bankPos = nil
+        BankNextToBags()
+    end
+end)
+local function PlaceBank()
+    if DB and DB.bags.bankPos and DB.bags.bankPos.point then CQ.ApplyPos(bankWin, DB.bags.bankPos) else BankNextToBags() end
+end
 bankWin:Hide()
 table.insert(UISpecialFrames, "ChillQuestBank")
 CQ.Skin(bankWin, true)
@@ -1647,7 +1672,7 @@ bankWin:SetScript("OnHide", function()
     CQ.HideUse()
     if not bankClosing then CloseBank() end
 end)
-bankWin:SetScript("OnShow", function() Refresh(bankView) end)
+bankWin:SetScript("OnShow", function() PlaceBank() Refresh(bankView) end)
 
 On("BANKFRAME_OPENED", function()
     bankOpen = true
