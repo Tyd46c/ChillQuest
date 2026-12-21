@@ -237,6 +237,16 @@ if EventRegistry and EventRegistry.RegisterCallback then
 end
 CQ.Link, CQ.OnLink = Link, OnLink
 
+-- le jeu écrit parfois le pluriel en code : « 0/10 |4personnage tué:personnages tués; » (vu le 21/12).
+-- On garde la bonne forme selon le dernier nombre écrit avant le code.
+function CQ.Plural(s)
+    if type(s) ~= "string" or not s:find("|4", 1, true) then return s end
+    return (s:gsub("([^|]-)|4([^:;]*):([^;]*);", function(before, one, many)
+        local num = tonumber(before:match("(%d+)%D*$") or "")
+        return before .. ((num == 1) and one or many)
+    end))
+end
+
 -- réécrit les textes dans la langue en cours ; full = aussi les textes calculés (changement en jeu)
 local function ApplyLanguage(full)
     for i = 1, #labels do

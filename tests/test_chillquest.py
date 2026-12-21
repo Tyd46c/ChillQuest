@@ -7240,6 +7240,9 @@ class PetitsAddonsAbsorbes(Base):
         inconnu = "|Hplayer:Max:1|h[Max]|h : yo"
         self.assertEqual(self.jeu.eval("SIM.ns.ChatAddLevels(%r)" % inconnu), inconnu)   # jamais vu : rien
         self.jeu.run("ChillQuestDB.chat.font = 'arial' ChillQuestDB.chat.spacing = 3 SIM.ns.ApplyChat()")
+        # pluriel codé du jeu (vu le 21/12) : « 0/10 |4personnage tué:personnages tués; »
+        self.assertEqual(self.jeu.eval("SIM.ns.Plural('Tigre : 0/10 |4personnage tué:personnages tués;')"), "Tigre : 0/10 personnages tués")
+        self.assertEqual(self.jeu.eval("SIM.ns.Plural('Patte : 0/1 |4objet:objets;')"), "Patte : 0/1 objet")
         self.sans_erreur()
 class IntegrationsSuite(unittest.TestCase):
     def setUp(self):

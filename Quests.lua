@@ -93,6 +93,8 @@ local function ChainText(questID)
 end
 
 -- objectifs d'une quête : { {text=, done=}, ... }
+local Plural = CQ.Plural
+
 local function Objectives(questID)
     local out = {}
     if C_QuestLog and C_QuestLog.GetQuestObjectives then
@@ -100,7 +102,7 @@ local function Objectives(questID)
         if ok and type(objs) == "table" then
             for _, o in ipairs(objs) do
                 if o.text and o.text ~= "" then
-                    out[#out + 1] = { text = o.text, done = o.finished and true or false }
+                    out[#out + 1] = { text = Plural(o.text), done = o.finished and true or false }
                 end
             end
         end

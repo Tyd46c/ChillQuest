@@ -124,7 +124,7 @@ local function Rebuild(scanned)
             for k, o in ipairs(ok and type(objs) == "table" and objs or {}) do
                 if type(o) == "table" and type(o.text) == "string" and o.text ~= "" then
                     local have, need = Progress(o)
-                    local e = { quest = title, text = o.text, have = have, need = need, done = o.finished and true or false,
+                    local e = { quest = title, text = CQ.Plural(o.text), have = have, need = need, done = o.finished and true or false,
                                 item = o.type == "item" or nil }
                     list[k] = e
                     if not e.done and (o.type == "monster" or o.type == nil) then kills[#kills + 1] = e end

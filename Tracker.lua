@@ -172,7 +172,9 @@ local function Refresh()
                 local okO, objs = pcall(C_QuestLog.GetQuestObjectives, q.id)
                 local list = {}
                 for _, o in ipairs(okO and objs or {}) do
-                    if o.text and o.text ~= "" then list[#list + 1] = o end
+                    if o.text and o.text ~= "" then
+                        list[#list + 1] = setmetatable({ text = CQ.Plural(o.text) }, { __index = o })
+                    end
                 end
                 -- beaucoup d'objectifs (vu le 20/12 : les pages des « Vertes collines », quinze lignes
                 -- presque pareilles) : seulement ceux qui restent, trois au plus, et le compte du reste
