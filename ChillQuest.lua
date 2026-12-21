@@ -138,7 +138,8 @@ local defaults = {
     danger = { on = true, sound = true, drop = 15 },
     usedin = { on = true, map = {} },                                 -- « sert à fabriquer » (UsedIn.lua)
     cons = { on = true, mage = true },
-    give = { on = true },                  -- mage : bouton « donner eau et nourriture » (MageGive.lua)
+    give = { on = true },
+    fsr = { on = true },                   -- règle des 5 secondes, classes à mana (FiveSecond.lua)                  -- mage : bouton « donner eau et nourriture » (MageGive.lua)
     autoq = { accept = false, turnin = false },   -- prendre / rendre les quêtes tout seul (AutoQuest.lua)
     ah = { on = true, prices = {} },       -- prix de l'hôtel des ventes (Auction.lua), pour tous les personnages
     sellprice = { on = true },                                        -- prix de vente dans l'infobulle (SellPrice.lua)

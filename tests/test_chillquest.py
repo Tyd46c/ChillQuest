@@ -1462,6 +1462,22 @@ class Mort(Base):
         self.jeu.sim.advance(1)
         self.assertEqual(self.jeu.sortie().count("Quête prête à rendre"), 1)
         self.sans_erreur()
+    def test_regle_des_cinq_secondes(self):
+        """Idée du 21/12 (FiveSecondRule) : la barre apparaît après un sort à mana, 5 s, pas après un sort gratuit."""
+        self.jeu.run("""
+            UnitPowerType = function() return 0, 'MANA' end
+            C_Spell = C_Spell or {}
+            C_Spell.GetSpellPowerCost = function(id) if id == 116 then return { { type = 0, cost = 25 } } end return {} end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 6603)        # attaque : gratuite
+        self.assertFalse(self.jeu.eval("ChillQuestFiveSecond:IsShown()"))
+        self.jeu.sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 116)         # éclair de givre
+        self.assertTrue(self.jeu.eval("ChillQuestFiveSecond:IsShown()"))
+        self.jeu.sim.advance(6)
+        self.jeu.run("SIM.onupdate(0.1)")
+        self.assertFalse(self.jeu.eval("ChillQuestFiveSecond:IsShown()"))
+        self.sans_erreur()
     def test_banque_deplacable_seule(self):
         """Demandé le 21/12 : la fenêtre de la banque se déplace seule et garde sa place ; Maj + clic droit la recolle."""
         self.jeu.connexion()

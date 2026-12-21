@@ -358,6 +358,10 @@ local MODULES = {
       "Un bouton quand tu cibles un joueur ami : un clic ouvre l'échange avec un tas d'eau et de nourriture du bon niveau.",
       "A button when you target a friendly player: one click opens a trade with a stack of water and food of the right level.",
       function() return DB.give.on end, function(v) DB.give.on = v; CQ.UpdateMageGive() end, id = "give" },
+    { "Règle des 5 secondes", "Five-second rule",
+      "Classes à mana : après un sort qui coûte de la mana, une petite barre compte les 5 secondes pendant lesquelles ta mana ne remonte presque pas. Alt + glisser pour la déplacer.",
+      "Mana classes: after a spell that costs mana, a small bar counts the 5 seconds during which your mana barely comes back. Alt + drag to move it.",
+      function() return DB.fsr.on end, function(v) DB.fsr.on = v; if not v then CQ.FiveSecondBar:Hide() end end, id = "fsr" },
     { "Sons", "Sounds", "Les petits sons de l'addon (alertes, quête finie...).", "The addon's little sounds (alerts, quest done...).",
       function() return DB.sound end, function(v) DB.sound = v end, id = "sound" },
 }
@@ -950,6 +954,7 @@ local function BuildOptions()
         "Réglage du jeu : le nom au-dessus de chaque ennemi. Sans lui, les mobs de quête ne peuvent pas être mis en évidence.",
         "Game setting: the name above every enemy. Without it, quest mobs can't be highlighted.")
     Mod(p, "range")
+    Mod(p, "fsr")
     Mod(p, "marks")
     Toggle(p, "Marques : barre horizontale", "Marks: horizontal bar", function() return DB.marks.horizontal end,
         function(v) DB.marks.horizontal = v; CQ.ApplyMarks() end,
