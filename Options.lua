@@ -556,7 +556,8 @@ optFrame.under = optFrame:CreateTexture(nil, "BACKGROUND", nil, -8)
 optFrame.under:SetPoint("TOPLEFT", 5, -5)
 optFrame.under:SetPoint("BOTTOMRIGHT", -5, 5)
 optFrame.under:SetColorTexture(0.035, 0.035, 0.045, 0.97)
--- l'opacité du fond se choisit (onglet Général, demandé le 21/12) : 1 = opaque, 0.3 = on voit le jeu au travers
+-- l'opacité du fond se choisit (demandé le 21/12) : 1 = opaque, 0.3 = on voit le jeu au travers ;
+-- un curseur à glisser en bas à gauche de la fenêtre, toujours sous la main (plus bas)
 local function ApplyOptAlpha()
     local a = tonumber(DB and DB.optAlpha) or 0.97
     optFrame.under:SetColorTexture(0.035, 0.035, 0.045, a)
@@ -703,7 +704,7 @@ local function SortTabs()
         o.t:ClearAllPoints()
         -- deux colonnes, de haut en bas puis à droite ; beaucoup d'onglets : on les resserre
         local rows = math.ceil(#order / 2)
-        local step = math.min(TAB_STEP, math.floor((OPT_H + TABS_TOP - 12) / rows))
+        local step = math.min(TAB_STEP, math.floor((OPT_H + TABS_TOP - 40) / rows))   -- (en bas : le curseur d'opacité)
         local col, row = math.floor((i - 1) / rows), (i - 1) % rows
         o.t:SetSize(TAB_W, step - 2)
         o.t:SetPoint("TOPLEFT", SIDE_X + col * (TAB_W + 4), TABS_TOP - row * step)
@@ -1099,6 +1100,63 @@ foot:SetJustifyH("LEFT")
 SetL(foot, "Survole un réglage : son explication. Molette : faire défiler. Échap : fermer.",
     "Hover a setting: its explanation. Mouse wheel: scroll. Esc: close.")
 
+-- le curseur d'opacité, en bas à gauche sous les onglets : on glisse, la fenêtre change tout de suite
+do
+    local lbl = Label(optFrame, 11, 0.86, 0.86, 0.86)
+    lbl:SetFont(STANDARD_TEXT_FONT, 11, "")
+    lbl:SetPoint("BOTTOMLEFT", SIDE_X + 2, 16)
+    SetL(lbl, "Opacité", "Opacity")
+    local sl = CreateFrame("Slider", "ChillQuestOptionsAlpha", optFrame)
+    sl:SetOrientation("HORIZONTAL")
+    sl:SetSize(SIDE_W - 110, 16)
+    sl:SetPoint("BOTTOMLEFT", SIDE_X + 62, 14)
+    sl:SetMinMaxValues(0.3, 1)
+    sl:SetValueStep(0.01)
+    if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
+    sl:EnableMouse(true)
+    local track = sl:CreateTexture(nil, "BACKGROUND")
+    track:SetPoint("LEFT", 0, 0)
+    track:SetPoint("RIGHT", 0, 0)
+    track:SetHeight(4)
+    track:SetColorTexture(1, 1, 1, 0.18)
+    sl.fill = sl:CreateTexture(nil, "ARTWORK")
+    sl.fill:SetPoint("LEFT", 0, 0)
+    sl.fill:SetHeight(4)
+    sl.fill:SetColorTexture(1, 0.82, 0, 0.7)
+    local thumb = sl:CreateTexture(nil, "OVERLAY")
+    thumb:SetSize(10, 16)
+    thumb:SetColorTexture(1, 0.86, 0.3, 1)
+    sl:SetThumbTexture(thumb)
+    sl.val = Label(optFrame, 11, 1, 0.82, 0)
+    sl.val:SetFont(STANDARD_TEXT_FONT, 11, "")
+    sl.val:SetPoint("LEFT", sl, "RIGHT", 8, 0)
+    local function Show(v)
+        sl.val:SetText(math.floor(v * 100 + 0.5) .. " %")
+        sl.fill:SetWidth(math.max(1, (SIDE_W - 110) * (v - 0.3) / 0.7))
+    end
+    sl:SetScript("OnValueChanged", function(_, v)
+        v = math.floor((tonumber(v) or 0.97) * 100 + 0.5) / 100
+        if DB then DB.optAlpha = v end
+        ApplyOptAlpha()
+        Show(v)
+    end)
+    sl:SetScript("OnMouseWheel", function(self, d)
+        local v = math.max(0.3, math.min(1, (tonumber(DB and DB.optAlpha) or 0.97) + d * 0.05))
+        self:SetValue(v)
+        self:GetScript("OnValueChanged")(self, v)
+    end)
+    sl:EnableMouseWheel(true)
+    SetHelp(sl, "Opacité du fond", "Background opacity",
+        "Glisse vers la gauche pour voir le jeu à travers la fenêtre, à droite pour un fond tout à fait opaque. La molette marche aussi.",
+        "Slide left to see the game through the window, right for a fully opaque background. The mouse wheel works too.")
+    optFrame:HookScript("OnShow", function()
+        local v = tonumber(DB and DB.optAlpha) or 0.97
+        sl:SetValue(v)
+        Show(v)
+    end)
+    CQ.OptionsAlphaSlider = sl
+end
+
 local function BuildOptions()
     if optFrame.built then return end
     optFrame.built = true
@@ -1196,11 +1254,6 @@ local function BuildOptions()
         function(v) DB.coinIcons = v; if CQ.ApplyLanguage then CQ.ApplyLanguage(true) end end,
         "OUI : les petites pièces d'or, d'argent et de cuivre, comme dans le jeu. NON : « 12 po 3 pa 4 pc » en lettres.",
         "YES: the small gold, silver and copper coins, like in the game. NO: \"12g 3s 4c\" in letters.")
-    Stepper(p, "Fenêtre des options : opacité du fond", "Options window: background opacity",
-        function() return tonumber(DB.optAlpha) or 0.97 end,
-        function(v) DB.optAlpha = v ApplyOptAlpha() end, 0.05, 0.3, 1,
-        "Plus bas : on voit le jeu à travers la fenêtre. 1 : fond tout à fait opaque.",
-        "Lower: you see the game through the window. 1: fully opaque background.", "%.2f")
     Mod(p, "bugs")
     Heading(p, "Petits plus", "Little extras")
     Mod(p, "mail")

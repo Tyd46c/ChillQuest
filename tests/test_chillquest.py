@@ -5348,9 +5348,14 @@ class OngletsDesOptions(Base):
         e = "SIM.ns.OptionsFind('Argent avec les pièces')[1].w"
         self.assertTrue(self.jeu.eval(e + ".box ~= nil"))                  # une case à cocher
         self.assertEqual(self.jeu.eval(e + ".tick:IsShown()"), self.jeu.eval("ChillQuestDB.coinIcons ~= false"))
-        self.assertEqual(self.jeu.eval("SIM.ns.OptionsFind('opacité du fond')[1].page.key"), "general")
-        self.jeu.run("ChillQuestDB.optAlpha = 0.5 SIM.ns.ApplyOptAlpha()")
+        # un curseur à glisser sur la fenêtre elle-même (demandé le 21/12)
+        self.jeu.run("local s = ChillQuestOptionsAlpha s:GetScript('OnValueChanged')(s, 0.5)")
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestDB.optAlpha"), 0.5)
         self.assertAlmostEqual(self.jeu.eval("ChillQuestOptions.bg:GetAlpha()"), 0.5)
+        self.jeu.run("local s = ChillQuestOptionsAlpha s:GetScript('OnMouseWheel')(s, 1)")
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestDB.optAlpha"), 0.55)
+        self.jeu.run("local s = ChillQuestOptionsAlpha for i = 1, 20 do s:GetScript('OnMouseWheel')(s, -1) end")
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestDB.optAlpha"), 0.3)
         self.sans_erreur()
 
     def test_verrou_bloque_les_messages(self):
