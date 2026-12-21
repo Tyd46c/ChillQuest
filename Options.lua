@@ -329,6 +329,9 @@ local MODULES = {
     { "Prix de vente (infobulle)", "Vendor price (tooltip)", "Au survol d'un objet : ce que le marchand en donne, pour toute la pile. Si Auctionator est chargé, il le montre déjà.",
       "Hovering an item: what the vendor pays for it, for the whole stack. If Auctionator is loaded, it already shows it.",
       function() return DB.sellprice.on end, function(v) DB.sellprice.on = v end, id = "sellprice" },
+    { "Prix de l'hôtel des ventes", "Auction house prices", "ChillQuest retient les prix vus à l'hôtel des ventes et les montre dans l'infobulle. La liste de courses s'ouvre à côté de l'hôtel des ventes, avec un bouton HV par composant et le coût estimé.",
+      "ChillQuest remembers the prices seen at the auction house and shows them in the tooltip. The shopping list opens next to the auction house, with an AH button per reagent and the estimated cost.",
+      function() return DB.ah.on end, function(v) DB.ah.on = v end, id = "ah" },
     { "Objets de tes personnages", "Your characters' items", "Au survol d'un objet : qui d'autre parmi tes personnages en a, dans ses sacs ou sa banque. Chaque personnage est noté à sa connexion, sa banque à chaque visite.",
       "Hovering an item: which of your other characters has it, in bags or bank. Each character is recorded when it logs in, its bank on each visit.",
       function() return DB.alts.on end, function(v) DB.alts.on = v; if v and CQ.AltsSave then CQ.AltsSave() end end, id = "alts" },
@@ -1301,6 +1304,7 @@ local function BuildOptions()
         "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
     Mod(p, "usedin")
     Mod(p, "sellprice")
+    Mod(p, "ah")
     Mod(p, "alts")
     Mod(p, "groupwatch")
     Toggle(p, "Quêtes du groupe : son", "Group quests: sound", function() return DB.groupwatch.sound end, function(v) DB.groupwatch.sound = v end,

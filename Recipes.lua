@@ -505,6 +505,14 @@ local function ShopTotals()
     return order
 end
 
+-- combien de composants manquent encore (pour ouvrir la liste à l'hôtel des ventes)
+CQ.ShopMissing = function()
+    if not (DB and next(DB.shop or {})) then return 0 end
+    local n = 0
+    for _, c in ipairs(ShopTotals()) do if c.need > c.have then n = n + 1 end end
+    return n
+end
+
 -- La liste dans sa propre fenêtre (demandé le 20/12 : « mieux dans une fenêtre dédiée ») : les recettes
 -- (un clic sur la croix en retire une), puis les composants additionnés, rouges tant qu'il en manque.
 -- Elle se met à jour toute seule quand tes sacs changent.
@@ -544,6 +552,21 @@ local function ShopRow(i)
         end
         ShopRender()
     end)
+    -- « HV » : chercher ce composant à l'hôtel des ventes (seulement quand il est ouvert)
+    r.ah = CreateFrame("Button", nil, r)
+    r.ah:SetSize(22, 16)
+    r.ah:SetPoint("RIGHT")
+    r.ah.t = r.ah:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    r.ah.t:SetAllPoints()
+    r.ah.t:SetText("|cff71d5ff" .. T("HV", "AH") .. "|r")
+    r.ah:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(T("Chercher à l'hôtel des ventes", "Search the auction house"), 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    r.ah:SetScript("OnLeave", TipHide)
+    r.ah:SetScript("OnClick", function(self) if self.id then CQ.AHSearch(self.id, self.name) end end)
+    r.ah:Hide()
     shopWin.rows[i] = r
     return r
 end
@@ -567,7 +590,9 @@ local function BuildShopWin()
     shopWin.clear:SetPoint("BOTTOMRIGHT", -12, 10)
     shopWin.clear:SetScript("OnClick", function() CQ.ShopClear() end)
     shopWin.status = shopWin:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    shopWin.status:SetPoint("BOTTOMLEFT", 14, 14)
+    shopWin.status:SetPoint("BOTTOMLEFT", 14, 38)
+    shopWin.status:SetPoint("RIGHT", -12, 0)
+    shopWin.status:SetJustifyH("LEFT")
     shopWin:SetScript("OnHide", function() end)
     if UISpecialFrames then table.insert(UISpecialFrames, "ChillQuestShop") end    -- Échap la ferme
     shopWin:Hide()
@@ -576,9 +601,11 @@ end
 ShopRender = function()
     if not (shopWin and shopWin:IsShown()) then return end
     local y, i, all = -32, 0, {}
-    local function Line(text, icon, rid, gap)
+    local function Line(text, icon, rid, gap, ahId, ahName)
         i = i + 1
         local r = ShopRow(i)
+        r.ah.id, r.ah.name = ahId, ahName
+        r.ah:SetShown(ahId ~= nil and CQ.ahOpen == true)
         r:ClearAllPoints()
         y = y - (gap or 0)
         r:SetPoint("TOPLEFT", 12, y)
@@ -604,7 +631,7 @@ ShopRender = function()
             Line(x.e.name .. ((x.e.n or 1) > 1 and ("  |cffaaaaaax" .. x.e.n .. "|r") or ""), icon, x.rid)
         end
         Line("|cffffd100" .. T("Composants", "Reagents") .. "|r", nil, nil, 6)
-        local missing = 0
+        local missing, cost, priced = 0, 0, 0
         for _, c in ipairs(ShopTotals()) do
             local left = c.need - c.have
             local txt
@@ -614,14 +641,25 @@ ShopRender = function()
                 missing = missing + 1
                 txt = "|cffff5555" .. c.name .. "  " .. c.have .. "/" .. c.need .. string.format(T(" (il manque %d)", " (%d missing)"), left) .. "|r"
                 if c.alts > 0 then txt = txt .. "|cff999999" .. string.format(T(" · %d chez tes autres personnages", " · %d on your other characters"), c.alts) .. "|r" end
+                local p = CQ.AHPrice and CQ.AHPrice(c.id)
+                if p then cost, priced = cost + p * left, priced + 1 end
             end
-            Line(txt, C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(c.id) or nil)
+            Line(txt, C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(c.id) or nil, nil, nil,
+                left > 0 and c.id or nil, c.name)
         end
-        shopWin.status:SetText(missing == 0 and ("|cff55ff55" .. T("Tu as tout !", "You have everything!") .. "|r") or "")
+        if missing == 0 then
+            shopWin.status:SetText("|cff55ff55" .. T("Tu as tout !", "You have everything!") .. "|r")
+        elseif priced > 0 then           -- coût estimé avec les prix vus à l'hôtel des ventes
+            shopWin.status:SetText(string.format(T("À acheter : environ %s", "To buy: about %s"), CQ.Money(cost))
+                .. (priced < missing and ("|cff999999 " .. string.format(T("(%d sans prix)", "(%d unpriced)"), missing - priced) .. "|r") or ""))
+            all[#all + 1] = shopWin.status:GetText()
+        else
+            shopWin.status:SetText("")
+        end
     end
     if #rec == 0 then shopWin.status:SetText("") end
     for k = i + 1, #(shopWin.rows or {}) do shopWin.rows[k]:Hide() end
-    shopWin:SetHeight(-y + 44)
+    shopWin:SetHeight(-y + 66)
     shopWin.fullText = table.concat(all, "\n")        -- texte complet (tests)
 end
 

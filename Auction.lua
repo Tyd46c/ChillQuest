@@ -1,0 +1,138 @@
+-- ChillQuest - hôtel des ventes (idée du 21/12, comme Auctionator, en simple) :
+--   * quand tu regardes l'hôtel des ventes, ChillQuest retient le prix le plus bas de chaque objet vu
+--     (pour tous tes personnages) ;
+--   * au survol d'un objet, ce prix dans l'infobulle, avec son âge (« il y a 3 j ») ;
+--   * la liste de courses s'ouvre à côté de l'hôtel des ventes s'il te manque des composants : un bouton
+--     « HV » par composant lance la recherche, et le coût de ce qui manque est estimé.
+-- Marche avec l'hôtel des ventes moderne (C_AuctionHouse) et l'ancien (GetAuctionItemInfo).
+-- Si Auctionator est chargé, il montre déjà les prix : ChillQuest ne double pas la ligne.
+local ADDON, CQ = ...
+local T, safe, On, Print = CQ.T, CQ.safe, CQ.On, CQ.Print
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+local function Enabled() return DB and DB.ah and DB.ah.on end
+local function Now() return (time and time()) or 0 end
+
+local function Note(id, unit)
+    id, unit = tonumber(id), tonumber(unit)
+    if not (id and unit and unit > 0) then return end
+    DB.ah.prices = DB.ah.prices or {}
+    local old = DB.ah.prices[id]
+    -- même scan (moins de 2 min) : on garde le plus bas ; sinon le nouveau prix remplace l'ancien
+    if old and Now() - (old.t or 0) < 120 and old.p <= unit then return end
+    DB.ah.prices[id] = { p = math.floor(unit + 0.5), t = Now() }
+end
+CQ.AHNote = Note
+
+local function Price(id)
+    local e = DB and DB.ah and DB.ah.prices and DB.ah.prices[tonumber(id) or 0]
+    if e then return e.p, e.t end
+end
+CQ.AHPrice = Price
+
+------------------------------------------------------------------ lire les prix
+local function ReadBrowse()
+    local A = C_AuctionHouse
+    if not (A and A.GetBrowseResults) then return end
+    for _, r in ipairs(A.GetBrowseResults() or {}) do
+        if type(r) == "table" and r.itemKey and CQ.Plain(r.minPrice) then Note(r.itemKey.itemID, r.minPrice) end
+    end
+end
+
+local function ReadCommodity(id)
+    local A = C_AuctionHouse
+    if not (A and A.GetCommoditySearchResultInfo and id) then return end
+    local r = A.GetCommoditySearchResultInfo(id, 1)
+    if type(r) == "table" then Note(id, r.unitPrice) end
+end
+
+local function ReadItem(key)
+    local A = C_AuctionHouse
+    if not (A and A.GetItemSearchResultInfo and type(key) == "table") then return end
+    local r = A.GetItemSearchResultInfo(key, 1)
+    if type(r) == "table" and r.buyoutAmount then Note(key.itemID, r.buyoutAmount) end
+end
+
+local function ReadClassic()
+    if not (GetNumAuctionItems and GetAuctionItemInfo) then return end
+    local n = GetNumAuctionItems("list") or 0
+    for i = 1, n do
+        local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id = GetAuctionItemInfo("list", i)
+        if id and buyout and buyout > 0 then Note(id, buyout / math.max(1, count or 1)) end
+    end
+end
+
+for _, e in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" }) do
+    On(e, function() if Enabled() then safe("hôtel des ventes", ReadBrowse) end end)
+end
+On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id) if Enabled() then safe("hôtel des ventes", ReadCommodity, id) end end)
+On("ITEM_SEARCH_RESULTS_UPDATED", function(key) if Enabled() then safe("hôtel des ventes", ReadItem, key) end end)
+On("AUCTION_ITEM_LIST_UPDATE", function() if Enabled() then safe("hôtel des ventes", ReadClassic) end end)
+
+------------------------------------------------------------------ ouvert / fermé
+CQ.ahOpen = false
+On("AUCTION_HOUSE_SHOW", function()
+    CQ.ahOpen = true
+    if not Enabled() then return end
+    -- il manque des composants : la liste de courses s'ouvre à côté
+    if CQ.ShopMissing and CQ.ShopMissing() > 0 and CQ.ShopOpen then CQ.ShopOpen() end
+    if CQ.ShopRender then CQ.ShopRender() end
+end)
+On("AUCTION_HOUSE_CLOSED", function()
+    CQ.ahOpen = false
+    if CQ.ShopRender then CQ.ShopRender() end
+end)
+
+------------------------------------------------------------------ chercher un objet
+-- Un clic du joueur sur un bouton : le jeu laisse lancer la recherche.
+CQ.AHSearch = function(id, name)
+    name = name or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id))
+    if not name then return false end
+    local ok = false
+    local ah = AuctionHouseFrame
+    if ah and ah.IsShown and ah:IsShown() and ah.SearchBar then
+        ok = pcall(function()
+            if ah.SetDisplayMode and AuctionHouseFrameDisplayMode then ah:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end
+            ah.SearchBar.SearchBox:SetText(name)
+            ah.SearchBar:StartSearch()
+        end)
+    elseif AuctionFrame and AuctionFrame.IsShown and AuctionFrame:IsShown() and BrowseName then
+        ok = pcall(function()
+            if AuctionFrameTab1 and AuctionFrameTab_OnClick then AuctionFrameTab_OnClick(AuctionFrameTab1) end
+            BrowseName:SetText(name)
+            AuctionFrameBrowse_Search()
+        end)
+    end
+    if not ok then Print(T("Ouvre d'abord l'hôtel des ventes.", "Open the auction house first.")) end
+    return ok
+end
+
+------------------------------------------------------------------ infobulle
+local function Ago(t)
+    local d = Now() - (t or 0)
+    if d < 3600 then return T("à l'instant", "just now") end
+    if d < 86400 then return string.format(T("il y a %d h", "%d h ago"), math.floor(d / 3600)) end
+    return string.format(T("il y a %d j", "%d d ago"), math.floor(d / 86400))
+end
+CQ.AHAgo = Ago
+
+local function AddPrice(tip, data)
+    if not Enabled() or CQ.AddOnLoaded("Auctionator") then return end
+    local id = type(data) == "table" and data.id
+    if not id and tip.GetItem then
+        local ok, _, link = pcall(tip.GetItem, tip)
+        id = ok and link and tonumber(link:match("item:(%d+)"))
+    end
+    local p, t = Price(id)
+    if not p then return end
+    tip:AddDoubleLine(T("Hôtel des ventes", "Auction house"),
+        CQ.Money(p) .. "  |cff999999(" .. Ago(t) .. ")|r", 1, 0.82, 0, 1, 1, 1)
+    tip:Show()
+end
+
+if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
+        if tip == GameTooltip or tip == ItemRefTooltip then safe("prix HV", AddPrice, tip, data) end
+    end)
+end

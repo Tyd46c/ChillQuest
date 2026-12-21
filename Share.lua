@@ -11,7 +11,7 @@ local DB
 CQ.UseDB(function(db) DB = db end)
 
 local PREFIX = "CQ1!"
-local SKIP = { shop = true, usedin = true, alts = true, bugs = true, pos = true }
+local SKIP = { shop = true, usedin = true, alts = true, bugs = true, pos = true, ah = true }
 
 local function Esc(s) return (s:gsub("[%%;=!]", function(c) return string.format("%%%02X", c:byte()) end)) end
 local function Unesc(s) return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end

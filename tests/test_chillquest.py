@@ -1462,6 +1462,44 @@ class Mort(Base):
         self.jeu.sim.advance(1)
         self.assertEqual(self.jeu.sortie().count("Quête prête à rendre"), 1)
         self.sans_erreur()
+    def test_prix_de_l_hotel_des_ventes(self):
+        """Idée du 21/12 (Auctionator) : prix retenus, coût des courses, bouton HV, liste ouverte à l'HV."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.items[2589] = { name = "Linen Cloth" }
+            SIM.items[999] = { name = "Secret Powder" }
+            SIM.recipes[1234] = { name = "Linen Bag", reagentSlotSchematics = {
+                { reagents = { { itemID = 2589 } }, quantityRequired = 4, reagentType = 1 },
+                { reagents = { { itemID = 999 } }, quantityRequired = 1, reagentType = 1 },
+            } }
+            -- ancien hôtel des ventes : deux annonces de tissu, on garde la moins chère à l'unité
+            local list = { { 5, 500, 2589 }, { 2, 120, 2589 } }
+            GetNumAuctionItems = function() return #list end
+            GetAuctionItemInfo = function(_, i) local a = list[i]
+                return 'x', nil, a[1], 1, true, 1, nil, 0, 0, a[2], 0, nil, nil, nil, nil, 0, a[3] end
+            -- hôtel des ventes moderne
+            C_AuctionHouse = { GetBrowseResults = function() return { { itemKey = { itemID = 999 }, minPrice = 1000 } } end }
+            SIM.searched = nil
+            AuctionHouseFrame = CreateFrame('Frame', 'AuctionHouseFrame', UIParent)
+            AuctionHouseFrame.SearchBar = { SearchBox = { SetText = function(_, t) SIM.searched = t end }, StartSearch = function() end }
+        """)
+        self.jeu.sim.fire("AUCTION_ITEM_LIST_UPDATE")
+        self.jeu.sim.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        self.assertEqual(self.jeu.eval("(SIM.ns.AHPrice(2589))"), 60)
+        self.assertEqual(self.jeu.eval("(SIM.ns.AHPrice(999))"), 1000)
+        self.jeu.run("SIM.ns.ShopAdd(1234)")
+        self.jeu.run("if ChillQuestShop then ChillQuestShop:Hide() end")
+        self.jeu.sim.fire("AUCTION_HOUSE_SHOW")                             # il manque des choses : la liste s'ouvre
+        self.assertTrue(self.jeu.eval("ChillQuestShop:IsShown()"))
+        texte = self.jeu.eval("ChillQuestShop.fullText")
+        self.assertIn("À acheter : environ", texte)                         # 4 x 60 + 1 x 1000
+        self.assertIn(self.jeu.eval("SIM.ns.Money(1240)"), texte)
+        self.jeu.run("""for _, r in ipairs(ChillQuestShop.rows) do
+            if r:IsShown() and r.ah:IsShown() and r.ah.id == 2589 then r.ah:GetScript('OnClick')(r.ah) end end""")
+        self.assertEqual(self.jeu.eval("SIM.searched"), "Linen Cloth")
+        self.jeu.sim.fire("AUCTION_HOUSE_CLOSED")
+        self.assertFalse(self.jeu.eval("ChillQuestShop.rows[4].ah:IsShown()"))
+        self.sans_erreur()
     def test_liste_de_courses_des_metiers(self):
         """Suggestion du 20/12 : ce qu'il manque pour les recettes choisies, autres personnages compris ; dans sa fenêtre."""
         self.jeu.connexion()

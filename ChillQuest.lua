@@ -140,6 +140,7 @@ local defaults = {
     cons = { on = true, mage = true },
     give = { on = true },                  -- mage : bouton « donner eau et nourriture » (MageGive.lua)
     autoq = { accept = false, turnin = false },   -- prendre / rendre les quêtes tout seul (AutoQuest.lua)
+    ah = { on = true, prices = {} },       -- prix de l'hôtel des ventes (Auction.lua), pour tous les personnages
     sellprice = { on = true },                                        -- prix de vente dans l'infobulle (SellPrice.lua)
     ports = { on = true, clock = true },                                            -- portails et téléportations du mage (MagePorts.lua)
     rep = { on = true, watch = true, bar = true, chat = false },      -- réputation : barre à l'écran, tchat, barre du jeu suivie (Reputation.lua)
@@ -640,7 +641,7 @@ local function UseDB(fn) dbUsers[#dbUsers + 1] = fn end
 -- compte dans la même table DB (les modules n'y voient rien), et à la déconnexion les réglages du compte
 -- reprennent leur place. Ce qui sert à tous les personnages reste commun : liste de courses, « sert à
 -- fabriquer », inventaire des personnages, erreurs Lua, langue, bilans.
-local SHARED = { shop = true, usedin = true, alts = true, bugs = true }
+local SHARED = { shop = true, usedin = true, alts = true, bugs = true, ah = true }
 local function DeepCopy(v)
     if type(v) ~= "table" then return v end
     local o = {}
