@@ -594,9 +594,13 @@ local function Movable(frame, key, alt)
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
     frame:RegisterForDrag("LeftButton")
-    if alt then altMovables[#altMovables + 1] = frame else frame:EnableMouse(true) end
+    -- un bouton qu'on clique (le verre d'eau du mage...) garde toujours la souris : Alt sert seulement à le
+    -- déplacer (vu le 22/12 : après avoir relâché Alt une fois, le bouton ne répondait plus du tout)
+    local clickable = alt and frame.GetObjectType and frame:GetObjectType() == "Button"
+    if alt and not clickable then altMovables[#altMovables + 1] = frame else frame:EnableMouse(true) end
     if not frame:GetScript("OnDragStart") then
         frame:SetScript("OnDragStart", function(self)
+            if clickable and not (IsAltKeyDown and IsAltKeyDown()) then return end
             -- « Éléments verrouillés » : les cadres posés sur l'écran ne bougent plus (les fenêtres, si)
             local db = ChillQuestDB
             if alt and type(db) == "table" and type(db.clock) == "table" and db.clock.locked then return end

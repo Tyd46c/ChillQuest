@@ -2940,6 +2940,21 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("ChillQuestFind:IsShown()"))
         self.sans_erreur()
 
+    def test_bouton_du_mage_cliquable_apres_alt(self):
+        """Vu le 22/12 : « le bouton d'échange ne fonctionne pas du tout » (Alt relâché = plus de souris)."""
+        self.jeu.connexion()
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 1)
+        self.jeu.sim.fire("MODIFIER_STATE_CHANGED", "LALT", 0)
+        self.assertTrue(self.jeu.eval("ChillQuestMageGive:IsMouseEnabled()"))
+        self.assertFalse(self.jeu.eval("ChillQuestFeed:IsMouseEnabled()"))     # un grand cadre, lui, laisse passer
+        # sans Alt, glisser ne le déplace pas
+        self.jeu.run("SIM.moved = nil local b = ChillQuestMageGive b.StartMoving = function() SIM.moved = true end "
+                     "IsAltKeyDown = function() return false end b:GetScript('OnDragStart')(b)")
+        self.assertIsNone(self.jeu.eval("SIM.moved"))
+        self.jeu.run("IsAltKeyDown = function() return true end local b = ChillQuestMageGive b:GetScript('OnDragStart')(b)")
+        self.assertTrue(self.jeu.eval("SIM.moved"))
+        self.sans_erreur()
+
     def test_cadre_de_mana_pas_au_dessus_de_la_carte(self):
         """Vu en jeu le 21/12 : le cadre bleu restait seul au milieu de la carte du monde ouverte."""
         self.jeu.connexion()
