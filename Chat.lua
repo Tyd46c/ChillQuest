@@ -332,13 +332,27 @@ end
 CQ.ChatAddLevels = AddLevels
 
 ------------------------------------------------------------------ ton nom cité (son + surbrillance)
+-- ton nom, ou un des mots que tu as choisis (« Gnomeregan », « tank »... : DB.chat.keywordList, demandé le
+-- 22/12) ; rend le début et la longueur du mot trouvé dans le message
+local function FindMention(msg, author)
+    if not On_("mention") or not Plain(msg) or type(msg) ~= "string" or not Plain(author) then return nil end
+    local me = UnitName("player")
+    if not me or (type(author) == "string" and (author == me or author:match("^([^%-]+)") == me)) then return nil end
+    local lower = msg:lower()
+    local words = { me }
+    if type(DB.chat.keywordList) == "table" then for _, w in ipairs(DB.chat.keywordList) do words[#words + 1] = w end end
+    for _, w in ipairs(words) do
+        if type(w) == "string" and #w >= 2 then
+            local s = lower:find(w:lower(), 1, true)
+            if s then return s, #w end
+        end
+    end
+end
+CQ.ChatIsMention = function(msg, author) return (FindMention(msg, author)) ~= nil end
+
 local lastPing = 0
 local function MentionFilter(_, event, msg, author, ...)
-    if not On_("mention") or not Plain(msg) or type(msg) ~= "string" or not Plain(author) then return false end
-    local me = UnitName("player")
-    if not me or (type(author) == "string" and (author == me or author:match("^([^%-]+)") == me)) then return false end
-    local lower, low = msg:lower(), me:lower()
-    local s = lower:find(low, 1, true)
+    local s, len = FindMention(msg, author)
     if not s then return false end
     local now = GetTime()
     if DB.sound and now - lastPing > 5 and PlaySound then
@@ -346,7 +360,7 @@ local function MentionFilter(_, event, msg, author, ...)
         pcall(PlaySound, (SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081, "Master")
     end
     if msg:find("|", 1, true) then return false end       -- liens ou couleurs dans le message : on n'y touche pas
-    local out = msg:sub(1, s - 1) .. "|cffff8000" .. msg:sub(s, s + #me - 1) .. "|r" .. msg:sub(s + #me)
+    local out = msg:sub(1, s - 1) .. "|cffff8000" .. msg:sub(s, s + len - 1) .. "|r" .. msg:sub(s + len)
     return false, out, author, ...
 end
 

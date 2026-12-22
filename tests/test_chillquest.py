@@ -3103,6 +3103,114 @@ class MobsDeQuete(Base):
         self.assertTrue(self.jeu.eval("ChillQuestQuickMenu:IsShown()"))
         self.sans_erreur()
 
+    # --- « mieux qu'au micro » (demandé le 22/12, « tout ») ---
+    def _envoyes(self):
+        self.jeu.run("SIM.sent = {} SendChatMessage = function(m, t, l, tg) table.insert(SIM.sent, (t or '') .. '>' .. (tg or '') .. ':' .. m) end")
+
+    def test_conversations_gardees(self):
+        self.jeu.connexion()
+        self._envoyes()
+        self.jeu.sim.fire("CHAT_MSG_WHISPER", "tu viens en donjon ?", "Glagla-Forever")
+        self.assertEqual(self.jeu.eval("SIM.ns.TalkUnread()"), 1)
+        self.assertEqual(self.jeu.eval("SIM.ns.TalkButton.badge:GetText()"), "1")
+        self.jeu.run("SIM.ns.TalkOpen('Glagla', true)")
+        self.assertEqual(self.jeu.eval("SIM.ns.TalkUnread()"), 0)
+        self.assertIn("Glagla", self.jeu.eval("ChillQuestTalk.who:GetText()"))
+        self.jeu.run("ChillQuestTalkBox:SetText('oui, 5 min') ChillQuestTalkBox:GetScript('OnEnterPressed')(ChillQuestTalkBox)")
+        self.assertEqual(self.jeu.eval("SIM.sent[1]"), "WHISPER>Glagla-Forever:oui, 5 min")
+        self.jeu.sim.fire("CHAT_MSG_WHISPER_INFORM", "oui, 5 min", "Glagla-Forever")
+        self.assertEqual(self.jeu.eval("#SIM.ns.TalkStore().conv.Glagla.msgs"), 2)
+        self.assertEqual(self.jeu.eval("SIM.ns.TalkUnread()"), 0)
+        self.jeu.run("ChillQuest_Binding('TALK')")
+        self.assertFalse(self.jeu.eval("ChillQuestTalk:IsShown()"))
+        self.sans_erreur()
+
+    def test_messages_manques_pendant_le_combat(self):
+        self.jeu.connexion()
+        me = self.jeu.eval("UnitName('player')")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")             # le jeu prévient juste avant de verrouiller
+        self.jeu.run("SIM.combat = true")
+        self.jeu.sim.fire("CHAT_MSG_WHISPER", "t'es où ?", "Glagla-Forever")
+        self.jeu.sim.fire("CHAT_MSG_PARTY", "pull dans 5", "Bob-Forever")
+        self.jeu.sim.fire("CHAT_MSG_CHANNEL", "quelqu'un a vu %s ?" % me, "Zed-Forever")
+        self.jeu.sim.fire("CHAT_MSG_CHANNEL", "on fait les mortemines ?", "Zed-Forever")      # pas pour toi
+        self.assertFalse(self.jeu.eval("ChillQuestMissed:IsShown()"))
+        self.jeu.run("SIM.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertTrue(self.jeu.eval("ChillQuestMissed:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestMissed.title:GetText()"), "3 message(s) pendant ton combat")
+        self.assertIn("Glagla", self.jeu.eval("ChillQuestMissed.rows[1].txt:GetText()"))
+        self.jeu.run("ChillQuestMissed.rows[1]:GetScript('OnClick')(ChillQuestMissed.rows[1])")     # répondre
+        self.assertFalse(self.jeu.eval("ChillQuestMissed:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestTalk:IsShown()"))
+        # un combat sans message : pas de notice
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertFalse(self.jeu.eval("ChillQuestMissed:IsShown()"))
+        self.sans_erreur()
+
+    def test_bulle_de_reponse_et_voix(self):
+        self.jeu.connexion()
+        self._envoyes()
+        self.jeu.run("SIM.spoken = {} C_VoiceChat = { GetTtsVoices = function() return { { voiceID = 0, name = 'Hortense' } } end, "
+                     "SpeakText = function(v, t) table.insert(SIM.spoken, t) end }")
+        self.jeu.sim.fire("CHAT_MSG_WHISPER", "tu viens ?", "Glagla-Forever")
+        self.assertTrue(self.jeu.eval("ChillQuestWhisperToast:IsShown()"))
+        self.assertEqual(self.jeu.eval("SIM.spoken[1]"), "Glagla chuchote : tu viens ?")
+        self.jeu.run("local b = ChillQuestWhisperToast.buttons[3] b:GetScript('OnClick')(b)")
+        self.assertEqual(self.jeu.eval("SIM.sent[1]"), "WHISPER>Glagla-Forever:J'arrive !")
+        self.assertFalse(self.jeu.eval("ChillQuestWhisperToast:IsShown()"))
+        self.jeu.sim.fire("CHAT_MSG_PARTY", "go", "Bob-Forever")                  # le groupe : pas lu par défaut
+        self.assertEqual(self.jeu.eval("#SIM.spoken"), 1)
+        # la bulle s'efface seule
+        self.jeu.sim.fire("CHAT_MSG_WHISPER", "allô ?", "Glagla-Forever")
+        self.jeu.run("local f = ChillQuestWhisperToast f:GetScript('OnUpdate')(f, 31)")
+        self.assertFalse(self.jeu.eval("ChillQuestWhisperToast:IsShown()"))
+        self.sans_erreur()
+
+    def test_je_suis_ici_et_partager_une_quete(self):
+        self.jeu.connexion()
+        self.jeu.run("C_Map.GetUserWaypointHyperlink = function() return '|Hworldmap:1429:4000:6000|h[Repère]|h' end")
+        here = self.jeu.eval("SIM.ns.ChatHereText()")
+        self.assertIn("(40, 60)", here)
+        self.assertIn("[Repère]", here)
+        self.assertTrue(self.jeu.eval("SIM.userWaypoint ~= nil"))
+        self.jeu.run("""SIM.quests = { { id = 7, title = "Loups affamés",
+            objectives = { { text = "Loup tué : 6/10", finished = false }, { text = "Croc : 2/2", finished = true } } } }""")
+        self.assertEqual(self.jeu.eval("SIM.ns.ChatQuestText(7, 'Loups affamés')"), "[Loups affamés] (Loup tué : 6/10)")
+        self._zone_de_saisie()
+        self.assertTrue(self.jeu.eval("SIM.edit.cqHere ~= nil"))
+        self.jeu.run("ChatEdit_GetActiveWindow = function() return SIM.edit end SIM.edit.text = ''")
+        self.jeu.run("SIM.ns.ChatQuickMenu(SIM.edit.cqQuick)")
+        clic = ("for _, r in ipairs(ChillQuestQuickMenu.rows) do if r:IsShown() and (r.txt:GetText() or ''):find('%s') "
+                "then r:GetScript('OnClick')(r) break end end")
+        self.jeu.run(clic % "Partager")
+        self.assertTrue(self.jeu.eval("ChillQuestQuickMenu:IsShown()"))
+        self.jeu.run(clic % "Loups")
+        self.assertIn("6/10", self.jeu.eval("SIM.edit.text"))
+        self.sans_erreur()
+
+    def test_infos_en_survolant_un_nom(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.guidNames['Player-1-0001'] = { 'Glagla', 'Forever' }")
+        self.jeu.sim.fire("CHAT_MSG_SAY", "salut", "Glagla-Forever", "", "", "", "", 0, 0, "", 0, 1, "Player-1-0001")
+        self.jeu.run("SIM.ns.ChatTalkHook()")
+        self.jeu.run("ChatFrame1:GetScript('OnHyperlinkEnter')(ChatFrame1, 'player:Glagla-Forever:12', '[Glagla]')")
+        tip = self.jeu.eval("table.concat(SIM.tooltip, '\\n')")
+        self.assertIn("Glagla", tip)
+        self.assertIn("Mage", tip)
+        self.sans_erreur()
+
+    def test_mots_qui_previennent(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.chat.keywordList = { 'Gnomeregan' }")
+        self.assertTrue(self.jeu.eval("SIM.ns.ChatIsMention('on fait gnomeregan ce soir ?', 'Bob-Forever')"))
+        self.assertFalse(self.jeu.eval("SIM.ns.ChatIsMention('on fait les mortemines ?', 'Bob-Forever')"))
+        self.jeu.run("SIM.ns.ChatKeywordsEditor() ChillQuestQuickEditBox:SetText('tank\\nheal')")
+        self.jeu.run("for _, f in ipairs(SIM.frames) do if f:GetParent() == ChillQuestQuickEdit and f.GetScript and f:GetScript('OnClick') then f:GetScript('OnClick')(f) end end")
+        self.assertEqual(self.jeu.eval("#ChillQuestDB.chat.keywordList"), 2)
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()
@@ -4891,7 +4999,7 @@ class CacherLeTchat(Base):
         self.jeu.connexion()
         self.assertFalse(self.jeu.eval("SIM.ns.ClockRowLast() == nil"))
         visibles = self.jeu.eval("(function() local n = 0 for _, f in ipairs(SIM.frames) do if f.cqDiscreet and f:IsShown() and f:GetParent() == ChillQuestClock and rawget(f, 'icon') and f:GetWidth() == 18 then n = n + 1 end end return n end)()")
-        self.assertEqual(visibles, 4)                                   # /reload, copier, idée, loupe (22/12)
+        self.assertEqual(visibles, 5)                                   # /reload, copier, idée, loupe, lettre (22/12)
         self.jeu.run("ChillQuestDB.clock.btnChat = true SIM.ns.LayoutClockRow1()")
         self.assertIn("tchat", self.jeu.sim.hover_icon("UI-ChatIcon-Chat"))
         self.jeu.run("ChillQuestDB.clock.btnReload = false SIM.ns.LayoutClockRow1()")

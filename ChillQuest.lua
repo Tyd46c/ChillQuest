@@ -116,7 +116,10 @@ local defaults = {
              arrows = true, scroll = true, lines = true, fontSize = 0, levels = true, mention = true, whisperSound = false,
              font = "game", shadow = true, spacing = 0, noFade = false, hideButtons = false,
              spam = true, repeats = true, tab = true,
-             replyInfo = true, chanTab = true, bigInput = true, history = true, fix = true, quick = true },        -- filtre anti-spam (vendeurs d'or, messages répétés) : Chat.lua
+             replyInfo = true, chanTab = true, bigInput = true, history = true, fix = true, quick = true,
+             -- mieux qu'au micro (ChatTalk.lua) : conversations, messages manqués, bulle de réponse, lecture à voix
+             -- haute, « je suis ici », infos sur un nom ; keywordList = mots qui préviennent comme ton nom
+             talk = true, missed = true, toast = true, here = true, whoTip = true, speakWhisper = true, speakGroup = false },        -- filtre anti-spam (vendeurs d'or, messages répétés) : Chat.lua
     -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position
     -- hidden[sac] = true : sac caché dans la fenêtre (icônes des sacs : clic, Maj + clic, clic droit)
     bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120, hidden = {}, groups = true, special = true, sort = "bag",

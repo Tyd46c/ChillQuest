@@ -44,6 +44,7 @@ Fishing.lua
 Alerts.lua
 Chat.lua
 ChatPlus.lua
+ChatTalk.lua
 MinimapButtons.lua
 MoveFrames.lua
 Salvage.lua

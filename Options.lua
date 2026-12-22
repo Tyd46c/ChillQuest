@@ -1318,6 +1318,9 @@ local function BuildOptions()
     ClockBtn("btnFind", "Icône : loupe (rechercher partout)", "Icon: magnifier (search everywhere)",
         "Une fenêtre où l'on tape : objets de tous tes personnages, quêtes, réglages et actions de ChillQuest.",
         "A window where you type: items of all your characters, quests, ChillQuest settings and actions.")
+    ClockBtn("btnTalk", "Icône : lettre (conversations)", "Icon: letter (conversations)",
+        "Tes chuchotements, une conversation par joueur, avec le nombre de messages non lus.",
+        "Your whispers, one conversation per player, with the number of unread messages.")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end,
         "Temps joué, niveaux, quêtes et argent depuis la connexion.", "Time played, levels, quests and money since logging in.")
@@ -1623,8 +1626,8 @@ local function BuildOptions()
         "Au-dessus de la zone de saisie : à qui tu réponds, son dernier message et depuis quand.",
         "Above the input box: who you're replying to, their last message and how long ago.")
     ChatToggle("chanTab", "Tab (zone vide) : canal suivant", "Tab (empty box): next channel",
-        "Dire, Groupe, Raid, Guilde, puis les derniers à t'avoir chuchoté. Le canal s'affiche en couleur au-dessus de la zone.",
-        "Say, Party, Raid, Guild, then the last people who whispered to you. The channel shows in colour above the box.")
+        "Dire, Groupe, Raid, Guilde, puis les derniers à t'avoir chuchoté. Une bande de la couleur du canal à gauche de la zone.",
+        "Say, Party, Raid, Guild, then the last people who whispered to you. A strip in the channel's colour on the left of the box.")
     ChatToggle("bigInput", "Zone de saisie plus grosse", "Bigger input box",
         "Texte plus gros, et un compteur quand tu approches des 255 caractères.", "Bigger text, and a counter when you get close to 255 characters.")
     ChatToggle("history", "Garder mes messages", "Keep my messages",
@@ -1635,6 +1638,35 @@ local function BuildOptions()
     ChatToggle("quick", "Réponses rapides", "Quick replies",
         "Un chiffre puis Tab (« 2 » + Tab = « J'arrive ! »), ou le petit bouton dans la zone de saisie. La liste se modifie depuis ce bouton.",
         "A digit then Tab (\"2\" + Tab = \"On my way!\"), or the small button in the input box. Edit the list from that button.")
+    Heading(p, "Mieux qu'au micro", "Better than voice chat")
+    ChatToggle("talk", "Conversations", "Conversations",
+        "Une fenêtre façon messagerie : une conversation par joueur qui t'a chuchoté, gardée d'une session à l'autre (icône lettre sous l'horloge).",
+        "A messenger-like window: one conversation per player who whispered to you, kept from one session to the next (letter icon under the clock).")
+    Action(p, "Ouvrir mes conversations", "Open my conversations", Hide(function() CQ.TalkToggle() end),
+        "Tes chuchotements reçus et envoyés, par joueur.", "Your whispers received and sent, per player.")
+    ChatToggle("missed", "Messages manqués", "Missed messages",
+        "Pendant un combat, un chargement ou une absence : chuchotements, groupe et ton nom cité sont gardés, puis montrés au retour.",
+        "During a fight, a loading screen or while away: whispers, group and your name mentioned are kept, then shown when you're back.")
+    ChatToggle("toast", "Bulle de réponse aux chuchotements", "Whisper reply bubble",
+        "Quand on te chuchote : Oui, Non, J'arrive !, Après le combat ! en un clic, même en plein combat.",
+        "When someone whispers to you: Yes, No, On my way!, After this fight! in one click, even mid-fight.")
+    ChatToggle("speakWhisper", "Lire les chuchotements à voix haute", "Read whispers aloud",
+        "La voix du jeu (celle de Windows) lit le message : tu l'entends sans quitter l'action des yeux.",
+        "The game's voice (Windows's) reads the message: you hear it without looking away from the action.")
+    Toggle(p, "Lire aussi le groupe à voix haute", "Also read the group aloud", function() return DB.chat.speakGroup == true end,
+        function(v) DB.chat.speakGroup = v end,
+        "Les messages du groupe, du raid et de l'instance.", "Party, raid and instance messages.")
+    Action(p, "Tester la voix", "Test the voice", function() CQ.ChatSpeakTest() end,
+        "Une phrase lue à voix haute, pour vérifier le son.", "A sentence read aloud, to check the sound.")
+    ChatToggle("here", "Bouton « je suis ici »", "\"I'm here\" button",
+        "Dans la zone de saisie : ta position (zone et coordonnées), avec un repère sur la carte quand le jeu le permet.",
+        "In the input box: your position (zone and coordinates), with a map pin when the game allows it.")
+    ChatToggle("whoTip", "Infos en survolant un nom", "Info when hovering a name",
+        "Dans le tchat : classe, niveau, zone, guilde, ami, et votre dernier échange.",
+        "In the chat: class, level, zone, guild, friend, and your last exchange.")
+    Action(p, "Mots qui me préviennent", "Words that alert me", Hide(function() CQ.ChatKeywordsEditor() end),
+        "Comme ton nom : « Gnomeregan », « tank »... passent en orange avec un petit son.",
+        "Like your name: \"Gnomeregan\", \"tank\"... turn orange with a small sound.")
     ChatToggle("scroll", "Maj + molette", "Shift + wheel", "Maj + molette : tout en haut ou tout en bas du tchat.",
         "Shift + wheel: to the very top or bottom of the chat.")
     ChatToggle("lines", "Garder 1000 lignes", "Keep 1000 lines", "Plus de messages gardés pour remonter le tchat (à la prochaine connexion).",
@@ -2497,6 +2529,7 @@ CQ.BINDINGS = {
     { "HUD", "hud", "HUD de récolte (minicarte en grand)", "Gathering HUD (big minimap)" },
     { "FIND", nil, "Rechercher partout (la loupe)", "Search everywhere (the magnifier)" },
     { "QUICK", nil, "Réponses rapides du tchat", "Chat quick replies" },
+    { "TALK", nil, "Conversations (chuchotements)", "Conversations (whispers)" },
 }
 local function BindingNames()
     BINDING_HEADER_CHILLQUEST = "ChillQuest"

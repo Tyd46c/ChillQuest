@@ -151,7 +151,9 @@ table.insert(UISpecialFrames, "ChillQuestQuickMenu")
 menu.rows = {}
 
 local editWin                                -- fenêtre « modifier la liste », créée au premier besoin
-local function OpenEditor()
+-- o = { title = {fr, en}, help = {fr, en}, list = {...}, max = 9, save = function(list) } ; sert aussi aux
+-- mots qui te préviennent (ChatTalk.lua)
+local function ListEditor(o)
     if not editWin then
         editWin = CreateFrame("Frame", "ChillQuestQuickEdit", UIParent)
         editWin:SetSize(360, 250)
@@ -195,19 +197,30 @@ local function OpenEditor()
             local list = {}
             for line in ((box:GetText() or "") .. "\n"):gmatch("(.-)\n") do
                 line = line:gsub("^%s+", ""):gsub("%s+$", "")
-                if line ~= "" and #list < 9 then list[#list + 1] = line:sub(1, 200) end
+                if line ~= "" and #list < (editWin.o.max or 9) then list[#list + 1] = line:sub(1, 200) end
             end
-            DB.chat.quickList = list
             editWin:Hide()
-            Print(string.format(T("Réponses rapides : %d enregistrée(s).", "Quick replies: %d saved."), #list))
+            editWin.o.save(list)
         end)
     end
-    CQ.SetL(editWin.title, "Réponses rapides", "Quick replies")
-    CQ.SetL(editWin.help, "Une réponse par ligne, 9 au plus. Dans le tchat : son numéro puis Tab.",
-        "One reply per line, 9 at most. In the chat: its number then Tab.")
-    editWin.box:SetText(table.concat(QuickList(), "\n"))
+    editWin.o = o
+    CQ.SetL(editWin.title, o.title[1], o.title[2])
+    CQ.SetL(editWin.help, o.help[1], o.help[2])
+    editWin.box:SetText(table.concat(o.list or {}, "\n"))
     editWin:Show()
     editWin.box:SetFocus()
+end
+CQ.ListEditor = ListEditor
+
+local function OpenEditor()
+    ListEditor({ title = { "Réponses rapides", "Quick replies" },
+        help = { "Une réponse par ligne, 9 au plus. Dans le tchat : son numéro puis Tab.",
+            "One reply per line, 9 at most. In the chat: its number then Tab." },
+        list = QuickList(), max = 9,
+        save = function(list)
+            DB.chat.quickList = list
+            Print(string.format(T("Réponses rapides : %d enregistrée(s).", "Quick replies: %d saved."), #list))
+        end })
 end
 CQ.ChatQuickEditor = OpenEditor
 
@@ -227,28 +240,36 @@ local function MenuRow(i)
     b.txt:SetJustifyH("LEFT")
     if b.txt.SetWordWrap then b.txt:SetWordWrap(false) end
     b:SetScript("OnClick", function(self)
-        menu:Hide()
-        if self.edit then OpenEditor() else InsertText(self.text) end
+        if not self.keep then menu:Hide() end
+        if self.run then self.run() end
     end)
     menu.rows[i] = b
     return b
 end
 
-local function ShowMenu(anchor)
-    local list = QuickList()
-    for i, text in ipairs(list) do
+-- items = { { text = "...", run = function, keep = true (le menu reste ouvert) } }
+local function FillMenu(items)
+    for i, it in ipairs(items) do
         local b = MenuRow(i)
-        b.text, b.edit = text, nil
-        b.txt:SetText("|cffffd100" .. i .. "|r   " .. text)
+        b.run, b.keep = it.run, it.keep
+        b.txt:SetText(it.text)
         b:Show()
     end
-    local n = #list + 1
-    local b = MenuRow(n)
-    b.edit = true
-    b.txt:SetText("|cff999999" .. T("Modifier la liste...", "Edit the list...") .. "|r")
-    b:Show()
-    for i = n + 1, #menu.rows do menu.rows[i]:Hide() end
-    menu:SetHeight(12 + n * 21)
+    for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
+    menu:SetHeight(12 + #items * 21)
+end
+CQ.ChatFillMenu = FillMenu
+
+local function ShowMenu(anchor)
+    local items = {}
+    for i, text in ipairs(QuickList()) do
+        items[#items + 1] = { text = "|cffffd100" .. i .. "|r   " .. text, run = function() InsertText(text) end }
+    end
+    -- « je suis ici », partager une quête... (ChatTalk.lua)
+    if CQ.ChatMenuExtras then for _, it in ipairs(CQ.ChatMenuExtras()) do items[#items + 1] = it end end
+    items[#items + 1] = { text = "|cff999999" .. T("Modifier la liste...", "Edit the list...") .. "|r", run = OpenEditor }
+    FillMenu(items)
+    menu.anchor = anchor
     menu:ClearAllPoints()
     if anchor then menu:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
     else menu:SetPoint("BOTTOMLEFT", DEFAULT_CHAT_FRAME or UIParent, "TOPLEFT", 0, 30) end
@@ -257,6 +278,7 @@ end
 CQ.ChatQuickMenu = function(anchor)
     if menu:IsShown() then menu:Hide() else ShowMenu(anchor) end
 end
+CQ.ChatMenuBack = function() ShowMenu(menu.anchor) end
 CQ.BindingActions = CQ.BindingActions or {}
 CQ.BindingActions.QUICK = function() CQ.ChatQuickMenu() end
 
@@ -373,6 +395,7 @@ local function Setup(edit)
         if Opt("chanTab") then
             GameTooltip:AddLine(T("Tab (zone vide) : canal suivant", "Tab (empty box): next channel"), 0.7, 0.7, 0.7, true)
         end
+        GameTooltip:AddLine(T("Astuce Windows : Win + H pour dicter au lieu de taper.", "Windows tip: Win + H to dictate instead of typing."), 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     qb:SetScript("OnLeave", TipHide)
@@ -409,6 +432,7 @@ local function Setup(edit)
         for _, line in ipairs(DB.chat.historyList) do pcall(edit.AddHistoryLine, edit, line) end
     end
     ApplyFont(edit)
+    if CQ.ChatTalkSetup then safe("tchat", CQ.ChatTalkSetup, edit) end     -- le bouton « je suis ici »
 end
 CQ.ChatPlusSetup = Setup
 
