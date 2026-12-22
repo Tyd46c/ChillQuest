@@ -122,28 +122,36 @@ local function SoldPattern()
 end
 
 local notice = CreateFrame("Button", "ChillQuestSoldNotice", UIParent)
-notice:SetSize(420, 40)
+-- vu en jeu le 22/12 (« manque de lisibilité ») : un titre, puis seulement l'heure et l'objet, en gros ;
+-- la croix de fermeture a sa place à droite, l'aide en bas à gauche
+notice:SetSize(360, 70)
 notice:SetPoint("TOP", 0, -150)
 notice:SetFrameStrata("HIGH")
 notice:RegisterForClicks("LeftButtonUp")
 notice.bg = notice:CreateTexture(nil, "BACKGROUND")
 notice.bg:SetAllPoints()
-notice.bg:SetColorTexture(0.05, 0.04, 0.01, 0.9)
+notice.bg:SetColorTexture(0.02, 0.02, 0.03, 0.94)
 if CQ.Skin then CQ.Skin(notice, true, true) end
 notice.icon = notice:CreateTexture(nil, "ARTWORK")
-notice.icon:SetSize(24, 24)
-notice.icon:SetPoint("TOPLEFT", 8, -8)
-notice.icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+notice.icon:SetSize(34, 34)
+notice.icon:SetPoint("TOPLEFT", 10, -10)
+notice.icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
+notice.title = notice:CreateFontString(nil, "OVERLAY")
+notice.title:SetFont(STANDARD_TEXT_FONT, 16, "OUTLINE")
+notice.title:SetTextColor(1, 0.82, 0)
+notice.title:SetPoint("TOPLEFT", notice.icon, "TOPRIGHT", 10, -1)
+notice.title:SetPoint("RIGHT", -34, 0)
+notice.title:SetJustifyH("LEFT")
 notice.text = notice:CreateFontString(nil, "OVERLAY")
-notice.text:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
-notice.text:SetPoint("TOPLEFT", notice.icon, "TOPRIGHT", 8, 0)
-notice.text:SetPoint("RIGHT", -10, 0)
+notice.text:SetFont(STANDARD_TEXT_FONT, 15, "OUTLINE")
+notice.text:SetPoint("TOPLEFT", notice.title, "BOTTOMLEFT", 0, -6)
+notice.text:SetPoint("RIGHT", -34, 0)
 notice.text:SetJustifyH("LEFT")
-notice.text:SetTextColor(1, 0.82, 0)
+notice.text:SetSpacing(3)
 notice.hint = notice:CreateFontString(nil, "OVERLAY")
 notice.hint:SetFont(STANDARD_TEXT_FONT, 10, "")
-notice.hint:SetTextColor(0.6, 0.6, 0.6)
-notice.hint:SetPoint("BOTTOMRIGHT", -8, 5)
+notice.hint:SetTextColor(0.55, 0.55, 0.55)
+notice.hint:SetPoint("BOTTOMLEFT", 10, 7)
 notice:Hide()
 local lines = {}
 notice:SetScript("OnClick", function(self) lines = {} self:Hide() end)
@@ -152,14 +160,19 @@ if CQ.Movable then CQ.Movable(notice, "soldNotice", true) end
 
 local lastMsg, lastAt = nil, -10
 local function ShowSold(msg)
-    if type(msg) ~= "string" or not msg:match(SoldPattern()) then return end
+    if type(msg) ~= "string" then return end
+    local what = msg:match(SoldPattern())
+    if not what then return end
     if msg == lastMsg and GetTime() - lastAt < 2 then return end        -- le même, reçu par deux chemins
     lastMsg, lastAt = msg, GetTime()
-    table.insert(lines, (date and ("|cff999999" .. date("%H:%M") .. "|r  ") or "") .. msg)
+    local name = what:match("%[(.-)%]") or what
+    table.insert(lines, (date and ("|cffaaaaaa" .. date("%H:%M") .. "|r   ") or "") .. "|cff66ff66" .. name .. "|r")
     while #lines > 6 do table.remove(lines, 1) end
+    notice.title:SetText(#lines > 1 and string.format(T("%d ventes à l'hôtel des ventes !", "%d auction house sales!"), #lines)
+        or T("Vendu à l'hôtel des ventes !", "Sold at the auction house!"))
     notice.text:SetText(table.concat(lines, "\n"))
     notice.hint:SetText(T("Clic : fermer   ·   Alt + glisser : déplacer", "Click: close   ·   Alt + drag: move"))
-    notice:SetHeight(math.max(40, (notice.text:GetStringHeight() or 16) + 30))
+    notice:SetHeight(math.max(76, 10 + 22 + 6 + (notice.text:GetStringHeight() or 18) + 26))
     notice:Show()
     if PlaySound and SOUNDKIT and SOUNDKIT.AUCTION_WINDOW_CLOSE then pcall(PlaySound, SOUNDKIT.AUCTION_WINDOW_CLOSE) end
 end

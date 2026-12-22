@@ -2988,7 +2988,8 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
         self.jeu.sim.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 3, "Gromsang")
         self.assertTrue(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
-        self.assertIn("enchère de Gromsang", self.jeu.eval("ChillQuestSoldNotice.text:GetText()"))
+        self.assertIn("Gromsang", self.jeu.eval("ChillQuestSoldNotice.text:GetText()"))
+        self.assertEqual(self.jeu.eval("ChillQuestSoldNotice.title:GetText()"), "Vendu à l'hôtel des ventes !")
         # le même message aussi en message système : une seule ligne
         self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère de Gromsang.")
         self.assertEqual(self.jeu.eval("select(2, ChillQuestSoldNotice.text:GetText():gsub('Gromsang', ''))"), 1)
