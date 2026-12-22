@@ -1,0 +1,4 @@
+**Corrigé**
+- **Récompenses de quête** : quand aucune récompense n'améliore ton équipement, la plus chère est marquée « Se vend le mieux » (en doré) au lieu de « Conseillé ». « Conseillé » en vert reste pour un vrai gain d'équipement.
+
+**Rappel des nouveautés de la 1.9.0** : un tchat mieux qu'au micro (conversations gardées, messages manqués, réponse en un clic, lecture à voix haute, « je suis ici »), tchat au clavier, loupe « Rechercher partout », ventes de l'hôtel des ventes affichées jusqu'au clic.
