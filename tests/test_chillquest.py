@@ -3048,8 +3048,8 @@ class MobsDeQuete(Base):
         self.jeu.run("IsInGuild = function() return true end")
         self.jeu.sim.fire("CHAT_MSG_WHISPER", "tu viens en donjon ?", "Glagla-Forever")
         self._zone_de_saisie()
-        # le canal au-dessus de la zone
-        self.assertIn("Dire", self.jeu.eval("SIM.edit.cqInfo:GetText()"))
+        # hors chuchotement, pas de ligne au-dessus de la zone (« c'est fouillis »)
+        self.assertFalse(self.jeu.eval("SIM.edit.cqInfo:IsShown()"))
         # 2. Tab dans une zone vide : Guilde, puis le dernier qui a chuchoté
         self.jeu.run("SIM.tab()")
         self.assertEqual(self.jeu.eval("SIM.edit:GetAttribute('chatType')"), "GUILD")

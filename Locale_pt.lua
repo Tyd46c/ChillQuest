@@ -1553,7 +1553,6 @@ CQ.L.pt = {
     ["critical health and mana (flashing lights)"] = "vida e mana críticas (luzes piscando)",
     ["cumulative"] = "acumulado",
     ["debuffs (poison, disease, curse, magic)"] = "debuffs (veneno, doença, maldição, magia)",
-    ["digit + Tab: quick reply"] = "dígito + Tab: resposta rápida",
     ["empty slot"] = "espaço vazio",
     ["enchanting only"] = "só encantamento",
     ["engineering only"] = "só engenharia",

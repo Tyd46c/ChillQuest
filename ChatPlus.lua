@@ -57,7 +57,11 @@ end
 
 local function UpdateInfo(edit)
     if not edit.cqInfo then return end
-    if not (Opt("replyInfo") or Opt("chanTab")) or not edit:IsShown() then edit.cqInfo:Hide() edit.cqBar:Hide() return end
+    if not (Opt("replyInfo") or Opt("chanTab")) or not edit:IsShown() then
+        edit.cqInfo:Hide() edit.cqBar:Hide()
+        if edit.cqInfoBg then edit.cqInfoBg:Hide() end
+        return
+    end
     local chatType = edit:GetAttribute("chatType") or "SAY"
     local r, g, b = TypeColor(edit, chatType)
     edit.cqBar:SetColorTexture(r, g, b, 0.9)
@@ -74,15 +78,12 @@ local function UpdateInfo(edit)
             text = string.format(T("Chuchotement à %s", "Whisper to %s"), target)
         end
     end
-    if not text and Opt("chanTab") then
-        local n = CHAT_NAMES[chatType]
-        local label = n and T(n[1], n[2]) or (chatType == "CHANNEL" and T("Canal", "Channel")) or chatType
-        text = label .. "|cff999999   ·   " .. T("Tab (zone vide) : canal suivant", "Tab (empty box): next channel")
-            .. (Opt("quick") and ("   ·   " .. T("chiffre + Tab : réponse rapide", "digit + Tab: quick reply")) or "") .. "|r"
-    end
+    -- Hors chuchotement, rien au-dessus de la zone : le jeu écrit déjà « Guilde : »
+    -- et une ligne de plus se mélangeait au texte du tchat (« c'est fouillis », 22/12).
     edit.cqInfo:SetText(text or "")
     edit.cqInfo:SetTextColor(r, g, b)
     edit.cqInfo:SetShown(text ~= nil)
+    if edit.cqInfoBg then edit.cqInfoBg:SetShown(text ~= nil) end
 end
 CQ.ChatUpdateInfo = UpdateInfo
 
@@ -352,6 +353,12 @@ local function Setup(edit)
     edit.cqInfo:SetJustifyH("LEFT")
     if edit.cqInfo.SetWordWrap then edit.cqInfo:SetWordWrap(false) end
     edit.cqInfo:Hide()
+    -- fond sombre derrière « Réponse à … » pour qu'il ne se mélange pas au tchat
+    edit.cqInfoBg = edit:CreateTexture(nil, "BACKGROUND")
+    edit.cqInfoBg:SetColorTexture(0, 0, 0, 0.75)
+    edit.cqInfoBg:SetPoint("TOPLEFT", edit.cqInfo, "TOPLEFT", -4, 3)
+    edit.cqInfoBg:SetPoint("BOTTOMRIGHT", edit.cqInfo, "BOTTOMRIGHT", 4, -2)
+    edit.cqInfoBg:Hide()
     -- bouton des réponses rapides, à droite dans la zone
     local qb = CreateFrame("Button", nil, edit)
     qb:SetSize(18, 18)
@@ -363,6 +370,9 @@ local function Setup(edit)
     qb:SetScript("OnEnter", function(self)
         Tip(self, T("Réponses rapides", "Quick replies"), 1, 0.82, 0)
         GameTooltip:AddLine(T("Clic : la liste. Au clavier : son numéro puis Tab.", "Click: the list. Keyboard: its number then Tab."), 1, 1, 1, true)
+        if Opt("chanTab") then
+            GameTooltip:AddLine(T("Tab (zone vide) : canal suivant", "Tab (empty box): next channel"), 0.7, 0.7, 0.7, true)
+        end
         GameTooltip:Show()
     end)
     qb:SetScript("OnLeave", TipHide)
@@ -376,7 +386,7 @@ local function Setup(edit)
         safe("tchat", UpdateInfo, self)
         self.cqQuick:SetShown(Opt("quick"))
     end)
-    edit:HookScript("OnHide", function(self) self.cqInfo:Hide() self.cqBar:Hide() end)
+    edit:HookScript("OnHide", function(self) self.cqInfo:Hide() self.cqInfoBg:Hide() self.cqBar:Hide() end)
     edit:HookScript("OnTextChanged", function(self, userInput)
         if userInput then safe("tchat", Fix, self) end
         safe("tchat", UpdateCount, self)

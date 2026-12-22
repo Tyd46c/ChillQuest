@@ -1553,7 +1553,6 @@ CQ.L.ru = {
     ["critical health and mana (flashing lights)"] = "критическое здоровье и мана (мигающие лампочки)",
     ["cumulative"] = "нарастающим итогом",
     ["debuffs (poison, disease, curse, magic)"] = "дебаффы (яд, болезнь, проклятие, магия)",
-    ["digit + Tab: quick reply"] = "цифра + Tab: быстрый ответ",
     ["empty slot"] = "пустой слот",
     ["enchanting only"] = "только наложение чар",
     ["engineering only"] = "только инженерное дело",
