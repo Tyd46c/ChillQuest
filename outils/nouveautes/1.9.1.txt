@@ -1,8 +1,4 @@
-**Nouveau**
-- **Cadre de la cible** : son sort en cours (rouge = interruptible), sa marque, la distance, ta menace en groupe (« Attention, aggro ! »), ce qu'elle t'apporte pour tes quêtes, son type (ou classe, guilde, JcJ), « dangereuse » si elle a 3 niveaux de plus, tes points de combo. Le fond du cadre se teinte selon le danger (vert facile, orange à ton niveau, rouge dangereuse), le bord clignote en rouge quand elle lance un sort interruptible, et la barre d'incantation est grande et bien visible.
-
 **Corrigé**
-- **Tchat** : avec « Canaux courts », les messages des canaux (Général, Commerce, Recherche de groupe...) n'apparaissaient plus du tout. Ils reviennent, avec le nom court [G].
 - **Récompenses de quête** : quand aucune récompense n'améliore ton équipement, la plus chère est marquée « Se vend le mieux » (en doré) au lieu de « Conseillé ». « Conseillé » en vert reste pour un vrai gain d'équipement.
 - **Barres d'action** : en décochant les barres ChillQuest, une fenêtre propose de recharger l'interface pour remettre les barres du jeu à leur place (avant, elles restaient cachées).
 
