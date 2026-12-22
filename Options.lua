@@ -1899,6 +1899,10 @@ local function BuildOptions()
         function(v) DB.frames.auras = v; CQ.UpdateTargetAuras() end,
         "Sous le portrait de la cible : ses debuffs (les tiens plus grands, bord à la couleur du type), puis ses buffs. Survol : leur description.",
         "Under the target's portrait: its debuffs (yours bigger, border in the type's colour), then its buffs. Hover: their description.")
+    Toggle(p, "Portraits : infos autour de la cible", "Portraits: info around the target", function() return DB.frames.info ~= false end,
+        function(v) DB.frames.info = v end,
+        "Son sort en cours (rouge : interruptible), sa marque, la distance, ta menace en groupe, ce qu'elle t'apporte pour tes quêtes, son type (ou classe, guilde, JcJ), tes points de combo.",
+        "Its current cast (red: interruptible), its mark, the distance, your threat in a group, what it gives for your quests, its type (or class, guild, PvP), your combo points.")
     Toggle(p, "Portraits : cacher ceux du jeu", "Portraits: hide the game's", function() return DB.frames.hideBlizzard end,
         function(v) DB.frames.hideBlizzard = v; CQ.UpdateUnitFrames() end,
         "Cache les portraits du jeu quand ceux de ChillQuest sont allumés (/reload pour les remettre).",

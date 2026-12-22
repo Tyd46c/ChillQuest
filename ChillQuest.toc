@@ -84,5 +84,6 @@ Alts.lua
 Reputation.lua
 MagePorts.lua
 UnitFrames.lua
+TargetInfo.lua
 Options.lua
 Search.lua

@@ -1,0 +1,211 @@
+-- ChillQuest - plus d'informations dans et autour du cadre de la cible (demandé le 22/12 : « dans et
+-- autour du cadre ennemi il devrait y avoir beaucoup plus d'informations », puis « tout ») :
+--   * au-dessus : sa barre d'incantation (rouge = tu peux l'interrompre, grise = non) ;
+--   * ce qu'elle t'apporte pour tes quêtes (« Quête : Loup tué 3/8 ») ;
+--   * une ligne : ce qu'elle est (bête, humanoïde... ; un joueur : classe en couleur, guilde, JcJ),
+--     « déjà prise » si un autre l'a touchée, « dangereuse » si elle a 3 niveaux de plus que toi ;
+--     à droite, la distance (« Au contact », « Distance de sort »...) et ta menace en groupe ;
+--   * sur le portrait : sa marque (crâne, croix...) ;
+--   * à droite du cadre : tes points de combo (voleur, druide).
+-- Tout est protégé : sur Forever, certaines valeurs sont « secrètes » ; ce qui ne se lit pas ne s'affiche pas.
+local ADDON, CQ = ...
+local T, safe = CQ.T, CQ.safe
+local Plain = CQ.Plain
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+local target = ChillQuestTargetFrame
+if not target then return end
+
+local function Try(f, ...)
+    if type(f) ~= "function" then return nil end
+    local r = { pcall(f, ...) }
+    if not r[1] then return nil end
+    for i = 2, #r do if not Plain(r[i]) then r[i] = nil end end
+    return unpack(r, 2, table.maxn(r))
+end
+local function Hex(r, g, b) return string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255) end
+
+-- un cadre à part (pas un enfant du portrait, qui est un cadre sécurisé) : il suit le portrait
+local box = CreateFrame("Frame", "ChillQuestTargetInfo", UIParent)
+box:SetAllPoints(target)
+box:SetFrameStrata("LOW")
+box:SetFrameLevel(target:GetFrameLevel() + 8)
+
+local function Text(size)
+    local fs = box:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    return fs
+end
+box.kind = Text(11)                       -- « Bête · Déjà prise »
+box.kind:SetPoint("BOTTOMLEFT", target, "TOPLEFT", 2, 3)
+box.kind:SetJustifyH("LEFT")
+box.where = Text(11)                      -- « Proche · Menace 85 % »
+box.where:SetPoint("BOTTOMRIGHT", target, "TOPRIGHT", -2, 3)
+box.where:SetJustifyH("RIGHT")
+box.quest = Text(11)                      -- « Quête : Loup tué 3/8 »
+box.quest:SetPoint("BOTTOMLEFT", box.kind, "TOPLEFT", 0, 3)
+box.quest:SetTextColor(1, 0.82, 0)
+
+-- la barre d'incantation
+local cast = CreateFrame("StatusBar", "ChillQuestTargetCast", box)
+cast:SetHeight(14)
+cast:SetPoint("BOTTOMLEFT", target, "TOPLEFT", 18, 34)
+cast:SetPoint("BOTTOMRIGHT", target, "TOPRIGHT", 0, 34)
+cast:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+cast.bg = cast:CreateTexture(nil, "BACKGROUND")
+cast.bg:SetAllPoints()
+cast.bg:SetColorTexture(0, 0, 0, 0.6)
+cast.icon = cast:CreateTexture(nil, "ARTWORK")
+cast.icon:SetSize(14, 14)
+cast.icon:SetPoint("RIGHT", cast, "LEFT", -2, 0)
+cast.text = cast:CreateFontString(nil, "OVERLAY")
+cast.text:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+cast.text:SetPoint("LEFT", 4, 0)
+cast.time = cast:CreateFontString(nil, "OVERLAY")
+cast.time:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+cast.time:SetPoint("RIGHT", -4, 0)
+cast:Hide()
+box.cast = cast
+
+-- la marque, sur le portrait
+box.mark = box:CreateTexture(nil, "OVERLAY")
+box.mark:SetSize(22, 22)
+box.mark:SetPoint("CENTER", target, "TOPLEFT", 8, -6)
+box.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+box.mark:Hide()
+
+-- les points de combo, en colonne à droite du cadre
+box.pips = {}
+for i = 1, 5 do
+    local p = box:CreateTexture(nil, "OVERLAY")
+    p:SetSize(9, 9)
+    p:SetPoint("TOPLEFT", target, "TOPRIGHT", 3, -3 - (i - 1) * 11)
+    p:SetTexture("Interface\\COMMON\\Indicator-Gray")
+    p:Hide()
+    box.pips[i] = p
+end
+
+------------------------------------------------------------------ ce qu'on lit
+local function CastInfo()
+    local name, _, icon, startMS, endMS, _, _, noInterrupt = Try(UnitCastingInfo, "target")
+    local channel = false
+    if not name then
+        name, _, icon, startMS, endMS, _, noInterrupt = Try(UnitChannelInfo, "target")
+        channel = name ~= nil
+    end
+    if not (name and type(startMS) == "number" and type(endMS) == "number" and endMS > startMS) then return nil end
+    return { name = name, icon = icon, s = startMS / 1000, e = endMS / 1000, channel = channel, free = noInterrupt ~= true }
+end
+
+local function KindLine()
+    local parts = {}
+    local isPlayer = Try(UnitIsPlayer, "target")
+    if isPlayer then
+        local classLoc, class = Try(UnitClass, "target")
+        local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if classLoc then parts[#parts + 1] = (c and c.r and Hex(c.r, c.g, c.b) or "") .. classLoc .. "|r" end
+        local guild = Try(GetGuildInfo, "target")
+        if type(guild) == "string" and guild ~= "" then parts[#parts + 1] = "|cff40ff40<" .. guild .. ">|r" end
+        if Try(UnitIsPVP, "target") then parts[#parts + 1] = "|cffff6060" .. T("JcJ", "PvP") .. "|r" end
+    else
+        local kind = Try(UnitCreatureType, "target")
+        if type(kind) == "string" and kind ~= "" then parts[#parts + 1] = "|cffcccccc" .. kind .. "|r" end
+        if Try(UnitIsTapDenied, "target") then parts[#parts + 1] = "|cff999999" .. T("déjà prise", "already tapped") .. "|r" end
+    end
+    local lvl, me = Try(UnitLevel, "target"), Try(UnitLevel, "player")
+    if type(lvl) == "number" and type(me) == "number" and Try(UnitCanAttack, "player", "target") then
+        if lvl < 0 or lvl - me >= 3 then parts[#parts + 1] = "|cffff3030" .. T("dangereuse", "dangerous") .. "|r" end
+    end
+    return table.concat(parts, " · ")
+end
+
+local function WhereLine()
+    local parts = {}
+    if Try(UnitCanAttack, "player", "target") and CQ.UnitRangeWord then
+        local word, r, g, b = CQ.UnitRangeWord("target")
+        if word then parts[#parts + 1] = Hex(r, g, b) .. word .. "|r" end
+    end
+    local inGroup = IsInGroup and IsInGroup()
+    if inGroup and UnitDetailedThreatSituation then
+        local tanking, status, pct = Try(UnitDetailedThreatSituation, "player", "target")
+        if type(pct) == "number" and pct > 0 then
+            local col = ({ [0] = "|cffffffff", [1] = "|cffffff40", [2] = "|cffff9020", [3] = "|cffff3030" })[status or 0] or "|cffffffff"
+            local txt = string.format(T("Menace %d %%", "Threat %d %%"), math.floor(pct + 0.5))
+            if tanking then txt = txt .. T(" (toi)", " (you)")
+            elseif pct >= 90 then txt = txt .. " |cffff3030" .. T("Attention, aggro !", "Careful, aggro!") .. "|r" end
+            parts[#parts + 1] = col .. txt .. "|r"
+        end
+    end
+    return table.concat(parts, " · ")
+end
+
+local function ComboFor()
+    local _, class = Try(UnitClass, "player")
+    return class == "ROGUE" or class == "DRUID"
+end
+
+------------------------------------------------------------------ mise à jour
+local function On() return DB ~= nil and DB.frames.on and DB.frames.info ~= false end
+local function Clear()
+    box.kind:SetText("") box.where:SetText("") box.quest:SetText("")
+    cast:Hide() box.mark:Hide()
+    for _, p in ipairs(box.pips) do p:Hide() end
+end
+
+local current                               -- l'incantation en cours (nil : aucune)
+local Tick
+local function UpdateSlow()
+    -- sans cible (ou éteint), rien ne tourne : pas de travail à vide
+    if not (On() and target:IsShown() and UnitExists("target")) then Clear() current = nil box:SetScript("OnUpdate", nil) return end
+    box:SetScript("OnUpdate", Tick)
+    box.kind:SetText(KindLine())
+    box.where:SetText(WhereLine())
+    local q = CQ.UnitQuestLabel and CQ.UnitQuestLabel("target")
+    box.quest:SetText(q and (T("Quête : ", "Quest: ") .. q) or "")
+    local idx = Try(GetRaidTargetIndex, "target")
+    if type(idx) == "number" and idx > 0 and SetRaidTargetIconTexture then
+        SetRaidTargetIconTexture(box.mark, idx)
+        box.mark:Show()
+    else
+        box.mark:Hide()
+    end
+    local n = ComboFor() and CQ.ComboPoints and CQ.ComboPoints() or 0
+    for i, p in ipairs(box.pips) do
+        p:SetShown(n > 0)
+        p:SetTexture(i <= n and "Interface\\COMMON\\Indicator-Yellow" or "Interface\\COMMON\\Indicator-Gray")
+    end
+    current = CastInfo()
+    if current then
+        cast:SetMinMaxValues(current.s, current.e)
+        cast.icon:SetTexture(current.icon)
+        cast.text:SetText(current.name)
+        if current.free then cast:SetStatusBarColor(0.9, 0.2, 0.1) else cast:SetStatusBarColor(0.5, 0.5, 0.5) end
+        cast:Show()
+    else
+        cast:Hide()
+    end
+end
+CQ.TargetInfoUpdate = function() safe("cible", UpdateSlow) end
+
+local acc = 0
+Tick = function(_, dt)
+    acc = acc + (dt or 0)
+    if current then                                       -- la barre avance à chaque image
+        local now = GetTime()
+        if now >= current.e then current = nil cast:Hide()
+        else
+            cast:SetValue(current.channel and (current.e - (now - current.s)) or now)
+            cast.time:SetFormattedText("%.1f", current.e - now)
+        end
+    end
+    if acc >= 0.25 then acc = 0 safe("cible", UpdateSlow) end
+end
+for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_STOP",
+                     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_STOP", "RAID_TARGET_UPDATE" }) do
+    CQ.On(e, function(unit)
+        if e ~= "PLAYER_TARGET_CHANGED" and e ~= "RAID_TARGET_UPDATE" and unit ~= "target" then return end
+        safe("cible", UpdateSlow)
+    end)
+end

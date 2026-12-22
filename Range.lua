@@ -189,6 +189,13 @@ local function RangeWord(d)
     return T("Trop loin", "Too far"), 1, 0.33, 0.33
 end
 
+-- pour le cadre de la cible (TargetInfo.lua) : le mot et sa couleur, ou nil
+CQ.UnitRangeWord = function(unit)
+    local ok, d = pcall(MeasureRange, unit)
+    if not (ok and d) then return nil end
+    return RangeWord(d)
+end
+
 -- la fourchette en mots : « entre 20 et 25 m », « moins de 5 m », « plus de 30 m »
 local function SpanText(d, from)
     if d == 99 then return string.format(T("plus de %d m", "more than %d yd"), from) end

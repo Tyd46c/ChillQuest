@@ -3210,6 +3210,48 @@ class MobsDeQuete(Base):
         self.assertEqual(self.jeu.eval("#ChillQuestDB.chat.keywordList"), 2)
         self.sans_erreur()
 
+    def test_infos_autour_de_la_cible(self):
+        """Demandé le 22/12 (« tout ») : incantation, marque, distance, menace, quête, type, combo."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            ChillQuestDB.frames.on = true ChillQuestTargetFrame:Show()
+            UnitExists = function(u) return u == 'target' or u == 'player' end
+            UnitIsPlayer = function(u) return u == 'player' end
+            UnitCreatureType = function() return 'Bête' end
+            UnitCanAttack = function() return true end
+            UnitLevel = function(u) if u == 'target' then return 44 end return 40 end
+            UnitCastingInfo = function() return 'Éclair', 'Éclair', 136048, GetTime() * 1000, GetTime() * 1000 + 2000, false, 1, false, 403 end
+            GetRaidTargetIndex = function() return 8 end
+            SetRaidTargetIconTexture = function(t, i) t.cqIndex = i end
+            IsInGroup = function() return true end
+            UnitDetailedThreatSituation = function() return false, 2, 95 end
+            UnitClass = function(u) if u == 'player' then return 'Voleur', 'ROGUE', 4 end return 'Guerrier', 'WARRIOR', 1 end
+            GetComboPoints = function() return 3 end
+            SIM.ns.UnitQuestLabel = function() return 'Loup tué 3/8' end
+            SIM.ns.UnitRangeWord = function() return 'Proche', 1, 1, 0.27 end
+        """)
+        self.jeu.run("SIM.ns.TargetInfoUpdate()")
+        i = "ChillQuestTargetInfo"
+        self.assertTrue(self.jeu.eval("ChillQuestTargetCast:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestTargetCast.text:GetText()"), "Éclair")
+        self.assertEqual(self.jeu.eval(i + ".mark.cqIndex"), 8)
+        kind = self.jeu.eval(i + ".kind:GetText()")
+        self.assertIn("Bête", kind)
+        self.assertIn("dangereuse", kind)
+        where = self.jeu.eval(i + ".where:GetText()")
+        self.assertIn("Proche", where)
+        self.assertIn("Menace 95 %", where)
+        self.assertIn("aggro", where)
+        self.assertEqual(self.jeu.eval(i + ".quest:GetText()"), "Quête : Loup tué 3/8")
+        self.assertTrue(self.jeu.eval(i + ".pips[1]:IsShown()"))
+        # la barre avance puis disparaît à la fin du sort
+        self.jeu.run("SIM.advance(3) local f = ChillQuestTargetInfo f:GetScript('OnUpdate')(f, 0.01)")
+        self.assertFalse(self.jeu.eval("ChillQuestTargetCast:IsShown()"))
+        # réglage éteint : rien
+        self.jeu.run("ChillQuestDB.frames.info = false SIM.ns.TargetInfoUpdate()")
+        self.assertEqual(self.jeu.eval(i + ".kind:GetText()"), "")
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()

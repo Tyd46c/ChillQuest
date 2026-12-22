@@ -183,6 +183,12 @@ local function Label(entries)
     return table.concat(parts, " · ")
 end
 
+-- pour le cadre de la cible (TargetInfo.lua) : « Loup tué 3/8 », ou nil
+CQ.UnitQuestLabel = function(unit)
+    local m = Match(unit)
+    return m and Label(m) or nil
+end
+
 ------------------------------------------------------------------ cadre sur la plaque de nom
 local decos = {}       -- [plaque] = notre cadre (créé une fois par plaque, les plaques sont recyclées)
 local units = {}       -- [unité] = plaque, pour les plaques visibles
