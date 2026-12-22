@@ -50,24 +50,55 @@ box.quest:SetTextColor(1, 0.82, 0)
 
 -- la barre d'incantation
 local cast = CreateFrame("StatusBar", "ChillQuestTargetCast", box)
-cast:SetHeight(14)
-cast:SetPoint("BOTTOMLEFT", target, "TOPLEFT", 18, 34)
-cast:SetPoint("BOTTOMRIGHT", target, "TOPRIGHT", 0, 34)
+cast:SetHeight(22)                        -- demandé le 22/12 : plus grande, bien en vue
+cast:SetPoint("BOTTOMLEFT", target, "TOPLEFT", 26, 36)
+cast:SetPoint("BOTTOMRIGHT", target, "TOPRIGHT", 0, 36)
 cast:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 cast.bg = cast:CreateTexture(nil, "BACKGROUND")
 cast.bg:SetAllPoints()
 cast.bg:SetColorTexture(0, 0, 0, 0.6)
 cast.icon = cast:CreateTexture(nil, "ARTWORK")
-cast.icon:SetSize(14, 14)
+cast.icon:SetSize(22, 22)
 cast.icon:SetPoint("RIGHT", cast, "LEFT", -2, 0)
 cast.text = cast:CreateFontString(nil, "OVERLAY")
-cast.text:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+cast.text:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
 cast.text:SetPoint("LEFT", 4, 0)
 cast.time = cast:CreateFontString(nil, "OVERLAY")
-cast.time:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+cast.time:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
 cast.time:SetPoint("RIGHT", -4, 0)
 cast:Hide()
 box.cast = cast
+
+-- bord rouge qui clignote : elle lance un sort que tu peux interrompre (demandé le 22/12)
+box.flash = {}
+for i, pt in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local e = box:CreateTexture(nil, "OVERLAY")
+    e:SetColorTexture(1, 0.1, 0.05, 1)
+    e:SetPoint(pt[1], target, pt[1]) e:SetPoint(pt[2], target, pt[2])
+    if i <= 2 then e:SetHeight(3) else e:SetWidth(3) end
+    e:Hide()
+    box.flash[i] = e
+end
+local function Flash(alpha)
+    for _, e in ipairs(box.flash) do
+        if alpha then e:SetAlpha(alpha) e:Show() else e:Hide() end
+    end
+end
+
+-- fond du cadre teinté selon le danger (demandé le 22/12) : vert facile, orange à ton niveau, rouge dangereuse
+local function Danger()
+    if not Try(UnitCanAttack, "player", "target") then return nil end
+    local lvl, me = Try(UnitLevel, "target"), Try(UnitLevel, "player")
+    if type(lvl) ~= "number" or type(me) ~= "number" then return nil end
+    if lvl < 0 or lvl - me >= 3 then return 0.45, 0.04, 0.04 end
+    if lvl - me >= -2 then return 0.4, 0.22, 0.02 end
+    return 0.05, 0.3, 0.07
+end
+local function Tint()
+    local r, g, b = Danger()
+    if r then target.bg:SetColorTexture(r, g, b, 0.7) else target.bg:SetColorTexture(0, 0, 0, 0.55) end
+end
+box.Danger = Danger
 
 -- la marque, sur le portrait
 box.mark = box:CreateTexture(nil, "OVERLAY")
@@ -150,7 +181,8 @@ end
 local function On() return DB ~= nil and DB.frames.on and DB.frames.info ~= false end
 local function Clear()
     box.kind:SetText("") box.where:SetText("") box.quest:SetText("")
-    cast:Hide() box.mark:Hide()
+    cast:Hide() box.mark:Hide() Flash(nil)
+    target.bg:SetColorTexture(0, 0, 0, 0.55)
     for _, p in ipairs(box.pips) do p:Hide() end
 end
 
@@ -160,6 +192,7 @@ local function UpdateSlow()
     -- sans cible (ou éteint), rien ne tourne : pas de travail à vide
     if not (On() and target:IsShown() and UnitExists("target")) then Clear() current = nil box:SetScript("OnUpdate", nil) return end
     box:SetScript("OnUpdate", Tick)
+    Tint()
     box.kind:SetText(KindLine())
     box.where:SetText(WhereLine())
     local q = CQ.UnitQuestLabel and CQ.UnitQuestLabel("target")
@@ -183,8 +216,9 @@ local function UpdateSlow()
         cast.text:SetText(current.name)
         if current.free then cast:SetStatusBarColor(0.9, 0.2, 0.1) else cast:SetStatusBarColor(0.5, 0.5, 0.5) end
         cast:Show()
+        if not current.free then Flash(nil) end
     else
-        cast:Hide()
+        cast:Hide() Flash(nil)
     end
 end
 CQ.TargetInfoUpdate = function() safe("cible", UpdateSlow) end
@@ -194,8 +228,9 @@ Tick = function(_, dt)
     acc = acc + (dt or 0)
     if current then                                       -- la barre avance à chaque image
         local now = GetTime()
-        if now >= current.e then current = nil cast:Hide()
+        if now >= current.e then current = nil cast:Hide() Flash(nil)
         else
+            if current.free then Flash(0.35 + 0.65 * math.abs(math.sin(now * 6))) end
             cast:SetValue(current.channel and (current.e - (now - current.s)) or now)
             cast.time:SetFormattedText("%.1f", current.e - now)
         end

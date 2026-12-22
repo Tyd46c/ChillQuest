@@ -3234,6 +3234,15 @@ class MobsDeQuete(Base):
         i = "ChillQuestTargetInfo"
         self.assertTrue(self.jeu.eval("ChillQuestTargetCast:IsShown()"))
         self.assertEqual(self.jeu.eval("ChillQuestTargetCast.text:GetText()"), "Éclair")
+        self.assertEqual(self.jeu.eval("ChillQuestTargetCast:GetHeight()"), 22)
+        self.assertEqual(self.jeu.eval("(ChillQuestTargetInfo.Danger())"), 0.45)        # 4 niveaux de plus : rouge
+        self.jeu.run("UnitLevel = function(u) return 40 end")
+        self.assertEqual(self.jeu.eval("(ChillQuestTargetInfo.Danger())"), 0.4)         # même niveau : orange
+        self.jeu.run("UnitLevel = function(u) if u == 'target' then return 30 end return 40 end")
+        self.assertEqual(self.jeu.eval("(ChillQuestTargetInfo.Danger())"), 0.05)        # facile : vert
+        self.jeu.run("UnitLevel = function(u) if u == 'target' then return 44 end return 40 end")
+        self.jeu.run("SIM.advance(0.1) local f = ChillQuestTargetInfo f:GetScript('OnUpdate')(f, 0.01)")
+        self.assertTrue(self.jeu.eval("ChillQuestTargetInfo.flash[1]:IsShown()"))                # interruptible : clignote
         self.assertEqual(self.jeu.eval(i + ".mark.cqIndex"), 8)
         kind = self.jeu.eval(i + ".kind:GetText()")
         self.assertIn("Bête", kind)
@@ -3247,6 +3256,7 @@ class MobsDeQuete(Base):
         # la barre avance puis disparaît à la fin du sort
         self.jeu.run("SIM.advance(3) local f = ChillQuestTargetInfo f:GetScript('OnUpdate')(f, 0.01)")
         self.assertFalse(self.jeu.eval("ChillQuestTargetCast:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestTargetInfo.flash[1]:IsShown()"))
         # réglage éteint : rien
         self.jeu.run("ChillQuestDB.frames.info = false SIM.ns.TargetInfoUpdate()")
         self.assertEqual(self.jeu.eval(i + ".kind:GetText()"), "")
