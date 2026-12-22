@@ -2965,6 +2965,20 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("SIM.ns.GameUsesRightClick()"))
         self.sans_erreur()
 
+    def test_bulle_maj_pour_deplacer_une_fenetre(self):
+        """Demandé le 22/12 : une bulle quand on glisse une fenêtre sans Maj (« Maj pour déplacer » coché)."""
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.move.shift = true MerchantFrame = CreateFrame('Frame', 'MerchantFrame', UIParent) "
+                     "MerchantFrame:Show() SIM.ns.UpdateMove() IsShiftKeyDown = function() return false end "
+                     "IsMouseButtonDown = function() return true end")
+        self.jeu.run("MerchantFrame:GetScript('OnMouseDown')(MerchantFrame, 'LeftButton')")
+        self.jeu.sim.onupdate(0.1)
+        self.assertFalse(self.jeu.eval("SIM.ns.MoveHintShown()"))            # un simple clic : rien
+        self.jeu.run("SIM.cursor = { 40, 0 }")
+        self.jeu.sim.onupdate(0.1)
+        self.assertTrue(self.jeu.eval("SIM.ns.MoveHintShown()"))
+        self.sans_erreur()
+
     def test_cadre_de_mana_pas_au_dessus_de_la_carte(self):
         """Vu en jeu le 21/12 : le cadre bleu restait seul au milieu de la carte du monde ouverte."""
         self.jeu.connexion()

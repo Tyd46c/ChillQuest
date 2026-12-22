@@ -67,10 +67,41 @@ local function Save(f)
     store[name] = s
 end
 
+-- « Seulement avec Maj » : glisser sans Maj ne fait rien ; demandé le 22/12, une bulle le rappelle quand
+-- la souris bouge, bouton gauche enfoncé, sur la fenêtre (pas pour un simple clic), au plus toutes les 20 s
+local hint = CreateFrame("Frame")
+hint:Hide()
+local hintAt, lastHint = nil, -100
+local function Cursor()
+    local x, y = GetCursorPosition()
+    return x or 0, y or 0
+end
+local function ShowHint()
+    lastHint = GetTime()
+    GameTooltip:SetOwner(UIParent, "ANCHOR_CURSOR")
+    GameTooltip:AddLine(T("Garde Maj enfoncée pour déplacer cette fenêtre", "Hold Shift to move this window"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Sans Maj : décoche « Fenêtres : Maj pour déplacer » dans les options (roue dentée).",
+        "Without Shift: untick \"Windows: Shift to move\" in the options (gear icon)."), 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+    C_Timer.After(3, function() if GameTooltip:GetOwner() == UIParent then GameTooltip:Hide() end end)
+end
+hint:SetScript("OnUpdate", function(self)
+    if not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) or not hintAt then self:Hide() return end
+    local x, y = Cursor()
+    if math.abs(x - hintAt[1]) + math.abs(y - hintAt[2]) > 12 then
+        self:Hide()
+        safe("fenetres", ShowHint)
+    end
+end)
+CQ.MoveHintShown = function() return lastHint > 0 end
+
 local moving
 local function OnMouseDown(f, button)
     if button ~= "LeftButton" or not Active() or Blocked(f) then return end
-    if DB.move.shift and not (IsShiftKeyDown and IsShiftKeyDown()) then return end
+    if DB.move.shift and not (IsShiftKeyDown and IsShiftKeyDown()) then
+        if GetTime() - lastHint > 20 then hintAt = { Cursor() } hint:Show() end
+        return
+    end
     local placed = f.IsUserPlaced and f:IsUserPlaced()
     f:SetMovable(true)
     f:StartMoving()
