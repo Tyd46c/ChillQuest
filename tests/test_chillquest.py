@@ -2995,6 +2995,35 @@ class MobsDeQuete(Base):
         self.assertEqual(self.jeu.eval("select(2, ChillQuestSoldNotice.text:GetText():gsub('Gromsang', ''))"), 1)
         self.sans_erreur()
 
+    def test_tab_complete_les_pseudos(self):
+        """Demandé le 22/12 : Tab dans la zone de saisie propose le pseudo qu'on veut écrire."""
+        self.jeu.connexion()
+        self.jeu.sim.fire("CHAT_MSG_GUILD", "salut", "Glagla-Forever")
+        self.jeu.sim.advance(5)
+        self.jeu.sim.fire("CHAT_MSG_SAY", "yo", "Glorfindel-Forever")
+        self.jeu.run("""
+            SIM.edit = CreateFrame('EditBox', nil, UIParent)
+            local e = SIM.edit
+            e.text, e.cur = '', 0
+            e.GetText = function(self) return self.text end
+            e.SetText = function(self, t) self.text = t end
+            e.GetCursorPosition = function(self) return self.cur end
+            e.SetCursorPosition = function(self, p) self.cur = p end
+            e.GetAttribute = function(self, k) return self.chatType end
+            e.text, e.cur = 'merci gl', 8
+        """)
+        self.jeu.run("SIM.ns.ChatTab(SIM.edit)")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "merci Glorfindel")     # le dernier qui a parlé d'abord
+        self.jeu.run("SIM.ns.ChatTab(SIM.edit)")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "merci Glagla")         # Tab encore : le suivant
+        self.assertEqual(self.jeu.eval("SIM.edit.cur"), len("merci Glagla"))
+        # pas dans une commande ni un chuchotement
+        self.jeu.run("SIM.edit.text, SIM.edit.cur = '/w gl', 5 SIM.ns.ChatTab(SIM.edit)")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "/w gl")
+        self.jeu.run("SIM.edit.chatType = 'WHISPER' SIM.edit.text, SIM.edit.cur = 'gl', 2 SIM.ns.ChatTab(SIM.edit)")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "gl")
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()

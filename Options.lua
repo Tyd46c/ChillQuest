@@ -1615,6 +1615,9 @@ local function BuildOptions()
         "Game setting: the time (14:05) before each message.")
     ChatToggle("arrows", "Flèches sans Alt", "Arrows without Alt", "Dans la zone de saisie, les flèches déplacent le curseur et rappellent tes messages, sans tenir Alt.",
         "In the input box, arrows move the cursor and recall your messages, without holding Alt.")
+    ChatToggle("tab", "Tab complète les pseudos", "Tab completes names",
+        "Tape le début d'un pseudo puis Tab : ChillQuest le complète (gens qui ont parlé, groupe, guilde, amis). Tab encore : le suivant.",
+        "Type the start of a name then Tab: ChillQuest completes it (people who spoke, group, guild, friends). Tab again: the next one.")
     ChatToggle("scroll", "Maj + molette", "Shift + wheel", "Maj + molette : tout en haut ou tout en bas du tchat.",
         "Shift + wheel: to the very top or bottom of the chat.")
     ChatToggle("lines", "Garder 1000 lignes", "Keep 1000 lines", "Plus de messages gardés pour remonter le tchat (à la prochaine connexion).",

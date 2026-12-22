@@ -244,6 +244,73 @@ local function ScanFriends()
 end
 CQ.ChatLevelOf = function(name) return levels[name] end
 
+------------------------------------------------------------------ Tab complète les pseudos (demandé le 22/12)
+-- On tape le début d'un pseudo dans la zone de saisie puis Tab : il est complété. Tab encore : le pseudo
+-- suivant qui commence pareil. D'abord ceux qui viennent de parler, puis ton groupe, ta guilde, tes amis,
+-- les joueurs ciblés ou survolés. Pas dans une commande (« /w Agl » + Tab : le jeu le fait déjà) ni dans
+-- un chuchotement (là, Tab change de destinataire, comme d'habitude).
+local recent = {}                                   -- nom court -> heure du dernier message
+local function NoteSpeaker(author)
+    if type(author) ~= "string" or author == "" then return end
+    local short = (Ambiguate and Ambiguate(author, "short")) or author:match("^([^%-]+)") or author
+    recent[short] = GetTime()
+end
+CQ.ChatNoteSpeaker = NoteSpeaker
+
+local function Lower(s) return ((CQ.Fold and CQ.Fold(s)) or s:lower()) end
+local function Candidates(prefix)
+    local p, me = Lower(prefix), UnitName and UnitName("player")
+    local seen, list = {}, {}
+    local function Add(name, rank)
+        if type(name) ~= "string" then return end
+        name = name:match("^([^%-]+)") or name
+        if name == me or seen[name] or Lower(name):sub(1, #p) ~= p or #name <= #prefix then return end
+        seen[name] = true
+        list[#list + 1] = { name = name, rank = rank }
+    end
+    for name, t in pairs(recent) do Add(name, 1000000 + t) end
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    local prefixU = (IsInRaid and IsInRaid()) and "raid" or "party"
+    for i = 1, n do
+        local ok, name = pcall(UnitName, prefixU .. i)
+        if ok and Plain(name) then Add(name, 500000) end
+    end
+    for name in pairs(levels) do Add(name, 0) end
+    table.sort(list, function(x, y) if x.rank ~= y.rank then return x.rank > y.rank end return x.name < y.name end)
+    local out = {}
+    for i, e in ipairs(list) do out[i] = e.name end
+    return out
+end
+CQ.ChatCandidates = Candidates
+
+local function TabPressed(edit)
+    if not On_("tab") then return end
+    local chatType = edit.GetAttribute and edit:GetAttribute("chatType")
+    if chatType == "WHISPER" or chatType == "BN_WHISPER" then return end
+    local text = edit:GetText() or ""
+    if text:sub(1, 1) == "/" then return end
+    local cursor = edit.GetCursorPosition and edit:GetCursorPosition() or #text
+    local st = edit.cqTab
+    if st and st.result == text and st.cursor == cursor and #st.list > 1 then   -- Tab encore : le suivant
+        st.i = st.i % #st.list + 1
+    else
+        local before = text:sub(1, cursor)
+        local word = before:match("([^%s%p]+)$")
+        if not word or #word < 2 then return end
+        local list = Candidates(word)
+        if #list == 0 then return end
+        st = { list = list, i = 1, head = before:sub(1, #before - #word), tail = text:sub(cursor + 1) }
+        edit.cqTab = st
+    end
+    local name = st.list[st.i]
+    local newText = st.head .. name .. st.tail
+    edit:SetText(newText)
+    local pos = #st.head + #name
+    if edit.SetCursorPosition then edit:SetCursorPosition(pos) end
+    st.result, st.cursor = newText, pos
+end
+CQ.ChatTab = TabPressed
+
 local function LevelColor(lvl)
     if GetQuestDifficultyColor then
         local ok, c = pcall(GetQuestDifficultyColor, lvl)
@@ -482,6 +549,10 @@ local function ApplyFrame(frame)
     ApplyFont(frame)
     local edit = _G[(frame:GetName() or "") .. "EditBox"]
     if edit and edit.SetAltArrowKeyMode then pcall(edit.SetAltArrowKeyMode, edit, not DB.chat.arrows) end
+    if edit and edit.HookScript and not edit.cqTabHooked then
+        edit.cqTabHooked = true
+        edit:HookScript("OnTabPressed", function(self) safe("tchat", TabPressed, self) end)
+    end
     local maxLines = frame.GetMaxLines and frame:GetMaxLines()
     if DB.chat.lines and frame.SetMaxLines and type(maxLines) == "number" and maxLines < 1000 then
         pcall(frame.SetMaxLines, frame, 1000)                -- (vide la fenêtre : fait à la connexion)
@@ -535,6 +606,11 @@ On("FRIENDLIST_UPDATE", function() if DB then safe("tchat", ScanFriends) end end
 On("PLAYER_TARGET_CHANGED", function() if DB then safe("tchat", NoteUnit, "target") end end)
 On("UPDATE_MOUSEOVER_UNIT", function() if DB then safe("tchat", NoteUnit, "mouseover") end end)
 On("CHAT_MSG_WHISPER", WhisperSound)
+for _, e in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY",
+    "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_CHANNEL", "CHAT_MSG_INSTANCE_CHAT",
+    "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM" }) do
+    On(e, function(_, author) NoteSpeaker(author) end)
+end
 
 -- /chill tchat [copier | liens | couleurs | canaux | heure | fleches | molette | lignes | taille N]
 local KEYS = {
