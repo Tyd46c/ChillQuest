@@ -195,7 +195,9 @@ local function RewardButton(i)
 end
 
 local marks = {}
-local function Mark(i, r, g, b)
+-- label : le petit texte en bas à droite (« Conseillé », ou « Se vend le mieux » quand rien ne t'améliore :
+-- vu le 22/12, « Conseillé » sur une masse qu'un mage ne peut pas porter laissait croire à une erreur)
+local function Mark(i, r, g, b, label)
     for _, m in pairs(marks) do m:Hide() end
     local btn = i and RewardButton(i)
     if not btn then return end
@@ -218,8 +220,13 @@ local function Mark(i, r, g, b)
         marks[btn] = m
     end
     for _, tx in ipairs(m.edges) do tx:SetColorTexture(r, g, b, 1) end
-    m.tag:SetText(T("|cff20ff20Conseillé|r", "|cff20ff20Advised|r"))
+    m.tag:SetText(label or T("|cff20ff20Conseillé|r", "|cff20ff20Advised|r"))
     m:Show()
+end
+CQ.RewardMarkText = function(i)
+    local btn = RewardButton(i)
+    local m = btn and marks[btn]
+    return m and m:IsShown() and m.tag:GetText() or nil
 end
 
 local adviceTries = 0
@@ -268,9 +275,9 @@ local function AdviseReward()
         CQ.Print(string.format(T("Récompense conseillée : %s  |cff20ff20%s|r pour %s.", "Advised reward: %s  |cff20ff20%s|r for %s."),
             links[bestUp], bestPct and ("+" .. bestPct .. " %") or T("place vide", "empty slot"), T(spec[1], spec[2])))
     elseif cash then
-        Mark(cash, 1, 0.82, 0)
-        CQ.Print(string.format(T("Aucune récompense ne t'améliore : prends %s, elle se vend le plus cher (%s).",
-            "No reward is an upgrade: take %s, it sells for the most (%s)."), links[cash], CQ.Money(cashPrice)))
+        Mark(cash, 1, 0.82, 0, T("|cffffd100Se vend le mieux|r", "|cffffd100Sells best|r"))
+        CQ.Print(string.format(T("Aucune récompense ne t'améliore : prends %s pour la vendre, c'est la plus chère (%s).",
+            "No reward is an upgrade: take %s to sell it, it's worth the most (%s)."), links[cash], CQ.Money(cashPrice)))
     end
 end
 CQ.AdviseReward = function() adviceTries = 0 safe("récompense", AdviseReward) end

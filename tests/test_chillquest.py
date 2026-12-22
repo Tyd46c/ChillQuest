@@ -7850,8 +7850,11 @@ class PetitsAddonsAbsorbes(Base):
         self.assertIn("Récompense conseillée : robe", self.jeu.sortie())     # l'épée (force) ne sert pas au mage
         # rien d'utile : la plus chère
         self.jeu.run("SIM.choices = { 'gants', 'epee' } GetInventoryItemLink = function(_, s) if s == 10 then return 'robe' end if s == 16 then return 'robe' end end")
+        self.jeu.run("for i = 1, 2 do CreateFrame('Button', 'QuestInfoRewardsFrameQuestInfoItem' .. i, UIParent) end")
         self.jeu.sim.fire("QUEST_COMPLETE")
-        self.assertIn("prends epee", self.jeu.sortie())
+        self.assertIn("prends epee pour la vendre", self.jeu.sortie())
+        # vu le 22/12 : pas « Conseillé » sur un objet qu'on ne peut pas porter, mais « Se vend le mieux »
+        self.assertIn("Se vend le mieux", self.jeu.eval("SIM.ns.RewardMarkText(2)"))
         self.sans_erreur()
     def test_prendre_et_rendre_les_quetes_tout_seul(self):
         """Idée du 21/12 (Auto Quests, Turn In) : éteint au départ ; Shift = rien ; récompense conseillée prise."""
