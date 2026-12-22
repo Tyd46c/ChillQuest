@@ -931,14 +931,10 @@ local function SwitchLanguage(choice)
     end
 end
 
--- langue suivante dans la liste (ligne « Langue » des options). Le russe seulement sur un jeu en russe : la
--- police des autres jeux n'a pas l'alphabet cyrillique (des carrés à la place des lettres) ;
--- /chill langue ru reste possible.
+-- langue suivante dans la liste (ligne « Langue » des options)
 local function NextLanguage()
     local list, cur = {}, CQ.Lang()
-    for _, l in ipairs(CQ.LANGS) do
-        if l ~= "ru" or CQ.ClientLang() == "ru" or cur == "ru" then list[#list + 1] = l end
-    end
+    for _, l in ipairs(CQ.LANGS) do list[#list + 1] = l end
     for i, l in ipairs(list) do
         if l == cur then return list[i % #list + 1] end
     end
@@ -1212,8 +1208,7 @@ local function BuildOptions()
     function langList:Open()
         local y, cur = -2, DB.lang or false
         for _, it in ipairs(self.items) do
-            -- le russe seulement sur un jeu en russe (la police des autres jeux n'a pas l'alphabet cyrillique)
-            local show = it.code ~= "ru" or CQ.ClientLang() == "ru" or cur == "ru"
+            local show = true
             it:SetShown(show)
             if show then
                 it:ClearAllPoints()
@@ -2469,8 +2464,7 @@ Cmd("reset", ResetPositions)
 Cmd("langue lang language langage", function(arg)
     local NAMES = { francais = "fr", french = "fr", anglais = "en", english = "en", allemand = "de", german = "de",
                     deutsch = "de", espagnol = "es", spanish = "es", espanol = "es", italien = "it", italian = "it",
-                    italiano = "it", portugais = "pt", portuguese = "pt", portugues = "pt", russe = "ru",
-                    russian = "ru", russkiy = "ru" }
+                    italiano = "it", portugais = "pt", portuguese = "pt", portugues = "pt" }
     local code = NAMES[arg] or arg
     if CQ.LANG_NAMES[code] then
         SwitchLanguage(code)
@@ -2479,8 +2473,8 @@ Cmd("langue lang language langage", function(arg)
     elseif arg == "" then
         OtherLanguage()                                     -- sans rien : anglais <-> langue du jeu
     else
-        Print(T("Utilisation : /chill langue fr | en | de | es | it | pt | ru | auto",
-                "Usage: /chill language fr | en | de | es | it | pt | ru | auto"))
+        Print(T("Utilisation : /chill langue fr | en | de | es | it | pt | auto",
+                "Usage: /chill language fr | en | de | es | it | pt | auto"))
     end
 end)
 

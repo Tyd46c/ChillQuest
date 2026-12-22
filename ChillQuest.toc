@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: ChillQuest
-## Notes: Comfort for relaxed questing: quest mobs highlighted, talent guide, route for your level (reminders, zones, macros), raid target mark bar, Alt+click pings, all bags in one window, take-all mail, rare alerts, buff reminder, debuff alert, group dispel (Decursive-style), chat comfort (copy, links, short channels), grey quests abandoned in one click, automatic thanks for buffs, right double-click fishing, class macros, Lua error catcher, quests to turn in, chains, session summary, next quest, reading mode, clock and time played. French and English; German, Spanish, Italian, Portuguese and Russian (machine translation, corrections welcome).
-## Notes-frFR: Confort pour quêter tranquillement : mobs de quête en évidence, guide de talents, feuille de route pour ton niveau (rappels, zones, macros), barre des marques de cible, pings Alt + clic, tous les sacs dans une fenêtre, courrier en un clic, alerte des rares, rappel de buffs, alerte de debuffs, dissipation du groupe (façon Decursive), confort du tchat (copier, liens, canaux courts), quêtes grises abandonnées d'un clic, merci automatique pour les buffs, pêche au double-clic droit, macros de classe, attrape-erreurs Lua, quêtes à rendre, chaînes, bilan de session, prochaine quête, mode lecture, horloge et temps de jeu. Français et anglais ; allemand, espagnol, italien, portugais et russe (traduction automatique).
+## Notes: Comfort for relaxed questing: quest mobs highlighted, talent guide, route for your level (reminders, zones, macros), raid target mark bar, Alt+click pings, all bags in one window, take-all mail, rare alerts, buff reminder, debuff alert, group dispel (Decursive-style), chat comfort (copy, links, short channels), grey quests abandoned in one click, automatic thanks for buffs, right double-click fishing, class macros, Lua error catcher, quests to turn in, chains, session summary, next quest, reading mode, clock and time played. French and English; German, Spanish, Italian and Portuguese (machine translation, corrections welcome).
+## Notes-frFR: Confort pour quêter tranquillement : mobs de quête en évidence, guide de talents, feuille de route pour ton niveau (rappels, zones, macros), barre des marques de cible, pings Alt + clic, tous les sacs dans une fenêtre, courrier en un clic, alerte des rares, rappel de buffs, alerte de debuffs, dissipation du groupe (façon Decursive), confort du tchat (copier, liens, canaux courts), quêtes grises abandonnées d'un clic, merci automatique pour les buffs, pêche au double-clic droit, macros de classe, attrape-erreurs Lua, quêtes à rendre, chaînes, bilan de session, prochaine quête, mode lecture, horloge et temps de jeu. Français et anglais ; allemand, espagnol, italien et portugais (traduction automatique).
 ## Author: Tyd46c (Frederic)
 ## Version: 1.8.0
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
@@ -13,7 +13,6 @@ Locale_de.lua
 Locale_es.lua
 Locale_it.lua
 Locale_pt.lua
-Locale_ru.lua
 ChillQuest.lua
 Waypoints.lua
 Errors.lua

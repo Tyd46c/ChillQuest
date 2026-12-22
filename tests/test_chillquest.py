@@ -2109,10 +2109,9 @@ class Langues(Base):
         self.assertIsNone(jeu.db().lang)                       # nouvelle installation : suit la langue du jeu
         self.sans_erreur(jeu)
 
-    # 1.4.0 : allemand, espagnol, italien, portugais, russe (traductions dans Locale_xx.lua)
+    # 1.4.0 : allemand, espagnol, italien, portugais (traductions dans Locale_xx.lua) ; russe retiré le 22/12
     AUTRES = {"deDE": ("Allgemein", "Zu lernende Zauber"), "esES": ("General", "Hechizos por aprender"),
-              "itIT": ("Generale", "Incantesimi da imparare"), "ptBR": ("Geral", "Feitiços para aprender"),
-              "ruRU": ("Общие", "Заклинания к изучению")}
+              "itIT": ("Generale", "Incantesimi da imparare"), "ptBR": ("Geral", "Feitiços para aprender")}
 
     @staticmethod
     def phrases_francaises():
@@ -2153,14 +2152,14 @@ class Langues(Base):
                 self.sans_erreur(jeu)
 
     def test_choisir_une_autre_langue(self):
-        """Client francais : /chill langue de passe en allemand ; le russe n'est pas proposé au clic (police)."""
+        """Client francais : /chill langue de passe en allemand ; plus de russe (retiré le 22/12)."""
         self.jeu.connexion()
         self.jeu.cmd("/chill langue allemand")
         self.assertEqual(self.jeu.db().lang, "de")
         self.jeu.cmd("/chill options")
         self.assertIsNotNone(self.jeu.sim.find_text("Allgemein"))
         self.jeu.cmd("/chill language ru")
-        self.assertEqual(self.jeu.db().lang, "ru")
+        self.assertEqual(self.jeu.db().lang, "de")
         self.jeu.cmd("/chill langue fr")
         self.assertIsNotNone(self.jeu.sim.find_text("Général"))
         self.sans_erreur()

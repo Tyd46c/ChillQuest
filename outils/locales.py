@@ -19,8 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import textes  # noqa: E402
 
 ADDON = textes.ADDON
-LANGUES = ["de", "es", "it", "pt", "ru"]
-NOMS = {"de": "allemand", "es": "espagnol", "it": "italien", "pt": "portugais", "ru": "russe"}
+LANGUES = ["de", "es", "it", "pt"]
+NOMS = {"de": "allemand", "es": "espagnol", "it": "italien", "pt": "portugais"}
 FMT = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?[sdfgixXcq%]")
 
 

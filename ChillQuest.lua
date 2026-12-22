@@ -39,11 +39,11 @@ CQ.ADDON = ADDON
 -- (CQ.L.de, CQ.L.es...) ; un texte pas encore traduit s'affiche en anglais. Liste des textes à traduire :
 -- outils\textes.py. La langue est celle choisie avec /chill langue (gardée dans la sauvegarde), sinon
 -- celle du jeu (client allemand -> allemand ; langue sans traduction -> anglais).
-local LANGS = { "fr", "en", "de", "es", "it", "pt", "ru" }
+-- (le russe a été retiré le 22/12 à la demande de l'auteur : un jeu russe s'affiche en anglais)
+local LANGS = { "fr", "en", "de", "es", "it", "pt" }
 local LANG_NAMES = { fr = "Français", en = "English", de = "Deutsch", es = "Español", it = "Italiano",
-                     pt = "Português", ru = "Russkiy" }      -- (en lettres latines : la police d'un jeu non russe n'a pas le cyrillique)
-local LOCALES = { frFR = "fr", deDE = "de", esES = "es", esMX = "es", itIT = "it", ptBR = "pt", ptPT = "pt",
-                  ruRU = "ru" }
+                     pt = "Português" }
+local LOCALES = { frFR = "fr", deDE = "de", esES = "es", esMX = "es", itIT = "it", ptBR = "pt", ptPT = "pt" }
 CQ.L = CQ.L or {}
 
 local function ClientLang()
@@ -184,7 +184,7 @@ local defaults = {
     -- alertes (Alerts.lua) : usure, sacs presque pleins, munitions et réactifs ; seen[objet] = déjà porté
     -- (on ne prévient que pour un réactif que le joueur a déjà eu sur lui) ; shot = photo au niveau gagné
     alerts = { durability = true, bags = true, reagents = true, shot = true, mage = true, waterMin = 10, foodMin = 10, low = true, lowHealth = 30, lowMana = 20, frameHealth = true, frameMana = true, lowIcons = true, debuffs = true, seen = {} },
-    -- lang : "fr", "en", "de", "es", "it", "pt", "ru", ou absent = langue du jeu (/chill langue)
+    -- lang : "fr", "en", "de", "es", "it", "pt", ou absent = langue du jeu (/chill langue)
 }
 
 local function merge(dst, src)

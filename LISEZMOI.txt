@@ -2,7 +2,7 @@ ChillQuest - addon pour WoW Forever
 ===================================
 
 Un addon de confort pour quêter tranquillement. En français, anglais, allemand, espagnol,
-italien, portugais et russe.
+italien et portugais.
 (English: see README.txt)
 
 CE QUE FAIT L'ADDON
@@ -204,15 +204,14 @@ CE QUE FAIT L'ADDON
 
 LANGUE
 ------
-ChillQuest parle français, anglais, allemand, espagnol, italien, portugais et russe. Il prend
+ChillQuest parle français, anglais, allemand, espagnol, italien et portugais. Il prend
 la langue du jeu (un jeu dans une autre langue : anglais). Pour changer : la liste
 « Langue / Language » des options (onglet Général), ou /chill langue fr, en, de, es, it, pt,
 ru. Le bouton en haut à gauche de l'horloge passe de l'anglais à la langue du jeu.
 /chill langue auto : revenir à la langue du jeu.
 Les langues autres que le français et l'anglais sont traduites automatiquement : une erreur ?
 Corrigez-la sur la page CurseForge de ChillQuest (onglet Localization), ou signalez-la sur
-GitHub (onglet Issues). Le russe n'est proposé dans la liste que sur un jeu en russe (la police des autres
-jeux n'a pas l'alphabet russe).
+GitHub (onglet Issues).
 Si vous aviez déjà ChillQuest (versions 1.0), il reste en français.
 Les commandes marchent dans les deux langues, avec ou sans accents :
 /chill flèche, /chill fleche et /chill arrow font la même chose.
@@ -241,7 +240,7 @@ SÉCURITÉ
 --------
 Le zip officiel ne contient QUE des fichiers texte :
       ChillQuest.toc   les fichiers .lua qu'il nomme (un par fonction, et les traductions
-      Locale_de, Locale_es, Locale_it, Locale_pt, Locale_ru)
+      Locale_de, Locale_es, Locale_it, Locale_pt)
       Bindings.xml (les noms des touches du clavier)
       LISEZMOI.txt   README.txt   LICENSE.txt
 Aucun programme. Si vous trouvez un fichier .exe, .bat, .cmd, .ps1, .dll, .vbs, .js ou un

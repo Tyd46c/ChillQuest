@@ -14,7 +14,7 @@ import re
 import sys
 
 ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LANGUES = ["de", "es", "it", "pt", "ru"]
+LANGUES = ["de", "es", "it", "pt"]
 
 ESC = {"n": "\n", "t": "\t", "\\": "\\", '"': '"', "'": "'", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v"}
 
