@@ -1,0 +1,9 @@
+**Nouveautés**
+- **Tchat, mieux qu'au micro** : fenêtre des conversations (une par joueur, gardée d'une session à l'autre), messages manqués pendant un combat ou une absence, bulle de réponse en un clic (Oui, Non, J'arrive !, Après le combat !), lecture à voix haute des chuchotements, « je suis ici », partage d'une quête avec son avancement, infos en survolant un nom, mots qui te préviennent.
+- **Tchat au clavier** : Tab complète les pseudos, Tab change de canal, réponses rapides (un chiffre puis Tab), messages gardés après un /reload, accents remis (ca → ça), compteur de caractères.
+- **Rechercher partout** : une loupe sous l'horloge pour trouver un objet sur tous tes personnages, une quête, un réglage.
+- **Hôtel des ventes** : « un acheteur a été trouvé » reste affiché jusqu'à ton clic.
+- **Portraits** : buffs et débuffs de la cible ; cible de la cible en violet (« Elle te cible ! »).
+- Une bulle rappelle « Maj pour déplacer » quand une fenêtre ne bouge pas.
+- Langues : français, anglais, allemand, espagnol, italien, portugais (russe retiré) ; présentation courte dans les autres langues de l'UE (LANGUES.txt).
+**Corrigé** : bouton du mage qui ne répondait plus, clic droit sur une caisse, dépôt à la banque, cadres vie / mana au-dessus de la carte.

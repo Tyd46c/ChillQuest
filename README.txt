@@ -148,6 +148,24 @@ WHAT THE ADDON DOES
       "At a glance" grouped by tab. Portraits: Shift + drag to move them.
     Fixed: right-click on equipment at a merchant (did not sell), errors in combat, empty HUD
       letters.
+- New in 1.9.0:
+    Chat, better than voice: conversations window (one per player, kept from one session to the
+      next, letter icon under the clock, unread count); messages missed during a fight, a loading
+      screen or while away, shown when you're back; reply bubble when someone whispers to you (Yes,
+      No, On my way!, After this fight!); whispers read aloud; "I'm here" (your position) and
+      sharing a quest with its progress; info when hovering a name; words that alert you like your
+      name.
+    Chat with the keyboard: Tab completes names; Tab in an empty box changes channel; quick replies
+      (a digit then Tab); your messages kept after a /reload; bigger input with a counter;
+      "Reply to..." when whispering.
+    Search everywhere: a magnifier under the clock; items of all your characters, quests, settings
+      and actions, like Everything.
+    Auction house: "a buyer has been found" stays on screen until you click it.
+    Portraits: target buffs and debuffs; target of target in purple, with "It's targeting you!".
+    Windows: a bubble reminds you of "Shift to move" when you drag without Shift.
+    Languages: Russian removed; short presentation in the EU languages (LANGUES.txt).
+    Fixed: mage button no longer answering after Alt, right-click on a crate to fill, bank deposit
+      when a bag refuses an item, health / mana frames above the world map.
 - New in 1.8.0:
     Options redone: a search box at the top left finds a setting in every tab and takes you
       there; every page scrolls with the mouse wheel; checkboxes, an icon per tab, and a

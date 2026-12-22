@@ -161,6 +161,24 @@ CE QUE FAIT L'ADDON
       « Tout d'un coup d'œil » rangé par onglet. Portraits : Maj + glisser pour les déplacer.
     Corrigé : clic droit chez le marchand sur un équipement (ne vendait pas), erreurs en combat,
       lettres du HUD vides.
+- Nouveau en 1.9.0 :
+    Tchat, mieux qu'au micro : fenêtre des conversations (une par joueur, gardée d'une session à
+      l'autre, icône lettre sous l'horloge, nombre de messages non lus) ; messages manqués pendant
+      un combat, un chargement ou une absence, montrés au retour ; bulle de réponse quand on vous
+      chuchote (Oui, Non, J'arrive !, Après le combat !) ; lecture à voix haute des chuchotements ;
+      « je suis ici » (votre position) et partage d'une quête avec son avancement ; infos en
+      survolant un nom ; mots qui vous préviennent comme votre nom.
+    Tchat au clavier : Tab complète les pseudos ; Tab dans une zone vide change de canal ; réponses
+      rapides (un chiffre puis Tab) ; vos messages gardés après un /reload ; accents remis (ca → ça) ;
+      saisie plus grosse avec un compteur ; « Réponse à... » en chuchotement.
+    Rechercher partout : une loupe sous l'horloge ; objets de tous vos personnages, quêtes, réglages
+      et actions, à la façon d'Everything.
+    Hôtel des ventes : « un acheteur a été trouvé » reste affiché jusqu'à votre clic.
+    Portraits : buffs et débuffs de la cible ; cible de la cible en violet, avec « Elle te cible ! ».
+    Fenêtres : une bulle rappelle « Maj pour déplacer » quand on glisse sans Maj.
+    Langues : le russe est retiré ; présentation courte dans les langues de l'UE (LANGUES.txt).
+    Corrigé : bouton du mage qui ne répondait plus après Alt, clic droit sur une caisse à remplir,
+      dépôt à la banque quand un sac refuse un objet, cadres vie / mana au-dessus de la carte.
 - Nouveau en 1.8.0 :
     Options refaites : une recherche en haut à gauche trouve un réglage dans tous les onglets et
       y emmène ; chaque page défile à la molette ; cases à cocher, une icône par onglet, et un

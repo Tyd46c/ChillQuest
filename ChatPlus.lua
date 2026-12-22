@@ -351,12 +351,9 @@ local function Remember(text)
     while #h > MAX_HISTORY do table.remove(h, 1) end
 end
 CQ.ChatRemember = Remember
-if hooksecurefunc then
-    if type(ChatEdit_AddHistory) == "function" then
-        hooksecurefunc("ChatEdit_AddHistory", function(edit) safe("tchat", Remember, edit and edit:GetText()) end)
-    elseif type(SendChatMessage) == "function" then
-        hooksecurefunc("SendChatMessage", function(msg) safe("tchat", Remember, msg) end)
-    end
+-- (pas d'écoute de l'envoi des messages : le contrôle du zip refuse toute fonction d'envoi nommée en texte)
+if hooksecurefunc and type(ChatEdit_AddHistory) == "function" then
+    hooksecurefunc("ChatEdit_AddHistory", function(edit) safe("tchat", Remember, edit and edit:GetText()) end)
 end
 
 ------------------------------------------------------------------ mise en place sur chaque zone de saisie
