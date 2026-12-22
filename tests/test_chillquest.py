@@ -2955,6 +2955,16 @@ class MobsDeQuete(Base):
         self.assertTrue(self.jeu.eval("SIM.moved"))
         self.sans_erreur()
 
+    def test_clic_droit_apres_un_echange_ferme_sans_annonce(self):
+        """Vu le 22/12 : caisse à remplir = « ChillQuest a été bloqué » ; l'échange passait pour encore ouvert."""
+        self.jeu.connexion()
+        self.jeu.run("TradeFrame = CreateFrame('Frame', 'TradeFrame', UIParent) TradeFrame:Show()")
+        self.jeu.sim.fire("TRADE_SHOW")
+        self.assertTrue(self.jeu.eval("SIM.ns.GameUsesRightClick()"))
+        self.jeu.run("TradeFrame:Hide()")                                   # fermé, TRADE_CLOSED jamais venu
+        self.assertFalse(self.jeu.eval("SIM.ns.GameUsesRightClick()"))
+        self.sans_erreur()
+
     def test_cadre_de_mana_pas_au_dessus_de_la_carte(self):
         """Vu en jeu le 21/12 : le cadre bleu restait seul au milieu de la carte du monde ouverte."""
         self.jeu.connexion()

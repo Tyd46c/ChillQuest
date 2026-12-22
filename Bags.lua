@@ -319,7 +319,27 @@ for show, close in pairs({ MERCHANT_SHOW = "MERCHANT_CLOSED", BANKFRAME_OPENED =
     end)
     On(close, function() openWin[show] = nil end)
 end
-local function GameUsesRightClick() return next(openWin) ~= nil end
+-- vu en jeu le 22/12 : clic droit sur une caisse à remplir = « ChillQuest a été bloqué » (UseContainerItem
+-- refusé) : le bouton « utiliser » ne s'était pas posé, ChillQuest croyant encore une de ces fenêtres
+-- ouverte (fermeture jamais annoncée, juste après un échange). On regarde donc aussi la fenêtre elle-même :
+-- si le jeu la connaît et qu'elle est fermée, elle ne compte plus.
+local WIN_FRAMES = { MERCHANT_SHOW = { "MerchantFrame" }, BANKFRAME_OPENED = { "BankFrame", "ChillQuestBank" },
+                     MAIL_SHOW = { "MailFrame" }, TRADE_SHOW = { "TradeFrame" },
+                     AUCTION_HOUSE_SHOW = { "AuctionHouseFrame", "AuctionFrame" } }
+local function GameUsesRightClick()
+    for show in pairs(openWin) do
+        local known, shown = false, false
+        for _, name in ipairs(WIN_FRAMES[show] or {}) do
+            local f = _G[name]
+            if type(f) == "table" and f.IsShown then
+                known = true
+                if f:IsShown() then shown = true end
+            end
+        end
+        if known and not shown then openWin[show] = nil else return true end
+    end
+    return false
+end
 CQ.GameUsesRightClick = GameUsesRightClick
 
 CQ.PlaceUse = function(b)
