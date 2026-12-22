@@ -108,6 +108,51 @@ CQ.AHSearch = function(id, name)
     return ok
 end
 
+------------------------------------------------------------------ les ventes gardées
+-- demandé le 22/12 (« trop d'information tue l'information, je n'ai pas eu le temps de lire la vente ») :
+-- chaque « un acheteur a été trouvé pour ... » du jeu est gardé (objet, heure, personnage) ; les dernières
+-- se voient au survol de l'horloge et la loupe les retrouve (« ventes »). 40 au plus, pour tous les persos.
+local MAX_SALES = 40
+local soldPattern
+local function SoldPattern()
+    if soldPattern ~= nil then return soldPattern end
+    local f = type(ERR_AUCTION_SOLD_S) == "string" and ERR_AUCTION_SOLD_S or "A buyer has been found for your auction of %s."
+    f = f:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%d%%%$s", "(.+)"):gsub("%%s", "(.+)")
+    soldPattern = "^" .. f .. "$"
+    return soldPattern
+end
+local function Sold(msg)
+    if type(msg) ~= "string" or not DB.ah then return end
+    local what = msg:match(SoldPattern())
+    if not what then return end
+    local id = tonumber(what:match("item:(%d+)"))
+    local name = what:match("%[(.-)%]") or what
+    DB.ah.sales = DB.ah.sales or {}
+    table.insert(DB.ah.sales, 1, { t = Now(), name = name, id = id, who = UnitName and UnitName("player") or nil })
+    while #DB.ah.sales > MAX_SALES do table.remove(DB.ah.sales) end
+end
+CQ.AHSold = Sold
+On("CHAT_MSG_SYSTEM", function(msg) if DB then safe("ventes", Sold, msg) end end)
+
+CQ.AHSales = function() return DB and DB.ah and DB.ah.sales or {} end
+
+-- les ventes des 3 derniers jours dans l'infobulle de l'horloge (5 au plus)
+CQ.SalesTip = function(tip)
+    local list, shown = CQ.AHSales(), 0
+    for _, s in ipairs(list) do
+        if Now() - (s.t or 0) > 3 * 86400 or shown >= 5 then break end
+        if shown == 0 then
+            tip:AddLine(" ")
+            tip:AddLine(T("Ventes à l'hôtel des ventes", "Auction house sales"), 1, 0.82, 0)
+        end
+        shown = shown + 1
+        local when = date and date("%H:%M", s.t) or ""
+        if Now() - s.t > 86400 then when = CQ.AHAgo(s.t) end
+        tip:AddDoubleLine("|cff55ff55" .. (s.name or "?") .. "|r" .. (s.who and ("  |cff999999" .. s.who .. "|r") or ""),
+            when, 1, 1, 1, 0.8, 0.8, 0.8)
+    end
+end
+
 ------------------------------------------------------------------ infobulle
 local function Ago(t)
     local d = Now() - (t or 0)

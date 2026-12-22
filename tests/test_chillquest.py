@@ -2965,6 +2965,24 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("SIM.ns.GameUsesRightClick()"))
         self.sans_erreur()
 
+    def test_ventes_gardees(self):
+        """Demandé le 22/12 : « je n'ai pas eu le temps de lire la vente à l'HV d'un de mes items »."""
+        self.jeu.connexion()
+        self.jeu.run("ERR_AUCTION_SOLD_S = 'Un acheteur a été trouvé pour votre vente aux enchères de %s.'")
+        self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre vente aux enchères de Étoffe de lin.")
+        self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Tu es maintenant absent.")                 # pas une vente
+        self.assertEqual(self.jeu.eval("#ChillQuestDB.ah.sales"), 1)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.ah.sales[1].name"), "Étoffe de lin")
+        # au survol de l'horloge
+        self.jeu.run("SIM.tipLines = {} local add = GameTooltip.AddDoubleLine "
+                     "GameTooltip.AddDoubleLine = function(self, l, ...) table.insert(SIM.tipLines, tostring(l)) end "
+                     "ChillQuestClock:GetScript('OnEnter')(ChillQuestClock) GameTooltip.AddDoubleLine = add")
+        self.assertTrue(self.jeu.eval("(function() for _, l in ipairs(SIM.tipLines) do if l:find('Étoffe de lin', 1, true) then return true end end return false end)()"))
+        # la loupe : « ventes » les montre toutes
+        self.jeu.run("SIM.ns.FindShow('ventes')")
+        self.assertEqual(self.jeu.eval("SIM.ns.FindList()[1].kind"), "sale")
+        self.sans_erreur()
+
     def test_bulle_maj_pour_deplacer_une_fenetre(self):
         """Demandé le 22/12 : une bulle quand on glisse une fenêtre sans Maj (« Maj pour déplacer » coché)."""
         self.jeu.connexion()
@@ -5098,6 +5116,30 @@ class SacsRefaits(Base):
         self.assertEqual(self.jeu.eval("SIM.slots[-1][1].stackCount"), 15)      # combinaison refusée
         self.assertEqual(self.jeu.eval("SIM.slots[-1][2].stackCount"), 10)      # posé à côté
         self.assertIsNone(self.jeu.eval("SIM.slots[0][1]"))
+        self.sans_erreur()
+
+    def test_deposer_malgre_un_sac_qui_refuse(self):
+        """Vu le 22/12 : « Cet objet ne peut pas aller dans ce sac », rien déposé (sac spécial non annoncé)."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.slots[0] = {}  SIM.slots[-1] = {}  SIM.slots[6] = {}
+            SIM.bagSize[6] = 4
+            SIM.itemClass = { [301] = 7, [302] = 7 }
+            SIM.bag_item(0, 1, 301, 'Cuivre', 1, 5, 10)  SIM.items[301].stack = 20
+            SIM.bag_item(0, 2, 302, 'Etain', 1, 5, 10)  SIM.items[302].stack = 20
+            for i = 1, 32 do SIM.slots[-1][i] = { itemID = 999, stackCount = 1 } end
+            SIM.refuseBag[6] = true
+            SIM.slots[7] = {}  SIM.bagSize[7] = 4
+        """)
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        bags = self.jeu.eval("(function() local t = {} for _, b in ipairs(SIM.ns.CurBankBags()) do t[#t + 1] = b end return table.concat(t, ',') end)()")
+        if "7" not in bags.split(","):
+            self.skipTest("la banque simulée n'a pas de deuxième sac : " + bags)
+        self.jeu.run("SIM.ns.BankMove(true, 'trade')")
+        self.jeu.sim.advance(10)
+        self.assertIsNone(self.jeu.eval("SIM.slots[0][1]"))                       # posés dans l'autre sac
+        self.assertIsNone(self.jeu.eval("SIM.slots[0][2]"))
+        self.assertIsNone(self.jeu.eval("SIM.cursor_item"))
         self.sans_erreur()
 
 class ChangerDeSac(Base):

@@ -1768,3 +1768,6 @@ A window where you type: items of all your characters, quests, ChillQuest settin
 Search everywhere (the magnifier)	Überall suchen (die Lupe)	Buscar en todo (la lupa)	Cerca ovunque (la lente)	Procurar em tudo (a lupa)	Искать везде (лупа)
 Hold Shift to move this window	Halte Umschalt gedrückt, um dieses Fenster zu verschieben	Mantén Mayús pulsada para mover esta ventana	Tieni premuto Maiusc per spostare questa finestra	Mantém Shift premido para mover esta janela	Удерживайте Shift, чтобы переместить это окно
 Without Shift: untick \"Windows: Shift to move\" in the options (gear icon).	Ohne Umschalt: \"Fenster: Umschalt zum Verschieben\" in den Optionen (Zahnrad) abwählen.	Sin Mayús: desmarca \"Ventanas: Mayús para mover\" en las opciones (rueda dentada).	Senza Maiusc: deseleziona \"Finestre: Maiusc per spostare\" nelle opzioni (ingranaggio).	Sem Shift: desmarca \"Janelas: Shift para mover\" nas opções (roda dentada).	Без Shift: снимите \"Окна: Shift для перемещения\" в настройках (шестерёнка).
+Auction house sales	Auktionshausverkäufe	Ventas en la casa de subastas	Vendite all'asta	Vendas no leilão	Продажи на аукционе
+Sale	Verkauf	Venta	Vendita	Venda	Продажа
+%m/%d %H:%M	%d.%m. %H:%M	%d/%m %H:%M	%d/%m %H:%M	%d/%m %H:%M	%d.%m %H:%M

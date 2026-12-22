@@ -625,6 +625,7 @@ SIM.cursor_item = nil
 -- objet en main + clic sur une case : posé (case libre), combiné (même objet, jusqu'à la pile pleine :
 -- le reste reste à sa place) ou échangé. SIM.noMerge[numero] : le jeu refuse de combiner (autre royaume).
 SIM.noMerge = {}
+SIM.refuseBag = {}       -- [sac] = true : le jeu refuse d'y poser un objet (« ne peut pas aller dans ce sac »)
 C_Container.PickupContainerItem = function(bag, slot)
     local info = SIM.slots[bag] and SIM.slots[bag][slot]
     local c = SIM.cursor_item
@@ -636,6 +637,7 @@ C_Container.PickupContainerItem = function(bag, slot)
     if c.bag == bag and c.slot == slot then return end
     SIM.slots[bag] = SIM.slots[bag] or {}
     if not info then
+        if SIM.refuseBag[bag] then SIM.cursor_item = c return end
         SIM.slots[bag][slot] = c.info
         SIM.slots[c.bag][c.slot] = nil
     elseif info.itemID == c.info.itemID then

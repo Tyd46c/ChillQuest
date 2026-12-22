@@ -1486,6 +1486,10 @@ local function MaxStack(id)
     local n = id and C_Item and C_Item.GetItemInfo and select(8, C_Item.GetItemInfo(id))
     return type(n) == "number" and n or 1
 end
+local function Family(id)
+    local f = C_Item and C_Item.GetItemFamily and C_Item.GetItemFamily(id)
+    return type(f) == "number" and f or 0
+end
 -- ce sac peut-il prendre cet objet ? (sac ordinaire, ou sac spécial de la bonne famille)
 local function Accepts(bag, id, group)
     if REAGENT_BAG and bag == REAGENT_BAG then return group == "trade" end
@@ -1509,7 +1513,20 @@ local function MoveStep()
     for _, p in ipairs(m.last) do
         local now = SlotInfo(p.sb, p.ss)
         if now and now.itemID == p.id and (now.stackCount or 1) == p.count then
-            if p.merge then m.noMerge[p.tb .. ":" .. p.ts] = true else m.failed[p.sb .. ":" .. p.ss] = true end
+            if p.merge then
+                m.noMerge[p.tb .. ":" .. p.ts] = true
+            else
+                -- vu en jeu le 22/12 : « Cet objet ne peut pas aller dans ce sac » à chaque objet, rien déposé :
+                -- un sac de la banque qui n'accepte pas cet objet (sac spécial que le jeu n'annonce pas comme
+                -- tel). On n'y vise plus ce genre d'objet, et l'objet est réessayé ailleurs (3 fois au plus).
+                local r = m.reject[p.tb] or {}
+                m.reject[p.tb] = r
+                r[p.id] = true
+                if Family(p.id) == 0 then r.plain = true end
+                local k = p.sb .. ":" .. p.ss
+                m.tries[k] = (m.tries[k] or 0) + 1
+                if m.tries[k] >= 3 then m.failed[k] = true end
+            end
         else
             m.moved = m.moved + 1
         end
@@ -1529,6 +1546,23 @@ local function MoveStep()
             end
         end
     end
+    -- les sacs ordinaires d'abord, les sacs spéciaux (herbes, carquois...) ensuite
+    local plainBag = {}
+    for _, t in ipairs(empty) do
+        if plainBag[t.bag] == nil then
+            local _, family = Box.GetContainerNumFreeSlots and Box.GetContainerNumFreeSlots(t.bag)
+            plainBag[t.bag] = not (type(family) == "number" and family ~= 0)
+        end
+    end
+    for i, t in ipairs(empty) do t.i = i end
+    table.sort(empty, function(a, b)
+        if plainBag[a.bag] ~= plainBag[b.bag] then return plainBag[a.bag] end
+        return a.i < b.i
+    end)
+    local function Rejects(bag, id)
+        local r = m.reject[bag]
+        return r and (r[id] or (r.plain and Family(id) == 0)) or false
+    end
     local left = 0
     for _, bag in ipairs(m.from()) do
         for slot = 1, NumSlots(bag) do
@@ -1545,7 +1579,9 @@ local function MoveStep()
                     end
                     if not target then
                         for _, t in ipairs(empty) do
-                            if not used[t.bag .. ":" .. t.slot] and Accepts(t.bag, id, group) then target = t break end
+                            if not used[t.bag .. ":" .. t.slot] and not Rejects(t.bag, id) and Accepts(t.bag, id, group) then
+                                target = t break
+                            end
                         end
                     end
                     if target then
@@ -1580,6 +1616,7 @@ local function StartMove(deposit, kind)
     if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
     if not bankOpen or moving then return end
     moving = { deposit = deposit, kind = kind, steps = 0, moved = 0, full = 0, last = {}, noMerge = {}, failed = {},
+               reject = {}, tries = {},
                from = deposit and BagBags or CurBank, to = deposit and CurBank or BagBags }
     MoveStep()
 end
