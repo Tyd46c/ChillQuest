@@ -640,7 +640,31 @@ CQ.BarsCopyToAll = function(n)
         end
     end
 end
-CQ.UpdateBars = function() safe("barres", Setup) end
+-- Barres ChillQuest éteintes alors que celles du jeu sont cachées : le jeu ne sait les remettre qu'en
+-- rechargeant l'interface. Retour d'un joueur (22/12) : « même en le décochant ça n'avait rien remis en
+-- place » ; on propose donc tout de suite de recharger, en un clic.
+if StaticPopupDialogs then
+    StaticPopupDialogs.CHILLQUEST_RELOAD_BARS = {
+        text = "ChillQuest", button1 = RELOADUI or "Reload", button2 = CANCEL or "Cancel",
+        OnShow = function(self)
+            local t = self.text or self.Text
+            if t and t.SetText then
+                t:SetText(T("Pour retrouver les barres d'action du jeu à leur place, il faut recharger l'interface. Recharger maintenant ?",
+                    "To get the game's action bars back in place, the interface must be reloaded. Reload now?"))
+            end
+        end,
+        OnAccept = function() if ReloadUI then ReloadUI() end end,
+        timeout = 0, whileDead = true, hideOnEscape = true,
+    }
+end
+CQ.UpdateBars = function()
+    safe("barres", Setup)
+    if blizzHidden and (not Active() or not DB.actionbars.hideBlizzard) then
+        if StaticPopup_Show then StaticPopup_Show("CHILLQUEST_RELOAD_BARS") end
+        Print(T("Barres ChillQuest éteintes : recharge l'interface (/reload) pour retrouver les barres du jeu.",
+            "ChillQuest bars off: reload the interface (/reload) to get the game's bars back."))
+    end
+end
 CQ.BarsUnlocked = function() return unlocked end
 CQ.SetBarsUnlocked = SetUnlocked
 CQ.SetBindMode = SetBindMode

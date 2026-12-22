@@ -7632,6 +7632,20 @@ class BarresFaconBartender(Base):
         self.assertEqual(self.jeu.eval("SIM.override_keys('CLICK ChillQuestBar1Button1')"), "")
         self.sans_erreur()
 
+    def test_eteintes_proposent_de_recharger(self):
+        """Retour d'un joueur (22/12) : barres décochées, celles du jeu pas revenues -> recharger en un clic."""
+        self.jeu.run(self.PREP)
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("ChillQuestDB.actionbars.hideBlizzard = true SIM.popups = {} "
+                     "StaticPopup_Show = function(n) table.insert(SIM.popups, n) end")
+        self.jeu.cmd("/chill barres on")
+        self.assertEqual(self.jeu.eval("#SIM.popups"), 0)
+        self.jeu.run("ChillQuestDB.actionbars.on = false SIM.ns.UpdateBars()")       # la case décochée
+        self.assertEqual(self.jeu.eval("SIM.popups[1]"), "CHILLQUEST_RELOAD_BARS")
+        self.assertTrue(self.jeu.eval("StaticPopupDialogs.CHILLQUEST_RELOAD_BARS.OnAccept ~= nil"))
+        self.sans_erreur()
+
     def test_allumees_boutons_page_et_touches(self):
         self.jeu.run(self.PREP)
         self.jeu.connexion()
