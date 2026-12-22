@@ -7582,11 +7582,14 @@ class ConfortDuTchat(Base):
         self.jeu.run(self.PREP)
         self.jeu.connexion()
         self.jeu.sim.advance(2)
-        canal = self.jeu.eval("select(5, SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'bonjour', 'Bob', '', '1. Général - Hurlevent'))")
-        self.assertEqual(canal, "G")
-        self.assertEqual(self.jeu.eval("(select(2, SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'bonjour', 'Bob', '', '2. Commerce - Hurlevent')))"), "bonjour")
-        self.jeu.run("ChillQuestDB.chat.short = false")
-        self.assertIsNone(self.jeu.eval("select(5, SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'bonjour', 'Bob', '', '1. Général - Hurlevent'))"))
+        # vu le 22/12 : le nom du canal ne doit JAMAIS être changé par le filtre (le jeu s'en sert pour
+        # décider d'afficher le message : raccourci, tous les messages des canaux disparaissaient)
+        r = self.jeu.eval("select(5, SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'voir www.wowhead.com', 'Bob', '', '1. Général - Hurlevent'))")
+        self.assertEqual(r, "1. Général - Hurlevent")
+        self.assertFalse(self.jeu.eval("SIM.filters['CHAT_MSG_CHANNEL'](ChatFrame1, 'CHAT_MSG_CHANNEL', 'bonjour', 'Bob', '', '1. Général - Hurlevent')"))
+        # raccourci seulement dans la ligne affichée
+        ligne = "|Hchannel:channel:1|h[1. Général - Hurlevent]|h |Hplayer:Bob|h[Bob]|h: bonjour"
+        self.assertEqual(self.jeu.eval("SIM.ns.ChatShortenShown(%r)" % ligne), "|Hchannel:channel:1|h[G]|h |Hplayer:Bob|h[Bob]|h: bonjour")
         self.sans_erreur()
 
     def test_copier_le_tchat(self):

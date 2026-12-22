@@ -1,4 +1,5 @@
 **Corrigé**
+- **Tchat** : avec « Canaux courts », les messages des canaux (Général, Commerce, Recherche de groupe...) n'apparaissaient plus du tout. Ils reviennent, avec le nom court [G].
 - **Récompenses de quête** : quand aucune récompense n'améliore ton équipement, la plus chère est marquée « Se vend le mieux » (en doré) au lieu de « Conseillé ». « Conseillé » en vert reste pour un vrai gain d'équipement.
 - **Barres d'action** : en décochant les barres ChillQuest, une fenêtre propose de recharger l'interface pour remettre les barres du jeu à leur place (avant, elles restaient cachées).
 

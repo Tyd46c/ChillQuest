@@ -177,17 +177,24 @@ local function ShortChannel(name)
     return first and first:upper() or nil
 end
 
-local function ChannelFilter(_, event, msg, author, lang, channel, ...)
-    local okUrl, linked
-    if On_("urls") and Plain(msg) and type(msg) == "string" then okUrl, linked = pcall(Linkify, msg) end
-    local short
-    if On_("short") and Plain(channel) and type(channel) == "string" and channel ~= "" then
-        local ok, s = pcall(ShortChannel, channel)
-        if ok then short = s end
-    end
-    if not (okUrl and linked) and not short then return false end
-    return false, (okUrl and linked) or msg, author, lang, short or channel, ...
+-- Le nom du canal n'est JAMAIS changé ici : le jeu compare sa longueur à celle des canaux de chaque fenêtre
+-- pour décider de l'afficher. Le raccourcir à cet endroit faisait disparaître tous les messages des canaux
+-- (Général, Commerce...) : vu le 22/12. Il est raccourci à l'affichage (ShortenShown, dans HookAdd).
+local function ChannelFilter(_, event, msg, author, ...)
+    if not (On_("urls") and Plain(msg) and type(msg) == "string") then return false end
+    local ok, linked = pcall(Linkify, msg)
+    if ok and linked then return false, linked, author, ... end
+    return false
 end
+
+-- « |Hchannel:channel:1|h[1. Général - Vallée]|h » -> « |Hchannel:channel:1|h[G]|h » dans la ligne affichée
+local function ShortenShown(msg)
+    return (msg:gsub("(|Hchannel:[^|]*|h%[)([^%]|]+)(%]|h)", function(head, name, tail)
+        local s = ShortChannel(name)
+        if s then return head .. s .. tail end
+    end))
+end
+CQ.ChatShortenShown = ShortenShown
 
 -- clic sur un lien web : la fenêtre de copie (les autres liens vont au jeu, comme avant)
 local function HookLinks()
@@ -518,6 +525,10 @@ local function HookAdd(frame)
     frame.AddMessage = function(self, msg, ...)
         if DB and DB.chat.levels and not Deferred() and type(msg) == "string" and Plain(msg) and msg:find("|Hplayer:", 1, true) then
             local ok, m = pcall(AddLevels, msg)
+            if ok and m then msg = m end
+        end
+        if DB and DB.chat.short and not Deferred() and type(msg) == "string" and Plain(msg) and msg:find("|Hchannel:", 1, true) then
+            local ok, m = pcall(ShortenShown, msg)
             if ok and m then msg = m end
         end
         return orig(self, msg, ...)
