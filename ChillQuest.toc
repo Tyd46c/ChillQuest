@@ -43,6 +43,7 @@ Thanks.lua
 Fishing.lua
 Alerts.lua
 Chat.lua
+ChatPlus.lua
 MinimapButtons.lua
 MoveFrames.lua
 Salvage.lua

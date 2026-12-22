@@ -1600,7 +1600,7 @@ local function BuildOptions()
     p = NewPage("chat", "Tchat", "Chat", "Copier, liens web, couleurs, canaux courts, heure (si Prat est chargé, il garde la main).",
         "Copy, web links, colours, short channels, time (if Prat is loaded, it stays in charge).")
     local function ChatToggle(key, fr, en, tfr, ten)
-        Toggle(p, fr, en, function() return DB.chat[key] end, function(v) DB.chat[key] = v; CQ.ApplyChat() end, tfr, ten)
+        Toggle(p, fr, en, function() return DB.chat[key] end, function(v) DB.chat[key] = v; CQ.ApplyChat() if CQ.ChatPlusApply then CQ.ChatPlusApply() end end, tfr, ten)
     end
     Heading(p, "Confort", "Comfort")
     ChatToggle("copy", "Bouton copier", "Copy button", "Une petite icône en haut à droite de chaque fenêtre de tchat : son texte, prêt à copier.",
@@ -1618,6 +1618,23 @@ local function BuildOptions()
     ChatToggle("tab", "Tab complète les pseudos", "Tab completes names",
         "Tape le début d'un pseudo puis Tab : ChillQuest le complète (gens qui ont parlé, groupe, guilde, amis). Tab encore : le suivant.",
         "Type the start of a name then Tab: ChillQuest completes it (people who spoke, group, guild, friends). Tab again: the next one.")
+    Heading(p, "Discuter au clavier", "Chatting with the keyboard")
+    ChatToggle("replyInfo", "Chuchotement : « Réponse à... »", "Whisper: \"Reply to...\"",
+        "Au-dessus de la zone de saisie : à qui tu réponds, son dernier message et depuis quand.",
+        "Above the input box: who you're replying to, their last message and how long ago.")
+    ChatToggle("chanTab", "Tab (zone vide) : canal suivant", "Tab (empty box): next channel",
+        "Dire, Groupe, Raid, Guilde, puis les derniers à t'avoir chuchoté. Le canal s'affiche en couleur au-dessus de la zone.",
+        "Say, Party, Raid, Guild, then the last people who whispered to you. The channel shows in colour above the box.")
+    ChatToggle("bigInput", "Zone de saisie plus grosse", "Bigger input box",
+        "Texte plus gros, et un compteur quand tu approches des 255 caractères.", "Bigger text, and a counter when you get close to 255 characters.")
+    ChatToggle("history", "Garder mes messages", "Keep my messages",
+        "Flèche haut rappelle tes derniers messages, même après un /reload.", "Up arrow recalls your last messages, even after a /reload.")
+    ChatToggle("fix", "Remettre les accents (ca → ça)", "Put accents back (French)",
+        "En tapant : ca, deja, voila, tres, apres, meme... deviennent ça, déjà, voilà, très, après, même.",
+        "While typing (French only): ca, deja, voila... become ça, déjà, voilà...")
+    ChatToggle("quick", "Réponses rapides", "Quick replies",
+        "Un chiffre puis Tab (« 2 » + Tab = « J'arrive ! »), ou le petit bouton dans la zone de saisie. La liste se modifie depuis ce bouton.",
+        "A digit then Tab (\"2\" + Tab = \"On my way!\"), or the small button in the input box. Edit the list from that button.")
     ChatToggle("scroll", "Maj + molette", "Shift + wheel", "Maj + molette : tout en haut ou tout en bas du tchat.",
         "Shift + wheel: to the very top or bottom of the chat.")
     ChatToggle("lines", "Garder 1000 lignes", "Keep 1000 lines", "Plus de messages gardés pour remonter le tchat (à la prochaine connexion).",
@@ -2479,6 +2496,7 @@ CQ.BINDINGS = {
     { "CHAT", "tchat", "Cacher / montrer le tchat", "Hide / show the chat" },
     { "HUD", "hud", "HUD de récolte (minicarte en grand)", "Gathering HUD (big minimap)" },
     { "FIND", nil, "Rechercher partout (la loupe)", "Search everywhere (the magnifier)" },
+    { "QUICK", nil, "Réponses rapides du tchat", "Chat quick replies" },
 }
 local function BindingNames()
     BINDING_HEADER_CHILLQUEST = "ChillQuest"
@@ -2513,7 +2531,11 @@ end
 function ChillQuest_Binding(name)
     for _, b in ipairs(CQ.BINDINGS) do
         if b[1] == name then
-            if b[1] == "FIND" then if CQ.ToggleFind then CQ.ToggleFind() end return end
+            if not b[2] then                                  -- action d'un autre fichier (loupe, réponses rapides)
+                local fn = CQ.BindingActions and CQ.BindingActions[b[1]]
+                if fn then fn() end
+                return
+            end
             SlashCmdList["CHILLQUEST"](b[2]) return
         end
     end

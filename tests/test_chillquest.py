@@ -3024,6 +3024,85 @@ class MobsDeQuete(Base):
         self.assertEqual(self.jeu.eval("SIM.edit.text"), "gl")
         self.sans_erreur()
 
+    def _zone_de_saisie(self):
+        self.jeu.run("""
+            local e = CreateFrame('EditBox', 'SimChatEditBox', UIParent)
+            SIM.edit = e
+            e.text, e.cur, e.hist = '', 0, {}
+            e.GetText = function(self) return self.text end
+            e.SetText = function(self, t) self.text = t self.cur = #t end
+            e.Insert = function(self, t) self.text = self.text .. t end
+            e.GetCursorPosition = function(self) return self.cur end
+            e.SetCursorPosition = function(self, p) self.cur = p end
+            e.AddHistoryLine = function(self, l) table.insert(self.hist, l) end
+            e:SetAttribute('chatType', 'SAY')
+            SIM.ns.ChatPlusSetup(e)
+            e:Hide() e:Show()                     -- la zone s'ouvre
+            SIM.type = function(t) e.text, e.cur = t, #t e:GetScript('OnTextChanged')(e, true) end
+            SIM.tab = function() e:GetScript('OnTabPressed')(e) end
+        """)
+
+    def test_discuter_au_clavier(self):
+        """Demandé le 22/12 (« toutes ») : canal, réponse à, Tab, compteur, historique, accents, réponses rapides."""
+        self.jeu.connexion()
+        self.jeu.run("IsInGuild = function() return true end")
+        self.jeu.sim.fire("CHAT_MSG_WHISPER", "tu viens en donjon ?", "Glagla-Forever")
+        self._zone_de_saisie()
+        # le canal au-dessus de la zone
+        self.assertIn("Dire", self.jeu.eval("SIM.edit.cqInfo:GetText()"))
+        # 2. Tab dans une zone vide : Guilde, puis le dernier qui a chuchoté
+        self.jeu.run("SIM.tab()")
+        self.assertEqual(self.jeu.eval("SIM.edit:GetAttribute('chatType')"), "GUILD")
+        self.jeu.run("SIM.tab()")
+        self.assertEqual(self.jeu.eval("SIM.edit:GetAttribute('chatType')"), "WHISPER")
+        # 1. « Réponse à Glagla » avec son message
+        info = self.jeu.eval("SIM.edit.cqInfo:GetText()")
+        self.assertIn("Glagla", info)
+        self.assertIn("tu viens en donjon", info)
+        self.jeu.run("SIM.tab()")
+        self.assertEqual(self.jeu.eval("SIM.edit:GetAttribute('chatType')"), "SAY")
+        # 6. un chiffre puis Tab
+        self.jeu.run("SIM.edit.text, SIM.edit.cur = '2', 1 SIM.tab()")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "J'arrive !")
+        # 5. accents remis en tapant
+        self.jeu.run("SIM.type('Ca ')")                                        # lettre par lettre, comme au clavier
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "Ça ")
+        self.jeu.run("SIM.type('je suis deja,')")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "je suis déjà,")
+        self.jeu.run("SIM.type('mecanique ')")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "mecanique ")                # pas un bout de mot
+        self.jeu.run("SIM.type('/ca ')")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "/ca ")                  # pas dans une commande
+        # 3. le compteur
+        self.jeu.run("SIM.type(string.rep('a', 230))")
+        self.assertTrue(self.jeu.eval("SIM.edit.cqCount:IsShown()"))
+        self.assertIn("230", self.jeu.eval("SIM.edit.cqCount:GetText()"))
+        self.jeu.run("SIM.type('court')")
+        self.assertFalse(self.jeu.eval("SIM.edit.cqCount:IsShown()"))
+        # 4. l'historique gardé, remis à la prochaine zone de saisie
+        self.jeu.run("SIM.ns.ChatRemember('bonjour tout le monde') SIM.ns.ChatRemember('bonjour tout le monde')")
+        self.assertEqual(self.jeu.eval("#ChillQuestDB.chat.historyList"), 1)
+        self._zone_de_saisie()
+        self.assertEqual(self.jeu.eval("SIM.edit.hist[1]"), "bonjour tout le monde")
+        self.sans_erreur()
+
+    def test_reponses_rapides_menu_et_liste(self):
+        self.jeu.connexion()
+        self._zone_de_saisie()
+        self.jeu.run("ChatEdit_GetActiveWindow = function() return SIM.edit end SIM.edit.text = ''")
+        self.jeu.run("SIM.ns.ChatQuickMenu(SIM.edit.cqQuick)")
+        self.assertTrue(self.jeu.eval("ChillQuestQuickMenu:IsShown()"))
+        self.jeu.run("ChillQuestQuickMenu.rows[1]:GetScript('OnClick')(ChillQuestQuickMenu.rows[1])")
+        self.assertEqual(self.jeu.eval("SIM.edit.text"), "Merci !")
+        # modifier la liste
+        self.jeu.run("SIM.ns.ChatQuickEditor() ChillQuestQuickEditBox:SetText('Salut !\\n\\nA plus') ")
+        self.jeu.run("for _, f in ipairs(SIM.frames) do if f:GetParent() == ChillQuestQuickEdit and f.GetScript and f:GetScript('OnClick') then f:GetScript('OnClick')(f) end end")
+        self.assertEqual(self.jeu.eval("#ChillQuestDB.chat.quickList"), 2)
+        self.assertTrue(self.jeu.eval("ChillQuestDB.chat.quick"))                  # le réglage reste un oui/non
+        self.jeu.run("ChillQuest_Binding('QUICK')")
+        self.assertTrue(self.jeu.eval("ChillQuestQuickMenu:IsShown()"))
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()

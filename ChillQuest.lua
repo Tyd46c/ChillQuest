@@ -115,7 +115,8 @@ local defaults = {
     chat = { hidden = false, saved = {}, copy = true, urls = true, classColors = true, short = true, time = true,
              arrows = true, scroll = true, lines = true, fontSize = 0, levels = true, mention = true, whisperSound = false,
              font = "game", shadow = true, spacing = 0, noFade = false, hideButtons = false,
-             spam = true, repeats = true, tab = true },        -- filtre anti-spam (vendeurs d'or, messages répétés) : Chat.lua
+             spam = true, repeats = true, tab = true,
+             replyInfo = true, chanTab = true, bigInput = true, history = true, fix = true, quick = true },        -- filtre anti-spam (vendeurs d'or, messages répétés) : Chat.lua
     -- tous les sacs dans une seule fenêtre (Bags.lua) : colonnes, taille, position
     -- hidden[sac] = true : sac caché dans la fenêtre (icônes des sacs : clic, Maj + clic, clic droit)
     bags = { on = true, columns = 10, scale = 1, point = "BOTTOMRIGHT", x = -80, y = 120, hidden = {}, groups = true, special = true, sort = "bag",

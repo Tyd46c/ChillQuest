@@ -310,6 +310,8 @@ win:SetScript("OnHide", function() box:ClearFocus() end)
 CQ.ToggleFind = function()
     if win:IsShown() then win:Hide() else win:Show() end
 end
+CQ.BindingActions = CQ.BindingActions or {}
+CQ.BindingActions.FIND = function() CQ.ToggleFind() end
 
 ------------------------------------------------------------------ la loupe sous l'horloge
 if CQ.AddClockButton and CQ.MakeButton then

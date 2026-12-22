@@ -1,0 +1,417 @@
+-- ChillQuest - discuter au clavier, plus agréable (demandé le 22/12, « toutes » les idées) :
+--   1. au-dessus de la zone de saisie : le canal en couleur ; en chuchotement, « Réponse à Glagla », avec
+--      son dernier message et depuis quand ;
+--   2. Tab dans une zone de saisie vide : canal suivant (Dire, Groupe, Raid, Guilde, les derniers à t'avoir
+--      chuchoté) ;
+--   3. texte de saisie plus gros, et un compteur quand on approche des 255 caractères ;
+--   4. les messages envoyés sont gardés : flèche haut les rappelle même après un /reload ;
+--   5. quelques accents remis en tapant (ca -> ça, deja -> déjà...), en français seulement ;
+--   6. réponses rapides : un chiffre puis Tab (« 2 » + Tab = « J'arrive ! »), ou le petit bouton dans la
+--      zone de saisie, ou une touche du clavier ; la liste se modifie depuis ce bouton.
+-- Rien n'est envoyé à la place du joueur : tout se passe dans la zone de saisie, il appuie lui-même sur
+-- Entrée. Si Prat est chargé, ChillQuest le laisse faire.
+local ADDON, CQ = ...
+local T, Print, On, safe, Tip, TipHide = CQ.T, CQ.Print, CQ.On, CQ.safe, CQ.Tip, CQ.TipHide
+local Plain = CQ.Plain
+local DB
+CQ.UseDB(function(db) DB = db end)
+
+local function Deferred() return CQ.AddOnLoaded("Prat-3.0") or CQ.AddOnLoaded("Prat") end
+local function Opt(k) return DB ~= nil and DB.chat ~= nil and DB.chat[k] ~= false and not Deferred() end
+local function Short(name)
+    if type(name) ~= "string" then return nil end
+    return (Ambiguate and Ambiguate(name, "short")) or name:match("^([^%-]+)") or name
+end
+local function Now() return (time and time()) or 0 end
+local function Ago(t)
+    local d = Now() - (t or 0)
+    if d < 60 then return T("à l'instant", "just now") end
+    if d < 3600 then return string.format(T("il y a %d min", "%d min ago"), math.floor(d / 60)) end
+    return string.format(T("il y a %d h", "%d h ago"), math.floor(d / 3600))
+end
+
+------------------------------------------------------------------ 1. qui t'a chuchoté
+local whispers, tellers = {}, {}          -- [nom court] = { t, msg } ; tellers : du plus récent au plus ancien
+On("CHAT_MSG_WHISPER", function(msg, author)
+    local name = Short(author)
+    if not name or not Plain(msg) then return end
+    whispers[name] = { t = Now(), msg = msg, full = author }
+    for i = #tellers, 1, -1 do if tellers[i] == name then table.remove(tellers, i) end end
+    table.insert(tellers, 1, name)
+    while #tellers > 3 do table.remove(tellers) end
+end)
+CQ.ChatTellers = function() return tellers end
+
+local CHAT_NAMES = {
+    SAY = { "Dire", "Say" }, YELL = { "Crier", "Yell" }, PARTY = { "Groupe", "Party" }, RAID = { "Raid", "Raid" },
+    GUILD = { "Guilde", "Guild" }, OFFICER = { "Officiers", "Officer" }, INSTANCE_CHAT = { "Instance", "Instance" },
+    WHISPER = { "Chuchoter", "Whisper" }, EMOTE = { "Émote", "Emote" }, RAID_WARNING = { "Alerte raid", "Raid warning" },
+}
+local function TypeColor(edit, chatType)
+    local key = chatType
+    if chatType == "CHANNEL" then key = "CHANNEL" .. tostring(edit:GetAttribute("channelTarget") or "") end
+    local info = ChatTypeInfo and (ChatTypeInfo[key] or ChatTypeInfo[chatType])
+    if info and info.r then return info.r, info.g, info.b end
+    return 1, 1, 1
+end
+
+local function UpdateInfo(edit)
+    if not edit.cqInfo then return end
+    if not (Opt("replyInfo") or Opt("chanTab")) or not edit:IsShown() then edit.cqInfo:Hide() edit.cqBar:Hide() return end
+    local chatType = edit:GetAttribute("chatType") or "SAY"
+    local r, g, b = TypeColor(edit, chatType)
+    edit.cqBar:SetColorTexture(r, g, b, 0.9)
+    edit.cqBar:Show()
+    local text
+    if chatType == "WHISPER" and Opt("replyInfo") then
+        local target = Short(edit:GetAttribute("tellTarget"))
+        local w = target and whispers[target]
+        if w then
+            local said = w.msg:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            if #said > 70 then said = said:sub(1, 67) .. "..." end
+            text = string.format(T("Réponse à %s (%s) : « %s »", "Reply to %s (%s): \"%s\""), target, Ago(w.t), said)
+        elseif target then
+            text = string.format(T("Chuchotement à %s", "Whisper to %s"), target)
+        end
+    end
+    if not text and Opt("chanTab") then
+        local n = CHAT_NAMES[chatType]
+        local label = n and T(n[1], n[2]) or (chatType == "CHANNEL" and T("Canal", "Channel")) or chatType
+        text = label .. "|cff999999   ·   " .. T("Tab (zone vide) : canal suivant", "Tab (empty box): next channel")
+            .. (Opt("quick") and ("   ·   " .. T("chiffre + Tab : réponse rapide", "digit + Tab: quick reply")) or "") .. "|r"
+    end
+    edit.cqInfo:SetText(text or "")
+    edit.cqInfo:SetTextColor(r, g, b)
+    edit.cqInfo:SetShown(text ~= nil)
+end
+CQ.ChatUpdateInfo = UpdateInfo
+
+------------------------------------------------------------------ 2. Tab : canal suivant
+local function Channels()
+    local list = { { "SAY" } }
+    if IsInRaid and IsInRaid() then list[#list + 1] = { "RAID" }
+    elseif IsInGroup and IsInGroup() then list[#list + 1] = { "PARTY" } end
+    if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then list[#list + 1] = { "INSTANCE_CHAT" } end
+    if IsInGuild and IsInGuild() then list[#list + 1] = { "GUILD" } end
+    for _, name in ipairs(tellers) do list[#list + 1] = { "WHISPER", (whispers[name] and whispers[name].full) or name } end
+    return list
+end
+CQ.ChatChannels = Channels
+
+local function NextChannel(edit)
+    local list = Channels()
+    local cur, target = edit:GetAttribute("chatType"), Short(edit:GetAttribute("tellTarget"))
+    local idx = 0
+    for i, c in ipairs(list) do
+        if c[1] == cur and (cur ~= "WHISPER" or Short(c[2]) == target) then idx = i break end
+    end
+    local c = list[idx % #list + 1]
+    edit:SetAttribute("chatType", c[1])
+    if c[2] then edit:SetAttribute("tellTarget", c[2]) end
+    if ChatEdit_UpdateHeader then pcall(ChatEdit_UpdateHeader, edit) end
+    UpdateInfo(edit)
+end
+CQ.ChatNextChannel = NextChannel
+
+------------------------------------------------------------------ 6. réponses rapides
+local DEFAULT_QUICK = {
+    fr = { "Merci !", "J'arrive !", "2 min, j'arrive", "Bien joué !", "Pas de souci", "Désolé, je dois y aller", "Bonne nuit à tous !" },
+    en = { "Thanks!", "On my way!", "2 min, coming", "Well played!", "No problem", "Sorry, I have to go", "Good night all!" },
+}
+local function QuickList()
+    if DB and type(DB.chat.quickList) == "table" and #DB.chat.quickList > 0 then return DB.chat.quickList end
+    return (CQ.Lang and CQ.Lang() == "fr") and DEFAULT_QUICK.fr or DEFAULT_QUICK.en
+end
+CQ.ChatQuickList = QuickList
+
+local function ActiveEdit()
+    local e = (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()) or nil
+    if e and e:IsShown() then return e end
+end
+local function InsertText(text)
+    local e = ActiveEdit()
+    if e then e:Insert(text) return end
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(text, DEFAULT_CHAT_FRAME) end
+end
+CQ.ChatInsert = InsertText
+
+-- le menu (bouton de la zone de saisie ou touche du clavier)
+local menu = CreateFrame("Frame", "ChillQuestQuickMenu", UIParent)
+menu:SetFrameStrata("DIALOG")
+menu:SetSize(240, 30)
+menu:SetClampedToScreen(true)
+menu:EnableMouse(true)
+menu.bg = menu:CreateTexture(nil, "BACKGROUND")
+menu.bg:SetAllPoints()
+menu.bg:SetColorTexture(0.04, 0.04, 0.05, 0.95)
+if CQ.Skin then CQ.Skin(menu, true, true) end
+menu:Hide()
+table.insert(UISpecialFrames, "ChillQuestQuickMenu")
+menu.rows = {}
+
+local editWin                                -- fenêtre « modifier la liste », créée au premier besoin
+local function OpenEditor()
+    if not editWin then
+        editWin = CreateFrame("Frame", "ChillQuestQuickEdit", UIParent)
+        editWin:SetSize(360, 250)
+        editWin:SetPoint("CENTER")
+        editWin:SetFrameStrata("DIALOG")
+        editWin:EnableMouse(true)
+        editWin:SetMovable(true)
+        editWin:RegisterForDrag("LeftButton")
+        editWin:SetScript("OnDragStart", editWin.StartMoving)
+        editWin:SetScript("OnDragStop", editWin.StopMovingOrSizing)
+        editWin.bg = editWin:CreateTexture(nil, "BACKGROUND")
+        editWin.bg:SetAllPoints()
+        editWin.bg:SetColorTexture(0.04, 0.04, 0.05, 0.96)
+        if CQ.Skin then CQ.Skin(editWin, true, true) end
+        table.insert(UISpecialFrames, "ChillQuestQuickEdit")
+        editWin.title = editWin:CreateFontString(nil, "OVERLAY")
+        editWin.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+        editWin.title:SetTextColor(1, 0.82, 0)
+        editWin.title:SetPoint("TOPLEFT", 12, -10)
+        editWin.help = editWin:CreateFontString(nil, "OVERLAY")
+        editWin.help:SetFont(STANDARD_TEXT_FONT, 10, "")
+        editWin.help:SetTextColor(0.7, 0.7, 0.7)
+        editWin.help:SetPoint("TOPLEFT", 12, -28)
+        editWin.help:SetPoint("RIGHT", -12, 0)
+        editWin.help:SetJustifyH("LEFT")
+        local box = CreateFrame("EditBox", "ChillQuestQuickEditBox", editWin)
+        box:SetMultiLine(true)
+        box:SetAutoFocus(false)
+        box:SetFontObject(ChatFontNormal or GameFontHighlight)
+        box:SetPoint("TOPLEFT", 14, -58)
+        box:SetPoint("BOTTOMRIGHT", -14, 40)
+        box:SetScript("OnEscapePressed", function() editWin:Hide() end)
+        box.bg = box:CreateTexture(nil, "BACKGROUND")
+        box.bg:SetPoint("TOPLEFT", -4, 4)
+        box.bg:SetPoint("BOTTOMRIGHT", 4, -4)
+        box.bg:SetColorTexture(1, 1, 1, 0.06)
+        editWin.box = box
+        local save = CQ.MakeButton(editWin, "Enregistrer", "Save", 110, 0.2, 0.5, 0.25)
+        save:SetPoint("BOTTOMRIGHT", -12, 10)
+        save:SetScript("OnClick", function()
+            local list = {}
+            for line in ((box:GetText() or "") .. "\n"):gmatch("(.-)\n") do
+                line = line:gsub("^%s+", ""):gsub("%s+$", "")
+                if line ~= "" and #list < 9 then list[#list + 1] = line:sub(1, 200) end
+            end
+            DB.chat.quickList = list
+            editWin:Hide()
+            Print(string.format(T("Réponses rapides : %d enregistrée(s).", "Quick replies: %d saved."), #list))
+        end)
+    end
+    CQ.SetL(editWin.title, "Réponses rapides", "Quick replies")
+    CQ.SetL(editWin.help, "Une réponse par ligne, 9 au plus. Dans le tchat : son numéro puis Tab.",
+        "One reply per line, 9 at most. In the chat: its number then Tab.")
+    editWin.box:SetText(table.concat(QuickList(), "\n"))
+    editWin:Show()
+    editWin.box:SetFocus()
+end
+CQ.ChatQuickEditor = OpenEditor
+
+local function MenuRow(i)
+    local b = menu.rows[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, menu)
+    b:SetSize(228, 20)
+    b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 21)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 0.82, 0, 0.15)
+    b.txt = b:CreateFontString(nil, "OVERLAY")
+    b.txt:SetFont(STANDARD_TEXT_FONT, 12, "")
+    b.txt:SetPoint("LEFT", 4, 0)
+    b.txt:SetPoint("RIGHT", -4, 0)
+    b.txt:SetJustifyH("LEFT")
+    if b.txt.SetWordWrap then b.txt:SetWordWrap(false) end
+    b:SetScript("OnClick", function(self)
+        menu:Hide()
+        if self.edit then OpenEditor() else InsertText(self.text) end
+    end)
+    menu.rows[i] = b
+    return b
+end
+
+local function ShowMenu(anchor)
+    local list = QuickList()
+    for i, text in ipairs(list) do
+        local b = MenuRow(i)
+        b.text, b.edit = text, nil
+        b.txt:SetText("|cffffd100" .. i .. "|r   " .. text)
+        b:Show()
+    end
+    local n = #list + 1
+    local b = MenuRow(n)
+    b.edit = true
+    b.txt:SetText("|cff999999" .. T("Modifier la liste...", "Edit the list...") .. "|r")
+    b:Show()
+    for i = n + 1, #menu.rows do menu.rows[i]:Hide() end
+    menu:SetHeight(12 + n * 21)
+    menu:ClearAllPoints()
+    if anchor then menu:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
+    else menu:SetPoint("BOTTOMLEFT", DEFAULT_CHAT_FRAME or UIParent, "TOPLEFT", 0, 30) end
+    menu:Show()
+end
+CQ.ChatQuickMenu = function(anchor)
+    if menu:IsShown() then menu:Hide() else ShowMenu(anchor) end
+end
+CQ.BindingActions = CQ.BindingActions or {}
+CQ.BindingActions.QUICK = function() CQ.ChatQuickMenu() end
+
+------------------------------------------------------------------ 5. les accents remis en tapant
+local FIXES = {
+    ca = "ça", deja = "déjà", voila = "voilà", tres = "très", apres = "après", meme = "même", etre = "être",
+    bientot = "bientôt", pret = "prêt", prete = "prête", desole = "désolé", desolee = "désolée", plutot = "plutôt",
+}
+CQ.CHAT_FIXES = FIXES
+local function Fix(edit)
+    if not Opt("fix") or not (CQ.Lang and CQ.Lang() == "fr") then return end
+    local text = edit:GetText() or ""
+    if text:sub(1, 1) == "/" then return end
+    if edit.GetCursorPosition and edit:GetCursorPosition() ~= #text then return end   -- seulement en bout de texte
+    local head, word, sep = text:match("^(.-)(%a+)([%s%.,!%?;:])$")
+    if not word then return end
+    if #head > 0 and not head:sub(-1):match("[%s%p]") then return end                 -- un morceau de mot
+    local fix = FIXES[word:lower()]
+    if not fix then return end
+    if word:sub(1, 1):match("%u") then                                                 -- Ca -> Ça
+        local first = fix:match("^[%z\1-\127\194-\244][\128-\191]*")
+        local up = ({ ["ç"] = "Ç", ["é"] = "É", ["ê"] = "Ê", ["à"] = "À" })[first] or first:upper()
+        fix = up .. fix:sub(#first + 1)
+    end
+    local newText = head .. fix .. sep
+    edit:SetText(newText)
+    if edit.SetCursorPosition then edit:SetCursorPosition(#newText) end
+end
+CQ.ChatFix = Fix
+
+------------------------------------------------------------------ 3. plus gros, et le compteur
+local function ApplyFont(edit)
+    if not edit.GetFont then return end
+    if not edit.cqFont then edit.cqFont = { edit:GetFont() } end
+    local path, size, flags = unpack(edit.cqFont)
+    if not path then return end
+    local big = Opt("bigInput")
+    pcall(edit.SetFont, edit, path, big and math.max(15, (size or 12) + 2) or size, flags or "")
+    local header = edit.header or _G[(edit:GetName() or "") .. "Header"]
+    if header and header.GetFont then
+        if not header.cqFont then header.cqFont = { header:GetFont() } end
+        local hp, hs, hf = unpack(header.cqFont)
+        if hp then pcall(header.SetFont, header, hp, big and math.max(15, (hs or 12) + 2) or hs, hf or "") end
+    end
+end
+
+local LIMIT = 255
+local function UpdateCount(edit)
+    if not edit.cqCount then return end
+    local n = #(edit:GetText() or "")
+    if not Opt("bigInput") or n < 180 then edit.cqCount:Hide() return end
+    edit.cqCount:SetText(n .. " / " .. LIMIT)
+    if n >= 245 then edit.cqCount:SetTextColor(1, 0.2, 0.2)
+    elseif n >= 220 then edit.cqCount:SetTextColor(1, 0.6, 0.1)
+    else edit.cqCount:SetTextColor(0.7, 0.7, 0.7) end
+    edit.cqCount:Show()
+end
+CQ.ChatUpdateCount = UpdateCount
+
+------------------------------------------------------------------ 4. l'historique gardé
+local MAX_HISTORY = 40
+local function Remember(text)
+    if not (Opt("history") and type(text) == "string") then return end
+    text = text:gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" then return end
+    DB.chat.historyList = DB.chat.historyList or {}
+    local h = DB.chat.historyList
+    if h[#h] == text then return end
+    h[#h + 1] = text
+    while #h > MAX_HISTORY do table.remove(h, 1) end
+end
+CQ.ChatRemember = Remember
+if hooksecurefunc then
+    if type(ChatEdit_AddHistory) == "function" then
+        hooksecurefunc("ChatEdit_AddHistory", function(edit) safe("tchat", Remember, edit and edit:GetText()) end)
+    elseif type(SendChatMessage) == "function" then
+        hooksecurefunc("SendChatMessage", function(msg) safe("tchat", Remember, msg) end)
+    end
+end
+
+------------------------------------------------------------------ mise en place sur chaque zone de saisie
+local function Setup(edit)
+    if not edit or edit.cqPlus or not edit.HookScript then return end
+    edit.cqPlus = true
+    edit.cqBar = edit:CreateTexture(nil, "OVERLAY")
+    edit.cqBar:SetPoint("TOPLEFT", 3, -5)
+    edit.cqBar:SetPoint("BOTTOMLEFT", 3, 5)
+    edit.cqBar:SetWidth(3)
+    edit.cqBar:Hide()
+    edit.cqInfo = edit:CreateFontString(nil, "OVERLAY")
+    edit.cqInfo:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    edit.cqInfo:SetPoint("BOTTOMLEFT", edit, "TOPLEFT", 6, 1)
+    edit.cqInfo:SetPoint("RIGHT", edit, "RIGHT", -6, 0)
+    edit.cqInfo:SetJustifyH("LEFT")
+    if edit.cqInfo.SetWordWrap then edit.cqInfo:SetWordWrap(false) end
+    edit.cqInfo:Hide()
+    -- bouton des réponses rapides, à droite dans la zone
+    local qb = CreateFrame("Button", nil, edit)
+    qb:SetSize(18, 18)
+    qb:SetPoint("RIGHT", -6, 0)
+    qb.icon = qb:CreateTexture(nil, "ARTWORK")
+    qb.icon:SetAllPoints()
+    qb.icon:SetTexture("Interface\\GossipFrame\\GossipGossipIcon")
+    qb:SetScript("OnClick", function(self) CQ.ChatQuickMenu(self) end)
+    qb:SetScript("OnEnter", function(self)
+        Tip(self, T("Réponses rapides", "Quick replies"), 1, 0.82, 0)
+        GameTooltip:AddLine(T("Clic : la liste. Au clavier : son numéro puis Tab.", "Click: the list. Keyboard: its number then Tab."), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    qb:SetScript("OnLeave", TipHide)
+    edit.cqQuick = qb
+    edit.cqCount = edit:CreateFontString(nil, "OVERLAY")
+    edit.cqCount:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    edit.cqCount:SetPoint("RIGHT", qb, "LEFT", -6, 0)
+    edit.cqCount:Hide()
+
+    edit:HookScript("OnShow", function(self)
+        safe("tchat", UpdateInfo, self)
+        self.cqQuick:SetShown(Opt("quick"))
+    end)
+    edit:HookScript("OnHide", function(self) self.cqInfo:Hide() self.cqBar:Hide() end)
+    edit:HookScript("OnTextChanged", function(self, userInput)
+        if userInput then safe("tchat", Fix, self) end
+        safe("tchat", UpdateCount, self)
+    end)
+    edit:HookScript("OnTabPressed", function(self)
+        local text = self:GetText() or ""
+        local n = tonumber(text:match("^%s*(%d)%s*$"))
+        if n and Opt("quick") then
+            local q = QuickList()[n]
+            if q then
+                self:SetText(q)
+                if self.SetCursorPosition then self:SetCursorPosition(#q) end
+            end
+            return
+        end
+        if text == "" and Opt("chanTab") then safe("tchat", NextChannel, self) end
+    end)
+    -- l'historique d'avant le /reload
+    if Opt("history") and edit.AddHistoryLine and type(DB.chat.historyList) == "table" then
+        for _, line in ipairs(DB.chat.historyList) do pcall(edit.AddHistoryLine, edit, line) end
+    end
+    ApplyFont(edit)
+end
+CQ.ChatPlusSetup = Setup
+
+local function SetupAll()
+    if not DB or Deferred() then return end
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        local e = _G["ChatFrame" .. i .. "EditBox"]
+        if e then safe("tchat", Setup, e) safe("tchat", ApplyFont, e) end
+    end
+end
+CQ.ChatPlusApply = SetupAll
+On("PLAYER_LOGIN", function() C_Timer.After(1, SetupAll) end)
+On("UPDATE_CHAT_WINDOWS", function() if DB then SetupAll() end end)
+if hooksecurefunc and type(ChatEdit_UpdateHeader) == "function" then
+    hooksecurefunc("ChatEdit_UpdateHeader", function(edit) if edit and edit.cqPlus then safe("tchat", UpdateInfo, edit) end end)
+end
