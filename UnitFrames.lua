@@ -227,13 +227,40 @@ local target = NewFrame("target", "ChillQuestTargetFrame", "uf_target", "CENTER"
 -- elle change : mise à jour 3 fois par seconde, seulement quand elle est affichée.
 local tot = NewFrame("targettarget", "ChillQuestToTFrame", "uf_tot", "CENTER", 330, -225)
 tot.small = true
+-- demandé le 22/12 : qu'on ne la confonde pas avec les autres cadres. Fond violet, bande violette à gauche,
+-- un titre au-dessus (« Cible de la cible »), qui devient rouge « Elle te cible ! » quand c'est toi.
+tot.bg:SetColorTexture(0.12, 0.04, 0.2, 0.75)
+tot.stripe = tot:CreateTexture(nil, "BORDER", nil, 2)
+tot.stripe:SetPoint("TOPLEFT", 1, -1)
+tot.stripe:SetPoint("BOTTOMLEFT", 1, 1)
+tot.stripe:SetWidth(3)
+tot.stripe:SetColorTexture(0.65, 0.35, 1, 1)
+tot.title = tot:CreateFontString(nil, "OVERLAY")
+tot.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+tot.title:SetPoint("BOTTOMLEFT", tot, "TOPLEFT", 2, 2)
+local function UpdateToTTitle(f)
+    local ok, me = pcall(UnitIsUnit, "targettarget", "player")
+    if ok and Plain(me) and me then
+        f.title:SetText(T("Elle te cible !", "It's targeting you!"))
+        f.title:SetTextColor(1, 0.25, 0.2)
+        f.stripe:SetColorTexture(1, 0.25, 0.2, 1)
+    else
+        f.title:SetText(T("Cible de la cible", "Target of target"))
+        f.title:SetTextColor(0.75, 0.55, 1)
+        f.stripe:SetColorTexture(0.65, 0.35, 1, 1)
+    end
+end
+CQ.UpdateToTTitle = function() UpdateToTTitle(tot) end
+UpdateToTTitle(tot)
 do
     local acc = 0
     tot:SetScript("OnUpdate", function(self, dt)
         acc = acc + dt
         if acc < 0.3 then return end
         acc = 0
-        if UnitExists("targettarget") then safe("portraits", UpdateInfo, self) safe("portraits", UpdateCombat, self) end
+        if UnitExists("targettarget") then
+            safe("portraits", UpdateInfo, self) safe("portraits", UpdateCombat, self) safe("portraits", UpdateToTTitle, self)
+        end
     end)
 end
 CQ.ToTFrame = tot

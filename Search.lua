@@ -15,12 +15,11 @@ local DB
 CQ.UseDB(function(db) DB = db end)
 
 local W, ROW, MAX = 470, 24, 14
-local CAPS = { action = 4, sale = 5, quest = 4, item = 7, setting = 6 }
+local CAPS = { action = 4, quest = 4, item = 7, setting = 6 }
 local KINDS = {
     action = { "Action", "Action", "|cff66ccff" },
     quest = { "Quête", "Quest", "|cffffd100" },
     item = { "Objet", "Item", "|cff55ff55" },
-    sale = { "Vente", "Sale", "|cffffaa33" },
     setting = { "Réglage", "Setting", "|cffcccccc" },
 }
 
@@ -132,20 +131,6 @@ local function Settings(q, out)
     end
 end
 
--- les ventes gardées par Auction.lua : celles de l'objet cherché, ou toutes si on tape « vente(s) »
-local function Sales(q, out)
-    local all = Fold("ventes sales hotel des ventes auction"):find(q, 1, true) ~= nil
-    for _, s in ipairs(CQ.AHSales and CQ.AHSales() or {}) do
-        if all or Fold(s.name):find(q, 1, true) then
-            local when = date and date(T("%d/%m %H:%M", "%m/%d %H:%M"), s.t) or ""
-            out[#out + 1] = { kind = "sale", id = s.id, text = s.name or "?",
-                icon = s.id and ItemIcon(s.id) or "Interface\\Icons\\INV_Misc_Coin_01",
-                detail = when .. (s.who and (" · " .. s.who) or ""),
-                run = function() if s.id then OpenBagsOn(s.name) end end }
-        end
-    end
-end
-
 -- tout ce qui correspond, rangé : actions, quêtes, objets, réglages (chacun limité), MAX lignes en tout
 local function Collect(text)
     local q = Fold((text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
@@ -154,9 +139,8 @@ local function Collect(text)
     safe("recherche", Settings, q, all)
     safe("recherche", Quests, q, all)
     safe("recherche", Items, q, all)
-    safe("recherche", Sales, q, all)
     local out, used = {}, {}
-    for _, kind in ipairs({ "action", "sale", "quest", "item", "setting" }) do
+    for _, kind in ipairs({ "action", "quest", "item", "setting" }) do
         for _, e in ipairs(all) do
             if e.kind == kind and (used[kind] or 0) < CAPS[kind] and #out < MAX then
                 used[kind] = (used[kind] or 0) + 1

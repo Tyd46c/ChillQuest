@@ -2965,22 +2965,27 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("SIM.ns.GameUsesRightClick()"))
         self.sans_erreur()
 
-    def test_ventes_gardees(self):
-        """Demandé le 22/12 : « je n'ai pas eu le temps de lire la vente à l'HV d'un de mes items »."""
+    def test_vente_affichee_jusqu_au_clic(self):
+        """Demandé le 22/12 : ne plus rater « Un acheteur a été trouvé pour... » (pas d'historique)."""
         self.jeu.connexion()
         self.jeu.run("ERR_AUCTION_SOLD_S = 'Un acheteur a été trouvé pour votre vente aux enchères de %s.'")
-        self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre vente aux enchères de Étoffe de lin.")
         self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Tu es maintenant absent.")                 # pas une vente
-        self.assertEqual(self.jeu.eval("#ChillQuestDB.ah.sales"), 1)
-        self.assertEqual(self.jeu.eval("ChillQuestDB.ah.sales[1].name"), "Étoffe de lin")
-        # au survol de l'horloge
-        self.jeu.run("SIM.tipLines = {} local add = GameTooltip.AddDoubleLine "
-                     "GameTooltip.AddDoubleLine = function(self, l, ...) table.insert(SIM.tipLines, tostring(l)) end "
-                     "ChillQuestClock:GetScript('OnEnter')(ChillQuestClock) GameTooltip.AddDoubleLine = add")
-        self.assertTrue(self.jeu.eval("(function() for _, l in ipairs(SIM.tipLines) do if l:find('Étoffe de lin', 1, true) then return true end end return false end)()"))
-        # la loupe : « ventes » les montre toutes
-        self.jeu.run("SIM.ns.FindShow('ventes')")
-        self.assertEqual(self.jeu.eval("SIM.ns.FindList()[1].kind"), "sale")
+        self.assertFalse(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
+        self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre vente aux enchères de Étoffe de lin.")
+        self.jeu.sim.advance(120)                                                       # reste affiché
+        self.assertTrue(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
+        self.assertIn("Étoffe de lin", self.jeu.eval("ChillQuestSoldNotice.text:GetText()"))
+        self.jeu.run("ChillQuestSoldNotice:GetScript('OnClick')(ChillQuestSoldNotice, 'LeftButton')")
+        self.assertFalse(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
+        self.sans_erreur()
+
+    def test_cible_de_la_cible_differente(self):
+        """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("ChillQuestToTFrame.title:GetText()"), "Cible de la cible")
+        self.jeu.run("local old = UnitIsUnit UnitIsUnit = function(a, b) if a == 'targettarget' and b == 'player' then return true end return old(a, b) end "
+                     "SIM.ns.UpdateToTTitle() UnitIsUnit = old")
+        self.assertEqual(self.jeu.eval("ChillQuestToTFrame.title:GetText()"), "Elle te cible !")
         self.sans_erreur()
 
     def test_bulle_maj_pour_deplacer_une_fenetre(self):
