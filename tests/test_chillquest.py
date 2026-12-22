@@ -2979,6 +2979,21 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
         self.sans_erreur()
 
+    def test_vente_annoncee_par_l_hotel_des_ventes(self):
+        """Vu le 22/12 : le message était dans le tchat, mais venu par l'événement de l'hôtel des ventes."""
+        self.jeu.connexion()
+        self.jeu.run("ERR_AUCTION_SOLD_S = 'Un acheteur a été trouvé pour votre enchère de %s.' "
+                     "Enum.AuctionHouseNotification = { AuctionSold = 3, AuctionExpired = 2 }")
+        self.jeu.sim.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 2, "Gromsang")     # expirée : rien
+        self.assertFalse(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
+        self.jeu.sim.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 3, "Gromsang")
+        self.assertTrue(self.jeu.eval("ChillQuestSoldNotice:IsShown()"))
+        self.assertIn("enchère de Gromsang", self.jeu.eval("ChillQuestSoldNotice.text:GetText()"))
+        # le même message aussi en message système : une seule ligne
+        self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère de Gromsang.")
+        self.assertEqual(self.jeu.eval("select(2, ChillQuestSoldNotice.text:GetText():gsub('Gromsang', ''))"), 1)
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()

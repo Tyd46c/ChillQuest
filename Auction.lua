@@ -150,8 +150,11 @@ notice:SetScript("OnClick", function(self) lines = {} self:Hide() end)
 notice:SetScript("OnHide", function() lines = {} end)
 if CQ.Movable then CQ.Movable(notice, "soldNotice", true) end
 
+local lastMsg, lastAt = nil, -10
 local function ShowSold(msg)
     if type(msg) ~= "string" or not msg:match(SoldPattern()) then return end
+    if msg == lastMsg and GetTime() - lastAt < 2 then return end        -- le même, reçu par deux chemins
+    lastMsg, lastAt = msg, GetTime()
     table.insert(lines, (date and ("|cff999999" .. date("%H:%M") .. "|r  ") or "") .. msg)
     while #lines > 6 do table.remove(lines, 1) end
     notice.text:SetText(table.concat(lines, "\n"))
@@ -161,7 +164,30 @@ local function ShowSold(msg)
     if PlaySound and SOUNDKIT and SOUNDKIT.AUCTION_WINDOW_CLOSE then pcall(PlaySound, SOUNDKIT.AUCTION_WINDOW_CLOSE) end
 end
 CQ.AHSold = ShowSold
+-- vu en jeu le 22/12 : le message était dans le tchat mais rien ne s'affichait. Le jeu ne l'envoie pas
+-- toujours en message système : l'hôtel des ventes moderne l'annonce par ses propres événements, puis
+-- l'écrit lui-même dans le tchat. On écoute donc partout (message système, ces événements, et l'écriture
+-- d'un message système dans le tchat).
 On("CHAT_MSG_SYSTEM", function(msg) safe("ventes", ShowSold, msg) end)
+local function FromNotification(kind, text)
+    local SOLD = Enum and Enum.AuctionHouseNotification and Enum.AuctionHouseNotification.AuctionSold
+    if type(text) ~= "string" then return end
+    if SOLD ~= nil and kind == SOLD then
+        local f = type(ERR_AUCTION_SOLD_S) == "string" and ERR_AUCTION_SOLD_S or "A buyer has been found for your auction of %s."
+        local ok, msg = pcall(string.format, f, text)
+        if ok then ShowSold(msg) end
+    end
+end
+On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function(kind, text) safe("ventes", FromNotification, kind, text) end)
+On("AUCTION_HOUSE_SHOW_NOTIFICATION", function(kind, text) safe("ventes", FromNotification, kind, text) end)
+if hooksecurefunc then
+    if type(ChatFrame_DisplaySystemMessageInPrimary) == "function" then
+        hooksecurefunc("ChatFrame_DisplaySystemMessageInPrimary", function(msg) safe("ventes", ShowSold, msg) end)
+    end
+    if type(ChatFrameUtil) == "table" and type(ChatFrameUtil.DisplaySystemMessageInPrimary) == "function" then
+        hooksecurefunc(ChatFrameUtil, "DisplaySystemMessageInPrimary", function(msg) safe("ventes", ShowSold, msg) end)
+    end
+end
 
 ------------------------------------------------------------------ infobulle
 local function Ago(t)
