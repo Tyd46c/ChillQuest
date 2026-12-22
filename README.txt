@@ -3,7 +3,7 @@ ChillQuest - addon for WoW Forever
 
 A comfort addon for relaxed questing. In English, French, German, Spanish, Italian
 and Portuguese.
-(Français : voir LISEZMOI.txt)
+(Français : voir LISEZMOI.txt · Other European Union languages: LANGUES.txt)
 
 WHAT THE ADDON DOES
 -------------------
@@ -258,6 +258,8 @@ is an exchange with the guild; here is EVERYTHING that can be seen or is sent:
 - pings, only when you send them yourself (Alt + click);
 - the "Pull" countdown, only when you click it in a group: the game's countdown, or failing
   that a few lines ("Pull in 10"...) in the group chat;
+- your whisper replies, only on your click or your Enter key: the bubble's buttons (Yes, No,
+  On my way!...) and the input box of the conversations window;
 - NEW: your gathering spots shared with the guild. When you pick a herb or mine a vein,
   ChillQuest sends to the guild members who have ChillQuest, through the hidden addon channel
   (not visible in chat): the map, the position (x, y), the kind (herb or vein) and the name of

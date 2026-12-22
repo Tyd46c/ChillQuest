@@ -27,7 +27,7 @@ ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SORTIE = os.path.join(os.path.expanduser("~"), "Documents", "ChillQuest Claude", "distribution")
 # versions reellement publiees ("1.0.0 <empreinte>" par ligne) : celles-la ne changent plus jamais
 PUBLIEES = os.path.join(SORTIE, "versions_publiees.txt")
-NOTICES = ["LISEZMOI.txt", "README.txt", "LICENSE.txt"]     # notice francaise, notice anglaise, licence
+NOTICES = ["LISEZMOI.txt", "README.txt", "LANGUES.txt", "LICENSE.txt"]     # notices francaise et anglaise, presentation dans les langues de l'UE, licence
 AUTRES = ["Bindings.xml"]          # touches du clavier : le jeu le lit tout seul, hors du .toc (1.4.0)
 EXTENSIONS = {".toc", ".lua", ".txt", ".xml"}
 

@@ -1,0 +1,298 @@
+ChillQuest - WoW Forever
+========================
+Notice complète : LISEZMOI.txt (français) · Full manual: README.txt (English)
+Ci-dessous : une présentation courte dans les autres langues de l'Union européenne.
+Below: a short presentation in the other languages of the European Union.
+(Traduction automatique, corrections bienvenues · Machine translation, corrections welcome:
+CurseForge, onglet / tab "Localization", ou / or GitHub, "Issues".)
+
+
+DEUTSCH
+-------
+ChillQuest: ein Komfort-Addon für entspanntes Questen in WoW Forever.
+- Quests: abgeschlossene Quests zum Abgeben, Schaltfläche "Nächste Quest" mit Entfernung, Questgegner hervorgehoben.
+- Talente: ein Leveling-Build pro Spezialisierung (Icy-Veins-Guides), das nächste Talent wird gezeigt; du klickst selbst.
+- Klassenlehrer: welche Zauber du lernen kannst und was sie kosten.
+- Alle Taschen in einem Fenster, mit Suche (Bank, Kriegsmeuten-Bank, alle deine Charaktere).
+- Chat: gespeicherte Gespräche, verpasste Nachrichten, Schnellantworten, Vorlesen, Anti-Spam.
+- Warnungen: Haltbarkeit, volle Taschen, Reagenzien, wenig Leben.
+Öffnen: das Zahnrad unter der Uhr, die Schaltfläche an der Minikarte oder /chill. Alles mit der Maus.
+Installation: entpacken nach World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Sprache: das Addon erscheint auf Deutsch, wenn dein Spiel auf Deutsch ist.
+
+ESPAÑOL
+-------
+ChillQuest: un addon de comodidad para hacer misiones con calma en WoW Forever.
+- Misiones: misiones completadas por entregar, botón "Siguiente misión" con la distancia, monstruos de misión resaltados.
+- Talentos: una build de subida por especialización (guías de Icy Veins), se muestra el siguiente talento; tú haces clic.
+- Instructor de clase: los hechizos que puedes aprender y su precio.
+- Todas las bolsas en una ventana, con búsqueda (banco, banco de banda guerrera, todos tus personajes).
+- Chat: conversaciones guardadas, mensajes perdidos, respuestas rápidas, lectura en voz alta, antispam.
+- Alertas: durabilidad, bolsas llenas, componentes, poca salud.
+Abrir: la rueda dentada bajo el reloj, el botón del minimapa o /chill. Todo con el ratón.
+Instalación: descomprimir en World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Idioma: el addon aparece en español si tu juego está en español.
+
+ITALIANO
+--------
+ChillQuest: un addon di comodità per fare missioni con calma su WoW Forever.
+- Missioni: missioni completate da consegnare, pulsante "Prossima missione" con la distanza, mostri di missione evidenziati.
+- Talenti: una build di livellamento per specializzazione (guide di Icy Veins), il prossimo talento è indicato; clicchi tu.
+- Istruttore di classe: gli incantesimi che puoi imparare e il loro prezzo.
+- Tutte le borse in una finestra, con ricerca (banca, banca della brigata, tutti i tuoi personaggi).
+- Chat: conversazioni conservate, messaggi persi, risposte rapide, lettura ad alta voce, antispam.
+- Avvisi: durabilità, borse piene, reagenti, salute bassa.
+Aprire: la rotella sotto l'orologio, il pulsante della minimappa o /chill. Tutto con il mouse.
+Installazione: estrarre in World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Lingua: l'addon appare in italiano se il tuo gioco è in italiano.
+
+PORTUGUÊS
+---------
+ChillQuest: um addon de conforto para fazer missões com calma no WoW Forever.
+- Missões: missões concluídas para entregar, botão "Próxima missão" com a distância, monstros de missão em destaque.
+- Talentos: uma build de evolução por especialização (guias do Icy Veins), o próximo talento é indicado; és tu que clicas.
+- Instrutor de classe: os feitiços que podes aprender e o seu preço.
+- Todas as bolsas numa janela, com pesquisa (banco, banco da tropa, todas as tuas personagens).
+- Chat: conversas guardadas, mensagens perdidas, respostas rápidas, leitura em voz alta, antispam.
+- Alertas: durabilidade, bolsas cheias, reagentes, pouca vida.
+Abrir: a roda dentada sob o relógio, o botão do minimapa ou /chill. Tudo com o rato.
+Instalação: descompactar em World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Idioma: o addon aparece em português se o teu jogo estiver em português.
+
+
+Les langues suivantes n'existent pas dans WoW : l'addon s'y affiche en anglais.
+The following languages do not exist in WoW: the addon is shown in English there.
+
+NEDERLANDS
+----------
+ChillQuest: een comfort-addon om rustig te questen in WoW Forever.
+- Quests: voltooide quests om in te leveren, knop "Volgende quest" met de afstand, questmonsters uitgelicht.
+- Talenten: een levelbuild per specialisatie (Icy Veins-gidsen), het volgende talent wordt getoond; jij klikt.
+- Klassetrainer: welke spreuken je kunt leren en wat ze kosten.
+- Alle tassen in één venster, met zoeken (bank, warbandbank, al je personages).
+- Chat: bewaarde gesprekken, gemiste berichten, snelle antwoorden, voorlezen, anti-spam.
+- Waarschuwingen: duurzaamheid, volle tassen, reagentia, weinig leven.
+Openen: het tandwiel onder de klok, de knop bij de minikaart of /chill. Alles met de muis.
+Installatie: uitpakken in World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Taal: het addon verschijnt in het Engels (WoW bestaat niet in het Nederlands).
+
+POLSKI
+------
+ChillQuest: dodatek ułatwiający spokojne wykonywanie zadań w WoW Forever.
+- Zadania: ukończone zadania do oddania, przycisk "Następne zadanie" z odległością, wyróżnione potwory z zadań.
+- Talenty: jeden build do levelowania na specjalizację (poradniki Icy Veins), pokazany następny talent; klikasz sam.
+- Trener klasy: zaklęcia, których możesz się nauczyć, i ich cena.
+- Wszystkie torby w jednym oknie, z wyszukiwaniem (bank, bank drużyny, wszystkie twoje postacie).
+- Czat: zapisane rozmowy, przegapione wiadomości, szybkie odpowiedzi, czytanie na głos, antyspam.
+- Ostrzeżenia: wytrzymałość, pełne torby, odczynniki, mało zdrowia.
+Otwieranie: zębatka pod zegarem, przycisk przy minimapie lub /chill. Wszystko myszką.
+Instalacja: rozpakuj do World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Język: dodatek wyświetla się po angielsku (WoW nie istnieje po polsku).
+
+SVENSKA
+-------
+ChillQuest: ett bekvämlighetstillägg för lugnt questande i WoW Forever.
+- Quests: klara quests att lämna in, knappen "Nästa quest" med avståndet, questmonster markerade.
+- Talanger: ett levelbygge per specialisering (Icy Veins-guider), nästa talang visas; du klickar själv.
+- Klasstränare: vilka trollformler du kan lära dig och vad de kostar.
+- Alla väskor i ett fönster, med sökning (bank, warband-bank, alla dina karaktärer).
+- Chatt: sparade samtal, missade meddelanden, snabbsvar, uppläsning, antispam.
+- Varningar: hållbarhet, fulla väskor, reagenser, lite hälsa.
+Öppna: kugghjulet under klockan, knappen vid minikartan eller /chill. Allt med musen.
+Installation: packa upp i World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Språk: tillägget visas på engelska (WoW finns inte på svenska).
+
+DANSK
+-----
+ChillQuest: et komfort-addon til rolig questing i WoW Forever.
+- Quests: færdige quests der skal afleveres, knappen "Næste quest" med afstanden, questmonstre fremhævet.
+- Talenter: et levelbuild pr. specialisering (Icy Veins-guides), det næste talent vises; du klikker selv.
+- Klassetræner: hvilke trylleformularer du kan lære, og hvad de koster.
+- Alle tasker i ét vindue, med søgning (bank, warband-bank, alle dine figurer).
+- Chat: gemte samtaler, mistede beskeder, hurtige svar, oplæsning, antispam.
+- Advarsler: holdbarhed, fulde tasker, reagenser, lidt liv.
+Åbn: tandhjulet under uret, knappen ved minikortet eller /chill. Alt med musen.
+Installation: pak ud i World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Sprog: addon'et vises på engelsk (WoW findes ikke på dansk).
+
+SUOMI
+-----
+ChillQuest: mukavuuslisäosa rauhalliseen tehtävien tekemiseen WoW Foreverissa.
+- Tehtävät: valmiit palautettavat tehtävät, "Seuraava tehtävä" -painike etäisyyksineen, tehtävähirviöt korostettuina.
+- Kyvyt: yksi tasonnostobuild erikoistumista kohden (Icy Veins -oppaat), seuraava kyky näytetään; klikkaat itse.
+- Luokan kouluttaja: mitä loitsuja voit oppia ja mitä ne maksavat.
+- Kaikki laukut yhdessä ikkunassa, haulla (pankki, sotajoukon pankki, kaikki hahmosi).
+- Chat: tallennetut keskustelut, ohitetut viestit, pikavastaukset, ääneen luku, roskapostin suodatus.
+- Varoitukset: kestävyys, täydet laukut, reagenssit, vähän elämää.
+Avaa: kellon alla oleva hammasratas, minikartan painike tai /chill. Kaikki hiirellä.
+Asennus: pura kansioon World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Kieli: lisäosa näkyy englanniksi (WoW:ta ei ole suomeksi).
+
+ČEŠTINA
+-------
+ChillQuest: doplněk pro pohodlné plnění úkolů ve WoW Forever.
+- Úkoly: splněné úkoly k odevzdání, tlačítko "Další úkol" se vzdáleností, zvýraznění příšery z úkolů.
+- Talenty: jeden build pro levelování na specializaci (průvodci Icy Veins), zobrazí se další talent; klikáš sám.
+- Učitel povolání: kouzla, která se můžeš naučit, a jejich cena.
+- Všechny tašky v jednom okně, s hledáním (banka, banka družiny, všechny tvé postavy).
+- Chat: uložené konverzace, zmeškané zprávy, rychlé odpovědi, předčítání nahlas, antispam.
+- Upozornění: opotřebení, plné tašky, reagencie, málo zdraví.
+Otevření: ozubené kolo pod hodinami, tlačítko u minimapy nebo /chill. Vše myší.
+Instalace: rozbal do World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Jazyk: doplněk se zobrazuje anglicky (WoW v češtině neexistuje).
+
+SLOVENČINA
+----------
+ChillQuest: doplnok na pohodlné plnenie úloh vo WoW Forever.
+- Úlohy: splnené úlohy na odovzdanie, tlačidlo "Ďalšia úloha" so vzdialenosťou, zvýraznené príšery z úloh.
+- Talenty: jeden build na levelovanie pre každú špecializáciu (sprievodcovia Icy Veins), zobrazí sa ďalší talent; klikáš sám.
+- Učiteľ povolania: kúzla, ktoré sa môžeš naučiť, a ich cena.
+- Všetky tašky v jednom okne, s vyhľadávaním (banka, banka družiny, všetky tvoje postavy).
+- Chat: uložené rozhovory, zmeškané správy, rýchle odpovede, čítanie nahlas, antispam.
+- Upozornenia: opotrebovanie, plné tašky, reagencie, málo zdravia.
+Otvorenie: ozubené koleso pod hodinami, tlačidlo pri minimape alebo /chill. Všetko myšou.
+Inštalácia: rozbaľ do World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Jazyk: doplnok sa zobrazuje po anglicky (WoW v slovenčine neexistuje).
+
+SLOVENŠČINA
+-----------
+ChillQuest: dodatek za udobno opravljanje nalog v WoW Forever.
+- Naloge: dokončane naloge za oddajo, gumb "Naslednja naloga" z razdaljo, poudarjene pošasti iz nalog.
+- Talenti: en build za levelanje na specializacijo (vodiči Icy Veins), prikazan je naslednji talent; klikneš sam.
+- Učitelj razreda: uroki, ki se jih lahko naučiš, in njihova cena.
+- Vse torbe v enem oknu, z iskanjem (banka, banka skupine, vsi tvoji liki).
+- Klepet: shranjeni pogovori, zamujena sporočila, hitri odgovori, branje na glas, protineželeno.
+- Opozorila: obraba, polne torbe, reagenti, malo zdravja.
+Odpiranje: zobnik pod uro, gumb ob mini zemljevidu ali /chill. Vse z miško.
+Namestitev: razpakiraj v World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Jezik: dodatek je prikazan v angleščini (WoW v slovenščini ne obstaja).
+
+HRVATSKI
+--------
+ChillQuest: dodatak za opušteno rješavanje zadataka u WoW Foreveru.
+- Zadaci: završeni zadaci za predaju, gumb "Sljedeći zadatak" s udaljenošću, istaknuta čudovišta iz zadataka.
+- Talenti: jedan build za levelanje po specijalizaciji (vodiči Icy Veins), prikazan je sljedeći talent; klikneš sam.
+- Učitelj klase: čarolije koje možeš naučiti i njihova cijena.
+- Sve torbe u jednom prozoru, s pretraživanjem (banka, banka družine, svi tvoji likovi).
+- Chat: spremljeni razgovori, propuštene poruke, brzi odgovori, čitanje naglas, antispam.
+- Upozorenja: istrošenost, pune torbe, reagensi, malo zdravlja.
+Otvaranje: zupčanik ispod sata, gumb kod mini karte ili /chill. Sve mišem.
+Instalacija: raspakiraj u World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Jezik: dodatak se prikazuje na engleskom (WoW ne postoji na hrvatskom).
+
+MAGYAR
+------
+ChillQuest: kényelmi kiegészítő a nyugodt küldetésezéshez a WoW Foreverben.
+- Küldetések: leadandó teljesített küldetések, "Következő küldetés" gomb a távolsággal, kiemelt küldetésszörnyek.
+- Tehetségek: specializációnként egy szintlépő build (Icy Veins útmutatók), a következő tehetség megjelenik; te kattintasz.
+- Kasztoktató: milyen varázslatokat tanulhatsz, és mennyibe kerülnek.
+- Minden táska egy ablakban, kereséssel (bank, csapatbank, az összes karaktered).
+- Chat: mentett beszélgetések, elmulasztott üzenetek, gyors válaszok, felolvasás, spamszűrő.
+- Figyelmeztetések: tartósság, tele táskák, reagensek, kevés életerő.
+Megnyitás: a fogaskerék az óra alatt, a minitérkép gombja vagy /chill. Minden egérrel.
+Telepítés: csomagold ki ide: World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Nyelv: a kiegészítő angolul jelenik meg (a WoW nem létezik magyarul).
+
+ROMÂNĂ
+------
+ChillQuest: un addon de confort pentru misiuni în liniște în WoW Forever.
+- Misiuni: misiuni terminate de predat, butonul "Misiunea următoare" cu distanța, monștrii de misiune evidențiați.
+- Talente: un build de nivelare pe specializare (ghidurile Icy Veins), următorul talent este arătat; tu dai clic.
+- Instructorul clasei: vrăjile pe care le poți învăța și prețul lor.
+- Toate gențile într-o singură fereastră, cu căutare (bancă, banca trupei, toate personajele tale).
+- Chat: conversații păstrate, mesaje ratate, răspunsuri rapide, citire cu voce tare, antispam.
+- Alerte: durabilitate, genți pline, reactivi, viață puțină.
+Deschidere: rotița de sub ceas, butonul de lângă minihartă sau /chill. Totul cu mouse-ul.
+Instalare: dezarhivează în World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Limba: addonul apare în engleză (WoW nu există în română).
+
+БЪЛГАРСКИ
+---------
+ChillQuest: добавка за удобство при спокойно изпълнение на мисии в WoW Forever.
+- Мисии: завършени мисии за предаване, бутон "Следваща мисия" с разстоянието, открояване на чудовищата от мисиите.
+- Таланти: по един билд за качване на ниво за всяка специализация (ръководства на Icy Veins), показва се следващият талант; ти щракаш.
+- Учител на класа: заклинанията, които можеш да научиш, и цената им.
+- Всички чанти в един прозорец, с търсене (банка, банка на отряда, всичките ти герои).
+- Чат: запазени разговори, пропуснати съобщения, бързи отговори, четене на глас, антиспам.
+- Предупреждения: износване, пълни чанти, реагенти, малко здраве.
+Отваряне: зъбчатото колело под часовника, бутонът до миникартата или /chill. Всичко с мишката.
+Инсталиране: разархивирай в World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Език: добавката се показва на английски (WoW не съществува на български).
+
+ΕΛΛΗΝΙΚΑ
+--------
+ChillQuest: πρόσθετο άνεσης για χαλαρές αποστολές στο WoW Forever.
+- Αποστολές: ολοκληρωμένες αποστολές για παράδοση, κουμπί "Επόμενη αποστολή" με την απόσταση, επισήμανση τεράτων των αποστολών.
+- Ταλέντα: ένα build ανόδου επιπέδου ανά εξειδίκευση (οδηγοί Icy Veins), εμφανίζεται το επόμενο ταλέντο· κάνεις κλικ εσύ.
+- Εκπαιδευτής κλάσης: τα ξόρκια που μπορείς να μάθεις και η τιμή τους.
+- Όλες οι τσάντες σε ένα παράθυρο, με αναζήτηση (τράπεζα, τράπεζα ομάδας, όλοι οι χαρακτήρες σου).
+- Συνομιλία: αποθηκευμένες συζητήσεις, χαμένα μηνύματα, γρήγορες απαντήσεις, ανάγνωση φωναχτά, αντι-spam.
+- Ειδοποιήσεις: φθορά, γεμάτες τσάντες, αντιδραστήρια, λίγη ζωή.
+Άνοιγμα: το γρανάζι κάτω από το ρολόι, το κουμπί δίπλα στον μικρό χάρτη ή /chill. Όλα με το ποντίκι.
+Εγκατάσταση: αποσυμπίεσε στο World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Γλώσσα: το πρόσθετο εμφανίζεται στα αγγλικά (το WoW δεν υπάρχει στα ελληνικά).
+
+EESTI
+-----
+ChillQuest: mugavuslisand rahulikuks ülesannete tegemiseks WoW Foreveris.
+- Ülesanded: valmis ülesanded äraandmiseks, nupp "Järgmine ülesanne" koos kaugusega, esile tõstetud ülesannete koletised.
+- Talendid: üks tasemetõusu build spetsialiseerumise kohta (Icy Veinsi juhendid), näidatakse järgmist talenti; klõpsad ise.
+- Klassi õpetaja: millised loitsud saad õppida ja mis need maksavad.
+- Kõik kotid ühes aknas, otsinguga (pank, salga pank, kõik sinu tegelased).
+- Vestlus: salvestatud vestlused, vahele jäänud sõnumid, kiirvastused, ettelugemine, rämpsposti filter.
+- Hoiatused: kulumine, täis kotid, reagendid, vähe elu.
+Avamine: hammasratas kella all, minikaardi nupp või /chill. Kõik hiirega.
+Paigaldus: paki lahti kausta World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Keel: lisand kuvatakse inglise keeles (WoW-d eesti keeles ei ole).
+
+LATVIEŠU
+--------
+ChillQuest: ērtību papildinājums mierīgai uzdevumu pildīšanai WoW Forever.
+- Uzdevumi: pabeigti uzdevumi nodošanai, poga "Nākamais uzdevums" ar attālumu, izceltie uzdevumu briesmoņi.
+- Talanti: viens līmeņa celšanas builds katrai specializācijai (Icy Veins ceļveži), tiek parādīts nākamais talants; tu noklikšķini pats.
+- Klases skolotājs: kādas burvestības vari iemācīties un cik tās maksā.
+- Visas somas vienā logā, ar meklēšanu (banka, vienības banka, visi tavi varoņi).
+- Tērzēšana: saglabātas sarunas, nokavētas ziņas, ātrās atbildes, nolasīšana skaļi, pretsurogātpasts.
+- Brīdinājumi: nolietojums, pilnas somas, reaģenti, maz dzīvības.
+Atvēršana: zobrats zem pulksteņa, minikartes poga vai /chill. Viss ar peli.
+Instalēšana: izpako mapē World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Valoda: papildinājums tiek rādīts angliski (WoW latviešu valodā nepastāv).
+
+LIETUVIŲ
+--------
+ChillQuest: patogumo priedas ramiam užduočių atlikimui WoW Forever.
+- Užduotys: atliktos užduotys, kurias reikia atiduoti, mygtukas "Kita užduotis" su atstumu, paryškinti užduočių monstrai.
+- Talentai: po vieną lygių kėlimo buildą kiekvienai specializacijai (Icy Veins vadovai), rodomas kitas talentas; spaudi pats.
+- Klasės mokytojas: kokius kerus gali išmokti ir kiek jie kainuoja.
+- Visi krepšiai viename lange, su paieška (bankas, būrio bankas, visi tavo veikėjai).
+- Pokalbiai: išsaugoti pokalbiai, praleistos žinutės, greiti atsakymai, skaitymas balsu, antispamas.
+- Įspėjimai: susidėvėjimas, pilni krepšiai, reagentai, mažai gyvybės.
+Atidarymas: krumpliaratis po laikrodžiu, mini žemėlapio mygtukas arba /chill. Viskas pele.
+Įdiegimas: išskleisk į World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Kalba: priedas rodomas anglų kalba (WoW lietuvių kalba nėra).
+
+MALTI
+-----
+ChillQuest: addon ta' kumdità biex tagħmel il-quests bil-kalma f'WoW Forever.
+- Quests: quests lesti biex tagħtihom, buttuna "Quest li jmiss" bid-distanza, monsters tal-quests enfasizzati.
+- Talenti: build wieħed biex titla' l-livelli għal kull speċjalizzazzjoni (gwidi ta' Icy Veins), jintwera t-talent li jmiss; tikklikkja int.
+- Għalliem tal-klassi: liema spells tista' titgħallem u kemm jiswew.
+- Il-boroż kollha f'tieqa waħda, bit-tfittxija (bank, bank tal-warband, il-karattri kollha tiegħek).
+- Chat: konversazzjonijiet miżmuma, messaġġi mitlufa, tweġibiet malajr, qari b'leħen għoli, antispam.
+- Twissijiet: durabbiltà, boroż mimlija, reagents, ftit saħħa.
+Biex tiftaħ: ir-rota bis-snien taħt l-arloġġ, il-buttuna tal-minimappa jew /chill. Kollox bil-maws.
+Installazzjoni: oħroġ il-fajls f'World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Lingwa: l-addon jidher bl-Ingliż (WoW ma jeżistix bil-Malti).
+
+GAEILGE
+-------
+ChillQuest: breiseán compoird chun questanna a dhéanamh go suaimhneach in WoW Forever.
+- Questanna: questanna críochnaithe le tabhairt isteach, cnaipe "An chéad quest eile" leis an achar, arrachtaí na questanna aibhsithe.
+- Buanna: build amháin chun leibhéil a ardú do gach speisialtacht (treoracha Icy Veins), taispeántar an chéad bhua eile; tusa a chliceálann.
+- Oiliúnóir aicme: na geasa is féidir leat a fhoghlaim agus a bpraghas.
+- Na málaí go léir i bhfuinneog amháin, le cuardach (banc, banc an bhanna, do charachtair go léir).
+- Comhrá: comhráite coinnithe, teachtaireachtaí caillte, freagraí tapa, léamh os ard, frith-thurscar.
+- Rabhaidh: marthanacht, málaí lána, imoibrithe, beagán sláinte.
+Oscail: an roth fiaclach faoin gclog, cnaipe an mhionléarscáil nó /chill. Gach rud leis an luch.
+Suiteáil: dízipeáil i World of Warcraft\_forever_\Interface\AddOns\ChillQuest.
+Teanga: taispeántar an breiseán i mBéarla (níl WoW ar fáil i nGaeilge).

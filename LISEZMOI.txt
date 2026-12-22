@@ -3,7 +3,7 @@ ChillQuest - addon pour WoW Forever
 
 Un addon de confort pour quêter tranquillement. En français, anglais, allemand, espagnol,
 italien et portugais.
-(English: see README.txt)
+(English: see README.txt · Autres langues de l'Union européenne : LANGUES.txt)
 
 CE QUE FAIT L'ADDON
 -------------------
@@ -276,6 +276,8 @@ il y a un échange avec la guilde ; voici TOUT ce qui se voit ou s'envoie :
 - les pings, seulement quand vous les lancez vous-même (Alt + clic) ;
 - le compte à rebours « Pull », seulement quand vous cliquez dessus en groupe : le décompte du
   jeu, ou à défaut quelques lignes (« Pull dans 10 »...) dans le tchat du groupe ;
+- vos réponses aux chuchotements, seulement sur votre clic ou votre touche Entrée : les boutons de la
+  bulle (Oui, Non, J'arrive !...) et la zone de saisie de la fenêtre des conversations ;
 - NOUVEAU : vos récoltes partagées avec la guilde. Quand vous cueillez une plante ou minez un
   filon, ChillQuest envoie aux membres de la guilde qui ont ChillQuest, par le canal caché des
   addons (invisible dans le tchat) : la carte, la position (x, y), le type (plante ou filon) et
