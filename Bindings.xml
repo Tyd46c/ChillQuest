@@ -9,4 +9,5 @@
 	<Binding name="CHILLQUEST_IDEA" category="ADDONS">ChillQuest_Binding("IDEA")</Binding>
 	<Binding name="CHILLQUEST_CHAT" category="ADDONS">ChillQuest_Binding("CHAT")</Binding>
 	<Binding name="CHILLQUEST_HUD" category="ADDONS">ChillQuest_Binding("HUD")</Binding>
+	<Binding name="CHILLQUEST_FIND" category="ADDONS">ChillQuest_Binding("FIND")</Binding>
 </Bindings>

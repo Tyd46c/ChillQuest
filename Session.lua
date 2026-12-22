@@ -630,6 +630,11 @@ local function LayoutRow1()
     if CQ.LayoutClockRow2 then CQ.LayoutClockRow2(true) end
 end
 CQ.LayoutClockRow1 = function() safe("horloge", LayoutRow1) end
+-- un bouton d'un autre fichier sur cette rangée (la loupe de Search.lua) ; key : son réglage « affiché »
+CQ.AddClockButton = function(btn, key)
+    ROW1[#ROW1 + 1] = { btn, key }
+    safe("horloge", LayoutRow1)
+end
 CQ.ClockRowLast = function() return rowLast end
 CQ.UseDB(function() C_Timer.After(0, function() safe("horloge", LayoutRow1) end) end)
 LayoutRow1()

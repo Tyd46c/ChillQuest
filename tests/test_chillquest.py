@@ -2887,6 +2887,59 @@ class MobsDeQuete(Base):
         self.assertFalse(self.jeu.eval("ChillQuestToTGhost:IsShown()"))
         self.sans_erreur()
 
+    def test_rechercher_partout(self):
+        """Demandé le 22/12 : une loupe sous l'horloge, une recherche « à la façon d'Everything »."""
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("SIM.ns.FindButton:IsShown()"))
+        self.jeu.run("""
+            local me = (UnitName('player') or '?') .. '-' .. (GetRealmName and GetRealmName() or '')
+            SIM.items = SIM.items or {}
+            SIM.items[2589] = { name = 'Étoffe de lin', quality = 1 }
+            ChillQuestDB.alts.chars[me] = { bags = { [2589] = 5 }, bank = { [2589] = 20 } }
+            ChillQuestDB.alts.chars['Glagla-' .. (GetRealmName and GetRealmName() or '')] = { bags = { [2589] = 3 }, bank = {} }
+            ChillQuestDB.alts.warband = { [2589] = 40 }
+            C_Item = C_Item or {}
+            local old = C_Item.GetItemInfo
+            C_Item.GetItemInfo = function(id) if id == 2589 then return 'Étoffe de lin', '|cffffffff|Hitem:2589|h[Étoffe de lin]|h|r' end if old then return old(id) end end
+            C_QuestLog.GetNumQuestLogEntries = function() return 2 end
+            C_QuestLog.GetInfo = function(i) if i == 1 then return { isHeader = true, title = 'Elwynn' } end
+                return { title = 'Du lin pour Tante Bernice', questID = 77, level = 8 } end
+            C_SuperTrack = { SetSuperTrackedQuestID = function(id) SIM.tracked = id end }
+        """)
+        self.jeu.run("SIM.ns.ToggleFind()")
+        self.assertTrue(self.jeu.eval("ChillQuestFind:IsShown()"))
+        self.jeu.run("SIM.ns.FindShow('LIN')")                             # sans accents ni majuscules
+        kinds = self.jeu.eval("(function() local t = {} for _, e in ipairs(SIM.ns.FindList()) do t[#t + 1] = e.kind end return table.concat(t, ',') end)()")
+        self.assertIn("quest", kinds)
+        self.assertIn("item", kinds)
+        item = "(function() for _, e in ipairs(SIM.ns.FindList()) do if e.kind == 'item' then return e end end end)()"
+        detail = self.jeu.eval(item + ".detail")
+        for part in ("Toi 25", "Glagla 3", "Compte 40"):
+            self.assertIn(part, detail)
+        # une quête : un clic la suit
+        self.jeu.run("for i, e in ipairs(SIM.ns.FindList()) do if e.kind == 'quest' then SIM.ns.FindRun(i) break end end")
+        self.assertEqual(self.jeu.eval("SIM.tracked"), 77)
+        self.assertFalse(self.jeu.eval("ChillQuestFind:IsShown()"))
+        # un réglage : les options s'ouvrent dessus
+        self.jeu.run("SIM.ns.ToggleFind() SIM.ns.FindShow('opacite')")
+        self.jeu.run("SIM.ns.FindShow('pierres de foyer')")
+        self.jeu.run("SIM.ns.FindShow('cible de la cible')")
+        n = self.jeu.eval("#SIM.ns.FindList()")
+        self.assertGreater(n, 0)
+        self.jeu.run("for i, e in ipairs(SIM.ns.FindList()) do if e.kind == 'setting' then SIM.ns.FindRun(i) break end end")
+        self.assertTrue(self.jeu.eval("ChillQuestOptions:IsShown()"))
+        # une action : un clic la lance (pas seulement le bouton qui brille)
+        self.jeu.run("ChillQuestOptions:Hide() SIM.ns.ToggleFind() SIM.ns.FindShow('placer la cible')")
+        self.assertEqual(self.jeu.eval("SIM.ns.FindList()[1].kind"), "action")
+        self.jeu.run("SIM.ns.FindRun(1)")
+        self.assertTrue(self.jeu.eval("ChillQuestToTGhost:IsShown()"))
+        # une lettre : rien ; la touche du clavier ouvre / ferme
+        self.jeu.run("SIM.ns.ToggleFind() SIM.ns.FindShow('l')")
+        self.assertEqual(self.jeu.eval("#SIM.ns.FindList()"), 0)
+        self.jeu.run("ChillQuest_Binding('FIND')")
+        self.assertFalse(self.jeu.eval("ChillQuestFind:IsShown()"))
+        self.sans_erreur()
+
     def test_cadre_de_mana_pas_au_dessus_de_la_carte(self):
         """Vu en jeu le 21/12 : le cadre bleu restait seul au milieu de la carte du monde ouverte."""
         self.jeu.connexion()
@@ -4652,7 +4705,7 @@ class CacherLeTchat(Base):
         self.jeu.connexion()
         self.assertFalse(self.jeu.eval("SIM.ns.ClockRowLast() == nil"))
         visibles = self.jeu.eval("(function() local n = 0 for _, f in ipairs(SIM.frames) do if f.cqDiscreet and f:IsShown() and f:GetParent() == ChillQuestClock and rawget(f, 'icon') and f:GetWidth() == 18 then n = n + 1 end end return n end)()")
-        self.assertEqual(visibles, 3)                                   # /reload, copier, idée
+        self.assertEqual(visibles, 4)                                   # /reload, copier, idée, loupe (22/12)
         self.jeu.run("ChillQuestDB.clock.btnChat = true SIM.ns.LayoutClockRow1()")
         self.assertIn("tchat", self.jeu.sim.hover_icon("UI-ChatIcon-Chat"))
         self.jeu.run("ChillQuestDB.clock.btnReload = false SIM.ns.LayoutClockRow1()")

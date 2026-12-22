@@ -639,10 +639,10 @@ local searchIndex = {}     -- chaque réglage : { page, w = son cadre, fr, en, t
 local results              -- la page des résultats de la recherche (plus bas)
 
 -- note un réglage dans l'index de la recherche (pas ceux de « Tout d'un coup d'œil » : ce sont des doubles)
-local function Index(p, w, fr, en, tfr, ten, y)
+local function Index(p, w, fr, en, tfr, ten, y, kind)
     local page = rawget(p, "page") or (rawget(p, "key") and p)
     if not page or page.key == "all" then return end
-    searchIndex[#searchIndex + 1] = { page = page, w = w, fr = fr, en = en, tfr = tfr, ten = ten, y = y }
+    searchIndex[#searchIndex + 1] = { page = page, w = w, fr = fr, en = en, tfr = tfr, ten = ten, y = y, kind = kind }
 end
 
 local function ShowTab(key)
@@ -914,7 +914,7 @@ local function Action(p, fr, en, fn, tfr, ten, wide, r, g, b)
     btn:SetPoint("TOPLEFT", (p.col == 1) and (HALF_W + 8) or 0, p.y)
     btn:SetScript("OnClick", function() safe("options", fn) end)
     SetHelp(btn, fr, en, tfr, ten)
-    Index(p, btn, fr, en, tfr, ten, p.y)
+    Index(p, btn, fr, en, tfr, ten, p.y, "action")
     if wide or p.col == 1 then p.y, p.col = p.y - 26, 0 else p.col = 1 end
     return btn
 end
@@ -1058,7 +1058,11 @@ Search = function(text)
     end
     local found = Find(Fold(text))
     for _, p in ipairs(pages) do p:Hide() end
-    for _, t in ipairs(tabs) do t.bg:SetColorTexture(0.2, 0.2, 0.24, 0.9) end
+    for _, t in ipairs(tabs) do               -- aucun onglet choisi pendant la recherche
+        t.bg:SetColorTexture(0, 0, 0, 0)
+        if t.mark then t.mark:Hide() end
+        t.txt:SetTextColor(0.86, 0.86, 0.86)
+    end
     results.title:SetText(string.format(T("Recherche : « %s »", "Search: « %s »"), text))
     if #found == 0 then
         results.sub:SetText(T("Aucun réglage ne correspond. Essaie un autre mot, ou survole les onglets à gauche.",
@@ -1311,6 +1315,9 @@ local function BuildOptions()
         "Noter une idée pour l'addon (clic droit : la liste).", "Note an idea for the addon (right-click: the list).")
     ClockBtn("btnChat", "Icône : cacher / montrer le tchat", "Icon: hide / show the chat",
         "Cache tout le tchat du jeu d'un clic (comme /tc).", "Hides the whole game chat in one click (same as /tc).")
+    ClockBtn("btnFind", "Icône : loupe (rechercher partout)", "Icon: magnifier (search everywhere)",
+        "Une fenêtre où l'on tape : objets de tous tes personnages, quêtes, réglages et actions de ChillQuest.",
+        "A window where you type: items of all your characters, quests, ChillQuest settings and actions.")
     Heading(p, "Dans le tchat (un clic) :", "In the chat (one click):")
     Action(p, "Bilan de la session", "Session summary", function() CQ.PrintSummary(false) end,
         "Temps joué, niveaux, quêtes et argent depuis la connexion.", "Time played, levels, quests and money since logging in.")
@@ -2153,6 +2160,10 @@ local function ToggleModules()
     OpenOptions("all")
 end
 CQ.ToggleModules, CQ.OpenOptions = ToggleModules, OpenOptions
+-- pour « Rechercher partout » (Search.lua) : chercher dans les réglages sans ouvrir la fenêtre (q : texte
+-- déjà sans accents ni majuscules), puis ouvrir les options sur l'un d'eux
+CQ.OptionsIndexFind = function(q) BuildOptions() SortTabs() return Find(q) end
+CQ.OptionsOpenAt = function(e) OpenOptions(e.page.key) GoTo(e) end
 
 CQ.OnLanguage(RefreshOptions)
 
@@ -2464,6 +2475,7 @@ CQ.BINDINGS = {
     { "IDEA", "idee", "Écrire une idée", "Write an idea" },
     { "CHAT", "tchat", "Cacher / montrer le tchat", "Hide / show the chat" },
     { "HUD", "hud", "HUD de récolte (minicarte en grand)", "Gathering HUD (big minimap)" },
+    { "FIND", nil, "Rechercher partout (la loupe)", "Search everywhere (the magnifier)" },
 }
 local function BindingNames()
     BINDING_HEADER_CHILLQUEST = "ChillQuest"
@@ -2497,7 +2509,10 @@ end
 -- appelée par Bindings.xml
 function ChillQuest_Binding(name)
     for _, b in ipairs(CQ.BINDINGS) do
-        if b[1] == name then SlashCmdList["CHILLQUEST"](b[2]) return end
+        if b[1] == name then
+            if b[1] == "FIND" then if CQ.ToggleFind then CQ.ToggleFind() end return end
+            SlashCmdList["CHILLQUEST"](b[2]) return
+        end
     end
 end
 
