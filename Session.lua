@@ -454,6 +454,35 @@ local function PrintIdeas()
     end
 end
 
+-- demandé le 23/12 : « Voir la liste » et « Vider la liste » dans la fenêtre, à la souris (vider : on confirme)
+ideaFrame:SetHeight(132)
+StaticPopupDialogs = StaticPopupDialogs or {}
+StaticPopupDialogs.CHILLQUEST_CLEAR_IDEAS = {
+    text = "%s", button1 = YES or "Oui", button2 = NO or "Non",
+    OnAccept = function()
+        local n = DB.ideas and #DB.ideas or 0
+        DB.ideas = {}
+        Print(string.format(T("Liste des idées vidée (%d supprimée(s)).", "Idea list emptied (%d deleted)."), n))
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+local function ClearIdeas()
+    local n = DB.ideas and #DB.ideas or 0
+    if n == 0 then Print(T("La liste des idées est déjà vide.", "The idea list is already empty.")) return end
+    if StaticPopup_Show then
+        StaticPopup_Show("CHILLQUEST_CLEAR_IDEAS", string.format(T("Supprimer tes %d idée(s) enregistrée(s) ?", "Delete your %d saved idea(s)?"), n))
+    end
+end
+CQ.ClearIdeas = ClearIdeas
+ideaFrame.list = MakeButton(ideaFrame, "Voir mes idées", "See my ideas", 110, 0.27, 0.27, 0.3)
+ideaFrame.list:SetHeight(20)
+ideaFrame.list:SetPoint("TOPLEFT", 12, -64)
+ideaFrame.list:SetScript("OnClick", function() PrintIdeas() end)
+ideaFrame.clear = MakeButton(ideaFrame, "Effacer mes idées", "Delete my ideas", 120, 0.55, 0.16, 0.14)
+ideaFrame.clear:SetHeight(20)
+ideaFrame.clear:SetPoint("LEFT", ideaFrame.list, "RIGHT", 8, 0)
+ideaFrame.clear:SetScript("OnClick", ClearIdeas)
+
 ------------------------------------------------------------------ boutons sous l'horloge
 -- bouton « Idée » accroché au coin de l'horloge (il se cache avec elle)
 local ideaBtn = MakeButton(clock, "Idée", "Idea", 40, 0.23, 0.44, 0.83)

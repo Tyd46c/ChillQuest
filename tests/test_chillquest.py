@@ -2689,6 +2689,20 @@ class Boutons(Base):
         self.assertIn("Positions remises par défaut", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_vider_la_liste_des_idees(self):
+        """Demandé le 23/12 : un bouton « Vider la liste » (avec confirmation)."""
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.ideas = { {text='a', t=0}, {text='b', t=0} }")
+        self.jeu.run("SIM.popup = nil StaticPopup_Show = function(name, a) SIM.popup = name SIM.popupText = a end")
+        self.jeu.run("ChillQuestIdea.clear:GetScript('OnClick')(ChillQuestIdea.clear)")
+        self.assertEqual(self.jeu.eval("SIM.popup"), "CHILLQUEST_CLEAR_IDEAS")
+        self.assertIn("2 idée", self.jeu.eval("SIM.popupText"))
+        self.assertEqual(self.jeu.eval("#ChillQuestDB.ideas"), 2)                # rien sans confirmer
+        self.jeu.run("StaticPopupDialogs.CHILLQUEST_CLEAR_IDEAS.OnAccept()")
+        self.assertEqual(self.jeu.eval("#ChillQuestDB.ideas"), 0)
+        self.jeu.run("ChillQuestIdea.list:GetScript('OnClick')(ChillQuestIdea.list)")
+        self.sans_erreur()
+
     def test_clic_droit_sur_idee_donne_la_liste(self):
         self.jeu.connexion()
         self.jeu.cmd("/chill idee Une première idée")
