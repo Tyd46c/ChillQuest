@@ -112,10 +112,11 @@ end
 -- demandé le 22/12 (« trop d'information tue l'information, je n'ai pas eu le temps de lire la vente » ;
 -- pas d'historique, juste ne plus rater le message) : le message du jeu reste affiché en haut de l'écran,
 -- avec un petit son, jusqu'à un clic dessus. Plusieurs ventes : les unes sous les autres (6 au plus).
-local soldPattern
+local soldPattern, soldFrom
 local function SoldPattern()
-    if soldPattern ~= nil then return soldPattern end
     local f = type(ERR_AUCTION_SOLD_S) == "string" and ERR_AUCTION_SOLD_S or "A buyer has been found for your auction of %s."
+    if soldPattern ~= nil and soldFrom == f then return soldPattern end
+    soldFrom = f
     f = f:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%d%%%$s", "(.+)"):gsub("%%s", "(.+)")
     soldPattern = "^" .. f .. "$"
     return soldPattern
@@ -163,9 +164,9 @@ local function ShowSold(msg)
     if type(msg) ~= "string" then return end
     local what = msg:match(SoldPattern())
     if not what then return end
-    if msg == lastMsg and GetTime() - lastAt < 2 then return end        -- le même, reçu par deux chemins
-    lastMsg, lastAt = msg, GetTime()
     local name = what:match("%[(.-)%]") or what
+    if name == lastMsg and GetTime() - lastAt < 2 then return end       -- le même, reçu par deux chemins
+    lastMsg, lastAt = name, GetTime()
     table.insert(lines, (date and ("|cffaaaaaa" .. date("%H:%M") .. "|r   ") or "") .. "|cff66ff66" .. name .. "|r")
     while #lines > 6 do table.remove(lines, 1) end
     notice.title:SetText(#lines > 1 and string.format(T("%d ventes à l'hôtel des ventes !", "%d auction house sales!"), #lines)
@@ -177,6 +178,19 @@ local function ShowSold(msg)
     if PlaySound and SOUNDKIT and SOUNDKIT.AUCTION_WINDOW_CLOSE then pcall(PlaySound, SOUNDKIT.AUCTION_WINDOW_CLOSE) end
 end
 CQ.AHSold = ShowSold
+-- ton idée du 22/12 : « quand une vente est affichée en fenêtre, supprimer l'annonce textuelle ». La ligne
+-- « Un acheteur a été trouvé... » n'est plus écrite dans le tchat : elle part dans la fenêtre (Chat.lua
+-- appelle ceci juste avant d'écrire une ligne ; vrai = ne pas l'écrire).
+CQ.AHSoldSwallow = function(msg)
+    if type(msg) ~= "string" or not CQ.Plain(msg) then return false end
+    local core = SoldPattern():gsub("^%^", ""):gsub("%$$", "")
+    local ok, found = pcall(string.find, msg, core)
+    if not (ok and found) then return false end
+    local clean = msg:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local okM, m = pcall(string.match, clean, core)
+    if okM and m then pcall(ShowSold, string.format(type(ERR_AUCTION_SOLD_S) == "string" and ERR_AUCTION_SOLD_S or "A buyer has been found for your auction of %s.", m)) end
+    return true
+end
 -- vu en jeu le 22/12 : le message était dans le tchat mais rien ne s'affichait. Le jeu ne l'envoie pas
 -- toujours en message système : l'hôtel des ventes moderne l'annonce par ses propres événements, puis
 -- l'écrit lui-même dans le tchat. On écoute donc partout (message système, ces événements, et l'écriture

@@ -523,6 +523,10 @@ local function HookAdd(frame)
     hookedAdd[frame] = true
     local orig = frame.AddMessage
     frame.AddMessage = function(self, msg, ...)
+        if CQ.AHSoldSwallow and type(msg) == "string" and Plain(msg) then
+            local okS, swallow = pcall(CQ.AHSoldSwallow, msg)
+            if okS and swallow then return end                -- la vente est dans sa fenêtre (Auction.lua)
+        end
         if DB and DB.chat.levels and not Deferred() and type(msg) == "string" and Plain(msg) and msg:find("|Hplayer:", 1, true) then
             local ok, m = pcall(AddLevels, msg)
             if ok and m then msg = m end

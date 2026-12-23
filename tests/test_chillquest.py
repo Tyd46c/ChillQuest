@@ -2992,6 +2992,10 @@ class MobsDeQuete(Base):
         # le même message aussi en message système : une seule ligne
         self.jeu.sim.fire("CHAT_MSG_SYSTEM", "Un acheteur a été trouvé pour votre enchère de Gromsang.")
         self.assertEqual(self.jeu.eval("select(2, ChillQuestSoldNotice.text:GetText():gsub('Gromsang', ''))"), 1)
+        # ton idée du 22/12 : la vente est dans la fenêtre, plus dans le tchat
+        self.assertTrue(self.jeu.eval("SIM.ns.AHSoldSwallow('|cffffff0012:05 Un acheteur a été trouvé pour votre enchère de |Hitem:1|h[Gromsang]|h.|r')"))
+        self.assertFalse(self.jeu.eval("SIM.ns.AHSoldSwallow('Tu es maintenant absent.')"))
+        self.assertEqual(self.jeu.eval("select(2, ChillQuestSoldNotice.text:GetText():gsub('Gromsang', ''))"), 1)
         self.sans_erreur()
 
     def test_tab_complete_les_pseudos(self):
