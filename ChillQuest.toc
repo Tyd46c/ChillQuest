@@ -85,5 +85,6 @@ Reputation.lua
 MagePorts.lua
 UnitFrames.lua
 TargetInfo.lua
+Travel.lua
 Options.lua
 Search.lua

@@ -1032,6 +1032,43 @@ class FlecheAuSol(Base):
     def texte(self):
         return self.jeu.eval("ChillQuestGroundArrow.dist:GetText()")
 
+    def test_trajet_le_plus_rapide(self):
+        """Idée du 23/12 (Shortest Path Forever) : vols connus, bateaux, foyer ; la flèche suit l'étape."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            UnitFactionGroup = function() return 'Alliance', 'Alliance' end
+            UnitLevel = function() return 20 end
+            SIM.mapContinent = { [1429] = 0, [1415] = 0, [1437] = 0, [1453] = 0, [1455] = 0, [1434] = 0, [1445] = 1, [1413] = 1, [1439] = 1, [1438] = 1 }
+            SIM.playerMap, SIM.playerX, SIM.playerY = 1429, 0.1, 0.1
+            SIM.goal = SIM.ns.Nav:AddWaypoint(1445, 0.5, 0.5, { title = 'Quête' })
+        """)
+        # sans point de vol : à pied jusqu'au bateau de Menethil, le bateau, puis à pied
+        kinds = self.jeu.eval("(function() local p = SIM.ns.TravelPlan(SIM.goal) local t = {} for _, s in ipairs(p.steps) do t[#t+1] = s.kind end return table.concat(t, ',') end)()")
+        self.assertEqual(kinds, "walk,boat,walk")
+        # deux points de vol connus (ici et près de Menethil) : le vol passe devant
+        self.jeu.run("""
+            GetTaxiMapID = function() return 1415 end
+            C_TaxiMap = { GetAllTaxiNodes = function() return {
+                { nodeID = 1, name = 'Comté', position = { x = 0.1, y = 0.1 }, state = 0 },
+                { nodeID = 2, name = 'Menethil', position = { x = 0.05, y = 0.57 }, state = 1 },
+                { nodeID = 3, name = 'Inconnu', position = { x = 0.9, y = 0.9 }, state = 2 } } end }
+        """)
+        self.jeu.sim.fire("TAXIMAP_OPENED")
+        kinds = self.jeu.eval("(function() local p = SIM.ns.TravelPlan(SIM.goal) local t = {} for _, s in ipairs(p.steps) do t[#t+1] = s.kind end return table.concat(t, ',') end)()")
+        self.assertEqual(kinds, "fly,boat,walk")            # le quai est à côté du point de vol
+        self.assertIsNone(self.jeu.eval("next(ChillQuestDB.travel.taxi[UnitName('player') .. '-' .. GetRealmName()][3] or {})"))   # pas connu
+        # le bouton sous la flèche : la fenêtre donne les étapes, la flèche va au point de vol
+        self.jeu.run("ChillQuestNavArrow.route:GetScript('OnClick')(ChillQuestNavArrow.route)")
+        self.assertTrue(self.jeu.eval("ChillQuestTravel:IsShown()"))
+        self.assertIn("Vol jusqu'à Menethil", self.jeu.eval("ChillQuestTravel.lines[1]:GetText()"))
+        self.assertIn("Bateau Menethil - Theramore", self.jeu.eval("ChillQuestTravel.lines[2]:GetText()"))
+        self.assertEqual(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget().title"), "Menethil")
+        # recliquer : on arrête, la flèche revient sur la quête
+        self.jeu.run("ChillQuestNavArrow.route:GetScript('OnClick')(ChillQuestNavArrow.route)")
+        self.assertFalse(self.jeu.eval("ChillQuestTravel:IsShown()"))
+        self.assertEqual(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget().title"), "Quête")
+        self.sans_erreur()
+
     def test_fleche_droit_devant(self):
         self.preparer()
         self.jeu.cmd("/chill fleche")
