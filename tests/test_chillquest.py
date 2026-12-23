@@ -1080,6 +1080,60 @@ class FlecheAuSol(Base):
         self.assertIn("Métiers : Herboristerie 149 → 152, Alchimie 89 → 90", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_compte_a_rebours_en_vol(self):
+        """Idée du 23/12 (InFlight) : le premier vol est chronométré, le suivant a son compte à rebours."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.taxi = false UnitOnTaxi = function() return SIM.taxi end
+            NumTaxiNodes = function() return 2 end
+            TaxiNodeName = function(i) return i == 1 and 'Hurlevent' or 'Lakeshire' end
+            TaxiNodeGetType = function(i) return i == 1 and 'CURRENT' or 'REACHABLE' end
+            TakeTaxiNode = function() end
+        """)
+        self.jeu.sim.fire("TAXIMAP_OPENED")
+        for tour in (1, 2):
+            self.jeu.run("TakeTaxiNode(2) SIM.taxi = true SIM.ns.FlightTick()")
+            self.assertTrue(self.jeu.eval("ChillQuestFlight:IsShown()"))
+            if tour == 1:
+                self.assertIn("premier vol", self.jeu.eval("ChillQuestFlight.text:GetText()"))
+            self.jeu.sim.advance(10 if tour == 2 else 90)
+            self.jeu.run("SIM.ns.FlightTick()")
+            if tour == 2:
+                self.assertEqual(self.jeu.eval("ChillQuestFlight.text:GetText()"), "Vol vers Lakeshire : encore 1:20")
+                self.jeu.sim.advance(80)
+            self.jeu.run("SIM.taxi = false SIM.ns.FlightTick()")
+            self.assertFalse(self.jeu.eval("ChillQuestFlight:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestDB.flights['Hurlevent > Lakeshire']"), 90)
+        self.sans_erreur()
+
+    def test_detail_de_l_or_et_journal(self):
+        """Idées du 23/12 : d'où vient l'or (Accountant) ; un journal d'aventure écrit tout seul."""
+        self.jeu.connexion()
+        def argent(n):
+            self.jeu.run("SIM.player.money = SIM.player.money + (%d)" % n)
+            self.jeu.sim.fire("PLAYER_MONEY")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        argent(500)                                   # vente
+        self.jeu.run("RepairAllItems()")
+        argent(-200)                                  # réparation
+        self.jeu.sim.fire("MERCHANT_CLOSED")
+        self.jeu.sim.fire("QUEST_COMPLETE")
+        argent(1000)
+        self.jeu.sim.fire("QUEST_FINISHED")
+        self.jeu.run("SIM.ns.PrintSummary()")
+        sortie = self.jeu.sortie()
+        self.assertIn("quêtes +", sortie)
+        self.assertIn("ventes +", sortie)
+        self.assertIn("réparations -", sortie)
+        # journal
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 42)
+        self.jeu.run("SIM.ns.JournalWrite('test') ChillQuestJournal:Show()")
+        textes = self.jeu.eval("(function() local t = {} for _, e in ipairs(SIM.ns.JournalList()) do t[#t+1] = e.text end return table.concat(t, '|') end)()")
+        self.assertIn("Niveau 42 atteint !", textes)
+        self.jeu.run("ChillQuestDB.journalOn = false SIM.ns.JournalWrite('rien')")
+        self.assertNotIn("rien", self.jeu.eval("SIM.ns.JournalList()[#SIM.ns.JournalList()].text"))
+        self.sans_erreur()
+
     def test_liste_de_souhaits(self):
         """Idée du 23/12 (AtlasLoot) : on note un objet, ChillQuest prévient quand il le voit."""
         self.jeu.connexion()

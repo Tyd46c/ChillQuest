@@ -1929,3 +1929,27 @@ Your wishlist is full (12 items).	Deine Wunschliste ist voll (12 Gegenstände).	
 Added to your wishlist: %s	Zur Wunschliste hinzugefügt: %s	Añadido a tu lista de deseos: %s	Aggiunto alla tua lista dei desideri: %s	Juntado à tua lista de desejos: %s	
 Open my wishlist	Meine Wunschliste öffnen	Abrir mi lista de deseos	Apri la mia lista dei desideri	Abrir a minha lista de desejos	
 Shift + click an item while it is open: it is added. ChillQuest tells you when it sees it in loot, a quest reward or at a merchant.	Umschalt + Klick auf einen Gegenstand, solange sie offen ist: er wird hinzugefügt. ChillQuest sagt dir, wenn es ihn in der Beute, als Questbelohnung oder bei einem Händler sieht.	Mayús + clic en un objeto mientras está abierta: se añade. ChillQuest te avisa cuando lo ve en un botín, una recompensa de misión o en un mercader.	Maiusc + clic su un oggetto mentre è aperta: viene aggiunto. ChillQuest ti avvisa quando lo vede in un bottino, una ricompensa o da un mercante.	Shift + clique num item enquanto está aberta: é juntado. O ChillQuest avisa-te quando o vê num saque, numa recompensa de missão ou num mercador.	
+Flying to %s: %s left	Flug nach %s: noch %s	Volando a %s: quedan %s	In volo per %s: mancano %s	A voar para %s: faltam %s	
+Flying to %s: %s (first flight, timing it)	Flug nach %s: %s (erster Flug, wird gestoppt)	Volando a %s: %s (primer vuelo, cronometrando)	In volo per %s: %s (primo volo, cronometrato)	A voar para %s: %s (primeiro voo, a cronometrar)	
+First time in the dungeon: %s	Zum ersten Mal im Dungeon: %s	Primera vez en la mazmorra: %s	Prima volta nel dungeon: %s	Primeira vez na masmorra: %s	
+Discovered %s	%s entdeckt	Descubierto: %s	Scoperto: %s	Descoberto: %s	
+Reached level %s!	Stufe %s erreicht!	¡Nivel %s alcanzado!	Livello %s raggiunto!	Nível %s alcançado!	
+Got: %s	Erhalten: %s	Obtenido: %s	Ottenuto: %s	Obtido: %s	
+%s: %d points	%s: %d Punkte	%s: %d puntos	%s: %d punti	%s: %d pontos	
+%s's adventure journal	Abenteuertagebuch von %s	Diario de aventuras de %s	Diario d'avventura di %s	Diário de aventura de %s	
+Nothing yet: the journal writes itself while you play.	Noch nichts: das Tagebuch schreibt sich beim Spielen von selbst.	Nada aún: el diario se escribe solo mientras juegas.	Ancora niente: il diario si scrive da solo mentre giochi.	Nada ainda: o diário escreve-se sozinho enquanto jogas.	
+%m/%d/%Y %H:%M	%d.%m.%Y %H:%M	%d/%m/%Y %H:%M	%d/%m/%Y %H:%M	%d/%m/%Y %H:%M	
+quests	Quests	misiones	missioni	missões	
+sales	Verkäufe	ventas	vendite	vendas	
+purchases	Einkäufe	compras	acquisti	compras	
+repairs	Reparaturen	reparaciones	riparazioni	reparações	
+training	Ausbildung	entrenamiento	addestramento	treino	
+mail	Post	correo	posta	correio	
+flights	Flüge	vuelos	voli	voos	
+other	Sonstiges	otro	altro	outro	
+  of which: 	  davon: 	  de ello: 	  di cui: 	  dos quais: 	
+Travel and memories	Reisen und Erinnerungen	Viajes y recuerdos	Viaggi e ricordi	Viagens e memórias	
+Open my adventure journal	Mein Abenteuertagebuch öffnen	Abrir mi diario de aventuras	Apri il mio diario d'avventura	Abrir o meu diário de aventura	
+Written by itself: each level, the first visit of each zone and dungeon, each blue item or better, each profession milestone.	Schreibt sich von selbst: jede Stufe, der erste Besuch jeder Zone und jedes Dungeons, jeder blaue Gegenstand oder besser, jeder Berufsmeilenstein.	Se escribe solo: cada nivel, la primera visita a cada zona y mazmorra, cada objeto azul o mejor, cada hito de profesión.	Si scrive da solo: ogni livello, la prima visita di ogni zona e dungeon, ogni oggetto blu o migliore, ogni traguardo di professione.	Escreve-se sozinho: cada nível, a primeira visita a cada zona e masmorra, cada item azul ou melhor, cada marco de profissão.	
+Flight countdown	Flug-Countdown	Cuenta atrás de vuelo	Conto alla rovescia del volo	Contagem decrescente do voo	
+In flight, a bar shows the destination and the time left. The first flight of a route is timed, then remembered.	Im Flug zeigt eine Leiste das Ziel und die Restzeit. Der erste Flug einer Strecke wird gestoppt und dann gemerkt.	En vuelo, una barra muestra el destino y el tiempo restante. El primer vuelo de una ruta se cronometra y luego se recuerda.	In volo, una barra mostra la destinazione e il tempo rimasto. Il primo volo di una rotta è cronometrato, poi ricordato.	Em voo, uma barra mostra o destino e o tempo restante. O primeiro voo de uma rota é cronometrado e depois lembrado.	

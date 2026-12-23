@@ -34,6 +34,54 @@ local function OnSkill(msg)
 end
 CQ.SessionSkill = OnSkill
 
+-- idée du 23/12 (Accountant) : d'où vient l'or et où il part. Chaque changement d'argent est rangé selon
+-- ce qui est ouvert à ce moment-là (marchand, maître, courrier, hôtel des ventes, butin, quête...).
+S.gold = {}                                      -- [catégorie] = cuivre gagné (+) ou dépensé (-)
+local context, repairing, lastMoney = nil, false, nil
+local GOLD_NAMES = {
+    quest = { "quêtes", "quests" }, loot = { "butin", "loot" }, sell = { "ventes", "sales" }, buy = { "achats", "purchases" },
+    repair = { "réparations", "repairs" }, train = { "formations", "training" }, mail = { "courrier", "mail" },
+    ah = { "hôtel des ventes", "auction house" }, taxi = { "vols", "flights" }, other = { "autre", "other" },
+}
+local GOLD_ORDER = { "quest", "loot", "sell", "ah", "mail", "buy", "repair", "train", "taxi", "other" }
+local function OnMoney()
+    local now = GetMoney()
+    if lastMoney == nil then lastMoney = now return end
+    local d = now - lastMoney
+    lastMoney = now
+    if d == 0 then return end
+    local cat = context or "other"
+    if cat == "merchant" then cat = repairing and d < 0 and "repair" or (d > 0 and "sell" or "buy") end
+    repairing = false
+    S.gold[cat] = (S.gold[cat] or 0) + d
+end
+CQ.SessionMoney = OnMoney
+local function Ctx(open, close, name)
+    On(open, function() context = name end)
+    if close then On(close, function() if context == name then context = nil end end) end
+end
+Ctx("MERCHANT_SHOW", "MERCHANT_CLOSED", "merchant")
+Ctx("TRAINER_SHOW", "TRAINER_CLOSED", "train")
+Ctx("MAIL_SHOW", "MAIL_CLOSED", "mail")
+Ctx("AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "ah")
+Ctx("TAXIMAP_OPENED", "TAXIMAP_CLOSED", "taxi")
+Ctx("LOOT_OPENED", "LOOT_CLOSED", "loot")
+Ctx("QUEST_COMPLETE", "QUEST_FINISHED", "quest")
+On("CHAT_MSG_MONEY", function() if not context then context = "loot" C_Timer.After(0.5, function() if context == "loot" then context = nil end end) end end)
+if hooksecurefunc and type(RepairAllItems) == "function" then hooksecurefunc("RepairAllItems", function() repairing = true end) end
+On("PLAYER_MONEY", function() if DB then safe("argent", OnMoney) end end)
+
+local function GoldLine(gold)
+    if type(gold) ~= "table" then return nil end
+    local parts = {}
+    for _, k in ipairs(GOLD_ORDER) do
+        local v = gold[k]
+        if v and v ~= 0 then parts[#parts + 1] = T(GOLD_NAMES[k][1], GOLD_NAMES[k][2]) .. " " .. (v < 0 and "-" or "+") .. CQ.Money(math.abs(v)) end
+    end
+    if #parts == 0 then return nil end
+    return T("  dont : ", "  of which: ") .. table.concat(parts, ", ")
+end
+
 local function NoteZone()
     local z = GetRealZoneText and GetRealZoneText() or ""
     if z ~= "" and not S.zones[z] then
@@ -56,6 +104,8 @@ local function SummaryLines(s, dur, money)
     lines[#lines + 1] = T("Niveaux gagnés : ", "Levels gained: ") .. s.levels
     lines[#lines + 1] = T("Quêtes rendues : ", "Quests turned in: ") .. s.quests
     lines[#lines + 1] = T("Argent : ", "Money: ") .. Money(money or 0)
+    local g = GoldLine(s.gold)
+    if g then lines[#lines + 1] = g end
     if s.zoneList and #s.zoneList > 0 then
         lines[#lines + 1] = T("Zones visitées : ", "Zones visited: ") .. table.concat(s.zoneList, ", ")
     end
@@ -709,6 +759,7 @@ local function Resume()
     end
     S.best = L.best
     if type(L.skills) == "table" then S.skills = L.skills end
+    if type(L.gold) == "table" then S.gold = L.gold end
     if type(L.zoneList) == "table" then
         S.zoneList, S.zones = L.zoneList, {}
         for _, z in ipairs(L.zoneList) do S.zones[z] = true end
@@ -721,6 +772,7 @@ CQ.SessionResumed = function() return resumed end
 On("PLAYER_LOGIN", function()
     BuildLootPatterns()
     S.startMoney = GetMoney()
+    lastMoney = GetMoney()
     S.lastXP, S.lastMax = UnitXP("player"), math.max(1, UnitXPMax("player"))
     safe("session", Resume)
     ApplyClock()
@@ -766,12 +818,12 @@ On("PLAYER_LOGOUT", function()
     DB.live = {
         who = Me(), t = time(), start = S.start, xp = S.xp, questXP = S.questXP, levels = S.levels,
         quests = S.quests, startMoney = S.startMoney, bestQ = S.bestQ, best = S.best, zoneList = S.zoneList,
-        skills = S.skills, prevLast = DB.last,
+        skills = S.skills, gold = S.gold, prevLast = DB.last,
     }
     DB.last = {
         t = time(), dur = time() - S.start, xp = S.xp, questXP = S.questXP,
         levels = S.levels, quests = S.quests, money = GetMoney() - S.startMoney,
-        zoneList = S.zoneList, best = S.best, skills = S.skills,
+        zoneList = S.zoneList, best = S.best, skills = S.skills, gold = S.gold,
     }
 end)
 
