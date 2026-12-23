@@ -288,6 +288,7 @@ local function GetAura(unit, i, filter)
         end
     end
 end
+CQ.GetUnitAura = GetAura
 CQ.TargetAura = GetAura
 
 local function AuraButton(parent)

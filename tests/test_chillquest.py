@@ -3280,6 +3280,36 @@ class MobsDeQuete(Base):
         self.assertEqual(self.jeu.eval(i + ".kind:GetText()"), "")
         self.sans_erreur()
 
+    def test_debuff_a_refaire(self):
+        """Tes idées du 22/12 : un signal quand un debuff que tu as posé disparaît ou va finir."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            ChillQuestDB.frames.on = true ChillQuestTargetFrame:Show()
+            UnitExists = function(u) return u == 'target' or u == 'player' end
+            UnitCanAttack = function() return true end
+            UnitAffectingCombat = function() return true end
+            UnitGUID = function(u) return u == 'target' and 'Creature-1' or 'Player-1' end
+            SIM.auras = { { name = 'Corruption', icon = 136118, duration = 18, expirationTime = GetTime() + 15 },
+                          { name = 'Malédiction', icon = 136139, duration = 0, expirationTime = 0 } }
+            SIM.ns.GetUnitAura = function(u, i, f) return SIM.auras[i] end
+        """)
+        self.jeu.run("SIM.ns.TargetInfoUpdate()")
+        self.assertEqual(self.jeu.eval("#ChillQuestTargetInfo.MissingDebuffs()"), 0)        # tout est posé
+        self.jeu.run("SIM.auras[1].expirationTime = GetTime() + 2 SIM.ns.TargetInfoUpdate()")   # va finir
+        self.assertTrue(self.jeu.eval("ChillQuestTargetInfo.redo[1]:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestTargetInfo.redoLabel:GetText()"), "À refaire")
+        self.jeu.run("table.remove(SIM.auras, 1) SIM.ns.TargetInfoUpdate()")                   # disparue
+        self.assertEqual(self.jeu.eval("ChillQuestTargetInfo.MissingDebuffs()[1].name"), "Corruption")
+        self.jeu.run("table.insert(SIM.auras, 1, { name = 'Corruption', icon = 136118, duration = 18, expirationTime = GetTime() + 18 }) SIM.ns.TargetInfoUpdate()")
+        self.assertFalse(self.jeu.eval("ChillQuestTargetInfo.redo[1]:IsShown()"))             # reposée
+        # fin du combat : tout s'oublie
+        self.jeu.run("SIM.auras = {}")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertEqual(self.jeu.eval("#ChillQuestTargetInfo.MissingDebuffs()"), 0)
+        self.jeu.run("ChillQuestDB.frames.debuffs = false")
+        self.assertEqual(self.jeu.eval("#ChillQuestTargetInfo.MissingDebuffs()"), 0)
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()

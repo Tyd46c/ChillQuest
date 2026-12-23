@@ -118,6 +118,79 @@ for i = 1, 5 do
     box.pips[i] = p
 end
 
+------------------------------------------------------------------ debuffs à refaire
+-- Tes idées du 22/12 (« voir pour des notifications de debuff », « un signal quand il y a un debuff à faire ») :
+-- en combat, ChillQuest retient les debuffs que TU as posés sur cette cible (Corruption, Fracasser armure...).
+-- Quand l'un d'eux disparaît, ou qu'il lui reste moins de 3 s (si le jeu donne la durée), son icône clignote
+-- à gauche du cadre, sous « À refaire », avec un petit son la première fois. Tout s'oublie en fin de combat.
+local REFRESH = 3
+local known = {}                       -- [cible] = { [nom] = icône } : tes debuffs vus sur elle pendant ce combat
+local warned = {}                      -- [cible .. nom] = true : son déjà joué
+box.redo = {}
+for i = 1, 4 do
+    local b = box:CreateTexture(nil, "OVERLAY")
+    b:SetSize(28, 28)
+    b:SetPoint("TOPRIGHT", target, "TOPLEFT", -4 - (i - 1) * 31, -14)
+    b:Hide()
+    box.redo[i] = b
+end
+box.redoLabel = Text(11)
+box.redoLabel:SetPoint("BOTTOMRIGHT", box.redo[1], "TOPRIGHT", 0, 2)
+box.redoLabel:SetTextColor(1, 0.3, 0.2)
+
+local function TargetKey()
+    local g = Try(UnitGUID, "target")
+    return type(g) == "string" and g or "target"
+end
+
+local function MissingDebuffs()
+    if not (DB.frames.debuffs ~= false and CQ.GetUnitAura) then return {} end
+    if not (Try(UnitAffectingCombat, "player") and Try(UnitCanAttack, "player", "target")) then return {} end
+    if Try(UnitIsDeadOrGhost, "target") then return {} end
+    local key = TargetKey()
+    known[key] = known[key] or {}
+    local now, cur, out = GetTime(), {}, {}
+    for i = 1, 40 do
+        local d = CQ.GetUnitAura("target", i, "HARMFUL|PLAYER")
+        if not d then break end
+        local name = Plain(d.name) and d.name
+        if type(name) == "string" then
+            local left
+            if Plain(d.expirationTime) and Plain(d.duration) and type(d.expirationTime) == "number"
+               and type(d.duration) == "number" and d.duration > 0 and d.expirationTime > 0 then
+                left = d.expirationTime - now
+            end
+            cur[name] = left or true
+            known[key][name] = Plain(d.icon) and d.icon or known[key][name] or "Interface\\Icons\\INV_Misc_QuestionMark"
+        end
+    end
+    for name, icon in pairs(known[key]) do
+        local c = cur[name]
+        if c == nil or (type(c) == "number" and c < REFRESH) then
+            out[#out + 1] = { name = name, icon = icon }
+            if not warned[key .. name] then
+                warned[key .. name] = true
+                if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+            end
+        else
+            warned[key .. name] = nil
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+box.MissingDebuffs = MissingDebuffs
+CQ.On("PLAYER_REGEN_ENABLED", function() known, warned = {}, {} end)
+
+local function ShowRedo(list)
+    for i, b in ipairs(box.redo) do
+        local e = list[i]
+        if e then b:SetTexture(e.icon) b:Show() else b:Hide() end
+    end
+    box.redoLabel:SetText(#list > 0 and T("À refaire", "Reapply") or "")
+    box.redoCount = #list
+end
+
 ------------------------------------------------------------------ ce qu'on lit
 local function CastInfo()
     local name, _, icon, startMS, endMS, _, _, noInterrupt = Try(UnitCastingInfo, "target")
@@ -181,7 +254,7 @@ end
 local function On() return DB ~= nil and DB.frames.on and DB.frames.info ~= false end
 local function Clear()
     box.kind:SetText("") box.where:SetText("") box.quest:SetText("")
-    cast:Hide() box.mark:Hide() Flash(nil)
+    cast:Hide() box.mark:Hide() Flash(nil) ShowRedo({})
     target.bg:SetColorTexture(0, 0, 0, 0.55)
     for _, p in ipairs(box.pips) do p:Hide() end
 end
@@ -193,6 +266,7 @@ local function UpdateSlow()
     if not (On() and target:IsShown() and UnitExists("target")) then Clear() current = nil box:SetScript("OnUpdate", nil) return end
     box:SetScript("OnUpdate", Tick)
     Tint()
+    ShowRedo(MissingDebuffs())
     box.kind:SetText(KindLine())
     box.where:SetText(WhereLine())
     local q = CQ.UnitQuestLabel and CQ.UnitQuestLabel("target")
@@ -234,6 +308,10 @@ Tick = function(_, dt)
             cast:SetValue(current.channel and (current.e - (now - current.s)) or now)
             cast.time:SetFormattedText("%.1f", current.e - now)
         end
+    end
+    if (box.redoCount or 0) > 0 then                    -- les debuffs à refaire clignotent
+        local a = 0.35 + 0.65 * math.abs(math.sin(GetTime() * 5))
+        for _, b in ipairs(box.redo) do b:SetAlpha(a) end
     end
     if acc >= 0.25 then acc = 0 safe("cible", UpdateSlow) end
 end
