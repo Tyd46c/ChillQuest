@@ -3334,6 +3334,28 @@ class MobsDeQuete(Base):
         self.assertNotIn("ChillQuestMyDebuffs", self.jeu.sim.active_onupdate())  # plus rien ne tourne
         self.sans_erreur()
 
+    def test_buffs_a_retirer_a_la_cible(self):
+        """Demandé le 23/12 : les buffs de la cible que ta classe peut lui retirer."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            ChillQuestDB.frames.on = true ChillQuestTargetFrame:Show()
+            UnitExists = function(u) return u == 'target' or u == 'player' end
+            UnitCanAttack = function() return true end
+            UnitClass = function(u) return 'Prêtre', 'PRIEST', 5 end
+            SIM.buffs = { { name = 'Bouclier de givre', icon = 1, dispelName = 'Magic' }, { name = 'Enrager', icon = 2, dispelName = '' } }
+            SIM.ns.GetUnitAura = function(u, i, f) if u == 'target' and f == 'HELPFUL' then return SIM.buffs[i] end end
+        """)
+        self.jeu.run("SIM.ns.TargetInfoUpdate()")
+        i = "ChillQuestTargetInfo"
+        self.assertEqual(self.jeu.eval("#" + i + ".Strippable()"), 1)            # prêtre : la magie seulement
+        self.assertTrue(self.jeu.eval(i + ".strip[1]:IsShown()"))
+        self.assertEqual(self.jeu.eval(i + ".stripLabel:GetText()"), "À lui retirer !")
+        self.jeu.run("UnitClass = function(u) return 'Chasseur', 'HUNTER', 3 end")
+        self.assertEqual(self.jeu.eval(i + ".Strippable()[1].name"), "Enrager")   # chasseur : l'enrager
+        self.jeu.run("UnitClass = function(u) return 'Guerrier', 'WARRIOR', 1 end SIM.ns.TargetInfoUpdate()")
+        self.assertFalse(self.jeu.eval(i + ".strip[1]:IsShown()"))               # guerrier : rien
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()

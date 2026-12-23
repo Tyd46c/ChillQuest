@@ -1911,6 +1911,10 @@ local function BuildOptions()
         function(v) DB.frames.myDebuffs = v; CQ.MyDebuffsUpdate() end,
         "Au-dessus de ton portrait, les debuffs que les ennemis t'ont mis (bord à la couleur : magie, malédiction, maladie, poison). Ceux que ta classe peut enlever clignotent, avec un son.",
         "Above your portrait, the debuffs enemies put on you (border by type: magic, curse, disease, poison). Those your class can remove flash, with a sound.")
+    Toggle(p, "Portraits : buffs à retirer à la cible", "Portraits: target buffs to strip", function() return DB.frames.strip ~= false end,
+        function(v) DB.frames.strip = v end,
+        "Prêtre, chaman, démoniste : les buffs magiques de la cible ennemie. Chasseur : ses enragers. À droite du cadre, ils clignotent avec un son.",
+        "Priest, shaman, warlock: the enemy target's magic buffs. Hunter: its enrages. Right of the frame, they flash with a sound.")
     Toggle(p, "Portraits : cacher ceux du jeu", "Portraits: hide the game's", function() return DB.frames.hideBlizzard end,
         function(v) DB.frames.hideBlizzard = v; CQ.UpdateUnitFrames() end,
         "Cache les portraits du jeu quand ceux de ChillQuest sont allumés (/reload pour les remettre).",

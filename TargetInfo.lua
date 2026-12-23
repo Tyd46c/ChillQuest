@@ -191,6 +191,64 @@ local function ShowRedo(list)
     box.redoCount = #list
 end
 
+------------------------------------------------------------------ buffs à lui retirer
+-- Demandé le 23/12 : les buffs de la cible ennemie que TA classe peut lui retirer (Dissipation de la magie,
+-- Purge, Dévorer la magie du chasseur corrompu, Tir tranquillisant sur un enrager) : à droite du cadre, ils
+-- clignotent sous « À lui retirer ! », avec un son la première fois.
+local STRIP = { PRIEST = { Magic = true }, SHAMAN = { Magic = true }, WARLOCK = { Magic = true },
+                HUNTER = { Enrage = true, [""] = true } }
+local stripHeard = {}
+box.strip = {}
+for i = 1, 4 do
+    local b = box:CreateTexture(nil, "OVERLAY")
+    b:SetSize(26, 26)
+    b:SetPoint("TOPLEFT", target, "TOPRIGHT", 16 + (i - 1) * 29, -14)
+    b:Hide()
+    box.strip[i] = b
+end
+box.stripLabel = Text(11)
+box.stripLabel:SetPoint("BOTTOMLEFT", box.strip[1], "TOPLEFT", 0, 2)
+box.stripLabel:SetTextColor(0.4, 0.8, 1)
+
+local function Strippable()
+    local out = {}
+    if not (DB.frames.strip ~= false and CQ.GetUnitAura) then return out end
+    if not Try(UnitCanAttack, "player", "target") then return out end
+    local _, class = Try(UnitClass, "player")
+    local can = STRIP[class or ""]
+    if not can then return out end
+    for i = 1, 40 do
+        local d = CQ.GetUnitAura("target", i, "HELPFUL")
+        if not d then break end
+        local kind = Plain(d.dispelName) and d.dispelName
+        if kind ~= nil and can[kind] and #out < 4 then
+            out[#out + 1] = { name = Plain(d.name) and d.name or "?", icon = Plain(d.icon) and d.icon }
+        end
+    end
+    return out
+end
+box.Strippable = Strippable
+
+local function ShowStrip(list)
+    local key, seen = TargetKey(), {}
+    for i, b in ipairs(box.strip) do
+        local e = list[i]
+        if e then
+            b:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark") b:Show()
+            seen[key .. e.name] = true
+            if not stripHeard[key .. e.name] then
+                stripHeard[key .. e.name] = true
+                if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+            end
+        else
+            b:Hide()
+        end
+    end
+    for k in pairs(stripHeard) do if not seen[k] then stripHeard[k] = nil end end
+    box.stripLabel:SetText(#list > 0 and T("À lui retirer !", "Strip it!") or "")
+    box.stripCount = #list
+end
+
 ------------------------------------------------------------------ ce qu'on lit
 local function CastInfo()
     local name, _, icon, startMS, endMS, _, _, noInterrupt = Try(UnitCastingInfo, "target")
@@ -254,7 +312,7 @@ end
 local function On() return DB ~= nil and DB.frames.on and DB.frames.info ~= false end
 local function Clear()
     box.kind:SetText("") box.where:SetText("") box.quest:SetText("")
-    cast:Hide() box.mark:Hide() Flash(nil) ShowRedo({})
+    cast:Hide() box.mark:Hide() Flash(nil) ShowRedo({}) box.strip[1]:Hide() box.strip[2]:Hide() box.strip[3]:Hide() box.strip[4]:Hide() box.stripLabel:SetText("") box.stripCount = 0
     target.bg:SetColorTexture(0, 0, 0, 0.55)
     for _, p in ipairs(box.pips) do p:Hide() end
 end
@@ -267,6 +325,7 @@ local function UpdateSlow()
     box:SetScript("OnUpdate", Tick)
     Tint()
     ShowRedo(MissingDebuffs())
+    ShowStrip(Strippable())
     box.kind:SetText(KindLine())
     box.where:SetText(WhereLine())
     local q = CQ.UnitQuestLabel and CQ.UnitQuestLabel("target")
@@ -312,6 +371,10 @@ Tick = function(_, dt)
     if (box.redoCount or 0) > 0 then                    -- les debuffs à refaire clignotent
         local a = 0.35 + 0.65 * math.abs(math.sin(GetTime() * 5))
         for _, b in ipairs(box.redo) do b:SetAlpha(a) end
+    end
+    if (box.stripCount or 0) > 0 then
+        local a = 0.35 + 0.65 * math.abs(math.sin(GetTime() * 5))
+        for _, b in ipairs(box.strip) do b:SetAlpha(a) end
     end
     if acc >= 0.25 then acc = 0 safe("cible", UpdateSlow) end
 end
