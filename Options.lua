@@ -1907,6 +1907,10 @@ local function BuildOptions()
         function(v) DB.frames.debuffs = v end,
         "En combat : quand un debuff que tu as posé sur la cible disparaît (ou va finir), son icône clignote à gauche du cadre, avec un son.",
         "In combat: when a debuff you put on the target fades (or is about to), its icon flashes left of the frame, with a sound.")
+    Toggle(p, "Portraits : debuffs ennemis sur toi", "Portraits: enemy debuffs on you", function() return DB.frames.myDebuffs ~= false end,
+        function(v) DB.frames.myDebuffs = v; CQ.MyDebuffsUpdate() end,
+        "Au-dessus de ton portrait, les debuffs que les ennemis t'ont mis (bord à la couleur : magie, malédiction, maladie, poison). Ceux que ta classe peut enlever clignotent, avec un son.",
+        "Above your portrait, the debuffs enemies put on you (border by type: magic, curse, disease, poison). Those your class can remove flash, with a sound.")
     Toggle(p, "Portraits : cacher ceux du jeu", "Portraits: hide the game's", function() return DB.frames.hideBlizzard end,
         function(v) DB.frames.hideBlizzard = v; CQ.UpdateUnitFrames() end,
         "Cache les portraits du jeu quand ceux de ChillQuest sont allumés (/reload pour les remettre).",

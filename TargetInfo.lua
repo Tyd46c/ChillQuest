@@ -322,3 +322,92 @@ for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "UNIT_SPELLCAST_START", "UNIT_SPEL
         safe("cible", UpdateSlow)
     end)
 end
+
+------------------------------------------------------------------ les debuffs des ennemis sur toi
+-- Demandé le 23/12 (« et les debuffs ennemis ? ») : au-dessus de ton portrait, les debuffs que les ennemis
+-- t'ont mis (bord à la couleur du type : magie bleu, malédiction violet, maladie marron, poison vert).
+-- Ceux que TA classe peut enlever clignotent, sous « Tu peux l'enlever ! », avec un son la première fois.
+local me = ChillQuestPlayerFrame
+local CURE = {                          -- ce que chaque classe peut enlever (Classic)
+    MAGE = { Curse = true }, DRUID = { Curse = true, Poison = true }, PALADIN = { Magic = true, Poison = true, Disease = true },
+    PRIEST = { Magic = true, Disease = true }, SHAMAN = { Poison = true, Disease = true },
+}
+local TYPE_COLOR = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 } }
+local mine = CreateFrame("Frame", "ChillQuestMyDebuffs", UIParent)
+mine:SetSize(6 * 32, 30)
+if me then mine:SetPoint("BOTTOMLEFT", me, "TOPLEFT", 0, 22) end
+mine:SetFrameStrata("LOW")
+mine.icons = {}
+for i = 1, 6 do
+    local b = CreateFrame("Frame", nil, mine)
+    b:SetSize(28, 28)
+    b:SetPoint("LEFT", (i - 1) * 32, 0)
+    b.border = b:CreateTexture(nil, "BACKGROUND")
+    b.border:SetPoint("TOPLEFT", -2, 2) b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b:Hide()
+    mine.icons[i] = b
+end
+mine.label = mine:CreateFontString(nil, "OVERLAY")
+mine.label:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+mine.label:SetPoint("BOTTOMLEFT", mine, "TOPLEFT", 0, 2)
+mine.label:SetTextColor(0.4, 1, 0.4)
+local heard = {}                       -- [nom] = true : son déjà joué pour ce debuff
+
+local function MyDebuffs()
+    local list = {}
+    if not (DB and DB.frames.on and DB.frames.myDebuffs ~= false and CQ.GetUnitAura) then return list end
+    local _, class = Try(UnitClass, "player")
+    local cure = CURE[class or ""] or {}
+    for i = 1, 40 do
+        local d = CQ.GetUnitAura("player", i, "HARMFUL")
+        if not d then break end
+        local name, kind = Plain(d.name) and d.name, Plain(d.dispelName) and d.dispelName
+        if #list < 6 then
+            list[#list + 1] = { name = name, icon = Plain(d.icon) and d.icon, kind = kind, cure = kind ~= nil and cure[kind] == true }
+        end
+    end
+    table.sort(list, function(a, b) return (a.cure and 1 or 0) > (b.cure and 1 or 0) end)
+    return list
+end
+mine.Scan = MyDebuffs
+
+local function Pulse()
+    local a = 0.35 + 0.65 * math.abs(math.sin(GetTime() * 5))
+    for _, b in ipairs(mine.icons) do if b.cure then b:SetAlpha(a) end end
+end
+local function UpdateMine()
+    local list = MyDebuffs()
+    local any, seen = false, {}
+    for i, b in ipairs(mine.icons) do
+        local e = list[i]
+        if e then
+            b.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            local c = TYPE_COLOR[e.kind or ""] or { 0.8, 0, 0 }
+            b.border:SetColorTexture(c[1], c[2], c[3], 1)
+            b.cure = e.cure
+            b:SetAlpha(1)
+            b:Show()
+            if e.cure then
+                any = true
+                if e.name then
+                    seen[e.name] = true
+                    if not heard[e.name] then
+                        heard[e.name] = true
+                        if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+                    end
+                end
+            end
+        else
+            b.cure = nil
+            b:Hide()
+        end
+    end
+    for n in pairs(heard) do if not seen[n] then heard[n] = nil end end
+    mine.label:SetText(any and T("Tu peux l'enlever !", "You can remove it!") or "")
+    mine:SetScript("OnUpdate", any and Pulse or nil)      -- ne tourne que s'il y a quelque chose à enlever
+end
+CQ.MyDebuffsUpdate = function() safe("debuffs sur toi", UpdateMine) end
+CQ.On("UNIT_AURA", function(unit) if unit == "player" then safe("debuffs sur toi", UpdateMine) end end)
+CQ.On("PLAYER_ENTERING_WORLD", function() safe("debuffs sur toi", UpdateMine) end)

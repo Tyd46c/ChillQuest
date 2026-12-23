@@ -3310,6 +3310,30 @@ class MobsDeQuete(Base):
         self.assertEqual(self.jeu.eval("#ChillQuestTargetInfo.MissingDebuffs()"), 0)
         self.sans_erreur()
 
+    def test_debuffs_ennemis_sur_toi(self):
+        """Demandé le 23/12 : les debuffs des ennemis sur toi ; ceux que ta classe enlève clignotent."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            ChillQuestDB.frames.on = true
+            UnitClass = function(u) return 'Mage', 'MAGE', 8 end
+            SIM.auras = { { name = 'Frappe', icon = 1, dispelName = nil },
+                          { name = 'Malédiction de faiblesse', icon = 2, dispelName = 'Curse' },
+                          { name = 'Poison', icon = 3, dispelName = 'Poison' } }
+            SIM.ns.GetUnitAura = function(u, i, f) if u == 'player' then return SIM.auras[i] end end
+        """)
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        m = "ChillQuestMyDebuffs"
+        self.assertTrue(self.jeu.eval(m + ".icons[3]:IsShown()"))
+        self.assertTrue(self.jeu.eval(m + ".icons[1].cure"))                   # la malédiction (mage) en premier
+        self.assertFalse(self.jeu.eval(m + ".icons[2].cure == true"))           # le poison : pas pour un mage
+        self.assertEqual(self.jeu.eval(m + ".label:GetText()"), "Tu peux l'enlever !")
+        self.assertIn("ChillQuestMyDebuffs", self.jeu.sim.active_onupdate())
+        self.jeu.run("SIM.auras = {}")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.assertFalse(self.jeu.eval(m + ".icons[1]:IsShown()"))
+        self.assertNotIn("ChillQuestMyDebuffs", self.jeu.sim.active_onupdate())  # plus rien ne tourne
+        self.sans_erreur()
+
     def test_cible_de_la_cible_differente(self):
         """Demandé le 22/12 : le cadre de la cible de la cible différencié des autres."""
         self.jeu.connexion()
