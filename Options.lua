@@ -1879,6 +1879,22 @@ local function BuildOptions()
     Action(p, "Ouvrir ma liste de souhaits", "Open my wishlist", function() CQ.WishToggle() end,
         "Maj + clic sur un objet pendant qu'elle est ouverte : il est ajouté. ChillQuest te prévient quand il le voit dans un butin, une récompense de quête ou chez un marchand.",
         "Shift + click an item while it is open: it is added. ChillQuest tells you when it sees it in loot, a quest reward or at a merchant.", true)
+    Heading(p, "Voyage et souvenirs", "Travel and memories")
+    Action(p, "Ouvrir mon journal d'aventure", "Open my adventure journal", function() CQ.JournalToggle() end,
+        "Écrit tout seul : chaque niveau, la première visite de chaque zone et donjon, chaque objet bleu ou mieux, chaque palier de métier.",
+        "Written by itself: each level, the first visit of each zone and dungeon, each blue item or better, each profession milestone.", true)
+    Toggle(p, "Compte à rebours en vol", "Flight countdown", function() return DB.flight ~= false end,
+        function(v) DB.flight = v end,
+        "En vol, une barre donne la destination et le temps restant. Le premier vol d'un trajet est chronométré, puis retenu.",
+        "In flight, a bar shows the destination and the time left. The first flight of a route is timed, then remembered.")
+    Toggle(p, "Donner mon buff aux autres", "Give my buff to others", function() return DB.buffOthers ~= false end,
+        function(v) DB.buffOthers = v; CQ.BuffOtherUpdate() end,
+        "Hors combat, sous ta cible : un bouton « Lui donner » quand il manque ton buff à un joueur ami (mage, prêtre, druide).",
+        "Out of combat, under your target: a « Give » button when a friendly player lacks your buff (mage, priest, druid).")
+    Toggle(p, "Grande icône quand un sort est prêt", "Big icon when a spell is ready", function() return DB.pulse ~= false end,
+        function(v) DB.pulse = v end,
+        "Un sort à long temps de recharge (10 s ou plus) redevient disponible : sa grande icône apparaît un instant au centre de l'écran.",
+        "A spell with a long cooldown (10 s or more) is ready again: its big icon shows for a moment in the middle of the screen.")
     Heading(p, "Objets : prix et infobulles", "Items: prices and tooltips")
     Mod(p, "usedin")
     Mod(p, "sellprice")

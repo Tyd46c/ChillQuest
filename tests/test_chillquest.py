@@ -1134,6 +1134,49 @@ class FlecheAuSol(Base):
         self.assertNotIn("rien", self.jeu.eval("SIM.ns.JournalList()[#SIM.ns.JournalList()].text"))
         self.sans_erreur()
 
+    def test_donner_mon_buff_aux_autres(self):
+        """Idée du 23/12 (LetMeBuffYou) : un bouton sous la cible quand il lui manque ton buff."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            UnitClass = function(u) return 'Mage', 'MAGE', 8 end
+            IsPlayerSpell = function(id) return id == 1459 end
+            C_Spell.GetSpellName = function(id) if id == 1459 then return 'Intelligence des Arcanes' end end
+            UnitExists = function(u) return u == 'target' or u == 'player' end
+            UnitIsPlayer = function() return true end
+            UnitIsUnit = function(a, b) return a == b end
+            UnitIsFriend = function() return true end
+            UnitIsDeadOrGhost = function() return false end
+            SIM.buffs = {}
+            SIM.ns.GetUnitAura = function(u, i, f) if u == 'target' then return SIM.buffs[i] end end
+        """)
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertTrue(self.jeu.eval("ChillQuestBuffOther:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestBuffOther:GetAttribute('spell')"), "Intelligence des Arcanes")
+        self.jeu.run("SIM.buffs = { { name = 'Intelligence des Arcanes' } }")
+        self.jeu.sim.fire("UNIT_AURA", "target")
+        self.assertFalse(self.jeu.eval("ChillQuestBuffOther:IsShown()"))             # il l'a : plus de bouton
+        self.jeu.run("SIM.buffs = {} UnitIsFriend = function() return false end")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertFalse(self.jeu.eval("ChillQuestBuffOther:IsShown()"))             # un ennemi : rien
+        self.sans_erreur()
+
+    def test_grande_icone_quand_un_sort_est_pret(self):
+        """Idée du 23/12 (Cooldown Pulse) : un sort à long temps de recharge redevient prêt."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            C_Spell.GetSpellName = function(id) return 'Nova de givre' end
+            C_Spell.GetSpellCooldown = function(id) if id == 122 then return { startTime = GetTime(), duration = 25 } end return { startTime = GetTime(), duration = 1.5 } end
+        """)
+        self.jeu.sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 122)
+        self.jeu.sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "y", 116)       # recharge globale : ignoré
+        self.jeu.sim.advance(0.3)
+        self.assertEqual(self.jeu.eval("(function() local n = 0 for _ in pairs(SIM.ns.PulseWatch()) do n = n + 1 end return n end)()"), 1)
+        self.jeu.sim.advance(26)
+        self.jeu.run("SIM.ns.PulseTick(1)")
+        self.assertTrue(self.jeu.eval("ChillQuestPulse:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestPulse.name:GetText()"), "Nova de givre : prêt !")
+        self.sans_erreur()
+
     def test_liste_de_souhaits(self):
         """Idée du 23/12 (AtlasLoot) : on note un objet, ChillQuest prévient quand il le voit."""
         self.jeu.connexion()
