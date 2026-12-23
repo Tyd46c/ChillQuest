@@ -8896,3 +8896,22 @@ class IdeesDesListesDAddons2(Base):
         self.jeu.run("ChillQuestDB.frames.on = false SIM.ns.UpdateUnitFrames()")
         self.assertFalse(self.jeu.eval("ChillQuestToTFrame:IsShown()"))
         self.sans_erreur()
+
+class GlobalesDuJeu(unittest.TestCase):
+    """Vu le 23/12 : « StaticPopupDialogs = StaticPopupDialogs or {} » salissait une table du jeu ; ensuite
+    Échap (qui annule un sort en ciblage) était refusé (ADDON_ACTION_FORBIDDEN SpellStopCasting). Un addon
+    ne doit JAMAIS réaffecter une variable globale du jeu, même à la même valeur : seulement y ajouter."""
+
+    INTERDITES = r"StaticPopupDialogs|UISpecialFrames|UIPanelWindows|SOUNDKIT|RAID_CLASS_COLORS|DEFAULT_CHAT_FRAME|GameTooltip|UIParent|ChatTypeInfo|CHAT_FRAMES"
+
+    def test_aucune_globale_du_jeu_reaffectee(self):
+        motif = re.compile(r"^\s*(?:_G\.|_G\[\")?(" + self.INTERDITES + r")\"?\]?\s*=[^=]")
+        fautes = []
+        for nom in sorted(os.listdir(ADDON)):
+            if not nom.endswith(".lua"):
+                continue
+            with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
+                for n, ligne in enumerate(f, 1):
+                    if motif.match(ligne):
+                        fautes.append("%s:%d %s" % (nom, n, ligne.strip()))
+        self.assertEqual(fautes, [])

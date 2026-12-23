@@ -456,7 +456,6 @@ end
 
 -- demandé le 23/12 : « Voir la liste » et « Vider la liste » dans la fenêtre, à la souris (vider : on confirme)
 ideaFrame:SetHeight(132)
-StaticPopupDialogs = StaticPopupDialogs or {}
 StaticPopupDialogs.CHILLQUEST_CLEAR_IDEAS = {
     text = "%s", button1 = YES or "Oui", button2 = NO or "Non",
     OnAccept = function()
