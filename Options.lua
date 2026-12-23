@@ -1875,6 +1875,10 @@ local function BuildOptions()
         "The « eat / drink » macro on your cursor: drop it on an action bar.")
     Toggle(p, "Mage : boutons d'invocation", "Mage: conjure buttons", function() return DB.cons.mage end, function(v) DB.cons.mage = v; CQ.UpdateConsBar() end,
         "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
+    Heading(p, "Ma liste de souhaits", "My wishlist")
+    Action(p, "Ouvrir ma liste de souhaits", "Open my wishlist", function() CQ.WishToggle() end,
+        "Maj + clic sur un objet pendant qu'elle est ouverte : il est ajouté. ChillQuest te prévient quand il le voit dans un butin, une récompense de quête ou chez un marchand.",
+        "Shift + click an item while it is open: it is added. ChillQuest tells you when it sees it in loot, a quest reward or at a merchant.", true)
     Heading(p, "Objets : prix et infobulles", "Items: prices and tooltips")
     Mod(p, "usedin")
     Mod(p, "sellprice")

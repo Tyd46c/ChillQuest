@@ -11,7 +11,28 @@ local S = {
     start = time(), xp = 0, questXP = 0, levels = 0, quests = 0,
     zones = {}, zoneList = {}, best = nil, bestQ = -1, startMoney = 0,
     lastXP = 0, lastMax = 1,
+    skills = {},             -- métiers montés pendant la session : { { n = nom, from = avant, to = après } }
 }
+
+-- idée du 23/12 : les points de métier gagnés dans le bilan (« Herboristerie 150 → 162 »)
+local skillPattern
+local function OnSkill(msg)
+    if type(msg) ~= "string" or not CQ.Plain(msg) then return end
+    if not skillPattern then
+        local f = type(SKILL_RANK_UP) == "string" and SKILL_RANK_UP or "Your skill in %s has increased to %d."
+        f = f:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%d%%%$s", "(.+)"):gsub("%%%d%%%$d", "(%%d+)")
+        f = f:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+        skillPattern = "^" .. f .. "$"
+    end
+    local name, rank = msg:match(skillPattern)
+    rank = tonumber(rank)
+    if not (name and rank) then return end
+    for _, e in ipairs(S.skills) do
+        if e.n == name then e.to = rank return end
+    end
+    S.skills[#S.skills + 1] = { n = name, from = rank - 1, to = rank }
+end
+CQ.SessionSkill = OnSkill
 
 local function NoteZone()
     local z = GetRealZoneText and GetRealZoneText() or ""
@@ -37,6 +58,11 @@ local function SummaryLines(s, dur, money)
     lines[#lines + 1] = T("Argent : ", "Money: ") .. Money(money or 0)
     if s.zoneList and #s.zoneList > 0 then
         lines[#lines + 1] = T("Zones visitées : ", "Zones visited: ") .. table.concat(s.zoneList, ", ")
+    end
+    if type(s.skills) == "table" and #s.skills > 0 then
+        local parts = {}
+        for _, e in ipairs(s.skills) do parts[#parts + 1] = string.format("%s %d → %d", e.n, e.from, e.to) end
+        lines[#lines + 1] = T("Métiers : ", "Professions: ") .. table.concat(parts, ", ")
     end
     if s.best then lines[#lines + 1] = T("Meilleur objet : ", "Best item: ") .. s.best end
     return lines
@@ -682,6 +708,7 @@ local function Resume()
         if type(L[k]) == "number" then S[k] = L[k] end
     end
     S.best = L.best
+    if type(L.skills) == "table" then S.skills = L.skills end
     if type(L.zoneList) == "table" then
         S.zoneList, S.zones = L.zoneList, {}
         for _, z in ipairs(L.zoneList) do S.zones[z] = true end
@@ -728,6 +755,7 @@ On("PLAYER_LEVEL_UP", function()
 end)
 
 On("CHAT_MSG_LOOT", function(msg) if msg then safe("butin", OnLoot, msg) end end)
+On("CHAT_MSG_SKILL", function(msg) safe("métiers", OnSkill, msg) end)
 
 On("TIME_PLAYED_MSG", function(total, level)
     played.total, played.level, played.at = total, level, GetTime()
@@ -738,12 +766,12 @@ On("PLAYER_LOGOUT", function()
     DB.live = {
         who = Me(), t = time(), start = S.start, xp = S.xp, questXP = S.questXP, levels = S.levels,
         quests = S.quests, startMoney = S.startMoney, bestQ = S.bestQ, best = S.best, zoneList = S.zoneList,
-        prevLast = DB.last,
+        skills = S.skills, prevLast = DB.last,
     }
     DB.last = {
         t = time(), dur = time() - S.start, xp = S.xp, questXP = S.questXP,
         levels = S.levels, quests = S.quests, money = GetMoney() - S.startMoney,
-        zoneList = S.zoneList, best = S.best,
+        zoneList = S.zoneList, best = S.best, skills = S.skills,
     }
 end)
 

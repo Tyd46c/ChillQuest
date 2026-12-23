@@ -1069,6 +1069,36 @@ class FlecheAuSol(Base):
         self.assertEqual(self.jeu.eval("SIM.ns.Nav.private.GetCrazyArrowTarget().title"), "Quête")
         self.sans_erreur()
 
+    def test_capture_et_metiers_dans_le_bilan(self):
+        """Idée du 23/12 : les points de métier dans le bilan de session (la capture par niveau existait déjà)."""
+        self.jeu.connexion()
+        self.jeu.run("SKILL_RANK_UP = 'Votre compétence en %s est maintenant de %d.'")
+        for n in (150, 151, 152):
+            self.jeu.sim.fire("CHAT_MSG_SKILL", "Votre compétence en Herboristerie est maintenant de %d." % n)
+        self.jeu.sim.fire("CHAT_MSG_SKILL", "Votre compétence en Alchimie est maintenant de 90.")
+        self.jeu.run("SIM.ns.PrintSummary()")
+        self.assertIn("Métiers : Herboristerie 149 → 152, Alchimie 89 → 90", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_liste_de_souhaits(self):
+        """Idée du 23/12 (AtlasLoot) : on note un objet, ChillQuest prévient quand il le voit."""
+        self.jeu.connexion()
+        lien = "|cff1eff00|Hitem:4444::::::::|h[Bâton du sage]|h|r"
+        self.jeu.run("ChillQuestWish:Show()")
+        self.jeu.run("SIM.ns.WishAdd(%r)" % lien)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.wish[4444]"), lien)
+        self.assertIn("Bâton du sage", self.jeu.eval("ChillQuestWish.rows[1].txt:GetText()"))
+        # vu dans le butin : alerte
+        self.jeu.run("GetNumLootItems = function() return 1 end GetLootSlotLink = function() return %r end" % lien)
+        self.jeu.sim.fire("LOOT_OPENED")
+        self.assertIn("Objet souhaité dans le butin", self.jeu.sortie())
+        # obtenu : il quitte la liste
+        self.jeu.run("C_Item.GetItemCount = function(id) if id == 4444 then return 1 end return 0 end")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIsNone(self.jeu.eval("ChillQuestDB.wish[4444]"))
+        self.assertIn("retiré de ta liste de souhaits", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_fleche_droit_devant(self):
         self.preparer()
         self.jeu.cmd("/chill fleche")
