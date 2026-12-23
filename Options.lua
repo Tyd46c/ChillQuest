@@ -2046,8 +2046,11 @@ local function BuildOptions()
     Toggle(p, "Affichée", "Shown", function() return Cur().shown end, Set("shown"), "Afficher ou cacher cette barre.", "Show or hide this bar.")
     Stepper(p, "Boutons", "Buttons", function() return Cur().buttons end, Set("buttons"), 1, 1, 12,
         "Combien de boutons sur cette barre (1 à 12).", "How many buttons on this bar (1 to 12).", "%d")
+    Row(p, "Disposition", "Layout", function() return CQ.BarsLayoutName(Cur().layout) end, function() CQ.BarsNextLayout(Cur()); CQ.UpdateBars() end,
+        "Un clic : en ligne ou en grille (voir Colonnes), en arc de cercle, ou en cercle.", "One click: in a row or grid (see Columns), in an arc, or in a circle.")
     Stepper(p, "Colonnes", "Columns", function() return Cur().columns end, Set("columns"), 1, 1, 12,
-        "12 : une ligne ; 1 : une colonne ; 4 : une grille de 4 de large.", "12: a row; 1: a column; 4: a grid 4 wide.", "%d")
+        "12 : une ligne ; 1 : une colonne ; 4 : une grille de 4 de large. (Disposition « ligne / grille » seulement.)",
+        "12: a row; 1: a column; 4: a grid 4 wide. (« row / grid » layout only.)", "%d")
     Stepper(p, "Taille", "Size", function() return Cur().scale end, Set("scale"), 0.05, 0.5, 2,
         "La taille des boutons (1 = taille du jeu).", "Button size (1 = game size).")
     Stepper(p, "Espacement", "Spacing", function() return Cur().spacing end, Set("spacing"), 1, 0, 20,

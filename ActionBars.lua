@@ -421,15 +421,35 @@ local function LayoutBar(bar)
     local shape = SHAPE_NAMES[d.shape or "square"] and (d.shape or "square") or "square"
     local w, h = ShapeSize(shape)
     local stepX, stepY = w + gap, h + gap
+    -- demandé le 23/12 : en arc de cercle (un demi-cercle, ouvert vers le bas) ou en cercle, en plus de la
+    -- ligne, de la colonne et de la grille. Le rayon grandit avec le nombre de boutons et l'espacement.
+    local layout = d.layout or "grid"
+    local radius
+    if layout == "circle" then radius = math.max(w, stepX * count / (2 * math.pi))
+    elseif layout == "arc" then radius = math.max(w, stepX * math.max(1, count - 1) / math.pi) end
     for i, b in ipairs(bar.buttons) do
         ApplyShape(b, shape)
         b:ClearAllPoints()
-        local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
-        b:SetPoint("TOPLEFT", header, "TOPLEFT", col * stepX, -row * stepY)
+        if layout == "circle" then                       -- en partant du haut, dans le sens des aiguilles
+            local a = math.pi / 2 - 2 * math.pi * (i - 1) / count
+            b:SetPoint("CENTER", header, "CENTER", radius * math.cos(a), radius * math.sin(a))
+        elseif layout == "arc" then                      -- de gauche à droite, en passant par le haut
+            local a = count > 1 and (math.pi - math.pi * (i - 1) / (count - 1)) or math.pi / 2
+            b:SetPoint("CENTER", header, "BOTTOM", radius * math.cos(a), h / 2 + radius * math.sin(a))
+        else
+            local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+            b:SetPoint("TOPLEFT", header, "TOPLEFT", col * stepX, -row * stepY)
+        end
         b:SetShown(i <= count)
     end
-    local rows = math.ceil(count / cols)
-    header:SetSize(cols * stepX - gap, rows * stepY - gap)
+    if layout == "circle" then
+        header:SetSize(2 * radius + w, 2 * radius + h)
+    elseif layout == "arc" then
+        header:SetSize(2 * radius + w, radius + h)
+    else
+        local rows = math.ceil(count / cols)
+        header:SetSize(cols * stepX - gap, rows * stepY - gap)
+    end
     header:SetScale(d.scale or 1)
     if (d.mode or "always") == "always" then
         header:SetScript("OnUpdate", nil)
@@ -626,6 +646,13 @@ CQ.BarsNextMode = function(d)
     d.mode = "always"
 end
 CQ.BarsShapeName = function(shape) local s = SHAPE_NAMES[shape or "square"] or SHAPE_NAMES.square return T(s[1], s[2]) end
+local LAYOUTS = { "grid", "arc", "circle" }
+local LAYOUT_NAMES = { grid = { "ligne / grille", "row / grid" }, arc = { "arc de cercle", "arc" }, circle = { "cercle", "circle" } }
+CQ.BarsLayoutName = function(l) local s = LAYOUT_NAMES[l or "grid"] or LAYOUT_NAMES.grid return T(s[1], s[2]) end
+CQ.BarsNextLayout = function(d)
+    for i, l in ipairs(LAYOUTS) do if l == (d.layout or "grid") then d.layout = LAYOUTS[i % #LAYOUTS + 1] return end end
+    d.layout = "grid"
+end
 CQ.BarsNextShape = function(d)
     for i, s in ipairs(SHAPES) do if s == (d.shape or "square") then d.shape = SHAPES[i % #SHAPES + 1] return end end
     d.shape = "square"
@@ -636,7 +663,7 @@ CQ.BarsCopyToAll = function(n)
     for m = 1, NUM_BARS do
         if m ~= n then
             local d = BarDB(m)
-            for _, k in ipairs({ "buttons", "columns", "scale", "spacing", "alpha", "mode", "shape" }) do d[k] = src[k] end
+            for _, k in ipairs({ "buttons", "columns", "scale", "spacing", "alpha", "mode", "shape", "layout" }) do d[k] = src[k] end
         end
     end
 end

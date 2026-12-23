@@ -8002,6 +8002,25 @@ class BarresFaconBartender(Base):
         self.assertEqual(self.jeu.eval("ChillQuestBar1:GetWidth()"), 6 * 36)
         self.sans_erreur()
 
+    def test_barre_en_cercle_et_en_arc(self):
+        """Demandé le 23/12 : des barres en arc de cercle ou en cercle."""
+        self.jeu.run(self.PREP + " ChillQuestDB = { actionbars = { on = true } }")
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("local d = SIM.ns.BarDB(1); d.buttons, d.spacing = 8, 4; SIM.ns.BarsNextLayout(d); SIM.ns.UpdateBars()")
+        self.assertEqual(self.jeu.eval("SIM.ns.BarDB(1).layout"), "arc")
+        r = 40 * 7 / 3.141592653589793
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestBar1:GetWidth()"), 2 * r + 36, places=3)
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestBar1:GetHeight()"), r + 36, places=3)
+        self.jeu.run("SIM.ns.BarsNextLayout(SIM.ns.BarDB(1)); SIM.ns.UpdateBars()")
+        self.assertEqual(self.jeu.eval("SIM.ns.BarDB(1).layout"), "circle")
+        r = 40 * 8 / (2 * 3.141592653589793)
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestBar1:GetHeight()"), 2 * r + 36, places=3)
+        self.assertEqual(self.jeu.eval("SIM.ns.BarsLayoutName('circle')"), "cercle")
+        self.jeu.run("SIM.ns.BarsNextLayout(SIM.ns.BarDB(1)); SIM.ns.UpdateBars()")
+        self.assertEqual(self.jeu.eval("SIM.ns.BarDB(1).layout"), "grid")
+        self.sans_erreur()
+
     def test_bartender_charge_rien_ne_change(self):
         self.jeu.run(self.PREP + " SIM.addons['Bartender4'] = true; ChillQuestDB = { actionbars = { on = true } }")
         self.jeu.connexion()
