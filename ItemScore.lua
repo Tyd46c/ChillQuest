@@ -107,7 +107,25 @@ local function Specs()
 end
 
 -- le score de ce que tu portes là où l'objet irait (le plus faible des deux places) ; nil : place vide
-local function WornScore(slots, w, link)
+-- vu le 23/12 : « Conseillé » sur un orbe de main gauche alors que le joueur porte un bâton à deux mains
+-- (la main gauche était « vide »). Avec une arme à deux mains, un objet de main gauche ou à une main la
+-- remplace : on le compare donc au bâton. Et une arme à deux mains se compare aux deux mains réunies.
+local function EquipOf(l)
+    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, e = pcall(function() return select(9, get(l)) end)
+    return ok and e or nil
+end
+local function WornScore(slots, w, link, equip)
+    local main = GetInventoryItemLink("player", 16)
+    if main == link then return nil end
+    local mainIs2H = main and EquipOf(main) == "INVTYPE_2HWEAPON"
+    if mainIs2H and equip ~= "INVTYPE_2HWEAPON" and (slots[1] == 16 or slots[1] == 17) then
+        return Score(main, w) or 0
+    end
+    if equip == "INVTYPE_2HWEAPON" and main and not mainIs2H then
+        local off = GetInventoryItemLink("player", 17)
+        return (Score(main, w) or 0) + (off and Score(off, w) or 0)
+    end
     local low
     for _, s in ipairs(slots) do
         local worn = GetInventoryItemLink("player", s)
@@ -131,7 +149,7 @@ local function AddLines(tip, link)
             local w = spec[3]
             local sc = Score(link, w)
             if sc and sc > 0 then
-                local worn = WornScore(slots, w, link)
+                local worn = WornScore(slots, w, link, equip)
                 local diff = ""
                 if worn and worn > 0 then
                     local pct = (sc - worn) / worn * 100
@@ -251,7 +269,7 @@ local function AdviseReward()
                 local sc = Score(link, spec[3])
                 if sc == nil then missing = true
                 elseif sc > 0 then
-                    local worn = WornScore(slots, spec[3], link) or sc
+                    local worn = WornScore(slots, spec[3], link, equip) or sc
                     local gain = sc - worn
                     if gain > bestGain then
                         bestUp, bestGain = i, gain

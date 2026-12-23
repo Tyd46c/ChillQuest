@@ -8019,6 +8019,28 @@ class PetitsAddonsAbsorbes(Base):
         # vu le 22/12 : pas « Conseillé » sur un objet qu'on ne peut pas porter, mais « Se vend le mieux »
         self.assertIn("Se vend le mieux", self.jeu.eval("SIM.ns.RewardMarkText(2)"))
         self.sans_erreur()
+
+    def test_main_gauche_avec_un_baton_a_deux_mains(self):
+        """Vu le 23/12 : « Conseillé » sur un orbe alors que le mage porte un bâton à deux mains."""
+        self.jeu.run("""
+            UnitClass = function() return 'Mage', 'MAGE', 8 end
+            local stats = { baton = { ITEM_MOD_INTELLECT_SHORT = 11, ITEM_MOD_SPIRIT_SHORT = 13, ITEM_MOD_SPELL_POWER_SHORT = 36 },
+                            orbe = { ITEM_MOD_STAMINA_SHORT = 4, ITEM_MOD_SPIRIT_SHORT = 9 },
+                            robe = { ITEM_MOD_INTELLECT_SHORT = 10 }, vieillerobe = { ITEM_MOD_INTELLECT_SHORT = 5 } }
+            C_Item.GetItemStats = function(link) return stats[link] end
+            local info = { baton = 'INVTYPE_2HWEAPON', orbe = 'INVTYPE_HOLDABLE', robe = 'INVTYPE_CHEST', vieillerobe = 'INVTYPE_CHEST' }
+            C_Item.GetItemInfo = function(l) return l, l, 2, 20, 1, 'Armure', 'Tissu', 1, info[l], 0, 10 end
+            GetItemInfo = C_Item.GetItemInfo
+            GetInventoryItemLink = function(_, slot) if slot == 16 then return 'baton' end if slot == 5 then return 'vieillerobe' end end
+            SIM.choices = { 'orbe', 'robe' }
+            GetNumQuestChoices = function() return #SIM.choices end
+            GetQuestItemLink = function(_, i) return SIM.choices[i] end
+            GetQuestItemInfo = function(_, i) return SIM.choices[i], 1, 1, 2, true end
+        """)
+        self.jeu.connexion()
+        self.jeu.sim.fire("QUEST_COMPLETE")
+        self.assertIn("Récompense conseillée : robe", self.jeu.sortie())     # pas l'orbe : il ôterait le bâton
+        self.sans_erreur()
     def test_prendre_et_rendre_les_quetes_tout_seul(self):
         """Idée du 21/12 (Auto Quests, Turn In) : éteint au départ ; Shift = rien ; récompense conseillée prise."""
         self.jeu.run("""
