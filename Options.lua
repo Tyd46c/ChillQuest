@@ -1839,8 +1839,8 @@ local function BuildOptions()
         "Les plantes et filons déjà récoltés apparaissent aussi sur la minicarte.", "Herbs and veins you already gathered also show on the minimap.")
     Stepper(p, "Plantes et filons : points sur la minicarte", "Herbs and veins: minimap points", function() return DB.gather.miniMax or 15 end,
         function(v) DB.gather.miniMax = v; CQ.GatherRefresh() end, 5, 5, 40,
-        "Seulement les plus proches, ce nombre au plus (celles cueillies il y a moins de 10 min sont cachées).",
-        "Only the nearest ones, at most this many (those gathered less than 10 min ago are hidden).", "%d")
+        "Seulement les plus proches, ce nombre au plus (celles cueillies il y a moins de 10 min restent très pâles).",
+        "Only the nearest ones, at most this many (those gathered less than 10 min ago stay very faint).", "%d")
     Toggle(p, "Plantes et filons : clignotement lent", "Herbs and veins: slow blink", function() return DB.gather.blink ~= false end,
         function(v) DB.gather.blink = v; CQ.GatherRefresh() end,
         "Les points de la minicarte clignotent doucement : on voit dessous les vraies plantes et filons du pistage du jeu.",
