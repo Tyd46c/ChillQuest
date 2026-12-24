@@ -36,6 +36,19 @@ end
 ground.arrow = ground:CreateTexture(nil, "ARTWORK")
 ground.dist = ground:CreateFontString(nil, "OVERLAY")
 ground.dist:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+-- demandé le 24/12 : les lettres N, O, S, E autour du cercle (elles tournent avec le personnage)
+ground.letters = {}
+for i, l in ipairs({ { "N", "N" }, { "O", "W" }, { "S", "S" }, { "E", "E" } }) do
+    local fs = ground:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 1)
+    if i == 1 then fs:SetTextColor(1, 0.35, 0.2) else fs:SetTextColor(1, 0.9, 0.6) end
+    fs.l = l
+    fs:Hide()
+    ground.letters[i] = fs
+end
+local lettersF, lettersR, lettersK
 
 -- La flèche habituelle de TomTom ne disparaît pas vraiment : on la confie à un parent invisible. TomTom
 -- continue ainsi tout son travail (arrivée, point suivant le plus proche...) sans qu'elle se voie ni
@@ -109,6 +122,7 @@ local distText, distY                        -- texte de distance et sa hauteur
 
 local function ForgetDrawn()
     anchorFixed, anchorX, anchorY, arrowA, arrowR, arrowK, distText, distY = nil, nil, nil, nil, nil, nil, nil, nil
+    lettersF = nil
     groundRingR = nil
 end
 
@@ -182,6 +196,23 @@ local function UpdateGround()
         end
         if moved then ground:SetSize(2 * R + 16, 2 * R * K + 16) end     -- zone saisissable pour glisser la boussole
         groundRingR, groundRingK, groundArrived = R, K, arrived
+    end
+
+    -- les lettres : nord = direction 0 du jeu, ouest = +90° (le jeu compte vers la gauche)
+    if DB and DB.hud and DB.hud.groundLetters ~= false and type(facing) == "number" then
+        if facing ~= lettersF or R ~= lettersR or K ~= lettersK then
+            lettersF, lettersR, lettersK = facing, R, K
+            for i, fs in ipairs(ground.letters) do
+                local a = (i - 1) * math.pi / 2 - facing
+                fs:SetText(T(fs.l[1], fs.l[2]))
+                fs:ClearAllPoints()
+                fs:SetPoint("CENTER", ground, "CENTER", -(R + 11) * math.sin(a), (R * K + 9) * math.cos(a))
+                fs:Show()
+            end
+        end
+    elseif lettersF ~= false then
+        lettersF = false
+        for _, fs in ipairs(ground.letters) do fs:Hide() end
     end
 
     local txt

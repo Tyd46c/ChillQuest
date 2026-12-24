@@ -1339,6 +1339,29 @@ class FlecheAuSol(Base):
         self.assertIn("Tué par Mystique Bloodscalp : Boule de feu 312, Coup 85", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_suivi_seulement_cette_zone(self):
+        """Demandé le 24/12 : ne montrer que les quêtes de la zone où l'on est (clic sur le titre de zone)."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            GetRealZoneText = function() return 'Elwynn' end
+            SIM.ns.questLog = { { id = 1, title = 'Les loups', zone = 'Elwynn', level = 5 },
+                                { id = 2, title = 'Le moulin', zone = 'Marche', level = 12 },
+                                { id = 3, title = 'Les murlocs', zone = 'Marche', level = 13 } }
+            ChillQuestDB.tracker.on = true
+            SIM.ns.UpdateTracker()
+        """)
+        texte = lambda: self.jeu.eval("""(function() local s = ''
+            for _, r in ipairs(SIM.frames) do
+                if r._type == 'FontString' and r._shown and r._parent == ChillQuestTracker then s = s .. (r._text or '') .. '\\n' end
+            end return s end)()""")
+        self.assertIn("Le moulin", texte())
+        self.jeu.run("ChillQuestDB.tracker.zoneOnly = true SIM.ns.UpdateTracker()")
+        t = texte()
+        self.assertIn("Les loups", t)
+        self.assertNotIn("Le moulin", t)
+        self.assertIn("+2 quêtes dans d'autres zones", t)
+        self.sans_erreur()
+
     def test_aides_de_jeu_boire_donjon_pause(self):
         """Demandé le 24/12 : « Bois d'abord ! », résumé du donjon, rappel de pause."""
         self.jeu.connexion()

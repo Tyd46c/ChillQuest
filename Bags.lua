@@ -234,6 +234,7 @@ local function NewView(frame, bagList, hasHidden, top)
     bar.bg = bar:CreateTexture(nil, "BACKGROUND")
     bar.bg:SetAllPoints()
     bar.bg:SetColorTexture(0, 0, 0, 0.5)
+    if CQ.StyleBar then CQ.StyleBar(bar) end      -- allure commune (24/12)
     frame.fillBar = bar
     return v
 end

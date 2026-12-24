@@ -124,6 +124,7 @@ if CQ.Movable then CQ.Movable(bar, "consbar", true) end
 local bg = bar:CreateTexture(nil, "BACKGROUND")
 bg:SetAllPoints()
 bg:SetColorTexture(0, 0, 0, 0.55)
+if CQ.Dress then CQ.Dress(bg, 0.75) end      -- allure commune (24/12)
 
 local grip = CreateFrame("Frame", nil, bar)
 grip:SetPoint("TOPLEFT", PAD, -PAD)

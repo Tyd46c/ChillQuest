@@ -379,6 +379,7 @@ local function BuildRecipePanel()
     local bg = recipePanel:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(0, 0, 0, 0.8)
+    if CQ.Dress then CQ.Dress(bg, 0.88) end      -- allure commune (24/12)
     recipePanel.bg = bg
     local title = recipePanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     title:SetPoint("TOPLEFT", 10, -24)

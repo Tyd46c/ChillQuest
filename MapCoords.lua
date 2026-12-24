@@ -46,6 +46,7 @@ local function Build()
     box.bg = box:CreateTexture(nil, "BACKGROUND")
     box.bg:SetAllPoints()
     box.bg:SetColorTexture(0, 0, 0, 0.55)
+    if CQ.Dress then CQ.Dress(box.bg, 0.75) end      -- allure commune (24/12)
     box.txt = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     box.txt:SetPoint("CENTER")
     local acc = 0

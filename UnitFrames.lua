@@ -51,6 +51,7 @@ local function NewFrame(unit, name, key, point, x, y)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     f.bg:SetColorTexture(0, 0, 0, 0.55)
+    if CQ.Dress then CQ.Dress(f.bg, 0.7, true) end      -- allure commune (24/12)
     f.edges = {}                                   -- bord : noir, rouge en combat
     for i, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
         local e = f:CreateTexture(nil, "BORDER")

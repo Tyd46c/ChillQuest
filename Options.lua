@@ -1331,6 +1331,8 @@ local function BuildOptions()
     Mod(p, "tracker")
     Toggle(p, "Suivi : cacher celui du jeu", "Tracker: hide the game's", function() return DB.tracker.hideBlizzard end, function(v) DB.tracker.hideBlizzard = v; CQ.UpdateTracker() end,
         "Cache le suivi de quêtes du jeu (/reload pour le remettre).", "Hides the game's quest tracker (/reload to bring it back).")
+    Toggle(p, "Suivi : seulement cette zone", "Tracker: this zone only", function() return DB.tracker.zoneOnly end, function(v) DB.tracker.zoneOnly = v; CQ.UpdateTracker() end,
+        "Ne montre que les quêtes de la zone où tu es (aussi : bouton loupe en haut du suivi).", "Only shows quests of the zone you are in (also: the magnifier button at the top of the tracker).")
     Stepper(p, "Suivi : lignes au plus", "Tracker: max lines", function() return DB.tracker.max end, function(v) DB.tracker.max = v; CQ.UpdateTracker() end, 5, 10, 60,
         "Le suivi s'arrête après ce nombre de lignes.", "The tracker stops after this many lines.", "%d")
     Heading(p, "Quête terminée", "Quest complete")
@@ -1820,6 +1822,9 @@ local function BuildOptions()
         "La part de l'écran que prend le HUD (0,8 = 80 % de la hauteur).", "How much of the screen the HUD takes (0.8 = 80% of the height).")
     Stepper(p, "HUD : zoom de la carte", "HUD: map zoom", function() return DB.hud.scale end, function(v) DB.hud.scale = v; CQ.UpdateHud() end, 0.1, 0.5, 3,
         "Plus grand = les points (plantes, filons) plus gros et plus espacés.", "Bigger = the dots (herbs, veins) larger and more spread out.")
+    Toggle(p, "Cercle au sol : lettres N, E, S, O", "Ground circle: N, E, S, W letters", function() return DB.hud.groundLetters ~= false end,
+        function(v) DB.hud.groundLetters = v end,
+        "Les points cardinaux autour du cercle sous tes pieds.", "The compass points around the circle under your feet.")
     Toggle(p, "HUD : lettres N, E, S, O", "HUD: N, E, S, W letters", function() return DB.hud.cardinal end, function(v) DB.hud.cardinal = v end,
         "Les points cardinaux autour du HUD.", "The compass points around the HUD.")
     Toggle(p, "HUD : coordonnées", "HUD: coordinates", function() return DB.hud.coords end, function(v) DB.hud.coords = v end,

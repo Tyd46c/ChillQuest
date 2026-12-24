@@ -2037,3 +2037,22 @@ Every 2 hours of play, a gentle little message suggests a break.	Alle 2 Stunden 
 %s: dispel! (click their square)	%s: entfernen! (klick auf das Feld)	%s: ¡disipar! (clic en su casilla)	%s: da dissipare! (clicca il suo riquadro)	%s: dissipar! (clica no quadrado)	
 Dispel: big text	Entfernen: großer Text	Disipar: texto grande	Dissipare: testo grande	Dissipar: texto grande	
 When a group member gets a debuff you can remove: their name in big letters in the middle of the screen, and their square flashes yellow.	Wenn ein Gruppenmitglied einen Schwächungszauber bekommt, den du entfernen kannst: sein Name groß in der Bildschirmmitte, und sein Feld blinkt gelb.	Cuando un miembro del grupo recibe un perjuicio que puedes quitar: su nombre en grande en el centro de la pantalla, y su casilla parpadea en amarillo.	Quando un membro del gruppo riceve un malus che puoi rimuovere: il suo nome in grande al centro dello schermo, e il suo riquadro lampeggia in giallo.	Quando um membro do grupo recebe um debuff que podes remover: o nome dele em grande no centro do ecrã, e o quadrado dele pisca a amarelo.	
+Tracker filters	Tracker-Filter	Filtros del seguimiento	Filtri del tracciamento	Filtros do rastreador	
+This zone only	Nur diese Zone	Solo esta zona	Solo questa zona	Só esta zona	
+Hide gray quests	Graue Quests ausblenden	Ocultar misiones grises	Nascondi missioni grigie	Ocultar missões cinzentas	
+Hide quests to turn in	Abzugebende Quests ausblenden	Ocultar misiones para entregar	Nascondi missioni da consegnare	Ocultar missões para entregar	
+Only quests to turn in	Nur abzugebende Quests	Solo misiones para entregar	Solo missioni da consegnare	Só missões para entregar	
+Hide objectives	Ziele ausblenden	Ocultar objetivos	Nascondi obiettivi	Ocultar objetivos	
+Expand all	Alle aufklappen	Desplegar todo	Espandi tutto	Expandir tudo	
+Collapse all	Alle einklappen	Plegar todo	Comprimi tutto	Recolher tudo	
+Click: choose which quests to show. Click a zone title: collapse it.	Klick: wählen, welche Quests angezeigt werden. Klick auf einen Zonentitel: einklappen.	Clic: elegir qué misiones mostrar. Clic en el título de una zona: plegarla.	Clic: scegli quali missioni mostrare. Clic sul titolo di una zona: comprimila.	Clique: escolher que missões mostrar. Clique no título de uma zona: recolhê-la.	
+Click: expand	Klick: aufklappen	Clic: desplegar	Clic: espandi	Clique: expandir	
+Click: collapse	Klick: einklappen	Clic: plegar	Clic: comprimi	Clique: recolher	
+Quests	Quests	Misiones	Missioni	Missões	
++%d quests in other zones	+%d Quests in anderen Zonen	+%d misiones en otras zonas	+%d missioni in altre zone	+%d missões noutras zonas	
+Tracker: this zone only	Tracker: nur diese Zone	Seguimiento: solo esta zona	Tracciamento: solo questa zona	Rastreador: só esta zona	
+Only shows quests of the zone you are in (also: the magnifier button at the top of the tracker).	Zeigt nur die Quests deiner aktuellen Zone (auch: Lupenknopf oben im Tracker).	Solo muestra las misiones de la zona donde estás (también: el botón de lupa arriba del seguimiento).	Mostra solo le missioni della zona in cui ti trovi (anche: il pulsante lente in alto nel tracciamento).	Mostra só as missões da zona onde estás (também: o botão de lupa no topo do rastreador).
+Ground circle: N, E, S, W letters	Bodenkreis: Buchstaben N, O, S, W	Círculo en el suelo: letras N, E, S, O	Cerchio a terra: lettere N, E, S, O	Círculo no chão: letras N, E, S, O	
+The compass points around the circle under your feet.	Die Himmelsrichtungen um den Kreis unter deinen Füßen.	Los puntos cardinales alrededor del círculo bajo tus pies.	I punti cardinali intorno al cerchio sotto i tuoi piedi.	Os pontos cardeais à volta do círculo debaixo dos teus pés.	
+W	W	O	O	O
+E	O	E	E	E	

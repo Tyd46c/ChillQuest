@@ -99,6 +99,7 @@ fly:Hide()
 fly.bg = fly:CreateTexture(nil, "BACKGROUND")
 fly.bg:SetAllPoints()
 fly.bg:SetColorTexture(0, 0, 0, 0.6)
+if CQ.Dress then CQ.Dress(fly.bg, 0.8) end      -- allure commune (24/12)
 
 local buttons = {}
 local function Button(i)

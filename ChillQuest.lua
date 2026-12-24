@@ -351,8 +351,18 @@ local function MakeButton(parent, fr, en, w, r, g, b)
     btn.bg = btn:CreateTexture(nil, "BACKGROUND")
     btn.bg:SetAllPoints()
     btn.bg:SetColorTexture(r, g, b, 0.9)
+    -- allure (24/12) : dégradé (plus clair en haut) plutôt qu'une couleur plate
+    if btn.bg.SetGradient and CreateColor then
+        btn.bg:SetColorTexture(1, 1, 1, 1)
+        if not pcall(btn.bg.SetGradient, btn.bg, "VERTICAL", CreateColor(r * 0.55, g * 0.55, b * 0.55, 0.95),
+            CreateColor(math.min(1, r * 1.25), math.min(1, g * 1.25), math.min(1, b * 1.25), 0.95)) then
+            btn.bg:SetColorTexture(r, g, b, 0.9)
+        end
+    end
     btn.txt = btn:CreateFontString(nil, "OVERLAY")
     btn.txt:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    btn.txt:SetShadowOffset(1, -1)
+    btn.txt:SetShadowColor(0, 0, 0, 0.9)
     btn.txt:SetPoint("CENTER")
     if fr then SetL(btn.txt, fr, en) else btn.txt:SetText("") end
     -- l'allure du jeu : liseré des infobulles, lueur de survol des boutons du jeu ; assombri au clic
@@ -552,7 +562,30 @@ local function Pop(frame)
     frame.cqPop = ag
     frame:HookScript("OnShow", function(self) if self.cqPop then self.cqPop:Stop() self.cqPop:Play() end end)
 end
-CQ.Edge, CQ.Shade, CQ.StyleBar, CQ.StyleAction, CQ.Pop = Edge, Shade, StyleBar, StyleAction, Pop
+-- un fond plat déjà posé (texture) devient un dégradé sombre, avec le liseré des infobulles autour
+local function Dress(tex, alpha, noEdge)
+    if not tex or tex.cqDressed then return end
+    tex.cqDressed = true
+    alpha = alpha or 0.8
+    if tex.SetGradient and CreateColor then
+        tex:SetColorTexture(1, 1, 1, 1)
+        if not pcall(tex.SetGradient, tex, "VERTICAL", CreateColor(0.02, 0.02, 0.04, alpha), CreateColor(0.13, 0.12, 0.16, alpha)) then
+            tex:SetColorTexture(0, 0, 0, alpha)
+        end
+    end
+    local parent = not noEdge and tex.GetParent and tex:GetParent()
+    if parent then
+        local ok, edge = pcall(CreateFrame, "Frame", nil, parent, "BackdropTemplate")
+        if ok and edge and edge.SetBackdrop then
+            edge:SetPoint("TOPLEFT", tex, "TOPLEFT", -3, 3)
+            edge:SetPoint("BOTTOMRIGHT", tex, "BOTTOMRIGHT", 3, -3)
+            edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
+            edge:SetBackdropBorderColor(0.55, 0.5, 0.42, 0.85)
+            tex.cqEdge = edge
+        end
+    end
+end
+CQ.Edge, CQ.Shade, CQ.StyleBar, CQ.StyleAction, CQ.Pop, CQ.Dress = Edge, Shade, StyleBar, StyleAction, Pop, Dress
 
 ------------------------------------------------------------------ message flottant (toast)
 local toast = CreateFrame("Frame", nil, UIParent)
@@ -563,8 +596,29 @@ toast.text = toast:CreateFontString(nil, "OVERLAY")
 toast.bg = toast:CreateTexture(nil, "BACKGROUND")   -- fond sombre pour bien le voir
 toast.bg:SetPoint("TOPLEFT", -12, 10)
 toast.bg:SetPoint("BOTTOMRIGHT", 12, -10)
-toast.bg:SetColorTexture(0, 0, 0, 0.6)
+toast.bg:SetColorTexture(0, 0, 0, 0)
+-- allure (24/12) : un bandeau sombre qui s'efface sur les côtés, un trait doré en haut et en bas
+local function Band(layer, top, bottom, r, g, b, a)
+    for i = 1, 2 do
+        local tx = toast:CreateTexture(nil, layer)
+        if top then tx:SetPoint("TOP", toast.bg, "TOP", 0, top) end
+        if bottom then tx:SetPoint("BOTTOM", toast.bg, "BOTTOM", 0, bottom) end
+        if top and not bottom then tx:SetHeight(1) elseif bottom and not top then tx:SetHeight(1) end
+        if i == 1 then tx:SetPoint("LEFT", toast.bg, "LEFT", -60, 0) tx:SetPoint("RIGHT", toast.bg, "CENTER")
+        else tx:SetPoint("LEFT", toast.bg, "CENTER") tx:SetPoint("RIGHT", toast.bg, "RIGHT", 60, 0) end
+        tx:SetColorTexture(1, 1, 1, 1)
+        local clear, full = CreateColor and CreateColor(r, g, b, 0), CreateColor and CreateColor(r, g, b, a)
+        if not (tx.SetGradient and clear and pcall(tx.SetGradient, tx, "HORIZONTAL", i == 1 and clear or full, i == 1 and full or clear)) then
+            tx:SetColorTexture(r, g, b, a * 0.6)
+        end
+    end
+end
+Band("BACKGROUND", 0, 0, 0, 0, 0, 0.7)
+Band("BORDER", 0, nil, 1, 0.82, 0.2, 0.8)
+Band("BORDER", nil, 0, 1, 0.82, 0.2, 0.8)
 toast.text:SetFont(STANDARD_TEXT_FONT, 24, "OUTLINE")
+toast.text:SetShadowOffset(2, -2)
+toast.text:SetShadowColor(0, 0, 0, 0.9)
 toast.text:SetPoint("CENTER")
 toast.text:SetJustifyH("CENTER")
 if toast.text.SetWordWrap then toast.text:SetWordWrap(true) end
@@ -753,7 +807,8 @@ On("PLAYER_REGEN_ENABLED", function()
     for i = 1, #altMovables do altMovables[i]:EnableMouse(alt) end
 end)
 Movable(feed, "feed", true)                                 -- fil de messages : Alt + glisser
-Movable(toast, "toast", true)                               -- grand message flottant : Alt + glisser
+Movable(toast, "toast", true)
+Pop(toast)                               -- grand message flottant : Alt + glisser
 
 ------------------------------------------------------------------ sauvegarde et connexion
 -- Chaque module garde sa propre variable DB : elle est remplie à la connexion, quand le jeu a chargé

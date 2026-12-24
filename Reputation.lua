@@ -76,6 +76,7 @@ panel:Hide()
 panel.bg = panel:CreateTexture(nil, "BACKGROUND")
 panel.bg:SetAllPoints()
 panel.bg:SetColorTexture(0, 0, 0, 0.5)
+if CQ.Dress then CQ.Dress(panel.bg, 0.75) end      -- allure commune (24/12)
 if CQ.Movable then CQ.Movable(panel, "repbar", true) end
 
 local rows = {}
