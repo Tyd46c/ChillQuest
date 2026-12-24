@@ -162,6 +162,20 @@ local function PrintChains()
 end
 
 ------------------------------------------------------------------ bouton « prochaine quête »
+-- choisir une quête sans ouvrir la carte depuis l'addon (corrigé le 24/12) : une carte ouverte par un
+-- addon reste « touchée », et le jeu refuse ensuite de l'afficher en combat ou de partager une quête.
+-- La quête est sélectionnée et suivie : la touche L du jeu l'ouvre ensuite proprement.
+CQ.SelectQuest = function(id, quiet)
+    if type(id) ~= "number" then return end
+    if C_QuestLog and C_QuestLog.SetSelectedQuest then pcall(C_QuestLog.SetSelectedQuest, id) end
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID, id) end
+    if not quiet then
+        local key = GetBindingKey and GetBindingKey("TOGGLEQUESTLOG") or "L"
+        Print(string.format(T("Quête choisie : appuie sur %s pour la voir dans le journal.",
+            "Quest selected: press %s to see it in the quest log."), "|cffffd100" .. key .. "|r"))
+    end
+end
+
 local nextBtn = CreateFrame("Button", "ChillQuestNext", UIParent)
 nextBtn:SetSize(340, 58)
 nextBtn:SetFrameStrata("MEDIUM")
@@ -459,9 +473,7 @@ nextBtn:SetScript("OnClick", function(_, btn)
         Print(T("Suivi : ", "Tracking: ") .. q.title
             .. (why and (" |cffff9955" .. string.format(T("(pas de parcours : %s)", "(no route: %s)"), why) .. "|r") or ""))
     end
-    if QuestMapFrame_OpenToQuestDetails and ShowUIPanel and WorldMapFrame then
-        safe("ouvrir", function() ShowUIPanel(WorldMapFrame); QuestMapFrame_OpenToQuestDetails(q.id) end)
-    end
+    CQ.SelectQuest(q.id, true)
 end)
 nextBtn:SetScript("OnEnter", function(self)
     Tip(self, T("ChillQuest - Prochaine quête", "ChillQuest - Next quest"))

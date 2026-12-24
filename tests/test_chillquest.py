@@ -9120,3 +9120,16 @@ class GlobalesDuJeu(unittest.TestCase):
                     if motif.match(ligne):
                         fautes.append("%s:%d %s" % (nom, n, ligne.strip()))
         self.assertEqual(fautes, [])
+
+    def test_la_carte_n_est_jamais_ouverte_par_l_addon(self):
+        """Vu le 24/12 : la carte ouverte par ChillQuest (clic sur une quête) restait « touchée » ; ensuite le jeu
+        refusait de l'afficher en combat (SetPassThroughButtons) et de partager une quête (QuestLogPushQuest)."""
+        motif = re.compile(r"QuestMapFrame_OpenToQuestDetails\s*[,)]|QuestLog_OpenToQuest\s*[,(]|ShowUIPanel\(\s*WorldMapFrame|ToggleQuestLog\(\)|ToggleWorldMap\(")
+        fautes = []
+        for nom in sorted(os.listdir(ADDON)):
+            if nom.endswith(".lua"):
+                with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
+                    for n, ligne in enumerate(f, 1):
+                        if not ligne.lstrip().startswith("--") and motif.search(ligne):
+                            fautes.append("%s:%d %s" % (nom, n, ligne.strip()))
+        self.assertEqual(fautes, [])

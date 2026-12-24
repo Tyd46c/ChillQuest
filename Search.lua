@@ -97,8 +97,7 @@ local function Quests(q, out)
                     .. (done and T("|cff55ff55à rendre|r", "|cff55ff55ready to turn in|r") or T("en cours", "in progress")),
                 run = function()
                     if not id then return end
-                    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID, id) end
-                    if QuestMapFrame_OpenToQuestDetails then pcall(QuestMapFrame_OpenToQuestDetails, id) end
+                    if CQ.SelectQuest then CQ.SelectQuest(id) end
                 end }
         end
     end

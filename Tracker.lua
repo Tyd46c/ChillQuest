@@ -84,15 +84,13 @@ local function Click(i)
         elseif mouse == "RightButton" then
             if CQ.PointToQuest then CQ.PointToQuest(q.id) end
         else
-            if QuestMapFrame_OpenToQuestDetails then pcall(QuestMapFrame_OpenToQuestDetails, q.id)
-            elseif QuestLog_OpenToQuest then pcall(QuestLog_OpenToQuest, q.index)
-            elseif ToggleQuestLog then ToggleQuestLog() end
+            if CQ.SelectQuest then CQ.SelectQuest(q.id) end
         end
     end)
     b:SetScript("OnEnter", function(self)
         CQ.Tip(self, self.q.title, 1, 0.82, 0)
-        GameTooltip:AddLine(T("Clic : le journal. Clic droit : la flèche. Maj + clic : cacher.",
-            "Click: quest log. Right-click: the arrow. Shift + click: hide."), 1, 1, 1, true)
+        GameTooltip:AddLine(T("Clic : la choisir (puis L pour le journal). Clic droit : la flèche. Maj + clic : cacher.",
+            "Click: select it (then L for the quest log). Right-click: the arrow. Shift + click: hide."), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", CQ.TipHide)
