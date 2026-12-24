@@ -1,0 +1,9 @@
+**Corrigé**
+- **« ChillQuest a été bloqué à cause d'une action... »** à la connexion : l'aide « Pourquoi je suis mort » se branchait sur le journal de combat, interdit aux addons sur ce jeu. Elle lit maintenant les chiffres de dégâts du portrait (autorisés).
+
+**Plus joli**
+- **Barres** (incantation de la cible, vol, minuteur des contrôles) : texture et liseré du jeu, fond dégradé, reflet et étincelle au bout ; icône du maître de vol et icône du sort de contrôle.
+- **Boutons « Bois d'abord ! » et « Lui donner »** : fond dégradé, liseré doré, icône dans son cadre, petit « pop » à l'apparition.
+- **Gros texte au centre** : ombre et bandeau sombre derrière, petit « pop ».
+- **Icône « sort prêt »** : liseré et lueur dorés, petit « pop ».
+- **Carrés de dissipation du groupe** : liseré fin.
