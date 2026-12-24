@@ -302,10 +302,18 @@ local function MiniPin(i)
     local pin = miniPins[i]
     if pin then return pin end
     pin = CreateFrame("Frame", nil, Minimap)
-    pin:SetSize(12, 12)
+    pin:SetSize(11, 11)
     pin:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 5)
     pin.tex = pin:CreateTexture(nil, "OVERLAY")
     pin.tex:SetAllPoints()
+    -- clignotement lent (demandé le 24/12) : on voit dessous les vraies plantes du pistage du jeu ;
+    -- une animation du jeu, rien ne tourne en Lua pour ça
+    pin.blink = pin:CreateAnimationGroup()
+    local fade = pin.blink:CreateAnimation("Alpha")
+    if fade.SetFromAlpha then fade:SetFromAlpha(1) fade:SetToAlpha(0.15) end
+    fade:SetDuration(1.4)
+    if fade.SetSmoothing then fade:SetSmoothing("IN_OUT") end
+    pin.blink:SetLooping("BOUNCE")
     pin:EnableMouse(true)
     pin:SetScript("OnEnter", PinTooltip)
     pin:SetScript("OnLeave", CQ.TipHide)
@@ -314,6 +322,8 @@ local function MiniPin(i)
 end
 
 local miniMap, miniList          -- liste de la carte en cours, refaite seulement quand la carte change
+local wantNear = {}              -- réutilisée à chaque passage (pas de table neuve 5 fois par seconde)
+local ATLAS = { herb = "Professions_Tracking_Herb", ore = "Professions_Tracking_Ore" }
 local function RefreshMini()
     local used = 0
     local m, px, py = PlayerSpot()
@@ -332,19 +342,39 @@ local function RefreshMini()
         end
         local c, s = math.cos(rot), math.sin(rot)
         local r2 = (radius * 0.92) ^ 2
+        -- moins brouillon (demandé le 24/12) : les plus proches seulement (15 au plus), celles cueillies il y a
+        -- moins de 10 min cachées (la plante n'y est plus), les lointaines plus pâles, l'icône de pistage du jeu
+        local now, near = time(), wantNear
+        for k in pairs(near) do near[k] = nil end
         for _, p in ipairs(list) do
-            local dx, dy = (p.x - px) * w, (p.y - py) * h            -- mètres : vers l'est, vers le sud
-            if dx * dx + dy * dy < r2 and used < 40 then
-                used = used + 1
-                local rx, ry = dx * c - dy * s, dx * s + dy * c
-                local pin = MiniPin(used)
-                pin.p = p
-                pin.tex:SetTexture(ICONS[p.k] or ICONS.herb)
-                pin.tex:SetAlpha(p.gm and 0.7 or 1)
-                pin:ClearAllPoints()
-                pin:SetPoint("CENTER", Minimap, "CENTER", rx * ppy, -ry * ppy)
-                pin:Show()
+            if not (p.t and now - p.t < 600) then
+                local dx, dy = (p.x - px) * w, (p.y - py) * h            -- mètres : vers l'est, vers le sud
+                local d2 = dx * dx + dy * dy
+                if d2 < r2 then near[#near + 1] = { p = p, dx = dx, dy = dy, d2 = d2 } end
             end
+        end
+        table.sort(near, function(a, b) return a.d2 < b.d2 end)
+        local maxPins = (DB.gather.miniMax or 15)
+        for _, e in ipairs(near) do
+            if used >= maxPins then break end
+            used = used + 1
+            local p = e.p
+            local rx, ry = e.dx * c - e.dy * s, e.dx * s + e.dy * c
+            local pin = MiniPin(used)
+            pin.p = p
+            local okA, resA = false, nil
+            if pin.tex.SetAtlas then okA, resA = pcall(pin.tex.SetAtlas, pin.tex, ATLAS[p.k] or ATLAS.herb) end
+            if not okA or resA == false then                              -- atlas inconnu : l'icône d'avant, rognée
+                pin.tex:SetTexture(ICONS[p.k] or ICONS.herb)
+                pin.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            end
+            local far = math.sqrt(e.d2 / r2)                                 -- 0 = sur toi, 1 = au bord
+            pin.tex:SetAlpha((p.gm and 0.75 or 1) * (1 - 0.55 * far))
+            pin:ClearAllPoints()
+            pin:SetPoint("CENTER", Minimap, "CENTER", rx * ppy, -ry * ppy)
+            pin:Show()
+            local blink = DB.gather.blink ~= false
+            if blink and not pin.blink:IsPlaying() then pin.blink:Play() elseif not blink and pin.blink:IsPlaying() then pin.blink:Stop() end
         end
     end
     for i = used + 1, #miniPins do miniPins[i]:Hide() end

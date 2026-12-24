@@ -9183,7 +9183,8 @@ class IdeesDesListesDAddons2(Base):
             return table.concat(t, ',') end)()""")
         self.assertEqual(res, "Feuillargent:herb:2:0.4,Filon de cuivre:ore:1:0.5")
         self.assertTrue(self.jeu.eval("ChillQuestGatherMini:IsShown()"))       # des points sur cette carte : la minicarte suit
-        self.jeu.run("Minimap.GetZoom = function() return 0 end SIM.ns.GatherMiniRefresh()")
+        self.jeu.run("for _, l in pairs(ChillQuestDB.gather.nodes) do for _, p in ipairs(l) do p.t = (p.t or 0) - 700 end end"   # cueillie il y a plus de 10 min
+                     " Minimap.GetZoom = function() return 0 end SIM.ns.GatherMiniRefresh()")
         self.assertGreaterEqual(self.jeu.eval("""(function() local n = 0
             for _, f in ipairs(SIM.frames) do if f._parent == Minimap and f.p and f:IsShown() then n = n + 1 end end
             return n end)()"""), 1)
