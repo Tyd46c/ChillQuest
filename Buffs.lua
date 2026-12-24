@@ -28,6 +28,9 @@ local GROUPS = {
     MAGE = {
         { have = { 1459, 23028 }, cast = { 1459 } },                       -- Intelligence / Illumination des Arcanes
         { have = { 7302, 168, 6117 }, cast = { 7302, 168, 6117 } },        -- Armure de glace, de givre, du mage
+        -- Barrière de glace (demandé le 24/12) : un bouclier d'1 min, 30 s de recharge. Rappelé seulement
+        -- quand il manque et que le sort est prêt (jamais « bientôt fini »). Option « Rappeler Barrière de glace ».
+        { have = { 11426 }, cast = { 11426 }, short = true, opt = "barrier" },
     },
     PRIEST = {
         { have = { 1243, 21562 }, cast = { 1243 } },                       -- Robustesse / Prière de robustesse
@@ -143,6 +146,30 @@ local function Need()
                 end
             end
             Watch(left)
+        elseif g.opt and DB.buffs[g.opt] == false then
+            -- éteint dans les options
+        elseif g.short then
+            local spell
+            for _, id in ipairs(g.cast) do
+                if IsPlayerSpell(id) then spell = id break end
+            end
+            local name = spell and SpellName(spell)
+            if name then
+                local left = AuraLeft(name)
+                if left == nil then return nil end
+                if not left then
+                    local cd = 0
+                    if C_Spell and C_Spell.GetSpellCooldown then
+                        local ok, c = pcall(C_Spell.GetSpellCooldown, spell)
+                        if ok and type(c) == "table" and CQ.Plain(c.startTime) and CQ.Plain(c.duration)
+                            and c.startTime > 0 and c.duration > 1.5 then
+                            cd = c.startTime + c.duration - GetTime()
+                        end
+                    end
+                    if cd <= 0 then return { spell = spell, why = "missing" } end
+                    Watch(cd + SOON + 0.5)                    -- revoir quand il sera prêt
+                end
+            end
         else
             local spell
             for _, id in ipairs(g.cast) do

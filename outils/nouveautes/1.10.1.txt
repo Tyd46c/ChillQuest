@@ -1,2 +1,5 @@
 **Corrigé**
 - **Carte et journal de quêtes** : après un clic sur une quête dans ChillQuest (suivi, prochaine quête, recherche), le jeu pouvait refuser d'ouvrir la carte en combat ou de partager une quête (« ChillQuest a été bloqué »). Le clic choisit maintenant la quête, et la touche L l'ouvre dans le journal.
+
+**Nouveau**
+- **Mage : Barrière de glace rappelée** : hors combat, l'icône du rappel de buffs la propose quand le bouclier n'est plus là et que le sort est prêt (option dans « Groupe et buffs »).

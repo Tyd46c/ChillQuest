@@ -6365,6 +6365,29 @@ class RappelDeBuffs(Base):
         self.assertFalse(self.montre())
         self.sans_erreur()
 
+    def test_barriere_de_glace_rappelee(self):
+        """Demandé le 24/12 : rappeler Barrière de glace (bouclier d'1 min, 30 s de recharge)."""
+        self.jeu.run(self.MAGE + """ SIM.spellNames[11426] = 'Barrière de glace' SIM.known[11426] = true
+            SIM.auras['Intelligence des Arcanes'] = true SIM.auras['Armure de givre'] = true
+            SIM.cdUntil = 0
+            C_Spell.GetSpellCooldown = function(id) if id == 11426 and GetTime() < SIM.cdUntil then
+                return { startTime = SIM.cdUntil - 30, duration = 30 } end return { startTime = 0, duration = 0 } end""")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffButton:GetAttribute('spell')"), "Barrière de glace")
+        # le bouclier est parti mais le sort est en recharge : rien, puis rappelé quand il est prêt
+        self.jeu.run("SIM.cdUntil = GetTime() + 20")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.montre())
+        self.jeu.sim.advance(25)
+        self.assertTrue(self.montre())
+        # éteint dans les options
+        self.jeu.run("ChillQuestDB.buffs.barrier = false SIM.ns.UpdateBuffs()")
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.montre())
+        self.sans_erreur()
+
     def test_rien_change_en_combat(self):
         self.jeu.run(self.MAGE)
         self.jeu.connexion()

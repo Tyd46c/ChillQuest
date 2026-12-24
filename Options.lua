@@ -1452,6 +1452,10 @@ local function BuildOptions()
     Stepper(p, "Rappel de buffs : taille", "Buff reminder: size", function() return DB.buffs.scale end,
         function(v) DB.buffs.scale = v; CQ.UpdateBuffs() end, 0.1, 0.5, 3,
         "La taille de l'icône du buff qui manque.", "The size of the missing buff icon.")
+    Toggle(p, "Mage : rappeler Barrière de glace", "Mage: remind Ice Barrier", function() return DB.buffs.barrier ~= false end,
+        function(v) DB.buffs.barrier = v; CQ.UpdateBuffs() end,
+        "Hors combat, l'icône propose Barrière de glace quand le bouclier n'est plus là et que le sort est prêt.",
+        "Out of combat, the icon offers Ice Barrier when the shield is gone and the spell is ready.")
     Mod(p, "buffexpire")
     Stepper(p, "Buff qui va finir : prévenir à", "Buff running out: warn at", function() return DB.buffs.expireSec end,
         function(v) DB.buffs.expireSec = v; CQ.CheckExpiringBuffs() end, 30, 30, 300,
