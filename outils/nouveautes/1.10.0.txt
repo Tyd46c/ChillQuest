@@ -1,0 +1,16 @@
+**Nouveau**
+- **Trajet le plus rapide** : un bouton « Trajet » sous la flèche calcule le chemin vers ton objectif avec tes vols connus, les bateaux, les zeppelins, le tram, ta pierre de foyer et tes téléportations, étape par étape.
+- **Compte à rebours en vol** : « Vol vers Lakeshire : encore 1:20 ». Le premier vol d'un trajet est chronométré, puis retenu.
+- **Journal d'aventure**, écrit tout seul : chaque niveau, la première visite de chaque zone et donjon, chaque objet bleu ou mieux, chaque palier de métier.
+- **Liste de souhaits** : note un objet, ChillQuest te prévient quand il le voit (butin, quête, marchand).
+- **Bilan de session** : les points de métier gagnés et d'où vient ton or (quêtes, butin, ventes, réparations...).
+- **Cadre de la cible** : les debuffs à refaire, les buffs que ta classe peut lui retirer, et au-dessus de ton portrait les debuffs ennemis sur toi (ceux que tu peux enlever clignotent).
+- **Donner ton buff aux autres** : hors combat, un bouton « Lui donner » sous ta cible quand il manque ton buff à un joueur ami (mage, prêtre, druide).
+- **Sort prêt** : une grande icône au centre de l'écran quand un sort à long temps de recharge redevient disponible.
+- **Barres d'action** : disposition en arc de cercle ou en cercle, en plus de la ligne, de la colonne et de la grille.
+- **Idées** : boutons « Voir mes idées » et « Effacer mes idées ».
+- **Hôtel des ventes** : les ventes ne remplissent plus le tchat, seulement la fenêtre de ChillQuest.
+
+**Corrigé**
+- « ChillQuest a été bloqué » en appuyant sur Échap pendant un sort : corrigé.
+- Avec une arme à deux mains, une main gauche ou une arme à une main n'est plus conseillée à tort (elle se compare à l'arme à deux mains).
