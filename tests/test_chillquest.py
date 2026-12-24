@@ -1154,10 +1154,53 @@ class FlecheAuSol(Base):
         self.assertEqual(self.jeu.eval("ChillQuestBuffOther:GetAttribute('spell')"), "Intelligence des Arcanes")
         self.jeu.run("SIM.buffs = { { name = 'Intelligence des Arcanes' } }")
         self.jeu.sim.fire("UNIT_AURA", "target")
+        self.jeu.sim.advance(1)
         self.assertFalse(self.jeu.eval("ChillQuestBuffOther:IsShown()"))             # il l'a : plus de bouton
         self.jeu.run("SIM.buffs = {} UnitIsFriend = function() return false end")
         self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
         self.assertFalse(self.jeu.eval("ChillQuestBuffOther:IsShown()"))             # un ennemi : rien
+        self.sans_erreur()
+
+    def test_buff_pour_tout_le_groupe(self):
+        """Demandé le 24/12 : buffer le groupe, pas seulement la cible."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            UnitClass = function(u) return 'Mage', 'MAGE', 8 end
+            SIM.knownB = { [1459] = true }
+            IsPlayerSpell = function(id) return SIM.knownB[id] or false end
+            C_Spell.GetSpellName = function(id) return ({ [1459] = 'Intelligence des Arcanes', [23028] = 'Illumination des Arcanes' })[id] end
+            SIM.members = { player = 'Moi', party1 = 'Ana', party2 = 'Bob', party3 = 'Cid' }
+            GetNumGroupMembers = function() return 4 end
+            IsInRaid = function() return false end
+            UnitExists = function(u) return SIM.members[u] ~= nil end
+            UnitName = function(u) return SIM.members[u] end
+            UnitIsPlayer = function() return true end
+            UnitIsUnit = function(a, b) return a == b end
+            UnitIsFriend = function() return true end
+            UnitIsDeadOrGhost = function() return false end
+            UnitInRange = function() return true, true end
+            SIM.has = { player = true }
+            SIM.ns.GetUnitAura = function(u, i) if i == 1 and SIM.has[u] then return { name = 'Intelligence des Arcanes' } end end
+        """)
+        self.jeu.sim.fire("GROUP_ROSTER_UPDATE")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffOther:GetAttribute('unit')"), "party1")
+        self.assertIn("Ana (+2)", self.jeu.eval("ChillQuestBuffOther.txt:GetText()"))
+        self.jeu.run("SIM.has.party1 = true")
+        self.jeu.sim.fire("UNIT_AURA", "party1")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffOther:GetAttribute('unit')"), "party2")
+        # la version de groupe, connue, avec 3 membres sans buff
+        self.jeu.run("SIM.has = {} SIM.knownB[23028] = true")
+        self.jeu.sim.fire("UNIT_AURA", "party1")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("ChillQuestBuffOther:GetAttribute('spell')"), "Illumination des Arcanes")
+        self.assertIn("au groupe (4)", self.jeu.eval("ChillQuestBuffOther.txt:GetText()"))
+        # tout le monde l'a : plus de bouton
+        self.jeu.run("SIM.has = { player = true, party1 = true, party2 = true, party3 = true }")
+        self.jeu.sim.fire("UNIT_AURA", "party1")
+        self.jeu.sim.advance(1)
+        self.assertFalse(self.jeu.eval("ChillQuestBuffOther:IsShown()"))
         self.sans_erreur()
 
     def test_grande_icone_quand_un_sort_est_pret(self):
