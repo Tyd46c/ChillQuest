@@ -1337,6 +1337,44 @@ class FlecheAuSol(Base):
         self.assertIn("Tué par Mystique Bloodscalp : Boule de feu 312, Coup 85", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_aides_de_jeu_boire_donjon_pause(self):
+        """Demandé le 24/12 : « Bois d'abord ! », résumé du donjon, rappel de pause."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            UnitPowerType = function() return 0 end
+            UnitPower = function() return 300 end
+            UnitPowerMax = function() return 1000 end
+            UnitExists = function(u) return u == 'target' or u == 'player' end
+            UnitIsPlayer = function(u) return u == 'player' end
+            UnitCanAttack = function() return true end
+            UnitIsDeadOrGhost = function() return false end
+            SIM.ns.ConsScan = function() return { drink = { id = 1645, req = 35 } } end
+        """)
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertTrue(self.jeu.eval("ChillQuestDrinkFirst:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestDrinkFirst:GetAttribute('item')"), "item:1645")
+        self.assertIn("Bois d'abord ! (30 % de mana)", self.jeu.eval("ChillQuestDrinkFirst.txt:GetText()"))
+        self.jeu.run("UnitPower = function() return 800 end")
+        self.jeu.sim.fire("UNIT_POWER_UPDATE", "player")
+        self.assertFalse(self.jeu.eval("ChillQuestDrinkFirst:IsShown()"))
+        # donjon
+        self.jeu.run("""
+            IsInInstance = function() return true, 'party' end
+            GetInstanceInfo = function() return 'Les Mortemines' end
+            SIM.ns.DungeonList = function() return { { name = 'Les Mortemines', quests = {} } } end
+            SIM.ns.DungeonQuestsOf = function() return { { name = 'Les Défias', state = 'log' }, { name = 'Rouge', state = 'todo' } } end
+            SIM.ns.DungeonSummary()""")
+        self.assertIn("1 quête(s) à faire ici : Les Défias.", self.jeu.sortie())
+        self.assertIn("1 autre(s)", self.jeu.sortie())
+        # pause : éteint au départ, puis toutes les 2 h
+        self.jeu.run("SIM.ns.BreakReset()")
+        self.jeu.sim.advance(7300)
+        self.jeu.run("SIM.ns.BreakTick()")
+        self.assertNotIn("une petite pause", self.jeu.sortie())
+        self.jeu.run("ChillQuestDB.assist.pause = true SIM.ns.BreakTick()")
+        self.assertIn("2 h de jeu : une petite pause ?", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_grande_icone_quand_un_sort_est_pret(self):
         """Idée du 23/12 (Cooldown Pulse) : un sort à long temps de recharge redevient prêt."""
         self.jeu.connexion()
@@ -8051,7 +8089,8 @@ class DissipationDuGroupe(Base):
         self.jeu.run("SIM.curse.party1 = true")
         self.jeu.sim.fire("UNIT_AURA", "party1")
         self.assertEqual(self.jeu.eval("SIM.sounds"), avant + 1)
-        self.jeu.sim.fire("UNIT_AURA", "party1")                   # toujours maudit : pas de nouveau son
+        self.assertIn(": à dissiper !", self.jeu.eval("ChillQuestShout.text:GetText()"))      # gros texte (24/12)
+        self.assertTrue(self.jeu.eval("ChillQuestDecurse2.alert:IsShown()"))                 # cadre qui clignote        self.jeu.sim.fire("UNIT_AURA", "party1")                   # toujours maudit : pas de nouveau son
         self.assertEqual(self.jeu.eval("SIM.sounds"), avant + 1)
         self.jeu.run("ChillQuestDB.alerts.debuffs = false SIM.curse.player = true")   # toi : l'alerte de debuffs s'en charge
         self.jeu.sim.fire("UNIT_AURA", "player")

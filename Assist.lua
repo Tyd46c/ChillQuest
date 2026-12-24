@@ -63,14 +63,14 @@ local function ShoutTick(self)
     elseif age > (self.dur or 2) then self:SetAlpha(((self.dur or 2) + 0.5 - age) * 2) end
 end
 -- hold : reste jusqu'à ShoutHide (le sort à interrompre) ; sinon dur secondes
-local function Shout(msg, r, g, b, dur, hold, tag)
+local function Shout(msg, r, g, b, dur, hold, tag, silent)
     shout.text:SetText(msg)
     shout.text:SetTextColor(r or 1, g or 0.3, b or 0.3)
     shout.at, shout.dur, shout.hold, shout.tag = GetTime(), dur or 2, hold, tag
     shout:SetAlpha(1)
     shout:Show()
     shout:SetScript("OnUpdate", ShoutTick)
-    if DB and DB.sound ~= false and PlaySound and SOUNDKIT then
+    if not silent and DB and DB.sound ~= false and PlaySound and SOUNDKIT then
         pcall(PlaySound, SOUNDKIT.RAID_WARNING or SOUNDKIT.IG_ABILITY_ICON_DROP or 8959)
     end
 end
@@ -644,3 +644,104 @@ CQ.AssistTip = function(tip)
         end
     end
 end
+
+------------------------------------------------------------------ 12. « Bois d'abord ! » (demandé le 24/12)
+-- hors combat, un monstre ciblé et moins de 40 % de mana : un bouton avec ta meilleure boisson (un clic la boit)
+local drink = CreateFrame("Button", "ChillQuestDrinkFirst", UIParent, "SecureActionButtonTemplate")
+drink:SetSize(190, 30)
+drink:SetPoint("CENTER", 0, -140)
+drink:SetFrameStrata("HIGH")
+drink:RegisterForClicks("AnyUp", "AnyDown")
+drink:SetAttribute("type", "item")
+drink:Hide()
+drink.bg = drink:CreateTexture(nil, "BACKGROUND")
+drink.bg:SetAllPoints()
+drink.bg:SetColorTexture(0.05, 0.2, 0.45, 0.9)
+drink.icon = drink:CreateTexture(nil, "ARTWORK")
+drink.icon:SetSize(26, 26)
+drink.icon:SetPoint("LEFT", 2, 0)
+drink.txt = drink:CreateFontString(nil, "OVERLAY")
+drink.txt:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+drink.txt:SetPoint("LEFT", drink.icon, "RIGHT", 6, 0)
+drink.txt:SetTextColor(0.6, 0.85, 1)
+if CQ.Movable then CQ.Movable(drink, "drinkFirst") end
+local function ManaPct()
+    if not (UnitPower and UnitPowerMax) then return nil end
+    local pt = UnitPowerType and UnitPowerType("player")
+    if pt ~= nil and pt ~= 0 then return nil end                        -- pas de mana (guerrier, voleur...)
+    local ok1, cur = pcall(UnitPower, "player", 0)
+    local ok2, max = pcall(UnitPowerMax, "player", 0)
+    if not (ok1 and ok2 and Plain(cur) and Plain(max)) or not max or max <= 0 then return nil end
+    return cur * 100 / max
+end
+local function DrinkCheck()
+    if Busy() then return end
+    local pct = ManaPct()
+    local show = On_("drink") and pct and pct < 40 and UnitExists("target") and not UnitIsPlayer("target")
+        and not UnitIsDeadOrGhost("target")
+    if show then
+        local okA, can = pcall(UnitCanAttack, "player", "target")
+        show = okA and Plain(can) and can
+    end
+    local best = show and CQ.ConsScan and CQ.ConsScan()
+    local d = best and best.drink
+    if not d then drink:Hide() return end
+    drink:SetAttribute("item", "item:" .. d.id)
+    drink.icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(d.id))
+    drink.txt:SetText(string.format(T("Bois d'abord ! (%d %% de mana)", "Drink first! (%d%% mana)"), math.floor(pct)))
+    drink:Show()
+end
+CQ.DrinkCheck = function() safe("boire", DrinkCheck) end
+On("PLAYER_TARGET_CHANGED", CQ.DrinkCheck)
+On("PLAYER_REGEN_DISABLED", function() drink:Hide() end)
+On("PLAYER_REGEN_ENABLED", function() C_Timer.After(0.5, CQ.DrinkCheck) end)
+On("UNIT_POWER_UPDATE", function(unit) if unit == "player" and drink:IsShown() then CQ.DrinkCheck() end end)
+
+------------------------------------------------------------------ 13. résumé du donjon en y entrant
+local lastDungeon
+local function DungeonSummary()
+    if not (DB and On_("dungeon") and IsInInstance) then return end
+    local inInst, kind = IsInInstance()
+    if not inInst or kind ~= "party" then lastDungeon = nil return end
+    local name = GetInstanceInfo and GetInstanceInfo()
+    if not (Plain(name) and name) or name == lastDungeon then return end
+    lastDungeon = name
+    if not (CQ.DungeonList and CQ.DungeonQuestsOf) then return end
+    local d
+    for _, e in ipairs(CQ.DungeonList() or {}) do if e.name == name then d = e break end end
+    if not d then return end
+    local log, todo = {}, 0
+    for _, q in ipairs(CQ.DungeonQuestsOf(d)) do
+        if q.state == "log" then log[#log + 1] = q.name elseif q.state == "todo" then todo = todo + 1 end
+    end
+    local msg = "|cffffd100" .. name .. "|r : "
+    if #log > 0 then
+        msg = msg .. string.format(T("%d quête(s) à faire ici : %s.", "%d quest(s) to do here: %s."), #log, table.concat(log, ", "))
+    else
+        msg = msg .. T("aucune quête de ton journal ici.", "none of your quests here.")
+    end
+    if todo > 0 then
+        msg = msg .. " " .. string.format(T("%d autre(s) que tu aurais pu prendre (liste des quêtes du donjon, page Quêtes des options).",
+            "%d other(s) you could have taken (dungeon quest list, Quests page of the options)."), todo)
+    end
+    Print(msg)
+end
+CQ.DungeonSummary = function() safe("donjon", DungeonSummary) end
+On("PLAYER_ENTERING_WORLD", function() C_Timer.After(4, CQ.DungeonSummary) end)
+
+------------------------------------------------------------------ 14. rappel de pause (éteint au départ)
+local playFrom = GetTime()
+local breaks = 0
+local function BreakTick()
+    if not (DB and DB.assist.pause == true) then return end
+    local h = (GetTime() - playFrom) / 3600
+    if h >= 2 * (breaks + 1) then
+        breaks = breaks + 1
+        local n = 2 * breaks
+        Shout(string.format(T("%d h de jeu : une petite pause ?", "%d h of play: a little break?"), n), 0.5, 1, 0.6, 4)
+        Print(string.format(T("%d h de jeu : une petite pause ? (bois un verre d'eau, toi aussi)", "%d h of play: a little break? (have a glass of water, you too)"), n))
+    end
+end
+CQ.BreakTick = function() safe("pause", BreakTick) end
+CQ.BreakReset = function() playFrom, breaks = GetTime(), 0 end
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, CQ.BreakTick) end

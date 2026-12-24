@@ -172,6 +172,27 @@ local function NewTile(i)
     b.fill:SetPoint("BOTTOMRIGHT", -2, 2)
     b.fill:SetColorTexture(1, 1, 1, 1)
     b.fill:Hide()
+    -- demandé le 24/12 : plus voyant. Un cadre jaune vif qui clignote autour du carré touché (une
+    -- animation du jeu : rien ne tourne en Lua), un peu plus grand que le carré.
+    b.alert = CreateFrame("Frame", nil, b)
+    b.alert:SetPoint("TOPLEFT", -4, 4)
+    b.alert:SetPoint("BOTTOMRIGHT", 4, -4)
+    b.alert:SetFrameLevel(b:GetFrameLevel() + 5)
+    for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", 0, 3 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 3 },
+                         { "TOPLEFT", "BOTTOMLEFT", 3, 0 }, { "TOPRIGHT", "BOTTOMRIGHT", 3, 0 } }) do
+        local t = b.alert:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(1, 0.9, 0.1, 1)
+        t:SetPoint(e[1])
+        t:SetPoint(e[2])
+        if e[3] > 0 then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
+    end
+    b.alert.anim = b.alert:CreateAnimationGroup()
+    b.alert.anim:SetLooping("BOUNCE")
+    local a = b.alert.anim:CreateAnimation("Alpha")
+    a:SetFromAlpha(1)
+    a:SetToAlpha(0.15)
+    a:SetDuration(0.35)
+    b.alert:Hide()
     b.aura = NativeAuras(b)
     -- voile « hors de portée » : un cadre à part, sans souris, au-dessus de tout
     b.range = CreateFrame("Frame", nil, b)
@@ -317,10 +338,22 @@ local function Paint(b)
     end
     -- son : un autre membre vient d'être touché par un debuff que tu peux retirer
     local now = Afflicted(unit)
-    if now == true and had[unit] == false and unit ~= "player" and DB.decurse.sound and DB.sound ~= false
-            and UnitExists(unit) and GetTime() - lastSound >= SOUND_AGAIN then
+    if b.alert then
+        if now == true then
+            if not b.alert:IsShown() then b.alert:Show() b.alert.anim:Play() end
+        elseif now == false then
+            b.alert.anim:Stop() b.alert:Hide()
+        end
+    end
+    if now == true and had[unit] == false and unit ~= "player" and UnitExists(unit) and GetTime() - lastSound >= SOUND_AGAIN then
         lastSound = GetTime()
-        if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959) end
+        if DB.decurse.shout ~= false and CQ.Shout then
+            -- le gros texte au centre (Assist.lua) ; Shout joue aussi le son, si le son est allumé
+            CQ.Shout(string.format(T("%s : à dissiper ! (clique son carré)", "%s: dispel! (click their square)"),
+                Plain(who) and who or "?"), 1, 0.9, 0.2, 2.5, nil, nil, not DB.decurse.sound)
+        elseif DB.decurse.sound and DB.sound ~= false and PlaySound then
+            pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
+        end
     end
     if now ~= nil then had[unit] = now end
 end

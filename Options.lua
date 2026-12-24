@@ -1473,6 +1473,10 @@ local function BuildOptions()
         function(v) DB.decurse.sound = v end,
         "Un son quand un membre du groupe reçoit un debuff que tu peux retirer.",
         "A sound when a group member gets a debuff you can remove.")
+    Toggle(p, "Dissipation : gros texte", "Dispel: big text", function() return DB.decurse.shout ~= false end,
+        function(v) DB.decurse.shout = v end,
+        "Quand un membre du groupe reçoit un debuff que tu peux retirer : son nom en gros au centre de l'écran, et son carré clignote en jaune.",
+        "When a group member gets a debuff you can remove: their name in big letters in the middle of the screen, and their square flashes yellow.")
     Stepper(p, "Dissipation : taille", "Dispel: size", function() return DB.decurse.scale end,
         function(v) DB.decurse.scale = v; CQ.UpdateDecurse() end, 0.1, 0.5, 3,
         "La taille des carrés du groupe.", "The size of the group squares.")
@@ -1941,6 +1945,18 @@ local function BuildOptions()
     Toggle(p, "Pourquoi je suis mort", "Why I died", g, function(v) s(v) CQ.DeathRecapOn() end,
         "À ta mort : qui t'a tué et ses derniers coups (si le jeu donne le journal de combat aux addons).",
         "When you die: who killed you and the last hits (if the game gives the combat log to addons).")
+    g, s = A("drink")
+    Toggle(p, "« Bois d'abord ! »", "« Drink first! »", g, function(v) s(v) CQ.DrinkCheck() end,
+        "Hors combat, un monstre ciblé et moins de 40 % de mana : un bouton avec ta meilleure boisson, un clic la boit.",
+        "Out of combat, a monster targeted and under 40% mana: a button with your best drink, one click drinks it.")
+    g, s = A("dungeon")
+    Toggle(p, "Résumé du donjon", "Dungeon summary", g, s,
+        "En entrant dans un donjon : ses quêtes que tu as dans ton journal, et combien tu aurais pu en prendre.",
+        "When entering a dungeon: its quests in your log, and how many more you could have taken.")
+    Toggle(p, "Rappel de pause", "Break reminder", function() return DB.assist.pause == true end,
+        function(v) DB.assist.pause = v end,
+        "Toutes les 2 heures de jeu, un petit message doux propose une pause.",
+        "Every 2 hours of play, a gentle little message suggests a break.")
     Heading(p, "Objets : prix et infobulles", "Items: prices and tooltips")
     Mod(p, "usedin")
     Mod(p, "sellprice")
