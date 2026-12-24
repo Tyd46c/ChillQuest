@@ -22,6 +22,18 @@ pulse.name = pulse:CreateFontString(nil, "OVERLAY")
 pulse.name:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
 pulse.name:SetPoint("TOP", pulse, "BOTTOM", 0, -4)
 pulse.name:SetTextColor(0.6, 0.9, 1)
+pulse.name:SetShadowOffset(1, -1)
+pulse.name:SetShadowColor(0, 0, 0, 1)
+pulse.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)               -- allure commune (24/12) : icône rognée, liseré doré,
+if CQ.Edge then CQ.Edge(pulse, 1, 0.82, 0.2, 1, 14, 4) end      -- lueur dorée derrière et petit « pop » à l'apparition
+pulse.glow = pulse:CreateTexture(nil, "BACKGROUND")
+pulse.glow:SetPoint("CENTER")
+pulse.glow:SetSize(130, 130)
+pulse.glow:SetTexture("Interface\\SpellActivationOverlay\\IconAlert")
+pulse.glow:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
+pulse.glow:SetBlendMode("ADD")
+pulse.glow:SetVertexColor(1, 0.85, 0.3, 0.8)
+if CQ.Pop then CQ.Pop(pulse) end
 if CQ.Movable then CQ.Movable(pulse, "pulse") end
 
 local function Cooldown(id)

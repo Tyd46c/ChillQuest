@@ -52,6 +52,8 @@ btn:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 btn:SetScript("OnLeave", function() if CQ.TipHide then CQ.TipHide() end end)
+if CQ.StyleAction then CQ.StyleAction(btn, 0.1, 0.26, 0.52) end        -- allure commune (24/12)
+if CQ.Pop then CQ.Pop(btn) end
 
 local function Place()
     local anchor = (ChillQuestTargetFrame and ChillQuestTargetFrame:IsShown() and ChillQuestTargetFrame) or TargetFrame or UIParent

@@ -56,6 +56,21 @@ shout:Hide()
 shout.text = shout:CreateFontString(nil, "OVERLAY")
 shout.text:SetFont(STANDARD_TEXT_FONT, 28, "THICKOUTLINE")
 shout.text:SetAllPoints()
+shout.text:SetShadowOffset(2, -2)
+shout.text:SetShadowColor(0, 0, 0, 0.9)
+-- un bandeau sombre qui s'efface sur les côtés, derrière le texte (allure commune, 24/12)
+for i, side in ipairs({ "LEFT", "RIGHT" }) do
+    local band = shout:CreateTexture(nil, "BACKGROUND")
+    band:SetPoint("TOP", 0, 6) band:SetPoint("BOTTOM", 0, -6)
+    band:SetPoint(side == "LEFT" and "LEFT" or "RIGHT")
+    band:SetPoint(side == "LEFT" and "RIGHT" or "LEFT", shout, "CENTER")
+    band:SetColorTexture(1, 1, 1, 1)
+    local clear, dark = CreateColor and CreateColor(0, 0, 0, 0), CreateColor and CreateColor(0, 0, 0, 0.55)
+    if not (band.SetGradient and clear and pcall(band.SetGradient, band, "HORIZONTAL", i == 1 and clear or dark, i == 1 and dark or clear)) then
+        band:SetColorTexture(0, 0, 0, 0.35)
+    end
+end
+if CQ.Pop then CQ.Pop(shout.text:GetParent()) end
 local function ShoutTick(self)
     if self.hold then return end
     local age = GetTime() - (self.at or 0)
@@ -155,6 +170,11 @@ cc.bg:SetColorTexture(0, 0, 0, 0.6)
 cc.text = cc:CreateFontString(nil, "OVERLAY")
 cc.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 cc.text:SetPoint("CENTER")
+cc.icon = cc:CreateTexture(nil, "ARTWORK")
+cc.icon:SetSize(18, 18)
+cc.icon:SetPoint("RIGHT", cc, "LEFT", -6, 0)
+cc.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+if CQ.StyleBar then CQ.StyleBar(cc) end      -- allure commune (24/12)
 if CQ.Movable then CQ.Movable(cc, "cc") end
 local function CCStop() cc:Hide() cc:SetScript("OnUpdate", nil) cc.run = nil end
 local ccAcc = 0
@@ -196,6 +216,7 @@ local function OnCC(id)
     local g
     if UnitGUID then local ok, v = pcall(UnitGUID, "target") if ok and Plain(v) then g = v end end
     cc.run = { name = SpellName(id) or "?", total = dur, start = GetTime(), ends = GetTime() + dur, guid = g }
+    cc.icon:SetTexture((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or (GetSpellTexture and GetSpellTexture(id)))
     cc:SetMinMaxValues(0, dur)
     cc:SetStatusBarColor(0.4, 0.6, 1)
     cc:Show()
@@ -667,6 +688,8 @@ drink.txt = drink:CreateFontString(nil, "OVERLAY")
 drink.txt:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
 drink.txt:SetPoint("LEFT", drink.icon, "RIGHT", 6, 0)
 drink.txt:SetTextColor(0.6, 0.85, 1)
+if CQ.StyleAction then CQ.StyleAction(drink, 0.06, 0.22, 0.48) end     -- allure commune (24/12)
+if CQ.Pop then CQ.Pop(drink) end
 if CQ.Movable then CQ.Movable(drink, "drinkFirst") end
 local function ManaPct()
     if not (UnitPower and UnitPowerMax) then return nil end

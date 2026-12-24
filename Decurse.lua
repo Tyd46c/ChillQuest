@@ -167,6 +167,7 @@ local function NewTile(i)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
     b.bg:SetColorTexture(0, 0, 0, 0.75)
+    if CQ.Edge then CQ.Edge(b, 0.45, 0.42, 0.36, 0.9, 8, 2) end      -- allure commune (24/12) : liseré fin
     b.fill = b:CreateTexture(nil, "BORDER")       -- couleur du debuff, quand on peut la lire nous-mêmes
     b.fill:SetPoint("TOPLEFT", 2, -2)
     b.fill:SetPoint("BOTTOMRIGHT", -2, 2)

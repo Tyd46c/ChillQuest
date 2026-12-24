@@ -452,6 +452,108 @@ local function Skin(frame, close, noHead)
     end
 end
 
+------------------------------------------------------------------ allure commune (demandée le 24/12 : « la beauté »)
+-- Les petits éléments posés sur l'écran (barres, boutons à icône, gros texte, grande icône) ont tous la même
+-- allure, celle du jeu : fond sombre dégradé, liseré des infobulles, icône rognée avec son cadre, reflet en haut.
+local BAR_TEX = "Interface\\TargetingFrame\\UI-StatusBar"
+local function Edge(frame, r, g, b, a, size, pad)
+    local ok, edge = pcall(CreateFrame, "Frame", nil, frame, "BackdropTemplate")
+    if not (ok and edge and edge.SetBackdrop) then return end
+    pad = pad or 3
+    edge:SetPoint("TOPLEFT", -pad, pad)
+    edge:SetPoint("BOTTOMRIGHT", pad, -pad)
+    edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = size or 12 })
+    edge:SetBackdropBorderColor(r or 0.6, g or 0.55, b or 0.45, a or 0.95)
+    if edge.SetFrameLevel and frame.GetFrameLevel then edge:SetFrameLevel(frame:GetFrameLevel() + 2) end
+    frame.cqEdge = edge
+    return edge
+end
+-- un fond sombre dégradé (plus clair en haut), sous tout le reste
+local function Shade(frame, r, g, b)
+    local bg = frame.cqShade or frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+    bg:SetAllPoints()
+    bg:SetColorTexture(1, 1, 1, 1)
+    r, g, b = r or 0.08, g or 0.08, b or 0.1
+    if bg.SetGradient and CreateColor then
+        pcall(bg.SetGradient, bg, "VERTICAL", CreateColor(r * 0.6, g * 0.6, b * 0.6, 0.92), CreateColor(r, g, b, 0.92))
+    else
+        bg:SetColorTexture(r, g, b, 0.9)
+    end
+    frame.cqShade = bg
+    return bg
+end
+-- une barre de progression : texture du jeu, fond sombre, liseré, étincelle au bout, reflet en haut
+local function StyleBar(bar, r, g, b)
+    if not r and bar.GetStatusBarColor then r, g, b = bar:GetStatusBarColor() end    -- garder sa couleur
+    bar:SetStatusBarTexture(BAR_TEX)
+    if r then bar:SetStatusBarColor(r, g, b) end
+    if bar.bg then bar.bg:Hide() end
+    Shade(bar, 0.05, 0.05, 0.07)
+    Edge(bar, 0.55, 0.5, 0.42, 0.95, 10, 3)
+    local gloss = bar:CreateTexture(nil, "OVERLAY", nil, -1)
+    gloss:SetPoint("TOPLEFT") gloss:SetPoint("TOPRIGHT")
+    gloss:SetHeight(math.max(2, (bar:GetHeight() or 16) * 0.45))
+    gloss:SetColorTexture(1, 1, 1, 0.08)
+    local spark = bar:CreateTexture(nil, "OVERLAY")
+    spark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+    spark:SetBlendMode("ADD")
+    spark:SetSize(16, (bar:GetHeight() or 16) * 2.2)
+    bar.cqSpark = spark
+    local function MoveSpark(self)
+        local min, max = self:GetMinMaxValues()
+        local v = self:GetValue()
+        if not (min and max and v) or max <= min then spark:Hide() return end
+        local f = (v - min) / (max - min)
+        if f <= 0.01 or f >= 0.99 then spark:Hide() return end
+        spark:ClearAllPoints()
+        spark:SetPoint("CENTER", self, "LEFT", (self:GetWidth() or 0) * f, 0)
+        spark:Show()
+    end
+    if bar.HookScript then bar:HookScript("OnValueChanged", MoveSpark) end
+    if bar.text then bar.text:SetShadowOffset(1, -1) bar.text:SetShadowColor(0, 0, 0, 1) end
+end
+-- un bouton à icône et texte (« Bois d'abord ! », « Lui donner ») : fond dégradé teinté, liseré, icône
+-- rognée dans son cadre, lueur de survol et assombri au clic
+local function StyleAction(btn, r, g, b)
+    if btn.bg then btn.bg:Hide() end
+    Shade(btn, r, g, b)
+    Edge(btn, 0.7, 0.62, 0.45, 0.95, 12, 3)
+    if btn.icon then
+        btn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        local okB, ib = pcall(CreateFrame, "Frame", nil, btn, "BackdropTemplate")
+        if okB and ib and ib.SetBackdrop then
+            ib:SetPoint("TOPLEFT", btn.icon, -2, 2)
+            ib:SetPoint("BOTTOMRIGHT", btn.icon, 2, -2)
+            ib:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+            ib:SetBackdropBorderColor(0, 0, 0, 1)
+        end
+    end
+    if btn.txt then btn.txt:SetShadowOffset(1, -1) btn.txt:SetShadowColor(0, 0, 0, 1) end
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    hl:SetBlendMode("ADD")
+    btn:HookScript("OnMouseDown", function(self) if self.cqShade then self.cqShade:SetAlpha(0.65) end end)
+    btn:HookScript("OnMouseUp", function(self) if self.cqShade then self.cqShade:SetAlpha(1) end end)
+end
+-- un petit « pop » à l'apparition (grandit un peu puis revient) : animation du jeu, rien ne tourne en Lua
+local function Pop(frame)
+    if not frame.CreateAnimationGroup then return end
+    local ag = frame:CreateAnimationGroup()
+    local up = ag:CreateAnimation("Scale")
+    if up.SetScale then up:SetScale(1.18, 1.18) elseif up.SetScaleTo then up:SetScaleTo(1.18, 1.18) end
+    up:SetDuration(0.09)
+    up:SetOrder(1)
+    local down = ag:CreateAnimation("Scale")
+    if down.SetScale then down:SetScale(1 / 1.18, 1 / 1.18) elseif down.SetScaleTo then down:SetScaleTo(1, 1) end
+    down:SetDuration(0.14)
+    down:SetOrder(2)
+    frame.cqPop = ag
+    frame:HookScript("OnShow", function(self) if self.cqPop then self.cqPop:Stop() self.cqPop:Play() end end)
+end
+CQ.Edge, CQ.Shade, CQ.StyleBar, CQ.StyleAction, CQ.Pop = Edge, Shade, StyleBar, StyleAction, Pop
+
 ------------------------------------------------------------------ message flottant (toast)
 local toast = CreateFrame("Frame", nil, UIParent)
 toast:SetSize(640, 70)

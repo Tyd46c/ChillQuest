@@ -23,6 +23,13 @@ bar.bg:SetColorTexture(0, 0, 0, 0.6)
 bar.text = bar:CreateFontString(nil, "OVERLAY")
 bar.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 bar.text:SetPoint("CENTER")
+if CQ.StyleBar then                          -- allure commune (24/12) : barre du jeu, liseré, icône de vol
+    CQ.StyleBar(bar)
+    bar.icon = bar:CreateTexture(nil, "ARTWORK")
+    bar.icon:SetSize(20, 20)
+    bar.icon:SetPoint("RIGHT", bar, "LEFT", -6, 0)
+    bar.icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster")
+end
 if CQ.Movable then CQ.Movable(bar, "flight") end
 
 local function Times() DB.flights = DB.flights or {} return DB.flights end

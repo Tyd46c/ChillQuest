@@ -67,6 +67,11 @@ cast.time = cast:CreateFontString(nil, "OVERLAY")
 cast.time:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
 cast.time:SetPoint("RIGHT", -4, 0)
 cast:Hide()
+if CQ.StyleBar then                          -- allure commune (24/12)
+    CQ.StyleBar(cast)
+    cast.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if CQ.Edge then local ib = CreateFrame("Frame", nil, cast) ib:SetAllPoints(cast.icon) CQ.Edge(ib, 0.55, 0.5, 0.42, 0.95, 10, 3) end
+end
 box.cast = cast
 
 -- bord rouge qui clignote : elle lance un sort que tu peux interrompre (demandé le 22/12)
