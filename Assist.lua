@@ -588,25 +588,21 @@ if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, CQ.ProfTick) end
 -- les 5 derniers coups reçus (journal de combat) ; si le jeu le cache aux addons, rien n'est dit
 local hits = {}
 local cleu = CreateFrame("Frame")
-local myGuid
-local function OnCLEU()
-    if not CombatLogGetCurrentEventInfo then return end
-    -- des milliers d'événements par minute en combat : aucune table créée ici
-    local ok, _, sub, _, _, srcName, _, _, dst, _, _, _, a12, a13, _, a15 = pcall(CombatLogGetCurrentEventInfo)
-    if not ok or not (Plain(dst) and dst and dst == myGuid) then return end
-    local spell, amount
-    if sub == "SWING_DAMAGE" then spell, amount = T("Coup", "Melee"), a12
-    elseif sub == "SPELL_DAMAGE" or sub == "SPELL_PERIODIC_DAMAGE" or sub == "RANGE_DAMAGE" then spell, amount = a13, a15
-    else return end
-    if not (Plain(amount) and Plain(spell) and Plain(srcName)) or type(amount) ~= "number" then return end
-    hits[#hits + 1] = { src = srcName or "?", spell = spell or "?", n = amount, t = GetTime() }
+-- (corrigé le 24/12) le journal de combat est interdit aux addons sur ce client : s'y brancher affichait
+-- « ChillQuest a été bloqué ». On lit UNIT_COMBAT (les chiffres de dégâts du portrait) ; l'attaquant = la cible.
+local function OnHit(unit, action, _, amount)
+    if unit ~= "player" or not (Plain(action) and Plain(amount)) then return end
+    if action ~= "WOUND" or type(amount) ~= "number" or amount <= 0 then return end
+    local src = UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") and UnitName("target")
+    if not Plain(src) then src = nil end
+    hits[#hits + 1] = { src = src or "?", spell = T("Coup", "Melee"), n = amount, t = GetTime() }
     if #hits > 5 then table.remove(hits, 1) end
 end
-cleu:SetScript("OnEvent", function() safe("mort", OnCLEU) end)
+cleu:SetScript("OnEvent", function(_, _, ...) safe("mort", OnHit, ...) end)
 local function DeathOn()
     if not (DB and On_("death")) then cleu:UnregisterAllEvents() return end
-    myGuid = UnitGUID and UnitGUID("player")
-    pcall(cleu.RegisterEvent, cleu, "COMBAT_LOG_EVENT_UNFILTERED")
+    if cleu.RegisterUnitEvent then pcall(cleu.RegisterUnitEvent, cleu, "UNIT_COMBAT", "player")
+    else pcall(cleu.RegisterEvent, cleu, "UNIT_COMBAT") end
 end
 CQ.DeathRecapOn = function() safe("mort", DeathOn) end
 On("PLAYER_LOGIN", CQ.DeathRecapOn)

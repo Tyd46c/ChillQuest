@@ -9387,3 +9387,16 @@ class GlobalesDuJeu(unittest.TestCase):
                         if motif.match(ligne):
                             fautes.append("%s:%d %s" % (nom, n, ligne.strip()))
         self.assertEqual(fautes, [])
+
+    def test_pas_de_journal_de_combat(self):
+        """Vu le 24/12 : s'inscrire à COMBAT_LOG_EVENT_UNFILTERED est interdit aux addons sur ce client
+        (« ChillQuest a été bloqué à cause d'une action... »). Aucun fichier ne doit s'y brancher."""
+        fautes = []
+        for nom in sorted(os.listdir(ADDON)):
+            if nom.endswith(".lua"):
+                with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
+                    for n, ligne in enumerate(f, 1):
+                        code = ligne.split("--")[0]
+                        if "COMBAT_LOG_EVENT" in code or "CombatLogGetCurrentEventInfo" in code:
+                            fautes.append("%s:%d" % (nom, n))
+        self.assertEqual(fautes, [])
