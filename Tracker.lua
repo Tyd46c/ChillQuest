@@ -102,7 +102,12 @@ headLine:SetColorTexture(1, 0.82, 0, 0.35)
 local menu = CreateFrame("Frame", "ChillQuestTrackerFilters", UIParent, "BackdropTemplate")
 menu:SetFrameStrata("DIALOG")
 menu:Hide()
+menu:EnableMouse(true)
+menu.bg = menu:CreateTexture(nil, "BACKGROUND")        -- un fond plein (vu le 24/12 : sans lui, la liste se voyait au travers)
+menu.bg:SetAllPoints()
+menu.bg:SetColorTexture(0.05, 0.05, 0.07, 1)
 if CQ.Skin then CQ.Skin(menu, false, true) end
+if menu.bg.SetVertexColor then menu.bg:SetVertexColor(1, 1, 1, 1) end
 local CHECK = "|TInterface\\Buttons\\UI-CheckBox-Check:16:16:0:0|t"
 local FILTERS = {
     { "zoneOnly", "Seulement cette zone", "This zone only" },
@@ -124,11 +129,11 @@ do
     local list = {}
     for _, f in ipairs(FILTERS) do list[#list + 1] = f end
     list[#list + 1] = { fold = true }
-    local y = -8
+    local y = -12
     for _, f in ipairs(list) do
         local b = CreateFrame("Button", nil, menu)
-        b:SetSize(196, 20)
-        b:SetPoint("TOPLEFT", 8, y)
+        b:SetSize(216, 20)
+        b:SetPoint("TOPLEFT", 12, y)
         b.txt = b:CreateFontString(nil, "OVERLAY")
         b.txt:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
         b.txt:SetPoint("LEFT", 2, 0)
@@ -152,7 +157,7 @@ do
         menu.rows[#menu.rows + 1] = { b = b, txt = b.txt, f = f }
         y = y - 21
     end
-    menu:SetSize(212, -y + 8)
+    menu:SetSize(240, -y + 12)
 end
 
 local filterBtn = CreateFrame("Button", "ChillQuestTrackerFilterButton", frame)
