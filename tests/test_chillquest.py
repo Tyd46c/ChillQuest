@@ -1285,6 +1285,58 @@ class FlecheAuSol(Base):
         self.assertIn("4 fois moins vite", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_aides_de_jeu_armes_xp_invitations_metiers_mort(self):
+        """Demandé le 24/12 : compétences d'arme, meilleurs monstres, invitations, recharges de métier, mort."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            UnitLevel = function() return 40 end
+            SIM.skills = { { 'Compétences d\\'armes', true, true, 0, 0, 0, 0 }, { 'Bâtons', false, false, 150, 0, 0, 200 },
+                           { 'Épées', false, false, 198, 0, 0, 200 }, { 'Couture', false, false, 150, 0, 0, 225 } }
+            GetNumSkillLines = function() return #SIM.skills end
+            GetSkillLineInfo = function(i) return unpack(SIM.skills[i]) end
+            GetInventoryItemLink = function(u, s) if s == 16 then return 'item:1' end end
+            GetItemInfo = function() return 'Bâton', 'item:1', 2, 40, 35, 'Arme', 'Bâtons' end
+            C_Item.GetItemInfo = GetItemInfo
+        """)
+        self.jeu.run("SIM.ns.SkillReminder()")
+        self.assertIn("Bâtons 150 / 200", self.jeu.sortie())
+        self.assertNotIn("Épées 198", self.jeu.sortie())
+        self.jeu.run("GameTooltip:ClearLines() SIM.ns.AssistTip(GameTooltip)")
+        # meilleurs monstres de la zone
+        self.jeu.run("""
+            SIM.playerMap = 1429
+            COMBATLOG_XPGAIN_FIRSTPERSON = '%s meurt, vous gagnez %d points d\\'expérience.'""")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.jeu.sim.advance(30)
+        self.jeu.sim.fire("CHAT_MSG_COMBAT_XP_GAIN", "Loup meurt, vous gagnez 100 points d'expérience.")
+        self.jeu.sim.advance(10)
+        self.jeu.sim.fire("CHAT_MSG_COMBAT_XP_GAIN", "Sanglier meurt, vous gagnez 100 points d'expérience.")
+        self.assertEqual(self.jeu.eval("SIM.ns.BestMobsHere(3)[1][1]"), "Sanglier")
+        self.assertEqual(self.jeu.eval("math.floor(SIM.ns.BestMobsHere(3)[1][2])"), 600)
+        # invitations : éteint au départ, puis seulement les amis
+        self.jeu.run("SIM.accepted = 0 AcceptGroup = function() SIM.accepted = SIM.accepted + 1 end "
+                     "C_FriendList = C_FriendList or {} C_FriendList.IsFriend = function(g) return g == 'Player-1-ami' end")
+        self.jeu.sim.fire("PARTY_INVITE_REQUEST", "Ami", False, False, False, True, False, "Player-1-ami")
+        self.assertEqual(self.jeu.eval("SIM.accepted"), 0)
+        self.jeu.run("ChillQuestDB.assist.invite = true")
+        self.jeu.sim.fire("PARTY_INVITE_REQUEST", "Inconnu", False, False, False, True, False, "Player-1-x")
+        self.jeu.sim.fire("PARTY_INVITE_REQUEST", "Ami", False, False, False, True, False, "Player-1-ami")
+        self.assertEqual(self.jeu.eval("SIM.accepted"), 1)
+        # recharge de métier : prête de nouveau
+        self.jeu.run("""
+            IsPlayerSpell = function(id) return id == 18560 end
+            SIM.cdEnd = GetTime() + 30
+            C_Spell.GetSpellCooldown = function(id) if GetTime() < SIM.cdEnd then return { startTime = SIM.cdEnd - 3600, duration = 3600 } end return { startTime = 0, duration = 0 } end
+            SIM.ns.ProfTick()""")
+        self.jeu.sim.advance(40)
+        self.jeu.run("SIM.ns.ProfTick()")
+        self.assertIn("Étoffe lunaire : de nouveau prête !", self.jeu.sortie())
+        # mort : les derniers coups
+        self.jeu.run("SIM.ns.DeathHit('Mystique Bloodscalp', 'Coup', 85) SIM.ns.DeathHit('Mystique Bloodscalp', 'Boule de feu', 312)")
+        self.jeu.sim.fire("PLAYER_DEAD")
+        self.assertIn("Tué par Mystique Bloodscalp : Boule de feu 312, Coup 85", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_grande_icone_quand_un_sort_est_pret(self):
         """Idée du 23/12 (Cooldown Pulse) : un sort à long temps de recharge redevient prêt."""
         self.jeu.connexion()

@@ -369,6 +369,7 @@ clock:SetScript("OnEnter", function(self)
     end
     if CQ.InstanceTip then safe("donjons", CQ.InstanceTip, GameTooltip) end        -- Instances.lua
     if CQ.StatsTip then safe("caractéristiques", CQ.StatsTip, GameTooltip) end      -- Stats.lua
+    if CQ.AssistTip then safe("aides", CQ.AssistTip, GameTooltip) end              -- Assist.lua
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(T("Clic droit : 12h / 24h", "Right-click: 12h / 24h"), 0.6, 0.6, 0.6)
     GameTooltip:AddLine(T("Glisser : déplacer", "Drag: move"), 0.6, 0.6, 0.6)

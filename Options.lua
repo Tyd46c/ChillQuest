@@ -1921,6 +1921,26 @@ local function BuildOptions()
     Toggle(p, "Rappel d'XP reposée", "Rested XP reminder", g, s,
         "En te déconnectant hors d'une auberge ou d'une ville : un rappel que l'XP reposée y monte 4 fois moins vite.",
         "When you log out outside an inn or a city: a reminder that rested XP builds 4 times slower there.")
+    g, s = A("skills")
+    Toggle(p, "Compétences d'arme", "Weapon skills", g, s,
+        "Dans l'infobulle de l'horloge : tes compétences d'arme pas au maximum ; et un rappel (une fois par niveau) quand celle d'une arme que tu portes a 25 points de retard.",
+        "In the clock tooltip: your weapon skills not at max; and a reminder (once per level) when a weapon you wear is 25 points behind.")
+    g, s = A("best")
+    Toggle(p, "Les monstres qui rapportent le plus", "Monsters that pay best", g, s,
+        "Dans l'infobulle de l'horloge : les 3 monstres de la zone qui t'ont donné le plus d'XP par minute de combat.",
+        "In the clock tooltip: the 3 monsters of the zone that gave you the most XP per minute of combat.")
+    Toggle(p, "Accepter les invitations des amis", "Accept invites from friends", function() return DB.assist.invite == true end,
+        function(v) DB.assist.invite = v end,
+        "Une invitation de groupe d'un ami ou de ta guilde est acceptée toute seule. Celles des inconnus restent comme avant.",
+        "A group invite from a friend or your guild is accepted by itself. Those from strangers stay as before.")
+    g, s = A("profcd")
+    Toggle(p, "Recharges de métier", "Profession cooldowns", g, s,
+        "Transmutation, Étoffe lunaire, Sel raffiné : un message quand elles sont de nouveau prêtes, et celles de tous tes personnages dans l'infobulle de l'horloge.",
+        "Transmute, Mooncloth, Refined salt: a message when they are ready again, and those of all your characters in the clock tooltip.")
+    g, s = A("death")
+    Toggle(p, "Pourquoi je suis mort", "Why I died", g, function(v) s(v) CQ.DeathRecapOn() end,
+        "À ta mort : qui t'a tué et ses derniers coups (si le jeu donne le journal de combat aux addons).",
+        "When you die: who killed you and the last hits (if the game gives the combat log to addons).")
     Heading(p, "Objets : prix et infobulles", "Items: prices and tooltips")
     Mod(p, "usedin")
     Mod(p, "sellprice")

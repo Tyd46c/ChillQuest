@@ -121,7 +121,10 @@ On("CHAT_MSG_COMBAT_XP_GAIN", function(msg)
         if not p then return end
         local name, xp = msg:match(p)
         xp = tonumber(xp)
-        if name and xp and xp > 0 then DB.xpMobs[name] = xp end
+        if name and xp and xp > 0 then
+            DB.xpMobs[name] = xp
+            if CQ.NoteXpRate then CQ.NoteXpRate(name, xp) end
+        end
         UpdateKills()
     end)
 end)
@@ -387,3 +390,257 @@ On("PLAYER_CAMPING", function()
             "You are not in an inn or a city: your rested XP will build 4 times slower.") .. "|r")
     end)
 end)
+
+------------------------------------------------------------------ 7. compétences d'arme (demandé le 24/12)
+-- En vanilla, une compétence d'arme basse fait rater tes coups. Les compétences d'arme et la défense sont les
+-- lignes dont le maximum vaut 5 fois ton niveau. Rappel (une fois par niveau) pour les armes que tu portes.
+local function WeaponSkills()
+    local out = {}
+    if not (GetNumSkillLines and GetSkillLineInfo) then return out end
+    local lvl = UnitLevel("player") or 1
+    local okN, n = pcall(GetNumSkillLines)
+    if not (okN and type(n) == "number") then return out end
+    for i = 1, n do
+        local ok, name, header, _, rank, _, _, max = pcall(GetSkillLineInfo, i)
+        if ok and not header and type(name) == "string" and type(rank) == "number" and max == 5 * lvl then
+            out[#out + 1] = { name = name, rank = rank, max = max }
+        end
+    end
+    return out
+end
+CQ.WeaponSkills = WeaponSkills
+local function WornTypes()
+    local t = {}
+    for _, slot in ipairs({ 16, 17, 18 }) do
+        local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+        if link then
+            local info = { (C_Item and C_Item.GetItemInfo or GetItemInfo)(link) }
+            if type(info[7]) == "string" then t[#t + 1] = info[7] end
+        end
+    end
+    return t
+end
+local function Worn(skill, types)
+    for _, s in ipairs(types) do
+        if s == skill or s:find(skill, 1, true) == 1 or skill:find(s, 1, true) == 1 then return true end
+    end
+    return false
+end
+local function SkillReminder()
+    if not (DB and On_("skills")) then return end
+    local lvl = UnitLevel("player") or 1
+    if DB.assist.skillWarned == lvl then return end
+    local types, late = WornTypes(), {}
+    for _, s in ipairs(WeaponSkills()) do
+        if s.max - s.rank >= 25 and Worn(s.name, types) then late[#late + 1] = string.format("%s %d / %d", s.name, s.rank, s.max) end
+    end
+    if #late == 0 then return end
+    DB.assist.skillWarned = lvl
+    Print("|cffffd100" .. T("Compétence d'arme en retard : ", "Weapon skill lagging behind: ") .. table.concat(late, ", ")
+        .. T(". Frappe un peu avec : sinon tes coups ratent plus souvent.", ". Hit things with it a bit: otherwise you miss more often.") .. "|r")
+end
+CQ.SkillReminder = function() safe("compétences", SkillReminder) end
+On("PLAYER_LEVEL_UP", function() C_Timer.After(3, CQ.SkillReminder) end)
+On("PLAYER_ENTERING_WORLD", function() C_Timer.After(12, CQ.SkillReminder) end)
+
+------------------------------------------------------------------ 8. les monstres qui rapportent le plus
+-- XP par minute de combat, par monstre et par zone (le temps depuis le début du combat ou le monstre d'avant)
+local fightFrom
+On("PLAYER_REGEN_DISABLED", function() fightFrom = GetTime() end)
+local function NoteRate(name, xp)
+    if not (DB and fightFrom and On_("best")) then return end
+    local secs = math.max(3, GetTime() - fightFrom)
+    fightFrom = GetTime()
+    local m = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    if not m then return end
+    DB.xpRates = DB.xpRates or {}
+    DB.xpRates[m] = DB.xpRates[m] or {}
+    local e = DB.xpRates[m][name] or { xp = xp, secs = secs, n = 0 }
+    e.n = math.min(10, e.n + 1)
+    e.xp = xp
+    e.secs = e.secs + (secs - e.secs) / e.n                 -- moyenne des 10 derniers, à peu près
+    DB.xpRates[m][name] = e
+end
+CQ.NoteXpRate = NoteRate
+local function BestHere(k)
+    local m = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local list = {}
+    for name, e in pairs((DB.xpRates or {})[m or 0] or {}) do list[#list + 1] = { name, e.xp * 60 / e.secs } end
+    table.sort(list, function(a, b) return a[2] > b[2] end)
+    while #list > (k or 3) do table.remove(list) end
+    return list
+end
+CQ.BestMobsHere = BestHere
+
+------------------------------------------------------------------ 9. invitations des amis et de la guilde
+-- éteint au départ ; une invitation d'un inconnu reste comme avant
+local function Trusted(name, guid)
+    if guid and Plain(guid) then
+        if C_FriendList and C_FriendList.IsFriend then local ok, f = pcall(C_FriendList.IsFriend, guid) if ok and f then return true end end
+        if IsGuildMember then local ok, g = pcall(IsGuildMember, guid) if ok and g then return true end end
+        if C_BattleNet and C_BattleNet.GetGameAccountInfoByGUID then
+            local ok, i = pcall(C_BattleNet.GetGameAccountInfoByGUID, guid)
+            if ok and i then return true end
+        end
+    end
+    if name and C_FriendList and C_FriendList.GetFriendInfo then
+        local ok, i = pcall(C_FriendList.GetFriendInfo, name)
+        if ok and i then return true end
+    end
+    return false
+end
+On("PARTY_INVITE_REQUEST", function(name, _, _, _, _, _, guid)
+    safe("invitations", function()
+        if not (DB and DB.assist.invite == true) or not (Plain(name) and name) then return end
+        if not Trusted(name, guid) then return end
+        if AcceptGroup then AcceptGroup() end
+        if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end
+        Print(string.format(T("Invitation de %s acceptée (ami ou guilde).", "Invite from %s accepted (friend or guild)."), name))
+    end)
+end)
+
+------------------------------------------------------------------ 10. recharges de métier
+-- [nom affiché] = sorts (le premier connu sert) ; le sel : objet (Saupoudreuse de sel)
+local PROFCD = {
+    { fr = "Transmutation", en = "Transmute", spells = { 17187, 11479, 11480, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 } },
+    { fr = "Étoffe lunaire", en = "Mooncloth", spells = { 18560 } },
+    { fr = "Sel raffiné", en = "Refined salt", item = 15846 },
+}
+local function Char() return (UnitName("player") or "?") end
+local function CdLeft(e)
+    if e.spells then
+        for _, id in ipairs(e.spells) do
+            if Known(id) then
+                if not (C_Spell and C_Spell.GetSpellCooldown) then return nil end
+                local ok, c = pcall(C_Spell.GetSpellCooldown, id)
+                if not (ok and type(c) == "table" and Plain(c.startTime) and Plain(c.duration)) then return nil end
+                if (c.startTime or 0) == 0 or (c.duration or 0) <= 1.5 then return 0 end
+                return math.max(0, c.startTime + c.duration - GetTime())
+            end
+        end
+    elseif e.item and GetItemCount and GetItemCount(e.item) > 0 then
+        local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+        if not f then return nil end
+        local ok, s, d = pcall(f, e.item)
+        if not (ok and Plain(s) and Plain(d)) then return nil end
+        if (s or 0) == 0 then return 0 end
+        return math.max(0, s + d - GetTime())
+    end
+end
+local function ScanProf()
+    if not (DB and On_("profcd")) then return end
+    DB.profCD = DB.profCD or {}
+    local mine = DB.profCD[Char()] or {}
+    for _, e in ipairs(PROFCD) do
+        local left = CdLeft(e)
+        if left then
+            mine[e.fr] = time() + math.floor(left)
+        end
+    end
+    DB.profCD[Char()] = mine
+end
+CQ.ScanProfCD = function() safe("recharges", ScanProf) end
+local notified = {}
+local function ProfTick()
+    if not (DB and On_("profcd")) then return end
+    ScanProf()
+    for _, e in ipairs(PROFCD) do
+        local at = (DB.profCD[Char()] or {})[e.fr]
+        if at then
+            if at <= time() and notified[e.fr] == false then
+                Print("|cff55ff55" .. string.format(T("%s : de nouveau prête !", "%s: ready again!"), T(e.fr, e.en)) .. "|r")
+            end
+            notified[e.fr] = at <= time()
+        end
+    end
+end
+CQ.ProfTick = function() safe("recharges", ProfTick) end
+On("PLAYER_ENTERING_WORLD", function() C_Timer.After(10, CQ.ProfTick) end)
+On("TRADE_SKILL_CLOSE", function() C_Timer.After(1, CQ.ScanProfCD) end)
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, CQ.ProfTick) end
+
+------------------------------------------------------------------ 11. pourquoi je suis mort
+-- les 5 derniers coups reçus (journal de combat) ; si le jeu le cache aux addons, rien n'est dit
+local hits = {}
+local cleu = CreateFrame("Frame")
+local myGuid
+local function OnCLEU()
+    if not CombatLogGetCurrentEventInfo then return end
+    local r = { pcall(CombatLogGetCurrentEventInfo) }
+    if not r[1] then return end
+    local sub, srcName, dst = r[3], r[6], r[9]
+    if not (Plain(dst) and dst and dst == myGuid) then return end
+    local spell, amount
+    if sub == "SWING_DAMAGE" then spell, amount = T("Coup", "Melee"), r[13]
+    elseif sub == "SPELL_DAMAGE" or sub == "SPELL_PERIODIC_DAMAGE" or sub == "RANGE_DAMAGE" then spell, amount = r[14], r[16]
+    else return end
+    if not (Plain(amount) and Plain(spell) and Plain(srcName)) or type(amount) ~= "number" then return end
+    hits[#hits + 1] = { src = srcName or "?", spell = spell or "?", n = amount, t = GetTime() }
+    if #hits > 5 then table.remove(hits, 1) end
+end
+cleu:SetScript("OnEvent", function() safe("mort", OnCLEU) end)
+local function DeathOn()
+    if not (DB and On_("death")) then cleu:UnregisterAllEvents() return end
+    myGuid = UnitGUID and UnitGUID("player")
+    pcall(cleu.RegisterEvent, cleu, "COMBAT_LOG_EVENT_UNFILTERED")
+end
+CQ.DeathRecapOn = function() safe("mort", DeathOn) end
+On("PLAYER_LOGIN", CQ.DeathRecapOn)
+CQ.DeathHit = function(src, spell, n) hits[#hits + 1] = { src = src, spell = spell, n = n, t = GetTime() } end
+On("PLAYER_DEAD", function()
+    safe("mort", function()
+        if not On_("death") or #hits == 0 then return end
+        local recent = {}
+        for _, h in ipairs(hits) do if GetTime() - h.t < 15 then recent[#recent + 1] = h end end
+        if #recent == 0 then return end
+        local parts = {}
+        for i = #recent, 1, -1 do parts[#parts + 1] = string.format("%s %d", recent[i].spell, recent[i].n) end
+        Print("|cffff7777" .. string.format(T("Tué par %s : %s", "Killed by %s: %s"), recent[#recent].src, table.concat(parts, ", ")) .. "|r")
+        hits = {}
+    end)
+end)
+
+------------------------------------------------------------------ l'infobulle de l'horloge
+CQ.AssistTip = function(tip)
+    if not DB then return end
+    if On_("skills") then
+        local late = {}
+        for _, s in ipairs(WeaponSkills()) do if s.rank < s.max then late[#late + 1] = s end end
+        if #late > 0 then
+            tip:AddLine(" ")
+            tip:AddLine(T("Compétences d'arme", "Weapon skills"), 1, 0.82, 0)
+            for _, s in ipairs(late) do
+                local r, g = 1, 1
+                if s.max - s.rank >= 25 then r, g = 1, 0.5 end
+                tip:AddDoubleLine(s.name, s.rank .. " / " .. s.max, 1, 1, 1, r, g, g == 1 and 1 or 0.3)
+            end
+        end
+    end
+    if On_("best") then
+        local best = BestHere(3)
+        if #best > 0 then
+            tip:AddLine(" ")
+            tip:AddLine(T("Ici, ce qui rapporte le plus", "Here, what pays best"), 1, 0.82, 0)
+            for _, b in ipairs(best) do tip:AddDoubleLine(b[1], string.format(T("%d XP/min", "%d XP/min"), math.floor(b[2] + 0.5)), 1, 1, 1, 1, 1, 1) end
+        end
+    end
+    if On_("profcd") and DB.profCD then
+        local lines = {}
+        for who, list in pairs(DB.profCD) do
+            for _, e in ipairs(PROFCD) do
+                local at = list[e.fr]
+                if at then
+                    local left = at - time()
+                    lines[#lines + 1] = { who .. " - " .. T(e.fr, e.en), left <= 0 and T("prête", "ready")
+                        or string.format(T("dans %d h %02d", "in %d h %02d"), math.floor(left / 3600), math.floor(left % 3600 / 60)) }
+                end
+            end
+        end
+        if #lines > 0 then
+            table.sort(lines, function(a, b) return a[1] < b[1] end)
+            tip:AddLine(" ")
+            tip:AddLine(T("Recharges de métier", "Profession cooldowns"), 1, 0.82, 0)
+            for _, l in ipairs(lines) do tip:AddDoubleLine(l[1], l[2], 1, 1, 1, 1, 1, 1) end
+        end
+    end
+end
