@@ -1148,6 +1148,7 @@ class FlecheAuSol(Base):
             UnitIsDeadOrGhost = function() return false end
             SIM.buffs = {}
             SIM.ns.GetUnitAura = function(u, i, f) if u == 'target' then return SIM.buffs[i] end end
+            C_UnitAuras.GetAuraDataBySpellName = function(u, n) for i = 1, 40 do local d = SIM.ns.GetUnitAura(u, i, 'HELPFUL') if not d then return nil end if d.name == n then return d end end end
         """)
         self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
         self.assertTrue(self.jeu.eval("ChillQuestBuffOther:IsShown()"))
@@ -1181,6 +1182,7 @@ class FlecheAuSol(Base):
             UnitInRange = function() return true, true end
             SIM.has = { player = true }
             SIM.ns.GetUnitAura = function(u, i) if i == 1 and SIM.has[u] then return { name = 'Intelligence des Arcanes' } end end
+            C_UnitAuras.GetAuraDataBySpellName = function(u, n) for i = 1, 40 do local d = SIM.ns.GetUnitAura(u, i, 'HELPFUL') if not d then return nil end if d.name == n then return d end end end
         """)
         self.jeu.sim.fire("GROUP_ROSTER_UPDATE")
         self.jeu.sim.advance(1)
@@ -9370,5 +9372,18 @@ class GlobalesDuJeu(unittest.TestCase):
                 with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
                     for n, ligne in enumerate(f, 1):
                         if not ligne.lstrip().startswith("--") and motif.search(ligne):
+                            fautes.append("%s:%d %s" % (nom, n, ligne.strip()))
+        self.assertEqual(fautes, [])
+
+    def test_pas_de_resultats_perdus(self):
+        """Vu le 24/12 : « local _, family = f and f(bag) » ne garde que le 1er résultat (family toujours nil :
+        sacs spéciaux jamais reconnus ; idem pour les dégâts du familier). Écrire plutôt : if f then _, family = f(bag) end."""
+        motif = re.compile(r"^\s*local\s+\w+\s*,\s*\w+[^=,]*=\s*[\w\.]+\s+and\s+[\w\.:]+\([^,]*$")
+        fautes = []
+        for nom in sorted(os.listdir(ADDON)):
+            if nom.endswith(".lua"):
+                with open(os.path.join(ADDON, nom), encoding="utf-8") as f:
+                    for n, ligne in enumerate(f, 1):
+                        if motif.match(ligne):
                             fautes.append("%s:%d %s" % (nom, n, ligne.strip()))
         self.assertEqual(fautes, [])

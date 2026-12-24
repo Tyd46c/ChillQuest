@@ -160,7 +160,8 @@ local function SpecialTitle(group, items)
             seen[bag] = true
             local name = Box.GetBagName and Box.GetBagName(bag)
             names[#names + 1] = (type(name) == "string" and name ~= "") and name or string.format(T("Sac %d", "Bag %d"), bag)
-            local _, family = Box.GetContainerNumFreeSlots and Box.GetContainerNumFreeSlots(bag)
+            local _, family
+            if Box.GetContainerNumFreeSlots then _, family = Box.GetContainerNumFreeSlots(bag) end   -- (corrigé le 24/12 : « a and f() » ne gardait que le 1er résultat)
             local f = FAMILY_TEXT[family]
             only = (only == nil) and (f and T(f[1], f[2]) or false) or (only == (f and T(f[1], f[2])) and only or false)
         end
@@ -1493,7 +1494,8 @@ end
 -- ce sac peut-il prendre cet objet ? (sac ordinaire, ou sac spécial de la bonne famille)
 local function Accepts(bag, id, group)
     if REAGENT_BAG and bag == REAGENT_BAG then return group == "trade" end
-    local _, family = Box.GetContainerNumFreeSlots and Box.GetContainerNumFreeSlots(bag)
+    local _, family
+    if Box.GetContainerNumFreeSlots then _, family = Box.GetContainerNumFreeSlots(bag) end   -- (corrigé le 24/12 : « a and f() » ne gardait que le 1er résultat)
     if type(family) ~= "number" or family == 0 then return true end
     local f = C_Item and C_Item.GetItemFamily and C_Item.GetItemFamily(id)
     return type(f) == "number" and bit and bit.band and bit.band(f, family) ~= 0 or false
@@ -1550,7 +1552,8 @@ local function MoveStep()
     local plainBag = {}
     for _, t in ipairs(empty) do
         if plainBag[t.bag] == nil then
-            local _, family = Box.GetContainerNumFreeSlots and Box.GetContainerNumFreeSlots(t.bag)
+            local _, family
+            if Box.GetContainerNumFreeSlots then _, family = Box.GetContainerNumFreeSlots(t.bag) end   -- (corrigé le 24/12 : « a and f() » ne gardait que le 1er résultat)
             plainBag[t.bag] = not (type(family) == "number" and family ~= 0)
         end
     end

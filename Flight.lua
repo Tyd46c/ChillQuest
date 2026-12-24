@@ -53,7 +53,11 @@ end
 HookTaxi()
 On("TAXIMAP_OPENED", HookTaxi)
 
-function bar.Tick(self)
+local acc = 0
+function bar.Tick(self, dt)
+    acc = acc + (dt or 1)
+    if acc < 0.2 then return end                 -- 5 fois par seconde suffit
+    acc = 0
     local onTaxi = UnitOnTaxi and UnitOnTaxi("player")
     if pending and onTaxi then                                     -- décollage
         local key = pending.from .. " > " .. pending.to

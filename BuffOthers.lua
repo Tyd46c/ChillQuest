@@ -25,7 +25,7 @@ local function Busy() return InCombatLockdown and InCombatLockdown() end
 local function Same(a, b)
     if not UnitIsUnit then return a == b end
     local ok, r = pcall(UnitIsUnit, a, b)
-    return ok and r and true or false
+    return ok and CQ.Plain(r) and r and true or false
 end
 
 local btn = CreateFrame("Button", "ChillQuestBuffOther", UIParent, "SecureActionButtonTemplate")
@@ -59,12 +59,23 @@ local function Place()
     btn:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
 end
 
+-- en raid, ceci est appelé pour 40 joueurs : une seule question au jeu par joueur quand c'est possible.
+-- Une valeur que le jeu cache (« secrète ») : on fait comme si le buff était là (pas de bouton au hasard).
 local function HasBuff(unit, name)
+    if C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
+        local ok, d = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, name, "HELPFUL")
+        if ok then
+            if not CQ.Plain(d) then return true end
+            return d ~= nil
+        end
+    end
     local get = CQ.GetUnitAura
     if not get then return true end
     for i = 1, 40 do
-        local d = get(unit, i, "HELPFUL")
+        local ok, d = pcall(get, unit, i, "HELPFUL")
+        if not ok or not CQ.Plain(d) then return true end
         if not d then return false end
+        if not CQ.Plain(d.name) then return true end
         if d.name == name then return true end
     end
     return false

@@ -157,9 +157,13 @@ cc.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 cc.text:SetPoint("CENTER")
 if CQ.Movable then CQ.Movable(cc, "cc") end
 local function CCStop() cc:Hide() cc:SetScript("OnUpdate", nil) cc.run = nil end
-local function CCTick(self)
+local ccAcc = 0
+local function CCTick(self, dt)
     local r = self.run
     if not r then CCStop() return end
+    ccAcc = ccAcc + (dt or 1)
+    if ccAcc < 0.1 then return end                     -- 10 fois par seconde suffit
+    ccAcc = 0
     local left = r.ends - GetTime()
     if left <= 0 then CCStop() return end
     -- la cible est celle du contrôle et le jeu montre ses effets : contrôle cassé ?
@@ -518,7 +522,7 @@ local function CdLeft(e)
                 return math.max(0, c.startTime + c.duration - GetTime())
             end
         end
-    elseif e.item and GetItemCount and GetItemCount(e.item) > 0 then
+    elseif e.item and ((C_Item and C_Item.GetItemCount) or GetItemCount or function() return 0 end)(e.item) > 0 then
         local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
         if not f then return nil end
         local ok, s, d = pcall(f, e.item)
@@ -566,13 +570,12 @@ local cleu = CreateFrame("Frame")
 local myGuid
 local function OnCLEU()
     if not CombatLogGetCurrentEventInfo then return end
-    local r = { pcall(CombatLogGetCurrentEventInfo) }
-    if not r[1] then return end
-    local sub, srcName, dst = r[3], r[6], r[9]
-    if not (Plain(dst) and dst and dst == myGuid) then return end
+    -- des milliers d'événements par minute en combat : aucune table créée ici
+    local ok, _, sub, _, _, srcName, _, _, dst, _, _, _, a12, a13, _, a15 = pcall(CombatLogGetCurrentEventInfo)
+    if not ok or not (Plain(dst) and dst and dst == myGuid) then return end
     local spell, amount
-    if sub == "SWING_DAMAGE" then spell, amount = T("Coup", "Melee"), r[13]
-    elseif sub == "SPELL_DAMAGE" or sub == "SPELL_PERIODIC_DAMAGE" or sub == "RANGE_DAMAGE" then spell, amount = r[14], r[16]
+    if sub == "SWING_DAMAGE" then spell, amount = T("Coup", "Melee"), a12
+    elseif sub == "SPELL_DAMAGE" or sub == "SPELL_PERIODIC_DAMAGE" or sub == "RANGE_DAMAGE" then spell, amount = a13, a15
     else return end
     if not (Plain(amount) and Plain(spell) and Plain(srcName)) or type(amount) ~= "number" then return end
     hits[#hits + 1] = { src = srcName or "?", spell = spell or "?", n = amount, t = GetTime() }

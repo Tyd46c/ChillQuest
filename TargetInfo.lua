@@ -170,7 +170,7 @@ local function MissingDebuffs()
             out[#out + 1] = { name = name, icon = icon }
             if not warned[key .. name] then
                 warned[key .. name] = true
-                if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+                if DB and DB.sound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
             end
         else
             warned[key .. name] = nil
@@ -238,7 +238,7 @@ local function ShowStrip(list)
             seen[key .. e.name] = true
             if not stripHeard[key .. e.name] then
                 stripHeard[key .. e.name] = true
-                if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+                if DB and DB.sound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
             end
         else
             b:Hide()
@@ -458,7 +458,7 @@ local function UpdateMine()
                     seen[e.name] = true
                     if not heard[e.name] then
                         heard[e.name] = true
-                        if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+                        if DB and DB.sound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
                     end
                 end
             end

@@ -8,3 +8,9 @@
 - **Encore des aides** : compétences d'arme en retard (rappel une fois par niveau, et dans l'infobulle de l'horloge) ; les monstres de la zone qui rapportent le plus d'XP par minute ; accepter tout seul les invitations des amis et de la guilde (éteint au départ) ; recharges de métier (Transmutation, Étoffe lunaire, Sel raffiné) de tous tes personnages ; à ta mort, qui t'a tué et ses derniers coups.
 - **« Bois d'abord ! »** : hors combat, un monstre ciblé et moins de 40 % de mana, un bouton avec ta meilleure boisson. **Résumé du donjon** en y entrant : ses quêtes de ton journal. **Rappel de pause** toutes les 2 heures (éteint au départ).
 - **Dissipation du groupe plus voyante** : le carré du joueur touché clignote en jaune, et son nom s'affiche en gros au centre (« Ana : à dissiper ! »).
+
+**Corrigé (relecture du code)**
+- **Sacs** : les sacs spéciaux (bourse d'herbes, carquois, sac d'âmes...) n'étaient jamais reconnus ; leur groupe à part marche maintenant.
+- **Familier du chasseur** : les dégâts selon son humeur s'affichent enfin dans l'infobulle.
+- Plusieurs sons respectent maintenant le réglage général du son.
+- Plus léger : le cadre de buff de groupe en raid, le minuteur des contrôles, la barre de vol et la lecture du journal de combat demandent beaucoup moins de travail au jeu.

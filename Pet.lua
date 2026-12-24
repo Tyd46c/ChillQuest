@@ -52,7 +52,8 @@ local function Setup()
     btn:SetAttribute("spell", FEED_PET)
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        local mood, damage = GetPetHappiness and GetPetHappiness()
+        local mood, damage
+        if GetPetHappiness then mood, damage = GetPetHappiness() end   -- (corrigé le 24/12 : le 2e résultat était perdu)
         local m = MOODS[mood or 0]
         GameTooltip:AddLine(T("Humeur du familier : ", "Pet mood: ") .. (m and T(m[1], m[2]) or "?"), 1, 1, 1)
         if damage then GameTooltip:AddLine(string.format(T("Dégâts : %d %%", "Damage: %d%%"), damage), 0.8, 0.8, 0.8) end

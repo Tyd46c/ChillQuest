@@ -24,7 +24,7 @@ local function Notify(link, where)
     local msg = string.format(T("Objet souhaité %s : %s !", "Wished item %s: %s!"), where, link)
     Print(msg)
     if UIErrorsFrame and UIErrorsFrame.AddMessage then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, msg, 1, 0.82, 0) end
-    if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+    if DB and DB.sound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
 end
 CQ.WishNotify = Notify
 
