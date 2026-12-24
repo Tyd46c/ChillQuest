@@ -12,4 +12,5 @@
 	<Binding name="CHILLQUEST_FIND" category="ADDONS">ChillQuest_Binding("FIND")</Binding>
 	<Binding name="CHILLQUEST_QUICK" category="ADDONS">ChillQuest_Binding("QUICK")</Binding>
 	<Binding name="CHILLQUEST_TALK" category="ADDONS">ChillQuest_Binding("TALK")</Binding>
+	<Binding name="CLICK ChillQuestNearestItem:LeftButton" category="ADDONS"/>
 </Bindings>

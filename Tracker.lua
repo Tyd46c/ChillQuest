@@ -58,19 +58,72 @@ local function QuestDist(id)
     if ok and type(d) == "number" and d >= 0 then return math.sqrt(d) end
 end
 
+-- étiquette courte, comme les sites de quêtes : + élite / groupe, D donjon, R raid, P JcJ (texte complet dans l'infobulle)
+local TAGS = { [1] = { "+", "Groupe", "Group" }, [81] = { "D", "Donjon", "Dungeon" }, [62] = { "R", "Raid", "Raid" },
+               [88] = { "R", "Raid", "Raid" }, [89] = { "R", "Raid", "Raid" }, [41] = { "P", "JcJ", "PvP" } }
+local function TagOf(e)
+    if C_QuestLog.GetQuestTagInfo then
+        local ok, info = pcall(C_QuestLog.GetQuestTagInfo, e.id)
+        if ok and type(info) == "table" then
+            local t = TAGS[info.tagID]
+            if t then return t[1], T(t[2], t[3]) .. ((e.group or 0) > 1 and (" " .. e.group) or "") end
+            if info.isElite then return "+", T("Élite", "Elite") end
+        end
+    end
+    if (e.group or 0) > 1 then return "+", T("Groupe", "Group") .. " " .. e.group end
+end
+local function XpOf(id)
+    if not GetQuestLogRewardXP then return nil end
+    local ok, xp = pcall(GetQuestLogRewardXP, id)
+    if ok and type(xp) == "number" and xp > 0 then return xp end
+end
+-- minuteur d'une quête chronométrée : l'heure de fin (GetTime), ou nil
+local function EndsAt(id)
+    if not C_QuestLog.GetTimeAllowed then return nil end
+    local ok, total, elapsed = pcall(C_QuestLog.GetTimeAllowed, id)
+    if ok and type(total) == "number" and total > 0 and type(elapsed) == "number" then return GetTime() + total - elapsed end
+end
+-- direction de la quête (N, NE, E...) d'après sa position sur ta carte, si le jeu la donne
+local DIRS = { { "E", "E" }, { "NE", "NE" }, { "N", "N" }, { "NO", "NW" }, { "O", "W" }, { "SO", "SW" }, { "S", "S" }, { "SE", "SE" } }
+local spots, spotsMap = {}, nil
+local function ReadSpots()
+    for k in pairs(spots) do spots[k] = nil end
+    local m, px, py = CQ.PlayerPos and CQ.PlayerPos()
+    spotsMap = m
+    if not (m and px and C_QuestLog.GetQuestsOnMap) then return end
+    local ok, list = pcall(C_QuestLog.GetQuestsOnMap, m)
+    if not (ok and type(list) == "table") then return end
+    local w, h = 1.5, 1
+    if C_Map and C_Map.GetMapWorldSize then
+        local okS, ww, hh = pcall(C_Map.GetMapWorldSize, m)
+        if okS and type(ww) == "number" and ww > 0 and type(hh) == "number" and hh > 0 then w, h = ww, hh end
+    end
+    for _, q in ipairs(list) do
+        if q.questID and q.x and q.y then
+            local a = math.atan2(-(q.y - py) * h, (q.x - px) * w)          -- 0 = est, vers le nord = +
+            spots[q.questID] = DIRS[(math.floor((a / (2 * math.pi)) * 8 + 0.5) % 8) + 1]
+        end
+    end
+end
+local pinLabel = function() return "|TInterface\\Buttons\\UI-CheckBox-Check:12:12:0:0:32:32:0:32:0:32:255:210:0|t" .. T("Épinglées", "Pinned") end
+local searchText                    -- la recherche en cours (en minuscules), nil : aucune
+
 local function Gather()
     local tr = DB.tracker
+    tr.pinned = tr.pinned or {}
+    ReadSpots()
     local zones, order, total, filtered = {}, {}, 0, 0
     for _, e in ipairs(CQ.questLog or {}) do               -- lu par Quests.lua : le journal n'est pas relu ici
         if not hiddenNow[e.id] then
             total = total + 1
             local lvl, ready = e.level or 0, e.ready and true or false
             local skip = (tr.hideGray and not ready and Gray(lvl)) or (tr.hideReady and ready) or (tr.onlyReady and not ready)
+                or (searchText and not tostring(e.title or ""):lower():find(searchText, 1, true))
                 or (tr.hideInstance and IsInstanceQuest(e))
             if skip then
                 filtered = filtered + 1
             else
-                local zone = e.zone or "?"
+                local zone = tr.pinned[e.id] and pinLabel() or (e.zone or "?")
                 if not zones[zone] then zones[zone] = {} order[#order + 1] = zone end
                 local item
                 if GetQuestLogSpecialItemInfo and e.index then
@@ -78,7 +131,10 @@ local function Gather()
                     if okI and link then item = { link = link, icon = icon } end
                 end
                 table.insert(zones[zone], { id = e.id, title = e.title, level = lvl, index = e.index, item = item, done = ready,
-                    dist = tr.sort == "distance" and QuestDist(e.id) or nil })
+                    dist = QuestDist(e.id), dir = spots[e.id], xp = XpOf(e.id), ends = EndsAt(e.id), pinned = tr.pinned[e.id],
+                    tag = nil, tagName = nil })
+                local q = zones[zone][#zones[zone]]
+                q.tag, q.tagName = TagOf(e)
             end
         end
     end
@@ -96,7 +152,9 @@ local function Gather()
     end
     local near = {}
     for _, z in ipairs(order) do near[z] = zones[z][1] and zones[z][1].dist or FAR end
+    local pinned = pinLabel()
     table.sort(order, function(a, b)
+        if (a == pinned) ~= (b == pinned) then return a == pinned end       -- les épinglées tout en haut
         if (a == here) ~= (b == here) then return a == here end
         if byDist and near[a] ~= near[b] then return near[a] < near[b] end
         return a < b
@@ -106,7 +164,7 @@ local function Gather()
     if tr.zoneOnly and here then
         local kept = {}
         for _, z in ipairs(order) do
-            if z == here then kept[#kept + 1] = z else elsewhere = elsewhere + #zones[z] end
+            if z == here or z == pinned then kept[#kept + 1] = z else elsewhere = elsewhere + #zones[z] end
         end
         order = kept
     end
@@ -161,6 +219,8 @@ local FILTERS = {
     { "onlyReady", "Seulement les quêtes à rendre", "Only quests to turn in", off = "hideReady" },
     { "hideInstance", "Cacher les quêtes de donjon / raid", "Hide dungeon / raid quests" },
     { "hideObj", "Cacher les objectifs", "Hide objectives" },
+    { "hideDist", "Cacher distances et directions", "Hide distances and directions" },
+    { "hideBar", "Cacher les barres de progression", "Hide progress bars" },
 }
 menu.rows = {}
 local function MenuPaint()
@@ -238,7 +298,118 @@ end)
 filterBtn:SetScript("OnLeave", CQ.TipHide)
 frame:HookScript("OnHide", function() menu:Hide() end)
 
-local texts, clicks, items, heads = {}, {}, {}, {}
+-- la recherche (demandée le 24/12) : la loupe à côté des filtres ouvre un champ ; Échap le vide et le ferme
+local search
+local function TopH() return TOP + ((search and search:IsShown()) and 22 or 0) end
+local searchBtn = CreateFrame("Button", "ChillQuestTrackerSearchButton", frame)
+searchBtn:SetSize(18, 18)
+searchBtn:SetPoint("RIGHT", filterBtn, "LEFT", -6, 0)
+searchBtn.icon = searchBtn:CreateTexture(nil, "ARTWORK")
+searchBtn.icon:SetAllPoints()
+searchBtn.icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
+searchBtn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+if CQ.Edge then CQ.Edge(searchBtn, 0.6, 0.55, 0.45, 0.9, 8, 2) end
+searchBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+do
+    local ok, eb = pcall(CreateFrame, "EditBox", "ChillQuestTrackerSearch", frame, "InputBoxTemplate")
+    if not (ok and eb) then eb = CreateFrame("EditBox", "ChillQuestTrackerSearch", frame) end
+    search = eb
+    eb:SetSize(WIDTH - 16, 18)
+    eb:SetPoint("TOPLEFT", 8, -TOP + 1)
+    eb:SetAutoFocus(false)
+    if eb.SetFontObject and ChatFontNormal then eb:SetFontObject(ChatFontNormal) end
+    eb:Hide()
+    local function Apply(self)
+        local s = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+        searchText = s ~= "" and s or nil
+        CQ.UpdateTracker()
+    end
+    eb:SetScript("OnTextChanged", Apply)
+    eb:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() self:Hide() searchText = nil CQ.UpdateTracker() end)
+    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+end
+searchBtn:SetScript("OnClick", function()
+    if search:IsShown() then search:SetText("") search:ClearFocus() search:Hide() searchText = nil
+    else search:Show() search:SetFocus() end
+    CQ.UpdateTracker()
+end)
+searchBtn:SetScript("OnEnter", function(self)
+    CQ.Tip(self, T("Chercher une quête", "Search a quest"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Tape une partie du nom ; Échap pour tout revoir.", "Type part of the name; Escape to see everything again."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+searchBtn:SetScript("OnLeave", CQ.TipHide)
+
+-- l'objet de la quête la plus proche (demandé le 24/12) : un grand bouton à gauche du titre, et une touche
+-- (Échap > Options > Raccourcis > AddOns) ; changé seulement hors combat, comme le veut le jeu
+local near = CreateFrame("Button", "ChillQuestNearestItem", frame, "SecureActionButtonTemplate")
+near:SetSize(30, 30)
+near:SetPoint("TOPRIGHT", frame, "TOPLEFT", -10, 0)
+near:RegisterForClicks("AnyUp", "AnyDown")
+near.icon = near:CreateTexture(nil, "ARTWORK")
+near.icon:SetAllPoints()
+near.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+if CQ.Edge then CQ.Edge(near, 1, 0.82, 0.2, 1, 12, 3) end
+near:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+near:Hide()
+near:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    if self.link then GameTooltip:SetHyperlink(self.link) end
+    if self.quest then GameTooltip:AddLine(T("Quête la plus proche : ", "Nearest quest: ") .. self.quest, 1, 0.82, 0) end
+    local key = GetBindingKey and GetBindingKey("CLICK ChillQuestNearestItem:LeftButton")
+    GameTooltip:AddLine(key and string.format(T("Touche : %s", "Key: %s"), key)
+        or T("Une touche se choisit dans Échap > Options > Raccourcis > AddOns.", "Pick a key in Esc > Options > Keybindings > AddOns."), 0.6, 0.8, 1, true)
+    GameTooltip:Show()
+end)
+near:SetScript("OnLeave", function() GameTooltip:Hide() end)
+_G["BINDING_NAME_CLICK ChillQuestNearestItem:LeftButton"] = T("Objet de la quête la plus proche", "Nearest quest item")
+CQ.TrackerNearestItem = function(zones, order)
+    if InCombatLockdown and InCombatLockdown() then return end
+    local best
+    if DB.tracker.nearItem ~= false then
+        for _, z in ipairs(order) do
+            for _, q in ipairs(zones[z]) do
+                if q.item and not q.done and (not best or (q.dist or 1e9) < (best.dist or 1e9)) then best = q end
+            end
+        end
+    end
+    if best then
+        near.link, near.quest = best.item.link, best.title
+        near.icon:SetTexture(best.item.icon)
+        near:SetAttribute("type", "item")
+        near:SetAttribute("item", best.item.link)
+        near:Show()
+    else
+        near:Hide()
+    end
+end
+
+local texts, clicks, items, heads, rights, bars = {}, {}, {}, {}, {}, {}
+local timed = {}                    -- [texte de droite] = heure de fin : le minuteur avance chaque seconde
+
+local function Right(i)
+    local fs = rights[i]
+    if fs then return fs end
+    fs = frame:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    fs:SetJustifyH("RIGHT")
+    rights[i] = fs
+    return fs
+end
+-- barre fine sous la quête : la part des objectifs faits
+local function Bar(i)
+    local b = bars[i]
+    if b then return b end
+    b = { bg = frame:CreateTexture(nil, "ARTWORK"), fill = frame:CreateTexture(nil, "OVERLAY") }
+    b.bg:SetHeight(2) b.fill:SetHeight(2)
+    b.bg:SetColorTexture(1, 1, 1, 0.12)
+    bars[i] = b
+    return b
+end
+local function Clock(s)
+    s = math.max(0, math.floor(s))
+    return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
 
 local function Text(i)
     local fs = texts[i]
@@ -264,7 +435,11 @@ local function Click(i)
     b:SetScript("OnClick", function(self, mouse)
         local q = self.q
         if not q then return end
-        if IsShiftKeyDown() then
+        if IsControlKeyDown and IsControlKeyDown() then              -- épingler / désépingler (tout en haut)
+            DB.tracker.pinned = DB.tracker.pinned or {}
+            DB.tracker.pinned[q.id] = not DB.tracker.pinned[q.id] or nil
+            CQ.UpdateTracker()
+        elseif IsShiftKeyDown() then
             hiddenNow[q.id] = true
             CQ.UpdateTracker()
         elseif mouse == "RightButton" then
@@ -274,9 +449,13 @@ local function Click(i)
         end
     end)
     b:SetScript("OnEnter", function(self)
-        CQ.Tip(self, self.q.title, 1, 0.82, 0)
-        GameTooltip:AddLine(T("Clic : la choisir (puis L pour le journal). Clic droit : la flèche. Maj + clic : cacher.",
-            "Click: select it (then L for the quest log). Right-click: the arrow. Shift + click: hide."), 1, 1, 1, true)
+        local q = self.q
+        CQ.Tip(self, q.title, 1, 0.82, 0)
+        if q.tagName then GameTooltip:AddLine(q.tagName, 1, 0.5, 0.25) end
+        if q.xp then GameTooltip:AddLine(string.format(T("Récompense : %d XP", "Reward: %d XP"), q.xp), 0.6, 0.8, 1) end
+        if q.dist then GameTooltip:AddLine(string.format(T("À %d m", "%d m away"), math.floor(q.dist + 0.5)), 0.8, 0.8, 0.8) end
+        GameTooltip:AddLine(T("Clic : la choisir (puis L pour le journal). Clic droit : la flèche. Maj + clic : cacher. Ctrl + clic : épingler.",
+            "Click: select it (then L for the quest log). Right-click: the arrow. Shift + click: hide. Ctrl + click: pin."), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", CQ.TipHide)
@@ -360,7 +539,15 @@ local function Refresh()
     if not Active() then frame:Hide() return end
     local tr = DB.tracker
     local zones, order, elsewhere, here, total, filtered = Gather()
-    local line, nItem, nClick, nHead, y = 0, 0, 0, 0, TOP
+    local line, nItem, nClick, nHead, y = 0, 0, 0, 0, TopH()
+    local nRight, nBar, readyN, readyXp = 0, 0, 0, 0
+    local objCache = {}                        -- les objectifs ne sont lus qu'une fois par quête (barre + lignes)
+    local function Objs(id)
+        local c = objCache[id]
+        if not c then c = { pcall(C_QuestLog.GetQuestObjectives, id) } objCache[id] = c end
+        return c[1], c[2]
+    end
+    for k in pairs(timed) do timed[k] = nil end
     local max = tr.max or 30
     local shownQuests = 0
     local function Put(text, indent)
@@ -369,6 +556,7 @@ local function Refresh()
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", frame, "TOPLEFT", 20 + (indent or 0), -y)
         fs:SetText(text)
+        fs:SetWidth(WIDTH - 22 - (indent or 0))
         fs:Show()
         y = y + LINE
         return fs
@@ -397,7 +585,50 @@ local function Refresh()
                 local top = y
                 local title = done and ("|cff55ff55" .. (q.title or "?") .. "|r")
                     or (Color(q.level) .. (q.title or "?") .. "|r")
-                Put((done and READY or "") .. Color(q.level) .. "[" .. q.level .. "]|r " .. title, 4)
+                local tag = q.tag and ("|cffff8040" .. q.tag .. "|r") or ""
+                local fsT = Put((done and READY or "") .. Color(q.level) .. "[" .. q.level .. "]|r" .. tag .. " " .. title, 4)
+                -- à droite : le minuteur (rouge) ou la distance et la direction
+                local rtxt
+                if q.ends then rtxt = "|cffff5050" .. Clock(q.ends - GetTime()) .. "|r"
+                elseif q.dist and not done then
+                    local d = q.dist >= 1000 and string.format("%.1f km", q.dist / 1000) or string.format("%d m", math.floor(q.dist + 0.5))
+                    rtxt = "|cffb0b0b0" .. d .. (q.dir and (" " .. T(q.dir[1], q.dir[2])) or "") .. "|r"
+                end
+                if rtxt and not tr.hideDist then
+                    nRight = nRight + 1
+                    local r = Right(nRight)
+                    r:ClearAllPoints()
+                    r:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -top)
+                    r:SetText(rtxt)
+                    r:Show()
+                    timed[r] = q.ends
+                    fsT:SetWidth(WIDTH - 26 - 56)
+                end
+                if not tr.hideBar then
+                    local frac = done and 1 or nil
+                    if not frac and C_QuestLog.GetQuestObjectives then
+                        local okO, objs = Objs(q.id)
+                        local have, need = 0, 0
+                        for _, o in ipairs(okO and type(objs) == "table" and objs or {}) do
+                            local n, r = tonumber(o.numFulfilled), tonumber(o.numRequired)
+                            if n and r and r > 0 then have, need = have + math.min(n, r), need + r
+                            elseif o.finished ~= nil then have, need = have + (o.finished and 1 or 0), need + 1 end
+                        end
+                        if need > 0 then frac = have / need end
+                    end
+                    if frac then
+                        nBar = nBar + 1
+                        local b = Bar(nBar)
+                        local w = WIDTH - 28
+                        b.bg:ClearAllPoints() b.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -(top + LINE - 1)) b.bg:SetWidth(w)
+                        b.fill:ClearAllPoints() b.fill:SetPoint("TOPLEFT", b.bg, "TOPLEFT") b.fill:SetWidth(math.max(1, w * frac))
+                        if frac >= 1 then b.fill:SetColorTexture(0.3, 0.9, 0.3, 0.8)
+                        elseif frac > 0 then b.fill:SetColorTexture(1, 0.8, 0.2, 0.8)
+                        else b.fill:SetColorTexture(1, 0.35, 0.35, 0.5) end
+                        b.bg:Show() b.fill:Show()
+                        y = y + 2
+                    end
+                end
                 nClick = nClick + 1
                 local c = Click(nClick)
                 c.q = q
@@ -417,7 +648,7 @@ local function Refresh()
                     b:Show()
                 end
                 if not done and not tr.hideObj and C_QuestLog.GetQuestObjectives then
-                    local okO, objs = pcall(C_QuestLog.GetQuestObjectives, q.id)
+                    local okO, objs = Objs(q.id)
                     local list = {}
                     for _, o in ipairs(okO and objs or {}) do
                         if o.text and o.text ~= "" then
@@ -480,11 +711,18 @@ local function Refresh()
     for i = nClick + 1, #clicks do clicks[i]:Hide() end
     for i = nItem + 1, #items do items[i]:Hide() end
     for i = nHead + 1, #heads do heads[i]:Hide() end
+    for i = nRight + 1, #rights do rights[i]:Hide() end
+    for i = nBar + 1, #bars do bars[i].bg:Hide() bars[i].fill:Hide() end
+    for _, e in ipairs(CQ.questLog or {}) do
+        if e.ready then readyN = readyN + 1 readyXp = readyXp + (XpOf(e.id) or 0) end
+    end
+    if CQ.TrackerNearestItem then CQ.TrackerNearestItem(zones, order) end
     local count = total - filtered - (elsewhere or 0)
-    local active = tr.zoneOnly or tr.hideGray or tr.hideReady or tr.onlyReady or tr.hideObj or tr.hideInstance
-    head:SetText(T("Quêtes", "Quests") .. " |cffffffff" .. count .. "|r" .. (count ~= total and ("|cff9a9a9a/" .. total .. "|r") or ""))
+    local active = tr.zoneOnly or tr.hideGray or tr.hideReady or tr.onlyReady or tr.hideObj or tr.hideInstance or searchText ~= nil
+    head:SetText(T("Quêtes", "Quests") .. " |cffffffff" .. count .. "|r" .. (count ~= total and ("|cff9a9a9a/" .. total .. "|r") or "")
+        .. (readyN > 0 and ("  |cff55ff55" .. READY .. readyN .. (readyXp > 0 and (" · " .. readyXp .. " XP") or "") .. "|r") or ""))
     filterBtn.icon:SetVertexColor(active and 1 or 0.75, active and 0.85 or 0.75, active and 0.3 or 0.75)
-    frame:SetHeight(math.max(TOP + 4, y + 2))
+    frame:SetHeight(math.max(TopH() + 4, y + 2))
     frame:SetShown(total > 0)
 end
 
@@ -557,9 +795,17 @@ ev:SetScript("OnEvent", function(_, event)
 end)
 CQ.OnQuestLog = function() CQ.UpdateTracker() end       -- après chaque lecture du journal par Quests.lua
 CQ.OnLanguage(function() CQ.UpdateTracker() end)
+-- minuteur des quêtes chronométrées : seul le texte change, chaque seconde, et seulement s'il y en a une
+if C_Timer and C_Timer.NewTicker then
+    C_Timer.NewTicker(1, function()
+        for r, ends in pairs(timed) do
+            if ends and r:IsShown() then r:SetText("|cffff5050" .. Clock(ends - GetTime()) .. "|r") end
+        end
+    end)
+end
 -- tri par distance : l'ordre change en marchant ; on remet la liste à jour toutes les 5 s (rien sinon)
 if C_Timer and C_Timer.NewTicker then
     C_Timer.NewTicker(5, function()
-        if DB and DB.tracker.sort == "distance" and frame:IsShown() and not Busy() then CQ.UpdateTracker() end
+        if DB and (DB.tracker.sort == "distance" or not DB.tracker.hideDist) and frame:IsShown() and not Busy() then CQ.UpdateTracker() end
     end)
 end

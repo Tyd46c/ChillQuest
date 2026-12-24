@@ -1363,6 +1363,47 @@ class FlecheAuSol(Base):
         self.jeu.run("ChillQuestDB.tracker.hideInstance = true SIM.ns.UpdateTracker()")
         self.assertNotIn("Donjon", texte())
         self.sans_erreur()
+    def test_suivi_huit_nouveautes(self):
+        """Demandé le 24/12 (« tout ») : distance et direction, XP, étiquettes, épinglées, minuteur, barre de
+        progression, objet de la quête la plus proche, recherche."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            GetRealZoneText = function() return 'Elwynn' end
+            SIM.ns.questLog = { { id = 1, title = 'Les loups', zone = 'Elwynn', level = 5 },
+                                { id = 2, title = 'Le moulin', zone = 'Elwynn', level = 6, ready = true },
+                                { id = 3, title = 'La fosse', zone = 'Marche', level = 8, group = 3 },
+                                { id = 4, title = 'Course', zone = 'Elwynn', level = 7 } }
+            C_QuestLog.GetDistanceSqToQuest = function(id) return ({ 250000, 100, 4000000, 900 })[id] end
+            C_QuestLog.GetQuestTagInfo = function(id) if id == 3 then return { tagID = 1 } end end
+            C_QuestLog.GetTimeAllowed = function(id) if id == 4 then return 300, 60 end end
+            C_QuestLog.GetQuestObjectives = function(id) return { { text = 'Loup : 2/8', numFulfilled = 2, numRequired = 8 } } end
+            GetQuestLogRewardXP = function(id) return id * 100 end
+            GetQuestLogSpecialItemInfo = function(i) if i == 1 then return 'item:123', 'icone' end end
+            SIM.ns.questLog[1].index = 1
+            ChillQuestDB.tracker.on = true
+            SIM.ns.UpdateTracker()
+        """)
+        texte = lambda: self.jeu.eval("""(function() local s = ''
+            for _, r in ipairs(SIM.frames) do
+                if r._type == 'FontString' and r._shown and r._parent == ChillQuestTracker then s = s .. (r._text or '') .. '\\n' end
+            end return s end)()""")
+        t = texte()
+        self.assertIn("500 m", t)                       # distance de « Les loups »
+        self.assertIn("2.0 km", t)
+        self.assertIn("[8]|r|cffff8040+|r", t)            # étiquette groupe
+        self.assertIn("4:00", t)                        # minuteur (300 - 60 s)
+        self.assertIn("200 XP", t)                      # XP de la quête à rendre, dans le titre
+        self.assertTrue(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestNearestItem:GetAttribute('item')"), "item:123")
+        self.jeu.run("ChillQuestDB.tracker.pinned = { [3] = true } SIM.ns.UpdateTracker()")
+        t = texte()
+        self.assertLess(t.index("Épinglées"), t.index("Elwynn"))
+        self.jeu.run("ChillQuestTrackerSearch:Show() ChillQuestTrackerSearch:SetText('moul')"
+                     " ChillQuestTrackerSearch._scripts.OnTextChanged(ChillQuestTrackerSearch)")
+        t = texte()
+        self.assertIn("Le moulin", t)
+        self.assertNotIn("Les loups", t)
+        self.sans_erreur()
     def test_suivi_seulement_cette_zone(self):
         """Demandé le 24/12 : ne montrer que les quêtes de la zone où l'on est (clic sur le titre de zone)."""
         self.jeu.connexion()

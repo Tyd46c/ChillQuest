@@ -2063,3 +2063,22 @@ Herbs and veins: minimap points	Kräuter und Adern: Punkte auf der Minikarte	Hie
 Only the nearest ones, at most this many (those gathered less than 10 min ago stay very faint).	Nur die nächsten, höchstens so viele (vor weniger als 10 Min. gesammelte bleiben ganz blass).	Solo las más cercanas, como mucho este número (las recogidas hace menos de 10 min quedan muy pálidas).	Solo le più vicine, al massimo questo numero (quelle raccolte meno di 10 min fa restano molto pallide).	Só as mais próximas, no máximo este número (as recolhidas há menos de 10 min ficam muito pálidas).
 Herbs and veins: slow blink	Kräuter und Adern: langsames Blinken	Hierbas y filones: parpadeo lento	Erbe e filoni: lampeggio lento	Ervas e veios: piscar lento	
 Minimap points blink slowly: you see the game's real tracked herbs and veins underneath.	Die Punkte auf der Minikarte blinken langsam: darunter siehst du die echten Kräuter und Adern der Spielsuche.	Los puntos del minimapa parpadean despacio: debajo ves las hierbas y filones reales del rastreo del juego.	I punti della minimappa lampeggiano lentamente: sotto vedi le vere erbe e i filoni del tracciamento del gioco.	Os pontos do minimapa piscam devagar: por baixo vês as ervas e veios reais do rastreio do jogo.
+Group	Gruppe	Grupo	Gruppo	Grupo	
+Dungeon	Dungeon	Mazmorra	Spedizione	Masmorra	
+Raid	Schlachtzug	Banda	Incursione	Raide	
+Reward: %d XP	Belohnung: %d EP	Recompensa: %d PX	Ricompensa: %d PE	Recompensa: %d XP	
+%d m away	%d m entfernt	A %d m	A %d m	A %d m	
+Pinned	Angeheftet	Fijadas	Fissate	Fixadas	
+Search a quest	Quest suchen	Buscar una misión	Cerca una missione	Procurar uma missão	
+Nearest quest: 	Nächste Quest: 	Misión más cercana: 	Missione più vicina: 	Missão mais próxima: 	
+Key: %s	Taste: %s	Tecla: %s	Tasto: %s	Tecla: %s	
+Nearest quest item	Gegenstand der nächsten Quest	Objeto de la misión más cercana	Oggetto della missione più vicina	Objeto da missão mais próxima	
+Hide distances and directions	Entfernungen und Richtungen ausblenden	Ocultar distancias y direcciones	Nascondi distanze e direzioni	Ocultar distâncias e direções	
+Hide progress bars	Fortschrittsbalken ausblenden	Ocultar barras de progreso	Nascondi barre di avanzamento	Ocultar barras de progresso	
+NE	NO	NE	NE	NE	
+NW	NW	NO	NO	NO	
+SW	SW	SO	SO	SO	
+SE	SO	SE	SE	SE	
+Type part of the name; Escape to see everything again.	Tippe einen Teil des Namens; Esc zeigt wieder alles.	Escribe parte del nombre; Esc para volver a verlo todo.	Scrivi parte del nome; Esc per rivedere tutto.	Escreve parte do nome; Esc para voltar a ver tudo.	
+Pick a key in Esc > Options > Keybindings > AddOns.	Wähle eine Taste unter Esc > Optionen > Tastaturbelegung > AddOns.	Elige una tecla en Esc > Opciones > Atajos > AddOns.	Scegli un tasto in Esc > Opzioni > Comandi > AddOn.	Escolhe uma tecla em Esc > Opções > Atalhos > AddOns.	
+Click: select it (then L for the quest log). Right-click: the arrow. Shift + click: hide. Ctrl + click: pin.	Klick: auswählen (dann L für das Questlog). Rechtsklick: der Pfeil. Umschalt + Klick: ausblenden. Strg + Klick: anheften.	Clic: elegirla (luego L para el diario). Clic derecho: la flecha. Mayús + clic: ocultar. Ctrl + clic: fijar.	Clic: sceglila (poi L per il diario). Clic destro: la freccia. Maiusc + clic: nascondi. Ctrl + clic: fissa.	Clique: escolhê-la (depois L para o diário). Clique direito: a seta. Shift + clique: ocultar. Ctrl + clique: fixar.
