@@ -28,6 +28,36 @@ local function Gray(level)
     return type(c) == "table" and c.r and math.abs(c.r - c.g) < 0.02 and math.abs(c.g - c.b) < 0.02 or false
 end
 
+-- quête de donjon ou de raid : son étiquette (jeu) ou sa zone dans la liste des donjons (Questie)
+local INSTANCE_TAG = { [81] = true, [62] = true, [88] = true, [89] = true, [85] = true }
+local instCache, dungeonNames = {}, nil
+local function IsInstanceQuest(e)
+    local v = instCache[e.id]
+    if v ~= nil then return v end
+    v = false
+    if C_QuestLog.GetQuestTagInfo then
+        local ok, info = pcall(C_QuestLog.GetQuestTagInfo, e.id)
+        if ok and type(info) == "table" and INSTANCE_TAG[info.tagID] then v = true end
+    end
+    if not v then
+        if dungeonNames == nil then
+            dungeonNames = {}
+            local ok, list = pcall(function() return CQ.DungeonList and CQ.DungeonList() end)
+            for _, d in ipairs(ok and type(list) == "table" and list or {}) do if d.name then dungeonNames[d.name] = true end end
+        end
+        v = dungeonNames[e.zone or ""] == true
+        if next(dungeonNames) == nil then dungeonNames = nil return v end      -- Questie pas encore prêt : redemander
+    end
+    instCache[e.id] = v
+    return v
+end
+-- distance à la quête (en mètres), d'après le jeu ; nil : inconnue
+local function QuestDist(id)
+    if not C_QuestLog.GetDistanceSqToQuest then return nil end
+    local ok, d = pcall(C_QuestLog.GetDistanceSqToQuest, id)
+    if ok and type(d) == "number" and d >= 0 then return math.sqrt(d) end
+end
+
 local function Gather()
     local tr = DB.tracker
     local zones, order, total, filtered = {}, {}, 0, 0
@@ -36,6 +66,7 @@ local function Gather()
             total = total + 1
             local lvl, ready = e.level or 0, e.ready and true or false
             local skip = (tr.hideGray and not ready and Gray(lvl)) or (tr.hideReady and ready) or (tr.onlyReady and not ready)
+                or (tr.hideInstance and IsInstanceQuest(e))
             if skip then
                 filtered = filtered + 1
             else
@@ -46,16 +77,30 @@ local function Gather()
                     local okI, link, icon = pcall(GetQuestLogSpecialItemInfo, e.index)
                     if okI and link then item = { link = link, icon = icon } end
                 end
-                table.insert(zones[zone], { id = e.id, title = e.title, level = lvl, index = e.index, item = item, done = ready })
+                table.insert(zones[zone], { id = e.id, title = e.title, level = lvl, index = e.index, item = item, done = ready,
+                    dist = tr.sort == "distance" and QuestDist(e.id) or nil })
             end
         end
     end
     local here = GetRealZoneText and GetRealZoneText()
+    -- tri (demandé le 24/12) : par niveau (du plus bas au plus haut) ou par distance (du plus près au plus loin) ;
+    -- par distance, les zones aussi vont de la plus proche à la plus lointaine
+    local byDist = tr.sort == "distance"
+    local FAR = 1e9
+    for _, z in ipairs(order) do
+        table.sort(zones[z], function(a, b)
+            if byDist and (a.dist or FAR) ~= (b.dist or FAR) then return (a.dist or FAR) < (b.dist or FAR) end
+            if a.level ~= b.level then return a.level < b.level end
+            return (a.title or "") < (b.title or "")
+        end)
+    end
+    local near = {}
+    for _, z in ipairs(order) do near[z] = zones[z][1] and zones[z][1].dist or FAR end
     table.sort(order, function(a, b)
         if (a == here) ~= (b == here) then return a == here end
+        if byDist and near[a] ~= near[b] then return near[a] < near[b] end
         return a < b
     end)
-    for _, z in ipairs(order) do table.sort(zones[z], function(a, b) return a.level < b.level end) end
     -- seulement les quêtes de la zone où tu es (les autres sont comptées, pas montrées)
     local elsewhere = 0
     if tr.zoneOnly and here then
@@ -114,19 +159,25 @@ local FILTERS = {
     { "hideGray", "Cacher les quêtes grises", "Hide gray quests" },
     { "hideReady", "Cacher les quêtes à rendre", "Hide quests to turn in", off = "onlyReady" },
     { "onlyReady", "Seulement les quêtes à rendre", "Only quests to turn in", off = "hideReady" },
+    { "hideInstance", "Cacher les quêtes de donjon / raid", "Hide dungeon / raid quests" },
     { "hideObj", "Cacher les objectifs", "Hide objectives" },
 }
 menu.rows = {}
 local function MenuPaint()
     for _, r in ipairs(menu.rows) do
         local f = r.f
-        local label = f.fold and (DB.tracker.allFolded and T("Tout déplier", "Expand all") or T("Tout replier", "Collapse all"))
-            or T(f[2], f[3])
-        r.txt:SetText((not f.fold and DB.tracker[f[1]]) and (CHECK .. " " .. label) or ("     " .. label))
+        if f.sort then
+            r.txt:SetText("|cffffd100" .. (DB.tracker.sort == "distance" and T("Tri : du plus près au plus loin", "Sort: nearest first")
+                or T("Tri : du plus bas niveau au plus haut", "Sort: lowest level first")) .. "|r")
+        else
+            local label = f.fold and (DB.tracker.allFolded and T("Tout déplier", "Expand all") or T("Tout replier", "Collapse all"))
+                or T(f[2], f[3])
+            r.txt:SetText((not f.fold and DB.tracker[f[1]]) and (CHECK .. " " .. label) or ("     " .. label))
+        end
     end
 end
 do
-    local list = {}
+    local list = { { sort = true } }
     for _, f in ipairs(FILTERS) do list[#list + 1] = f end
     list[#list + 1] = { fold = true }
     local y = -12
@@ -143,7 +194,9 @@ do
         b.f = f
         b:SetScript("OnClick", function()
             local tr = DB.tracker
-            if f.fold then
+            if f.sort then
+                tr.sort = tr.sort ~= "distance" and "distance" or "level"
+            elseif f.fold then
                 tr.allFolded = not tr.allFolded
                 tr.collapsed = {}
                 if tr.allFolded then for _, e in ipairs(CQ.questLog or {}) do tr.collapsed[e.zone or "?"] = true end end
@@ -428,7 +481,7 @@ local function Refresh()
     for i = nItem + 1, #items do items[i]:Hide() end
     for i = nHead + 1, #heads do heads[i]:Hide() end
     local count = total - filtered - (elsewhere or 0)
-    local active = tr.zoneOnly or tr.hideGray or tr.hideReady or tr.onlyReady or tr.hideObj
+    local active = tr.zoneOnly or tr.hideGray or tr.hideReady or tr.onlyReady or tr.hideObj or tr.hideInstance
     head:SetText(T("Quêtes", "Quests") .. " |cffffffff" .. count .. "|r" .. (count ~= total and ("|cff9a9a9a/" .. total .. "|r") or ""))
     filterBtn.icon:SetVertexColor(active and 1 or 0.75, active and 0.85 or 0.75, active and 0.3 or 0.75)
     frame:SetHeight(math.max(TOP + 4, y + 2))
@@ -504,3 +557,9 @@ ev:SetScript("OnEvent", function(_, event)
 end)
 CQ.OnQuestLog = function() CQ.UpdateTracker() end       -- après chaque lecture du journal par Quests.lua
 CQ.OnLanguage(function() CQ.UpdateTracker() end)
+-- tri par distance : l'ordre change en marchant ; on remet la liste à jour toutes les 5 s (rien sinon)
+if C_Timer and C_Timer.NewTicker then
+    C_Timer.NewTicker(5, function()
+        if DB and DB.tracker.sort == "distance" and frame:IsShown() and not Busy() then CQ.UpdateTracker() end
+    end)
+end

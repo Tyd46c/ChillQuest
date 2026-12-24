@@ -1339,6 +1339,30 @@ class FlecheAuSol(Base):
         self.assertIn("Tué par Mystique Bloodscalp : Boule de feu 312, Coup 85", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_suivi_tri_par_distance_et_sans_donjons(self):
+        """Demandé le 24/12 : trier du plus près au plus loin ; cacher les quêtes de donjon / raid."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            GetRealZoneText = function() return 'Elwynn' end
+            SIM.ns.questLog = { { id = 1, title = 'Loin', zone = 'Elwynn', level = 5 },
+                                { id = 2, title = 'Pres', zone = 'Elwynn', level = 9 },
+                                { id = 3, title = 'Donjon', zone = 'Elwynn', level = 7 } }
+            C_QuestLog.GetDistanceSqToQuest = function(id) return ({ 900, 100, 400 })[id] end
+            C_QuestLog.GetQuestTagInfo = function(id) if id == 3 then return { tagID = 81 } end end
+            ChillQuestDB.tracker.on = true
+            ChillQuestDB.tracker.sort = 'distance'
+            SIM.ns.UpdateTracker()
+        """)
+        texte = lambda: self.jeu.eval("""(function() local s = ''
+            for _, r in ipairs(SIM.frames) do
+                if r._type == 'FontString' and r._shown and r._parent == ChillQuestTracker then s = s .. (r._text or '') .. '\\n' end
+            end return s end)()""")
+        t = texte()
+        self.assertLess(t.index("Pres"), t.index("Donjon"))
+        self.assertLess(t.index("Donjon"), t.index("Loin"))
+        self.jeu.run("ChillQuestDB.tracker.hideInstance = true SIM.ns.UpdateTracker()")
+        self.assertNotIn("Donjon", texte())
+        self.sans_erreur()
     def test_suivi_seulement_cette_zone(self):
         """Demandé le 24/12 : ne montrer que les quêtes de la zone où l'on est (clic sur le titre de zone)."""
         self.jeu.connexion()
