@@ -91,5 +91,6 @@ Flight.lua
 Journal.lua
 BuffOthers.lua
 CooldownPulse.lua
+Assist.lua
 Options.lua
 Search.lua

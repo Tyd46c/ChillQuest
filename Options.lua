@@ -1899,6 +1899,28 @@ local function BuildOptions()
         function(v) DB.pulse = v end,
         "Un sort à long temps de recharge (10 s ou plus) redevient disponible : sa grande icône apparaît un instant au centre de l'écran.",
         "A spell with a long cooldown (10 s or more) is ready again: its big icon shows for a moment in the middle of the screen.")
+    Heading(p, "Aides de jeu", "Play helpers")
+    local function A(key) return function() return DB.assist[key] ~= false end, function(v) DB.assist[key] = v end end
+    local g, s = A("kills")
+    Toggle(p, "Combien avant le niveau", "How many until level", g, function(v) s(v) CQ.KillsToLevelUpdate() end,
+        "Au-dessus du cadre de la cible : combien de monstres comme lui il te faut encore pour le niveau suivant.",
+        "Above the target frame: how many monsters like it you still need for the next level.")
+    g, s = A("cc")
+    Toggle(p, "Minuteur des contrôles", "Crowd control timer", g, s,
+        "Métamorphose, Assommer, Peur, Entraves, Hibernation, Nova de givre : une barre avec le temps restant, et un avertissement 5 s avant le réveil.",
+        "Polymorph, Sap, Fear, Shackle, Hibernate, Frost Nova: a bar with the time left, and a warning 5 s before it wakes.")
+    g, s = A("interrupt")
+    Toggle(p, "Signal d'interruption", "Interrupt signal", g, s,
+        "Ta cible lance un sort interruptible et ton interruption est prête (Contresort, Coup de pied, Volée de coups, Horion de terre) : un gros texte au centre.",
+        "Your target casts an interruptible spell and your interrupt is ready (Counterspell, Kick, Pummel, Earth Shock): a big text in the middle.")
+    g, s = A("mobs")
+    Toggle(p, "Trop de monstres sur toi", "Too many monsters on you", g, s,
+        "En combat, 3 monstres ou plus te ciblent : un avertissement (barres de vie au-dessus des têtes allumées).",
+        "In combat, 3 or more monsters target you: a warning (nameplates turned on).")
+    g, s = A("camp")
+    Toggle(p, "Rappel d'XP reposée", "Rested XP reminder", g, s,
+        "En te déconnectant hors d'une auberge ou d'une ville : un rappel que l'XP reposée y monte 4 fois moins vite.",
+        "When you log out outside an inn or a city: a reminder that rested XP builds 4 times slower there.")
     Heading(p, "Objets : prix et infobulles", "Items: prices and tooltips")
     Mod(p, "usedin")
     Mod(p, "sellprice")

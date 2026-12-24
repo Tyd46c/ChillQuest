@@ -1203,6 +1203,88 @@ class FlecheAuSol(Base):
         self.assertFalse(self.jeu.eval("ChillQuestBuffOther:IsShown()"))
         self.sans_erreur()
 
+    def test_aides_de_jeu_niveau_controles_interruption(self):
+        """Demandé le 24/12 : combien avant le niveau, minuteur des contrôles, « Contresort ! »."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            COMBATLOG_XPGAIN_FIRSTPERSON = '%s meurt, vous gagnez %d points d\\'expérience.'
+            SIM.player.xp, SIM.player.xpMax = 1000, 3300
+            UnitLevel = function() return 40 end
+            UnitExists = function(u) return u == 'target' or u == 'player' end
+            UnitIsPlayer = function(u) return u == 'player' end
+            UnitCanAttack = function() return true end
+            UnitName = function(u) if u == 'target' then return 'Éclaireur Bloodscalp' end return 'Moi' end
+        """)
+        self.jeu.sim.fire("CHAT_MSG_COMBAT_XP_GAIN", "Éclaireur Bloodscalp meurt, vous gagnez 100 points d'expérience. (+100 exp bonus reposé)")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertEqual(self.jeu.eval("SIM.ns.KillsToLevelText()"), "encore ~23 comme lui pour le niveau 41")
+        # Métamorphose : 20 s, avertissement à 5 s
+        self.jeu.run("""C_Spell.GetSpellName = function(id) return ({ [118] = 'Métamorphose', [2139] = 'Contresort' })[id] end
+            SIM.ns.GetUnitAura = function(u, i, f) if f == 'HARMFUL' and i == 1 then return { name = 'Métamorphose' } end end""")
+        self.jeu.sim.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 118)
+        self.assertTrue(self.jeu.eval("ChillQuestCC:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestCC.text:GetText()"), "Métamorphose : 20 s")
+        self.jeu.sim.advance(16)
+        self.jeu.run("SIM.ns.CCTick()")
+        self.assertIn("réveil dans 5 s", self.jeu.eval("ChillQuestShout.text:GetText()"))
+        self.jeu.sim.advance(5)
+        self.jeu.run("SIM.ns.CCTick()")
+        self.assertFalse(self.jeu.eval("ChillQuestCC:IsShown()"))
+        # « Contresort ! » tant que dure le sort interruptible
+        self.jeu.run("""
+            UnitClass = function() return 'Mage', 'MAGE', 8 end
+            IsPlayerSpell = function(id) return id == 2139 end
+            C_Spell.GetSpellCooldown = function() return { startTime = 0, duration = 0 } end
+            SIM.cast = { 'Boule de feu', 'x', 'i', 0, 1, false, 1, false, 133 }
+            UnitCastingInfo = function(u) if u == 'target' and SIM.cast then return unpack(SIM.cast) end end
+            UnitChannelInfo = function() end
+        """)
+        self.jeu.sim.fire("UNIT_SPELLCAST_START", "target")
+        self.assertTrue(self.jeu.eval("ChillQuestShout:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestShout.text:GetText()"), "Contresort ! (Boule de feu)")
+        self.jeu.sim.fire("UNIT_SPELLCAST_STOP", "target")
+        self.assertFalse(self.jeu.eval("ChillQuestShout:IsShown()"))
+        self.jeu.run("SIM.cast[8] = true")                                         # non interruptible : rien
+        self.jeu.sim.fire("UNIT_SPELLCAST_START", "target")
+        self.assertFalse(self.jeu.eval("ChillQuestShout:IsShown()"))
+        self.sans_erreur()
+
+    def test_aides_de_jeu_pnj_monstres_repos(self):
+        """Demandé le 24/12 : le PNJ le plus proche, trop de monstres sur toi, XP reposée à la déconnexion."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.playerMap, SIM.playerX, SIM.playerY = 1429, 0.40, 0.60
+            UnitName = function(u) if u == 'npc' then return SIM.npc end return 'Moi' end
+            CanMerchantRepair = function() return SIM.repairs end
+        """)
+        for nom, x, rep in (("Loin", 0.90, True), ("Près", 0.45, True), ("Épicier", 0.41, False)):
+            self.jeu.run("SIM.npc = '%s' SIM.repairs = %s SIM.playerX = %s" % (nom, "true" if rep else "false", x))
+            self.jeu.sim.fire("MERCHANT_SHOW")
+        self.jeu.run("SIM.playerX = 0.40")
+        self.assertEqual(self.jeu.eval("(SIM.ns.NearestNpc('repair')).n"), "Près")
+        self.assertEqual(self.jeu.eval("(SIM.ns.NearestNpc('vendor')).n"), "Épicier")
+        self.jeu.run("SIM.ns.GoToNpc('repair')")
+        self.assertIn("Flèche vers Près (réparateur)", self.jeu.sortie())
+        self.jeu.run("SIM.ns.GoToNpc('trainer')")
+        self.assertIn("Aucun maître de classe connu", self.jeu.sortie())
+        # trois monstres ciblent le joueur
+        self.jeu.run("""
+            SIM.mobPlates = { { namePlateUnitToken = 'nameplate1' }, { namePlateUnitToken = 'nameplate2' }, { namePlateUnitToken = 'nameplate3' } }
+            C_NamePlate.GetNamePlates = function() return SIM.mobPlates end
+            UnitIsPlayer = function(u) return u == 'player' end
+            UnitCanAttack = function() return true end
+            UnitIsUnit = function(a, b) return b == 'player' and a:find('target$') ~= nil end
+        """)
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.jeu.run("SIM.ns.MobTick()")
+        self.assertEqual(self.jeu.eval("ChillQuestShout.text:GetText()"), "3 monstres sur toi !")
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        # déconnexion hors auberge
+        self.jeu.run("SIM.resting = false")
+        self.jeu.sim.fire("PLAYER_CAMPING")
+        self.assertIn("4 fois moins vite", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_grande_icone_quand_un_sort_est_pret(self):
         """Idée du 23/12 (Cooldown Pulse) : un sort à long temps de recharge redevient prêt."""
         self.jeu.connexion()
