@@ -5739,6 +5739,19 @@ class SuiviEtBarres(Base):
         self.sans_erreur()
 
 
+class ListesQuiSeReferment(Base):
+    """27/12 : liste des portails et tiroir des addons refermés seuls après 5 s sans la souris."""
+
+    def test_refermees(self):
+        self.jeu.connexion()
+        for nom in ("ChillQuestPortsList", "ChillQuestMinibagTray"):
+            self.jeu.run("local f = %s f:Show() f:GetScript('OnUpdate')(f, 3)" % nom)
+            self.assertTrue(self.jeu.eval(nom + ":IsShown()"))
+            self.jeu.run("local f = %s f:GetScript('OnUpdate')(f, 3)" % nom)
+            self.assertFalse(self.jeu.eval(nom + ":IsShown()"))
+        self.sans_erreur()
+
+
 class CombatDiscret(Base):
     """27/12 : en combat, horloge et suivi presque transparents ; remis à la sortie."""
 

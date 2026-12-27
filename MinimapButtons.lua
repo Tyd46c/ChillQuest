@@ -53,6 +53,7 @@ tray:Hide()
 tray.bg = tray:CreateTexture(nil, "BACKGROUND")
 tray.bg:SetAllPoints()
 tray.bg:SetColorTexture(0.05, 0.05, 0.07, 0.85)
+CQ.AutoClose(tray, main)
 
 -- les fonctions d'origine du cadre : l'addon d'un bouton ramassé ne peut plus le replacer lui-même
 local Base = CreateFrame("Frame")

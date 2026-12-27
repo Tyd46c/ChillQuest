@@ -10,6 +10,7 @@
 - Récompense de quête : une icône indique l'objet conseillé ou le plus cher.
 
 **Confort**
+- La liste des portails et le tiroir des addons **se referment seuls** après 5 secondes.
 - **Combat discret** : horloge et suivi presque transparents en combat.
 - Distance de la cible et « encore X monstres » sur une seule ligne.
 - **Tchat silencieux** (option) et **émote « à sec de mana »** (option).

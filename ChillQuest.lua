@@ -439,6 +439,23 @@ local function Discreet(btn, icon)
     btn.cqDiscreet = true
 end
 
+-- les petites listes (portails, tiroir des addons) se referment seules après 5 s sans la souris dessus (27/12).
+-- Le compte ne tourne que liste ouverte. secure : la liste porte des boutons de sort, pas touchée en combat.
+function CQ.AutoClose(panel, anchor, secure)
+    local idle = 0
+    local function Over(f) return f.IsMouseOver and f:IsMouseOver() end
+    panel:HookScript("OnShow", function() idle = 0 end)
+    panel:HookScript("OnHide", function() idle = 0 end)
+    panel:SetScript("OnUpdate", function(self, elapsed)
+        if Over(self) or Over(anchor) then idle = 0 return end
+        idle = idle + elapsed
+        if idle >= 5 and not (secure and InCombatLockdown and InCombatLockdown()) then
+            idle = 0
+            self:Hide()
+        end
+    end)
+end
+
 -- habillage des fenêtres avec les pièces du jeu lui-même (celles de ses fenêtres de confirmation) : fond
 -- sombre du jeu, cadre doré, titre dans la police dorée du jeu, bouton de fermeture rouge (close = true).
 -- Le cadre est seulement un contour (pas de fond) : il ne recouvre pas les textes de la fenêtre.
