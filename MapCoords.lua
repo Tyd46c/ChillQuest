@@ -63,7 +63,7 @@ local function Build()
         acc = 0
         local t = Text()
         self.txt:SetText(t)
-        self.bg:SetShown(t ~= "")
+        self:SetAlpha(t == "" and 0 or 1)      -- tout le cadre : son liseré restait seul (vu le 27/12)
     end)
 end
 
