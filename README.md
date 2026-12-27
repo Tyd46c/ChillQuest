@@ -6,6 +6,8 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 ## Fonctions
 
 > La liste complète, version par version, est dans [LISEZMOI.txt](LISEZMOI.txt) (anglais : [README.txt](README.txt)). Depuis la 1.6.0, ChillQuest regroupe aussi l'équivalent simple de nombreux addons (sacs et banque, barres d'action, tchat, récoltes, menace...), chacun désactivable. Ci-dessous, les fonctions d'origine.
+>
+> **Dernières nouveautés (1.12.0)** : suivi des quêtes refait, journal plein, objets marqués « à vendre », format d'écran 4:3 à 32:9, niveaux des zones sur la carte, composants rachetés, « Tout apprendre », aides pour les autres classes (essayées seulement hors du jeu).
 
 - **Quêtes** : rappel des quêtes à rendre quand on quitte une zone, bouton « prochaine quête » avec l'objectif suivant et la distance, flèche TomTom.
 - **Mobs de quête en évidence** : cadre doré qui pulse sur la plaque de nom des monstres utiles à une quête, grand « ! » doré qui flotte au-dessus de leur tête, avec ce qu'il reste à faire (« 3/8 », « Patte de gnoll 2/8 »), et une ligne dans leur infobulle. Plaques de Blizzard ou Plater ; avec Questie, aussi les monstres qui lâchent un objet de quête (`/chill mobs liste`). Seul un monstre qui a une plaque de nom peut être mis en évidence : si le jeu ne les affiche que pour la cible, une petite fenêtre à la connexion propose de les afficher pour tous les ennemis, d'un clic (aussi dans les options, ou `/chill mobs plaques`).
@@ -76,4 +78,5 @@ A comfort addon for relaxed questing on **WoW Forever**, in **English and French
 - Commands (optional): `/chill help` in game. Optional addons: **Questie** and **TomTom**.
 - Install: copy the `ChillQuest` folder from the zip into `World of Warcraft\_forever_\Interface\AddOns\` with the game closed. Details in [README.txt](README.txt).
 - The full feature list, version by version, is in [README.txt](README.txt).
+- Latest (1.12.0): quest tracker redone, full quest log helper, items marked "to sell", 4:3 to 32:9 screen formats, zone levels on the map, reagent restock, "Train all", helpers for other classes (only tested outside the game).
 - The zip only contains text files. Never any mail, nothing outside the game. Seen or sent: the "thank" emote when buffed (can be turned off), the pings and "Pull" countdown you send yourself, and since 1.8.0 your gathering spots shared with your guild (hidden addon channel: map, position, herb or vein, name; can be turned off).

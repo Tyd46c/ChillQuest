@@ -206,6 +206,19 @@ CE QUE FAIT L'ADDON
       refuser les duels, caméra plus loin, barres du jeu qui s'effacent hors combat (éteints au
       départ). Une session n'est plus remise à zéro par un /reload.
     Corrigé : erreur quand la fenêtre des métiers s'ouvrait depuis une barre d'action.
+- Nouveau en 1.10.0 :
+    Trajet le plus rapide (vols connus, bateaux, zeppelins, tram, foyer, téléportations), compte à
+    rebours en vol, journal d'aventure, liste de souhaits, cadre de la cible (debuffs à refaire),
+    « Lui donner » votre buff, sort prêt au centre de l'écran, barres d'action en arc ou en cercle.
+- Nouveau en 1.11.0 :
+    Aides de jeu (monstres avant le niveau suivant, minuteur des contrôles, « Contresort ! », PNJ le
+    plus proche), buff pour tout le groupe, « Bois d'abord ! », dissipation du groupe plus voyante.
+- Nouveau en 1.12.0 :
+    Suivi des quêtes refait, fenêtre « Faire de la place » au journal plein, tournée de rendu, objets
+    marqués « à vendre », format d'écran (4:3 à 32:9), combat discret, niveaux des zones et quais
+    sur la carte, composants rachetés, « Tout apprendre ».
+    Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
+    démoniste, Cri de guerre du guerrier, aura du paladin.
 - Tout ce qui appartient à ChillQuest se déplace à la souris (le fil de messages : Alt +
   glisser).
 - Tout se fait à la souris, sans taper de commande :
@@ -291,6 +304,7 @@ Ce que ChillQuest envoie : jamais de courrier, jamais rien hors du jeu. Depuis l
 il y a un échange avec la guilde ; voici TOUT ce qui se voit ou s'envoie :
 - l'émote « merci » (/merci) quand un joueur vous donne un buff, hors combat, une fois
   par joueur toutes les 10 minutes ; à couper avec /chill merci ou dans les options (onglet Général) ;
+- l'émote « à sec de mana » (/oom), seulement si vous activez cette option (éteinte au départ) ;
 - les pings, seulement quand vous les lancez vous-même (Alt + clic) ;
 - le compte à rebours « Pull », seulement quand vous cliquez dessus en groupe : le décompte du
   jeu, ou à défaut quelques lignes (« Pull dans 10 »...) dans le tchat du groupe ;

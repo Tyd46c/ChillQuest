@@ -191,6 +191,19 @@ WHAT THE ADDON DOES
       in one click; "CQ Repas" macro; decline duels, camera further away, game bars that fade out
       of combat (off by default). A /reload no longer resets the session.
     Fixed: error when the professions window opened from an action bar.
+- New in 1.10.0:
+    Fastest route (known flights, boats, zeppelins, tram, hearthstone, teleports), flight
+    countdown, adventure journal, wishlist, target frame (debuffs to reapply), "Give it" your buff,
+    spell ready in the middle of the screen, action bars in an arc or a circle.
+- New in 1.11.0:
+    Play helpers (kills before next level, crowd control timer, "Counterspell!", nearest NPC),
+    buff for the whole group, "Drink first!", more visible group dispel.
+- New in 1.12.0:
+    Quest tracker redone, "Make room" window when the log is full, turn-in round, items marked
+    "to sell", screen format (4:3 to 32:9), discreet combat, zone levels and docks on the map,
+    reagent restock, "Train all".
+    Other classes (only tested outside the game): shaman totems, warlock demon and stones,
+    warrior Battle Shout, paladin aura.
 - Everything that belongs to ChillQuest can be moved with the mouse (the message feed:
   Alt + drag).
 - Everything can be done with the mouse, without typing commands:
@@ -273,6 +286,7 @@ What ChillQuest sends: never any mail, never anything outside the game. Since 1.
 is an exchange with the guild; here is EVERYTHING that can be seen or is sent:
 - the "thank" emote (/thank) when a player buffs you, out of combat, once per player every
   10 minutes; turn it off with /chill thanks or in the options (General tab);
+- the "out of mana" emote (/oom), only if you turn this option on (off by default);
 - pings, only when you send them yourself (Alt + click);
 - the "Pull" countdown, only when you click it in a group: the game's countdown, or failing
   that a few lines ("Pull in 10"...) in the group chat;
