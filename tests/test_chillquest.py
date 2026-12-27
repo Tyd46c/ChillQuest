@@ -5755,6 +5755,36 @@ class ListesQuiSeReferment(Base):
         self.sans_erreur()
 
 
+class PetitsConforts(Base):
+    """27/12 : mot à taper, cinématiques déjà vues, guildes refusées, offres signalées."""
+
+    def test_conforts(self):
+        self.jeu.connexion()
+        self.jeu.run("""DELETE_ITEM_CONFIRM_STRING = "EFFACER"
+            local box = { SetText = function(_, t) SIM.mot = t end }
+            StaticPopup_Visible = function(w) if w == "DELETE_GOOD_ITEM" then return "SIMPopup", { editBox = box } end end
+            SIM.stops, SIM.refus = 0, 0
+            StopCinematic = function() SIM.stops = SIM.stops + 1 end
+            DeclineGuild = function() SIM.refus = SIM.refus + 1 end""")
+        self.jeu.sim.fire("DELETE_ITEM_CONFIRM")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.mot"), "EFFACER")
+        self.jeu.sim.fire("CINEMATIC_START")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.stops"), 0)               # la première fois, on regarde
+        self.jeu.sim.fire("CINEMATIC_START")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.stops"), 1)
+        self.jeu.sim.fire("GUILD_INVITE_REQUEST", "Bob")
+        self.assertEqual(self.jeu.eval("SIM.refus"), 0)               # éteint au départ
+        self.jeu.run("ChillQuestDB.assist.noguild = true")
+        self.jeu.sim.fire("GUILD_INVITE_REQUEST", "Bob")
+        self.assertEqual(self.jeu.eval("SIM.refus"), 1)
+        self.jeu.sim.fire("CONFIRM_SUMMON")
+        self.jeu.sim.fire("RESURRECT_REQUEST", "Bob")
+        self.sans_erreur()
+
+
 class CombatDiscret(Base):
     """27/12 : en combat, horloge et suivi presque transparents ; remis à la sortie."""
 

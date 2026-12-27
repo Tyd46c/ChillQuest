@@ -751,6 +751,87 @@ On("UI_ERROR_MESSAGE", function(a, b)
     end
 end)
 
+------------------------------------------------------------------ petits conforts (27/12)
+-- 1. jeter un objet rare : le mot demandé par le jeu s'écrit tout seul (le clic de confirmation reste à toi)
+local function FillDelete()
+    if not (On_("delword") and StaticPopup_Visible and DELETE_ITEM_CONFIRM_STRING) then return end
+    for _, which in ipairs({ "DELETE_GOOD_ITEM", "DELETE_GOOD_QUEST_ITEM" }) do
+        local name, dialog = StaticPopup_Visible(which)
+        if name then
+            dialog = dialog or _G[name]
+            local box = (dialog and (dialog.editBox or dialog.EditBox)) or _G[name .. "EditBox"]
+            if box then box:SetText(DELETE_ITEM_CONFIRM_STRING) end
+        end
+    end
+end
+On("DELETE_ITEM_CONFIRM", function() C_Timer.After(0, function() safe("jeter", FillDelete) end) end)
+
+-- 2. cinématiques déjà vues : la première fois on regarde, ensuite elle est passée (mémoire pour le compte)
+local function Seen(key)
+    if not (On_("cine") and DB) then return false end
+    DB.seenCine = DB.seenCine or {}
+    local seen = DB.seenCine[key]
+    DB.seenCine[key] = true
+    return seen == true
+end
+On("CINEMATIC_START", function()
+    safe("cinématique", function()
+        local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+        local sub = GetSubZoneText and GetSubZoneText()
+        if Seen("c:" .. tostring(map) .. ":" .. tostring(sub)) then
+            C_Timer.After(0.2, function()
+                if CinematicFrame_CancelCinematic then CinematicFrame_CancelCinematic()
+                elseif StopCinematic then StopCinematic() end
+            end)
+        end
+    end)
+end)
+On("PLAY_MOVIE", function(movie)
+    safe("cinématique", function()
+        if Seen("m:" .. tostring(movie)) then
+            C_Timer.After(0.2, function() if MovieFrame and MovieFrame:IsShown() then MovieFrame:Hide() end end)
+        end
+    end)
+end)
+
+-- 3. invitations de guilde et chartes d'inconnus : refusées (éteint au départ)
+local function Refuse() return DB and DB.assist.noguild == true end
+On("GUILD_INVITE_REQUEST", function(who)
+    safe("guilde", function()
+        if not (Refuse() and DeclineGuild) then return end
+        DeclineGuild()
+        if StaticPopup_Hide then StaticPopup_Hide("GUILD_INVITE") end
+        if GuildInviteFrame then GuildInviteFrame:Hide() end
+        if Plain(who) and who then Print(string.format(T("Invitation de guilde refusée : %s.", "Guild invite declined: %s."), who)) end
+    end)
+end)
+On("PETITION_SHOW", function()
+    safe("guilde", function()
+        if not (Refuse() and GetPetitionInfo and ClosePetition) then return end
+        local mine = select(6, GetPetitionInfo())
+        if Plain(mine) and mine == false then ClosePetition() end       -- jamais ta propre charte
+    end)
+end)
+
+-- 4. résurrection ou invocation proposée : gros texte et son, rappelé une fois si la fenêtre est toujours là
+local function Offer(msg, popups)
+    if not On_("offer") then return end
+    Shout(msg, 0.5, 1, 0.6, 6)
+    C_Timer.After(25, function()
+        if not StaticPopup_Visible then return end
+        for _, which in ipairs(popups) do
+            if StaticPopup_Visible(which) then Shout(msg, 0.5, 1, 0.6, 6) return end
+        end
+    end)
+end
+On("RESURRECT_REQUEST", function()
+    safe("offre", Offer, T("Résurrection proposée : accepte-la !", "Resurrection offered: accept it!"),
+        { "RESURRECT", "RESURRECT_NO_SICKNESS", "RESURRECT_NO_TIMER" })
+end)
+On("CONFIRM_SUMMON", function()
+    safe("offre", Offer, T("On t'invoque : accepte !", "You are being summoned: accept!"), { "CONFIRM_SUMMON" })
+end)
+
 ------------------------------------------------------------------ combat discret (27/12)
 -- En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.
 local FADED = { "ChillQuestClock", "ChillQuestTracker", "ChillQuestNext" }

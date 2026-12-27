@@ -1976,6 +1976,22 @@ local function BuildOptions()
         function(v) DB.assist.fight = v; CQ.CombatFade(v and InCombatLockdown()) end,
         "En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.",
         "In combat, the clock, the quest tracker and \"Next quest\" become nearly transparent.")
+    Toggle(p, "Mot à taper pour jeter", "Fill in the delete word", function() return DB.assist.delword ~= false end,
+        function(v) DB.assist.delword = v end,
+        "Quand le jeu demande d'écrire un mot pour jeter un objet rare, ChillQuest l'écrit. Le clic de confirmation reste à toi.",
+        "When the game asks you to type a word to delete a rare item, ChillQuest types it. The confirm click is still yours.")
+    Toggle(p, "Passer les cinématiques déjà vues", "Skip seen cinematics", function() return DB.assist.cine ~= false end,
+        function(v) DB.assist.cine = v end,
+        "La première fois tu regardes ; ensuite la même cinématique est passée toute seule.",
+        "You watch it the first time; after that the same cinematic is skipped.")
+    Toggle(p, "Refuser les guildes et chartes", "Decline guilds and charters", function() return DB.assist.noguild == true end,
+        function(v) DB.assist.noguild = v end,
+        "Les invitations de guilde et les chartes à signer des autres joueurs sont refusées toutes seules.",
+        "Guild invites and other players' charters are declined automatically.")
+    Toggle(p, "Résurrection et invocation", "Resurrection and summon", function() return DB.assist.offer ~= false end,
+        function(v) DB.assist.offer = v end,
+        "Gros texte et son quand on te propose une résurrection ou une invocation.",
+        "Big text and sound when you are offered a resurrection or a summon.")
     Toggle(p, "Émote « à sec de mana »", "Out of mana emote", function() return DB.assist.oom == true end,
         function(v) DB.assist.oom = v end,
         "En groupe, quand un sort échoue faute de mana : ton personnage fait /pdm tout seul (au plus une fois toutes les 30 s).",
