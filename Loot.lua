@@ -112,7 +112,7 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "LOOT_READY", "LOOT_SLOT_CLEARED", "LOOT_CLOSED" }) do ev:RegisterEvent(e) end
-ev:SetScript("OnEvent", function(_, event, arg)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event, arg)
     if not Active() then return end
     if event == "LOOT_READY" then
         safe("butin", Read)
@@ -128,4 +128,4 @@ ev:SetScript("OnEvent", function(_, event, arg)
     elseif event == "LOOT_CLOSED" then
         slots, tried = {}, {}
     end
-end)
+end))

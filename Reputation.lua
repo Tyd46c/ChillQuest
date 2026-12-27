@@ -4,6 +4,7 @@
 --   * on compare les valeurs avant / après, sans lire le message du jeu : ça marche dans toutes les langues ;
 --   * marche avec l'API du jeu moderne (C_Reputation) et avec l'ancienne (GetFactionInfo).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, Print = CQ.T, CQ.safe, CQ.Print
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -173,7 +174,7 @@ CQ.RepCompare = function() safe("réputation", Compare) end
 local pending = false
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_FACTION" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then
         before = nil
         C_Timer.After(3, CQ.RepCompare)                -- première lecture, rien à dire
@@ -182,4 +183,4 @@ ev:SetScript("OnEvent", function(_, event)
     if pending then return end                          -- plusieurs UPDATE_FACTION d'affilée : une seule lecture
     pending = true
     C_Timer.After(0.5, function() pending = false CQ.RepCompare() end)
-end)
+end))

@@ -5,6 +5,7 @@
 -- Éteint au départ : allumer l'option crée la macro ; le bouton « Prendre la macro » la met sous la souris.
 -- La meilleure nourriture et la meilleure boisson sont celles de la barre des consommables (Consumables.lua).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On, Print = CQ.T, CQ.safe, CQ.On, CQ.Print
 local DB
 CQ.UseDB(function(db) DB = db end)

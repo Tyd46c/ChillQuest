@@ -13,6 +13,7 @@
 -- plaques de Blizzard, de Plater, etc. Tout ce qui lit une unité est protégé (pcall) : ce client peut
 -- renvoyer des valeurs secrètes.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

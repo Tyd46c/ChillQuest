@@ -4,6 +4,7 @@
 --   * un personnage n'est connu qu'après une connexion avec ChillQuest ; sa banque, après une visite ;
 --   * si Syndicator, Altoholic ou Baganator (qui le font déjà) sont chargés, ChillQuest les laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe = CQ.T, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -164,7 +165,7 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event)
     if event == "BANKFRAME_OPENED" then
         bankOpen = true
         C_Timer.After(0.5, CQ.AltsSave)          -- le temps que le jeu remplisse la banque
@@ -176,4 +177,4 @@ ev:SetScript("OnEvent", function(_, event)
         return
     end
     Soon()
-end)
+end))

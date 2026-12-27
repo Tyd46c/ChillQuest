@@ -6,6 +6,7 @@
 -- Revenir dans le même donjon (après une mort, par exemple) ne compte pas ; après « réinitialiser les
 -- donjons », la prochaine entrée compte de nouveau.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On, Print = CQ.T, CQ.safe, CQ.On, CQ.Print
 local DB
 CQ.UseDB(function(db) DB = db end)

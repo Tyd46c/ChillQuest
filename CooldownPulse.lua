@@ -4,6 +4,7 @@
 -- ChillQuest ne surveille que les sorts que tu viens de lancer ; rien ne tourne quand aucun n'est en recharge.
 -- Sur Forever, si le jeu cache le temps de recharge aux addons, le sort est simplement ignoré.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On = CQ.T, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

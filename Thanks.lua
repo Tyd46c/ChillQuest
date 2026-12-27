@@ -11,6 +11,7 @@
 -- l'émote, on n'essaie plus de la session.
 -- Si Kindred est encore chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -87,14 +88,14 @@ end
 
 local watch = CreateFrame("Frame")
 watch:RegisterUnitEvent("UNIT_AURA", "player")
-watch:SetScript("OnEvent", function(_, _, unit, info)
+watch:SetScript("OnEvent", CQ.Auto(function(_, _, unit, info)
     if unit ~= "player" or not Active() or GetTime() < quietUntil or InCombatLockdown() then return end
     if IsInGroup and IsInGroup() and not DB.thanks.group then return end
     if type(info) ~= "table" or not Plain(info) then return end
     local ok, full, added = pcall(function() return info.isFullUpdate, info.addedAuras end)
     if not ok or full == true or type(added) ~= "table" then return end     -- tout recompté : rien de nouveau
     for _, aura in ipairs(added) do pcall(Consider, aura) end
-end)
+end))
 
 On("PLAYER_ENTERING_WORLD", function() quietUntil = GetTime() + SETTLE end)
 

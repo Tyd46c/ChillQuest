@@ -7,6 +7,7 @@
 --   * sacs pleins : on s'arrête et on le dit ; fermer la boîte arrête aussi.
 -- Si PostalForever est encore chargé, ChillQuest le laisse faire (pas deux boutons).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On, Tip, TipHide = CQ.T, CQ.Print, CQ.safe, CQ.On, CQ.Tip, CQ.TipHide
 local DB
 CQ.UseDB(function(db) DB = db end)

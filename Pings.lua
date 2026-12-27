@@ -17,6 +17,7 @@
 --     sécurisé ([mod:...]) coupe leur souris avec EnableMouse, permis en code sécurisé.
 -- Si l'addon PingAltClick est encore chargé, ce module ne fait rien (pas de doublon).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

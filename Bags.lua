@@ -15,6 +15,7 @@
 --     sortie du combat.
 -- Si Baganator est encore chargé, ce module reste en veille (pas deux fenêtres de sacs).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, SetL, Print, safe, On, Tip, TipHide = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On, CQ.Tip, CQ.TipHide
 local DB
 CQ.UseDB(function(db) DB = db end)

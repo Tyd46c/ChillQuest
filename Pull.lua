@@ -4,6 +4,7 @@
 -- tout le monde, même sans addon ; sans lui, ChillQuest écrit le décompte dans le tchat du groupe.
 -- Rien à l'écran quand tu es seul. Glisser pour le déplacer.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On, Print, Tip, TipHide = CQ.T, CQ.safe, CQ.On, CQ.Print, CQ.Tip, CQ.TipHide
 local DB
 CQ.UseDB(function(db) DB = db end)

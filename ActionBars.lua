@@ -22,6 +22,7 @@
 --     montre, et rien ne casse sinon.
 -- Si Bartender4, Dominos ou ElvUI est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, On, Tip, TipHide, safe = CQ.T, CQ.Print, CQ.On, CQ.Tip, CQ.TipHide, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -597,7 +598,7 @@ for _, e in ipairs({ "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_UPDATE_COOLDOWN", "ACT
     "UPDATE_SHAPESHIFT_FORM", "UPDATE_BONUS_ACTIONBAR", "PLAYER_EQUIPMENT_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event, arg)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event, arg)
     if not built or not Active() then
         if event == "PLAYER_REGEN_ENABLED" and CQ.barsPending then safe("barres", Setup) end
         return
@@ -615,7 +616,7 @@ ev:SetScript("OnEvent", function(_, event, arg)
         return
     end
     UpdateAll()
-end)
+end))
 
 -- portée : vérifiée 5 fois par seconde sur les boutons visibles
 local rangeAcc = 0

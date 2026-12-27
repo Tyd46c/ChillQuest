@@ -9,6 +9,7 @@
 -- à l'angle habituel seulement. Deuxième mode, « fixe » : la même flèche en vraie boussole (un cercle) à une
 -- place fixe de l'écran, au-dessus des barres d'action ; elle ne dépend ni du zoom ni de l'angle.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, SetL, Print, safe, On = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

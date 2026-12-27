@@ -13,6 +13,7 @@
 -- Rien ne tourne au repos : le minuteur et le compte des monstres ne vivent que quand il le faut. Si le jeu cache
 -- une valeur aux addons (« secrète »), l'aide concernée se tait simplement.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
 local Plain = CQ.Plain
 local DB
@@ -598,7 +599,7 @@ local function OnHit(unit, action, _, amount)
     hits[#hits + 1] = { src = src or "?", spell = T("Coup", "Melee"), n = amount, t = GetTime() }
     if #hits > 5 then table.remove(hits, 1) end
 end
-cleu:SetScript("OnEvent", function(_, _, ...) safe("mort", OnHit, ...) end)
+cleu:SetScript("OnEvent", CQ.Auto(function(_, _, ...) safe("mort", OnHit, ...) end))
 local function DeathOn()
     if not (DB and On_("death")) then cleu:UnregisterAllEvents() return end
     if cleu.RegisterUnitEvent then pcall(cleu.RegisterUnitEvent, cleu, "UNIT_COMBAT", "player")

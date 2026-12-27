@@ -9,6 +9,7 @@
 -- Idée de Pawn (Vger), écrite pour ChillQuest : rien n'y est recopié.
 -- Si Pawn est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe = CQ.T, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)

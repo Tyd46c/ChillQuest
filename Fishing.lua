@@ -121,7 +121,7 @@ events:RegisterEvent("GLOBAL_MOUSE_DOWN")
 events:RegisterEvent("GLOBAL_MOUSE_UP")
 events:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
-events:SetScript("OnEvent", function(_, event, a, _, spell)
+events:SetScript("OnEvent", CQ.Auto(function(_, event, a, _, spell)
     if event == "UNIT_SPELLCAST_CHANNEL_START" then
         if IsFishingSpell(spell) and Active() then safe("pêche", Boost) end
         return
@@ -151,7 +151,7 @@ events:SetScript("OnEvent", function(_, event, a, _, spell)
         casting = true
         SetOverrideBindingClick(owner, true, "BUTTON2", "ChillQuestFishButton")
     end
-end)
+end))
 
 On("PLAYER_LOGOUT", function() Restore() end)
 

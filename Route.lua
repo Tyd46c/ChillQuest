@@ -8,6 +8,7 @@
 -- accents (une macro dont le nom de sort est mal écrit ne fait rien). Le nom écrit ici ne sert que si le
 -- jeu ne le donne pas.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, SetL, Print, safe, On, MakeButton, Tip, TipHide = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On, CQ.MakeButton,
     CQ.Tip, CQ.TipHide
 local DB

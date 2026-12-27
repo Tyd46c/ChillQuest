@@ -8,6 +8,7 @@
 --   * Alt + glisser le petit bouton pour le déplacer.
 -- Si MinimapButtonButton est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, Tip, TipHide, safe = CQ.T, CQ.Print, CQ.Tip, CQ.TipHide, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)

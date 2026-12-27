@@ -11,6 +11,7 @@
 -- Rien n'est envoyé à la place du joueur : tout se passe dans la zone de saisie, il appuie lui-même sur
 -- Entrée. Si Prat est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, On, safe, Tip, TipHide = CQ.T, CQ.Print, CQ.On, CQ.safe, CQ.Tip, CQ.TipHide
 local Plain = CQ.Plain
 local DB

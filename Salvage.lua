@@ -8,6 +8,7 @@
 -- reconnus à la ligne « Verrouillé » de leur infobulle (pas de liste d'objets à tenir à jour).
 -- Si Molinari est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe = CQ.T, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -148,12 +149,12 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("MODIFIER_STATE_CHANGED")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
-ev:SetScript("OnEvent", function(_, event)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event)
     if event == "MODIFIER_STATE_CHANGED" then safe("en un clic", Check)
     elseif btn:IsShown() then
         if event == "PLAYER_REGEN_DISABLED" then btn:Hide() else HideBtn() end
     end
-end)
+end))
 -- infobulle d'un objet qui s'affiche avec Alt déjà enfoncé
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip)

@@ -4,6 +4,7 @@
 -- connexion, ou avec /chill sorts. Boutons sous l'horloge : livre (sorts à apprendre), barres (sorts à
 -- corriger sur les barres d'action, voir Bars.lua), sablier (prochain lot de sorts).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, Toast, On = CQ.T, CQ.Print, CQ.safe, CQ.Toast, CQ.On
 local Tip, TipHide, MakeButton = CQ.Tip, CQ.TipHide, CQ.MakeButton
 local clock, reloadBtn = CQ.clock, CQ.reloadBtn         -- (Session.lua est chargé avant ce fichier)

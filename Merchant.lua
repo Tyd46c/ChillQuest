@@ -5,6 +5,7 @@
 --     recevoir trop d'un coup) ; un résumé dans le tchat. Les gris restent rachetables chez le marchand.
 -- Si AutoRepair (réparation) ou Scrap (vente) sont encore chargés, ChillQuest leur laisse cette partie.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

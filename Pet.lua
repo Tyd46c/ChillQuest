@@ -82,7 +82,7 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "UNIT_PET", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "UNIT_HAPPINESS" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event, unit)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event, unit)
     if class ~= "HUNTER" then return end
     if event == "UNIT_HAPPINESS" or event == "UNIT_PET" then
         local mood = GetPetHappiness and GetPetHappiness()
@@ -92,5 +92,5 @@ ev:SetScript("OnEvent", function(_, event, unit)
         lastMood = mood
     end
     safe("familier", Refresh)
-end)
+end))
 CQ.UpdatePet = function() safe("familier", Refresh) end

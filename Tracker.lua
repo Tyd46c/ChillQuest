@@ -9,6 +9,7 @@
 -- dans le groupe : ChillQuest n'envoie jamais de message).
 -- Si EnhancedQuestTracker est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe = CQ.T, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -859,13 +860,13 @@ CQ.UpdateTracker = function() safe("suivi", Refresh) safe("suivi", function() Hi
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event)
     if event == "PLAYER_REGEN_ENABLED" and not dirty then return end
     CQ.UpdateTracker()
     if event == "PLAYER_ENTERING_WORLD" and C_Timer and C_Timer.After then
         C_Timer.After(3, function() safe("suivi", HideBlizzard) end)    -- le jeu installe son suivi tard
     end
-end)
+end))
 CQ.OnQuestLog = function() CQ.UpdateTracker() end       -- après chaque lecture du journal par Quests.lua
 CQ.OnLanguage(function() CQ.UpdateTracker() end)
 -- minuteur des quêtes chronométrées : seul le texte change, chaque seconde, et seulement s'il y en a une

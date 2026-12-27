@@ -55,4 +55,4 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, _, msg, author) safe("quêtes de groupe", OnChat, msg, author) end)
+ev:SetScript("OnEvent", CQ.Auto(function(_, _, msg, author) safe("quêtes de groupe", OnChat, msg, author) end))

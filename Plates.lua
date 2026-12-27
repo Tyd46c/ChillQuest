@@ -177,7 +177,7 @@ CQ.UpdatePlates = function() safe("plaques", All) end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",
     "UNIT_THREAT_LIST_UPDATE", "UNIT_HEALTH" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event, unit)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event, unit)
     if event == "NAME_PLATE_UNIT_ADDED" then
         units[unit] = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit) or nil
         safe("plaques", Style, unit)
@@ -192,7 +192,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
     elseif unit and units[unit] then
         safe("plaques", Style, unit)
     end
-end)
+end))
 
 -- le jeu recolore la barre à chaque changement : on repasse derrière lui
 if hooksecurefunc and CompactUnitFrame_UpdateHealthColor then

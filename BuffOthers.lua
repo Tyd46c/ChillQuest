@@ -3,6 +3,7 @@
 -- prêtre : Mot de pouvoir : Robustesse, druide : Marque du fauve), un bouton « Lui donner » apparaît sous
 -- ta cible : un clic lance le sort sur lui. Le jeu interdit de le lancer sans ton clic (bouton sécurisé).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On = CQ.T, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

@@ -13,6 +13,7 @@
 --   9. une bulle d'infos en survolant un nom dans le tchat (classe, niveau, zone, guilde, ami, dernier échange).
 -- Un message ne part que sur un clic ou sur Entrée du joueur.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, On, safe, Tip, TipHide = CQ.T, CQ.Print, CQ.On, CQ.safe, CQ.Tip, CQ.TipHide
 local Plain = CQ.Plain
 local DB

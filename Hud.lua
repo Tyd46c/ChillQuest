@@ -7,6 +7,7 @@
 -- Idée de FarmHud (Hizuro), écrite pour ChillQuest : rien n'y est recopié.
 -- Si FarmHud est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe = CQ.T, CQ.Print, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)

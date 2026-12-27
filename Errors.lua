@@ -10,6 +10,7 @@
 -- prend les deux. Le jeu cache parfois des valeurs (« secrètes ») : on les remplace par un texte.
 -- Si BugGrabber est encore chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, MakeButton = CQ.T, CQ.Print, CQ.MakeButton
 local DB
 
@@ -107,7 +108,7 @@ if not Idle() then
     pcall(f.RegisterEvent, f, "ADDON_ACTION_BLOCKED")
     pcall(f.RegisterEvent, f, "ADDON_ACTION_FORBIDDEN")
     pcall(f.RegisterEvent, f, "LUA_WARNING")           -- avertissements : fichier introuvable, valeur cachée...
-    f:SetScript("OnEvent", function(_, event, a, b, c, d)
+    f:SetScript("OnEvent", CQ.Auto(function(_, event, a, b, c, d)
         if event == "SCRIPT_ERROR" then
             Record(b, c, d)                            -- type, texte, pile, variables
         elseif event == "LUA_WARNING" then
@@ -123,7 +124,7 @@ if not Idle() then
                 "%s: protected action refused by the game (%s) - %s"), event, who, what),
                 debugstack and debugstack(3), debuglocals and debuglocals(4))
         end
-    end)
+    end))
     if not C_ScriptErrors and type(seterrorhandler) == "function" and type(geterrorhandler) == "function" then
         local previous = geterrorhandler()
         seterrorhandler(function(msg, ...)

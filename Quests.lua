@@ -2,6 +2,7 @@
 -- bouton « prochaine quête » (avec la distance), parcours TomTom, mode lecture, copie d'une quête
 -- pour le programme ChillQuest Claude.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, SetL, Print, safe, Toast, On = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.Toast, CQ.On
 local Tip, TipHide, TrendText = CQ.Tip, CQ.TipHide, CQ.TrendText
 local SavePos, ApplyPos, TomTomOK, DistanceTo = CQ.SavePos, CQ.ApplyPos, CQ.TomTomOK, CQ.DistanceTo

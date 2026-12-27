@@ -6,6 +6,7 @@
 -- Idée de CallipsoUsedIn (MrCallipsoUa), écrite pour ChillQuest : ni son code ni ses données ne sont repris.
 -- Si CallipsoUsedIn est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe = CQ.T, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -46,11 +47,11 @@ CQ.UsedInLearn = function() if Active() then safe("sert à", Learn) end end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE" }) do pcall(ev.RegisterEvent, ev, e) end
 local pending = false
-ev:SetScript("OnEvent", function()
+ev:SetScript("OnEvent", CQ.Auto(function()
     if pending or not Active() then return end
     pending = true
     C_Timer.After(1, function() pending = false CQ.UsedInLearn() end)
-end)
+end))
 
 ------------------------------------------------------------------ l'infobulle
 local function Lines(itemID)

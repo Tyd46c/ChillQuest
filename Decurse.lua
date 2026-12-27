@@ -20,6 +20,7 @@
 --   * Alt + glisser pour déplacer la barre.
 -- Si Decursive ou Decursive Forever est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, On, Tip, TipHide = CQ.T, CQ.Print, CQ.On, CQ.Tip, CQ.TipHide
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -393,12 +394,12 @@ end)
 
 local watch = CreateFrame("Frame")
 watch:RegisterEvent("UNIT_AURA")
-watch:SetScript("OnEvent", function(_, _, unit)
+watch:SetScript("OnEvent", CQ.Auto(function(_, _, unit)
     if not holder:IsShown() then return end
     for _, b in ipairs(tiles) do
         if b:IsShown() and b:GetAttribute("unit") == unit then pcall(Paint, b) end
     end
-end)
+end))
 
 local function Roster()
     -- passage groupe / raid : les carrés changent de joueurs (hors combat), sinon on redessine

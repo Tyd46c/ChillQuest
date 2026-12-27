@@ -4,6 +4,7 @@
 -- l'autre peut utiliser à son niveau. Le joueur n'a plus qu'à cliquer sur « Échanger » (le jeu interdit aux
 -- addons de valider un échange). Aussi : /chill donner.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

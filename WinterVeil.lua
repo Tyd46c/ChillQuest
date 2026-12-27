@@ -6,6 +6,7 @@
 -- viennent de la base QuestieDB (déjà installée avec Questie). Un message à la connexion, une fois par jour,
 -- avec un lien pour ouvrir la fenêtre ; aussi un bouton dans les options (page Quêtes).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On, Print, Tip, TipHide = CQ.T, CQ.safe, CQ.On, CQ.Print, CQ.Tip, CQ.TipHide
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -179,7 +180,7 @@ local function Build()
     x:SetScript("OnClick", function() win:Hide() end)
     win.close = x
     win:RegisterEvent("QUEST_LOG_UPDATE")
-    win:SetScript("OnEvent", function(self) if self:IsShown() then safe("voile d'hiver", Render) end end)
+    win:SetScript("OnEvent", CQ.Auto(function(self) if self:IsShown() then safe("voile d'hiver", Render) end end))
     CQ.OnLanguage(function() if win:IsShown() then Render() end end)
     win:Hide()
 end

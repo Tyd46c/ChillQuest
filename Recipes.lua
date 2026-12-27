@@ -3,6 +3,7 @@
 -- combien tu en as, et OÙ les trouver (vendeurs, monstres, objets du monde). Les données viennent de la base
 -- de l'addon QuestieDB (si elle est installée) + des vendeurs que tu as visités toi-même (DB.vendorsSeen).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, SetL, Print, safe, On = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On
 local TipHide, TomTomOK, PlayerPos = CQ.TipHide, CQ.TomTomOK, CQ.PlayerPos
 local DB

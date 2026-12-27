@@ -14,6 +14,7 @@
 -- Le jeu peut cacher les buffs dans certaines situations : si on ne peut pas les lire, on ne rappelle rien.
 -- Si SmartBuff est encore chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On, Tip, TipHide = CQ.T, CQ.Print, CQ.safe, CQ.On, CQ.Tip, CQ.TipHide
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -421,7 +422,7 @@ local auraWatch = CreateFrame("Frame")
 for _, e in ipairs({ "UNIT_AURA", "UNIT_INVENTORY_CHANGED" }) do
     if auraWatch.RegisterUnitEvent then auraWatch:RegisterUnitEvent(e, "player") else auraWatch:RegisterEvent(e) end
 end
-auraWatch:SetScript("OnEvent", function(_, _, unit) if unit == "player" then Soon() end end)
+auraWatch:SetScript("OnEvent", CQ.Auto(function(_, _, unit) if unit == "player" then Soon() end end))
 On("PLAYER_REGEN_DISABLED", function() holder:Hide() end)       -- dernier moment où le jeu le permet
 On("PLAYER_REGEN_ENABLED", Soon)
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_ALIVE",

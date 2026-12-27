@@ -7,6 +7,7 @@
 -- ChillQuest ne place jamais un point lui-même et n'ouvre jamais la fenêtre des talents : toucher à la
 -- fenêtre de Blizzard depuis un addon peut casser les barres d'action en combat. Le joueur clique.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On = CQ.T, CQ.Print, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

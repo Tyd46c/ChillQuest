@@ -9,6 +9,7 @@
 --   * celles de GatherMate2 et de GatherMate2_Data, s'ils sont installés : ChillQuest les lit sur place.
 --     Rien n'est recopié dans ChillQuest : ces données appartiennent à leurs auteurs.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On, Print = CQ.T, CQ.safe, CQ.On, CQ.Print
 local DB
 CQ.UseDB(function(db) DB = db end)

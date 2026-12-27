@@ -2,6 +2,7 @@
 -- Un petit cadre (déplaçable) donne la distance, un mot parlant et la tendance.
 -- Fantôme = la flèche prend le corps à la place de la quête ; vivant = on remet la quête.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, Toast, On, TrendText = CQ.T, CQ.Print, CQ.safe, CQ.Toast, CQ.On, CQ.TrendText
 local SavePos, ApplyPos, TomTomOK, DistanceTo = CQ.SavePos, CQ.ApplyPos, CQ.TomTomOK, CQ.DistanceTo
 local DB

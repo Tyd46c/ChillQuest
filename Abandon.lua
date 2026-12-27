@@ -4,6 +4,7 @@
 -- Une fenêtre demande toujours la confirmation, avec la liste. Les quêtes partent une par une, un peu
 -- espacées : le serveur peut ignorer des abandons envoyés tous en même temps ; on vérifie ensuite.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe = CQ.T, CQ.Print, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)

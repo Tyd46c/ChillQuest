@@ -476,7 +476,7 @@ for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHA
     "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_FLAGS", "UNIT_CLASSIFICATION_CHANGED", "UNIT_AURA" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event, unit)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event, unit)
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then CQ.UpdateUnitFrames() return end
     if event == "PLAYER_REGEN_ENABLED" and dirty then CQ.UpdateUnitFrames() end
     if not Active() then return end
@@ -495,4 +495,4 @@ ev:SetScript("OnEvent", function(_, event, unit)
         elseif event == "UNIT_FLAGS" then safe("portraits", UpdateCombat, f)
         else safe("portraits", UpdateInfo, f) end
     end
-end)
+end))

@@ -215,7 +215,34 @@ feed:SetFadeDuration(3)
 feed:EnableMouse(false)
 feed:EnableMouseWheel(false)
 
-local function Print(msg)
+-- « Tchat silencieux » (27/12) : ce que ChillQuest dit de lui-même (événements, minuteurs) n'est plus écrit ;
+-- les réponses à tes clics et à tes commandes, elles, le sont toujours
+local auto = false
+local function RunAs(flag, fn, ...)
+    local was = auto
+    auto = flag
+    local ok, err = pcall(fn, ...)
+    auto = was
+    if not ok then error(err, 0) end
+end
+CQ.Auto = function(fn) return function(...) RunAs(true, fn, ...) end end
+local Timer = {
+    After = function(delay, fn)
+        local flag = auto
+        return C_Timer.After(delay, function() RunAs(flag, fn) end)
+    end,
+    NewTimer = function(delay, fn)
+        local flag = auto
+        return C_Timer.NewTimer(delay, function(...) RunAs(flag, fn, ...) end)
+    end,
+    NewTicker = function(delay, fn, n)
+        return C_Timer.NewTicker(delay, function(...) RunAs(true, fn, ...) end, n)
+    end,
+}
+CQ.Timer = Timer
+
+local function Print(msg, always)
+    if auto and not always and type(ChillQuestDB) == "table" and ChillQuestDB.quietChat then return end
     local line = "|cff66ccffChillQuest|r " .. tostring(msg)
     -- tchat de WoW visible : on écrit dedans seulement (sinon les deux textes se superposent)
     local chat = DEFAULT_CHAT_FRAME
@@ -230,7 +257,7 @@ local function safe(name, fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok and not errShown[name] then
         errShown[name] = true
-        Print("|cffff5555" .. T("erreur", "error") .. " (" .. name .. ")|r " .. tostring(err))
+        Print("|cffff5555" .. T("erreur", "error") .. " (" .. name .. ")|r " .. tostring(err), true)
         if CQ.ReportError then CQ.ReportError(err) end      -- gardée aussi dans /chill erreurs (Errors.lua)
     end
     return ok
@@ -643,11 +670,11 @@ local function Toast(msg)
     pcall(FitToast)
     toast:SetAlpha(1)
     toast:Show()
-    if C_Timer and C_Timer.After then
-        C_Timer.After(10, function()
+    if Timer then
+        Timer.After(10, function()
             if mine == toastToken then
                 if UIFrameFadeOut then UIFrameFadeOut(toast, 1.5, 1, 0) end
-                C_Timer.After(1.6, function() if mine == toastToken then toast:Hide() end end)
+                Timer.After(1.6, function() if mine == toastToken then toast:Hide() end end)
             end
         end)
     end
@@ -716,7 +743,10 @@ end
 ev:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if not list then return end
+    local was = auto
+    auto = true
     for i = 1, #list do safe(event, list[i], ...) end
+    auto = was
 end)
 
 ------------------------------------------------------------------ tout se déplace à la souris

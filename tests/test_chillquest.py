@@ -7052,6 +7052,20 @@ class AbandonDesQuetesGrises(Base):
         self.assertIsNone(self.jeu.eval("ChillQuestDB.pos.tracker"))
         self.sans_erreur()
 
+    def test_tchat_silencieux(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("""ChillQuestDB.quietChat = true
+            SIM.ns.On("CQ_TEST", function() SIM.ns.Print("dit tout seul") SIM.ns.Timer.After(1, function() SIM.ns.Print("plus tard") end) end)""")
+        self.jeu.sim.fire("CQ_TEST")
+        self.jeu.sim.advance(2)
+        self.jeu.cmd("/chill abandon liste")
+        out = self.jeu.sortie()
+        self.assertNotIn("dit tout seul", out)
+        self.assertNotIn("plus tard", out)
+        self.assertIn("Vieille quête", out)                  # la réponse à une commande reste
+        self.sans_erreur()
+
     def test_faire_de_la_place(self):
         journal_gris(self.jeu)
         self.jeu.connexion()

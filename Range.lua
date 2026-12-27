@@ -4,6 +4,7 @@
 -- protégé par pcall et par un test de type, car ce client peut renvoyer des valeurs secrètes.
 -- Un objet inconnu du client est simplement ignoré.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe, On, TrendText = CQ.T, CQ.Print, CQ.safe, CQ.On, CQ.TrendText
 local SavePos, ApplyPos = CQ.SavePos, CQ.ApplyPos
 local DB

@@ -1,6 +1,7 @@
 -- ChillQuest - la session : bilan (XP, quêtes rendues, argent, zones, meilleur objet), horloge et temps
 -- de jeu, boîte à idées, boutons sous l'horloge (Idée, /reload, Copier, Tchat).
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, SetL, Print, safe, FmtDur, On = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.FmtDur, CQ.On
 local Tip, TipHide, SavePos, ApplyPos, MakeButton = CQ.Tip, CQ.TipHide, CQ.SavePos, CQ.ApplyPos, CQ.MakeButton
 local DB

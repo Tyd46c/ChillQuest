@@ -3,6 +3,7 @@
 -- Chaque alerte ne sonne qu'au moment où on passe le seuil (pas en boucle), et revient après réparation,
 -- vidage des sacs ou achat.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, On, Toast = CQ.T, CQ.Print, CQ.On, CQ.Toast
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -531,7 +532,7 @@ local lowWatch = CreateFrame("Frame")
 for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }) do
     if lowWatch.RegisterUnitEvent then lowWatch:RegisterUnitEvent(e, "player") else lowWatch:RegisterEvent(e) end
 end
-lowWatch:SetScript("OnEvent", function(_, _, unit) if unit == "player" then CQ.safe("vie basse", CheckLow) end end)
+lowWatch:SetScript("OnEvent", CQ.Auto(function(_, _, unit) if unit == "player" then CQ.safe("vie basse", CheckLow) end end))
 On("PLAYER_ENTERING_WORLD", function() CQ.safe("vie basse", CheckLow) end)
 On("PLAYER_DEAD", function() CQ.safe("vie basse", CheckLow) end)
 On("PLAYER_ALIVE", function() CQ.safe("vie basse", CheckLow) end)
@@ -593,7 +594,7 @@ end
 
 local debuffWatch = CreateFrame("Frame")
 if debuffWatch.RegisterUnitEvent then debuffWatch:RegisterUnitEvent("UNIT_AURA", "player") else debuffWatch:RegisterEvent("UNIT_AURA") end
-debuffWatch:SetScript("OnEvent", function(_, _, unit, info)
+debuffWatch:SetScript("OnEvent", CQ.Auto(function(_, _, unit, info)
     if unit ~= "player" or not (DB and DB.alerts.debuffs) or GetTime() < debuffQuiet then return end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
     -- l'événement dit ce qui vient d'arriver ; en combat, le jeu le cache souvent (valeurs « secrètes ») :
@@ -614,7 +615,7 @@ debuffWatch:SetScript("OnEvent", function(_, _, unit, info)
         if not ok or not Plain(aura) or type(aura) ~= "table" then break end
         pcall(ConsiderDebuff, aura)
     end
-end)
+end))
 On("PLAYER_ENTERING_WORLD", function() debuffQuiet = GetTime() + DEBUFF_SETTLE end)
 
 ------------------------------------------------------------------ commande /chill alertes

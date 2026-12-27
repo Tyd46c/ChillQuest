@@ -8,6 +8,7 @@
 -- Idée de BlizzMove (Numy), écrite pour ChillQuest : rien n'y est recopié.
 -- Si BlizzMove est chargé, ChillQuest le laisse faire.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, safe = CQ.T, CQ.Print, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -174,7 +175,7 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-ev:SetScript("OnEvent", function(_, event, name)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON then return end
     if event == "PLAYER_REGEN_ENABLED" then
         if not waitCombat then return end
@@ -187,7 +188,7 @@ ev:SetScript("OnEvent", function(_, event, name)
         return
     end
     safe("fenetres", HookAll)
-end)
+end))
 -- le jeu replace ses fenêtres côte à côte : on remet celles qui ont une place choisie
 if hooksecurefunc and UpdateUIPanelPositions then
     hooksecurefunc("UpdateUIPanelPositions", function()

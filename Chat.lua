@@ -11,6 +11,7 @@
 --   * liens web : l'adresse devient un lien bleu ; un clic ouvre une petite fenêtre pour la copier.
 -- Si Prat est chargé, ChillQuest lui laisse le tchat.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, Print, On, Tip, TipHide, safe = CQ.T, CQ.Print, CQ.On, CQ.Tip, CQ.TipHide, CQ.safe
 local DB
 CQ.UseDB(function(db) DB = db end)

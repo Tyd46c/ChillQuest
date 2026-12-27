@@ -219,7 +219,7 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "LEARNED_SPELL_IN_TAB" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event)
     if event == "PLAYER_REGEN_ENABLED" and not dirty then return end
     CQ.UpdatePorts()
-end)
+end))

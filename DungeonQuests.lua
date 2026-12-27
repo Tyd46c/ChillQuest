@@ -223,7 +223,7 @@ local function BuildWindow()
     x.txt:SetText("|cffff5555X|r")
     x:SetScript("OnClick", function() win:Hide() end)
     win:RegisterEvent("QUEST_LOG_UPDATE")
-    win:SetScript("OnEvent", function(self) if self:IsShown() then safe("donjons", Render) end end)
+    win:SetScript("OnEvent", CQ.Auto(function(self) if self:IsShown() then safe("donjons", Render) end end))
     CQ.OnLanguage(function() if win:IsShown() then Render() end end)
     win:Hide()
 end

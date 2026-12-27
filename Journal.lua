@@ -6,6 +6,7 @@
 --   * chaque palier de 25 points dans un métier.
 -- On le relit dans la roue dentée (« Mon journal d'aventure ») : les plus récents en bas, molette pour remonter.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, safe, On = CQ.T, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)

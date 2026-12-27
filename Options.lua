@@ -2,6 +2,7 @@
 -- Les commandes marchent en français et en anglais, avec ou sans accents, en majuscules ou minuscules :
 -- /chill flèche, /chill fleche et /chill arrow font la même chose.
 local ADDON, CQ = ...
+local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
 local T, SetL, Print, safe, On, FmtDur, MakeButton = CQ.T, CQ.SetL, CQ.Print, CQ.safe, CQ.On, CQ.FmtDur, CQ.MakeButton
 local DB
 CQ.UseDB(function(db) DB = db end)
@@ -1249,6 +1250,9 @@ local function BuildOptions()
             .. "Les fenêtres (comme celle-ci) se déplacent toujours.",
         "YES: the clock, marks, range, buffs and messages no longer move when dragged. "
             .. "Windows (like this one) can always be moved.")
+    Toggle(p, "Tchat silencieux", "Quiet chat", function() return DB.quietChat end, function(v) DB.quietChat = v end,
+    "ChillQuest n'écrit plus de lui-même dans la fenêtre de discussion (les alertes à l'écran restent). Tes clics et tes commandes reçoivent toujours leur réponse.",
+    "ChillQuest no longer writes in the chat window on its own (on-screen alerts stay). Your clicks and commands are still answered.")
     Toggle(p, "Argent avec les pièces", "Money with coins", function() return DB.coinIcons ~= false end,
         function(v) DB.coinIcons = v; if CQ.ApplyLanguage then CQ.ApplyLanguage(true) end end,
         "OUI : les petites pièces d'or, d'argent et de cuivre, comme dans le jeu. NON : « 12 po 3 pa 4 pc » en lettres.",

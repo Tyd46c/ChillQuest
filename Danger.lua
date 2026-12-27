@@ -83,7 +83,7 @@ end
 local ev = CreateFrame("Frame")
 if ev.RegisterUnitEvent then ev:RegisterUnitEvent("UNIT_HEALTH", "player") else ev:RegisterEvent("UNIT_HEALTH") end
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-ev:SetScript("OnEvent", function(_, event, unit)
+ev:SetScript("OnEvent", CQ.Auto(function(_, event, unit)
     if event == "PLAYER_REGEN_ENABLED" then samples = {} return end
     if unit == "player" then safe("danger", Check) end
-end)
+end))
