@@ -529,7 +529,7 @@ end)
 -- plus large (pas plus haute : elle doit tenir sur l'écran), les onglets sur deux colonnes (plus de noms
 -- tassés), chaque page défile à la molette (plus rien ne déborde), une recherche en haut à gauche qui trouve
 -- un réglage dans tous les onglets et y emmène, une ligne d'aide en bas.
-local OPT_W, OPT_H = 860, 520
+local OPT_W, OPT_H = 904, 520
 local optFrame = CreateFrame("Frame", "ChillQuestOptions", UIParent)
 optFrame:SetSize(OPT_W, OPT_H)
 optFrame:SetPoint("CENTER", 0, 40)
@@ -568,8 +568,8 @@ CQ.ApplyOptAlpha = ApplyOptAlpha
 optFrame:HookScript("OnShow", ApplyOptAlpha)
 
 local TOP = -40                                 -- sous le titre
-local SIDE_X, SIDE_W = 14, 260                  -- les onglets, à gauche, sur deux colonnes
-local TAB_W, TAB_STEP = 128, 32                 -- un onglet : largeur, place en hauteur (deux lignes de texte)
+local SIDE_X, SIDE_W = 14, 304                  -- les onglets, à gauche, sur deux colonnes
+local TAB_W, TAB_STEP = 150, 32                 -- un onglet : largeur, place en hauteur (deux lignes de texte)
 local TABS_TOP = TOP - 30                       -- les onglets commencent sous la recherche
 local PAGE_X = SIDE_X + SIDE_W + 12             -- début de la page, à droite
 local HOLDER_W = OPT_W - PAGE_X - 14            -- largeur de la page (avec sa barre de défilement)
@@ -1708,7 +1708,7 @@ local function BuildOptions()
     Stepper(p, "Taille de police du tchat", "Chat font size", function() return DB.chat.fontSize end,
         function(v) DB.chat.fontSize = v; CQ.ApplyChat() end, 1, 0, 32,
         "0 : la taille réglée dans le jeu. Sinon, la taille de toutes les fenêtres de tchat.",
-        "0: the size set in the game. Otherwise, the size of every chat window.")
+        "0: the size set in the game. Otherwise, the size of every chat window.", "%d")
     Row(p, "Police", "Font", function()
             for _, f in ipairs(CQ.CHAT_FONTS) do if f[1] == (DB.chat.font or "game") then return "|cffffd100" .. T(f[2], f[3]) .. "|r" end end
             return "?"
