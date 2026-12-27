@@ -7024,6 +7024,22 @@ def ids_du_journal(jeu):
 class AbandonDesQuetesGrises(Base):
     """Abandonner d'un coup les quêtes grises (idée de RecklessAbandon)."""
 
+    def test_faire_de_la_place(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.MakeRoom()")
+        ligne = "ChillQuestRoom.rows[1]"
+        self.assertTrue(self.jeu.eval("ChillQuestRoom:IsShown()"))
+        self.assertIn("Vieille quête", self.jeu.eval(ligne + ".txt:GetText()"))     # les grises en premier
+        clic = ligne + ".drop:GetScript('OnClick')(" + ligne + ".drop)"
+        self.jeu.run(clic)
+        self.assertEqual(ids_du_journal(self.jeu), "1,2,3,4")                       # 1er clic : « Sûr ? »
+        self.jeu.run(clic)
+        self.jeu.sim.advance(1)
+        self.assertEqual(ids_du_journal(self.jeu), "2,3,4")
+        self.jeu.run(ligne + ".keep:GetScript('OnClick')(" + ligne + ".keep)")
+        self.sans_erreur()
+
     def test_abandon_avec_confirmation(self):
         journal_gris(self.jeu)
         self.jeu.connexion()

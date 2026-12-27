@@ -163,4 +163,206 @@ local function AbandonCommand(arg)
     end
 end
 
+------------------------------------------------------------------ faire de la place (27/12, « bloqué à 40 »)
+-- La limite du journal vient du serveur. Une fenêtre, ouverte par un bouton posé sur le journal de la carte,
+-- range les quêtes en commençant par celles qu'on peut jeter : grises, trop dures, de groupe, pas commencées.
+-- Un abandon demande deux clics sur la même ligne.
+local ROWS = 14
+local win, offset, sortBy, armed = nil, 0, 1, nil
+local SORTS = { { "À jeter d'abord", "Drop first" }, { "Par zone", "By zone" }, { "Par niveau", "By level" } }
+
+local function MaxQuests()
+    local fn = C_QuestLog.GetMaxNumQuestsCanAccept
+    local ok, v = pcall(function() return fn and fn() end)
+    return (ok and type(v) == "number" and v > 0) and v or 40
+end
+
+local function Progress(id)
+    local ok, objs = pcall(function() return C_QuestLog.GetQuestObjectives(id) end)
+    local done, need = 0, 0
+    for _, o in ipairs(ok and objs or {}) do
+        local n = tonumber(o.numRequired) or 0
+        done = done + math.min(tonumber(o.numFulfilled) or 0, n)
+        need = need + n
+    end
+    return done, need
+end
+
+-- toutes les quêtes, chacune avec son rang : 1 grise, 2 trop dure, 3 de groupe, 4 pas commencée, 5 en cours,
+-- 6 à rendre, 7 gardée
+local function AllQuests()
+    local out, zone = {}, "?"
+    local q = C_QuestLog
+    if not (q and q.GetNumQuestLogEntries and q.GetInfo) then return out end
+    local grey = {}
+    for _, g in ipairs(GreyQuests()) do grey[g.id] = true end
+    local me = UnitLevel("player") or 1
+    for i = 1, q.GetNumQuestLogEntries() do
+        local info = q.GetInfo(i)
+        if info and info.isHeader then
+            zone = info.title or "?"
+        elseif info and not info.isHidden and info.questID then
+            local id = info.questID
+            local e = { id = id, title = info.title or "?", zone = zone, level = tonumber(info.level) or 0 }
+            local done, need = Progress(id)
+            if Finished(id) then
+                e.rank, e.state = 6, "|cff55ff55" .. T("à rendre", "turn in") .. "|r"
+            else
+                e.state = need > 0 and (done .. "/" .. need) or ""
+                if grey[id] then e.rank, e.why = 1, "|cff9d9d9d" .. T("grise", "grey") .. "|r"
+                elseif e.level >= me + 5 then e.rank, e.why = 2, "|cffff5555" .. T("trop dure", "too hard") .. "|r"
+                elseif (tonumber(info.suggestedGroup) or 0) > 1 then e.rank, e.why = 3, "|cffffa040" .. T("groupe", "group") .. "|r"
+                elseif done == 0 then e.rank, e.why = 4, T("pas commencée", "not started")
+                else e.rank = 5 end
+            end
+            e.kept = DB.abandon.keep[id] and true or false
+            if e.kept then e.rank = 7 end
+            out[#out + 1] = e
+        end
+    end
+    table.sort(out, function(a, b)
+        if sortBy == 1 and a.rank ~= b.rank then return a.rank < b.rank end
+        if sortBy == 2 and a.zone ~= b.zone then return a.zone < b.zone end
+        if a.level ~= b.level then return a.level < b.level end
+        return a.title < b.title
+    end)
+    return out
+end
+
+local function Refresh()
+    if not (win and win:IsShown()) then return end
+    local list = AllQuests()
+    offset = math.max(0, math.min(offset, #list - ROWS))
+    win.title:SetText(string.format(T("Faire de la place : %d/%d quêtes", "Make room: %d/%d quests"), #list, MaxQuests()))
+    CQ.SetL(win.sort.txt, SORTS[sortBy][1], SORTS[sortBy][2])
+    local n = #ToAbandon()
+    win.grey.txt:SetText(string.format(T("Abandonner les grises (%d)", "Abandon the grey ones (%d)"), n))
+    win.grey:SetShown(n > 0)
+    win.page:SetText(#list > ROWS and string.format("%d-%d / %d", offset + 1, offset + ROWS, #list) or "")
+    for i = 1, ROWS do
+        local r, e = win.rows[i], list[offset + i]
+        r.item = e
+        r:SetShown(e ~= nil)
+        if e then
+            local c = GetQuestDifficultyColor and GetQuestDifficultyColor(e.level)
+            r.txt:SetText(string.format("[%d] %s", e.level, e.title))
+            if type(c) == "table" and c.r then r.txt:SetTextColor(c.r, c.g, c.b) else r.txt:SetTextColor(1, 0.82, 0) end
+            r.zone:SetText(e.zone)
+            r.state:SetText(e.why and (e.why .. (e.state ~= "" and ("  " .. e.state) or "")) or e.state)
+            r.keep.txt:SetText(e.kept and ("|cff55ff55" .. T("gardée", "kept") .. "|r") or T("Garder", "Keep"))
+            r.drop.txt:SetText(armed == e.id and ("|cffff5555" .. T("Sûr ?", "Sure?") .. "|r") or T("Jeter", "Drop"))
+            r.drop:SetShown(not e.kept)
+        end
+    end
+end
+
+local function Text(parent, size, w, x)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, size, "")
+    fs:SetPoint("LEFT", x, 0)
+    fs:SetWidth(w)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end
+
+local function Build()
+    local f = CreateFrame("Frame", "ChillQuestRoom", UIParent)
+    f:SetSize(600, 90 + ROWS * 22)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:EnableMouse(true)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetAllPoints()
+    f.title = f:CreateFontString(nil, "OVERLAY")
+    f.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+    f.title:SetPoint("TOP", 0, -12)
+    CQ.Skin(f, nil, true)
+    f.sort = CQ.MakeButton(f, "À jeter d'abord", "Drop first", 130, 0.25, 0.3, 0.45)
+    f.sort:SetPoint("TOPLEFT", 14, -30)
+    f.sort:SetScript("OnClick", function() sortBy, offset, armed = sortBy % #SORTS + 1, 0, nil Refresh() end)
+    f.page = f:CreateFontString(nil, "OVERLAY")
+    f.page:SetFont(STANDARD_TEXT_FONT, 10, "")
+    f.page:SetPoint("TOPRIGHT", -16, -36)
+    f.rows = {}
+    for i = 1, ROWS do
+        local r = CreateFrame("Button", nil, f)
+        r:SetSize(572, 20)
+        r:SetPoint("TOPLEFT", 14, -58 - (i - 1) * 22)
+        r.txt = Text(r, 11, 210, 0)
+        r.zone = Text(r, 10, 110, 216)
+        r.zone:SetTextColor(0.7, 0.7, 0.7)
+        r.state = Text(r, 10, 108, 330)
+        r.keep = CQ.MakeButton(r, nil, nil, 62, 0.25, 0.35, 0.25)
+        r.keep:SetPoint("LEFT", 440, 0)
+        r.keep:SetScript("OnClick", function()
+            local e = r.item
+            if not e then return end
+            DB.abandon.keep[e.id] = (not e.kept) or nil
+            armed = nil
+            Refresh()
+        end)
+        r.drop = CQ.MakeButton(r, nil, nil, 60, 0.45, 0.2, 0.2)
+        r.drop:SetPoint("LEFT", 508, 0)
+        r.drop:SetScript("OnClick", function()
+            local e = r.item
+            if not e or e.kept then return end
+            if armed ~= e.id then armed = e.id Refresh() return end
+            armed = nil
+            safe("abandon", AbandonOne, e.id)
+            C_Timer.After(0.5, function() safe("place", Refresh) end)
+        end)
+        r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+        r.hl:SetAllPoints()
+        r.hl:SetColorTexture(1, 1, 1, 0.08)
+        r:SetScript("OnEnter", function(self)
+            local e = self.item
+            if not e then return end
+            CQ.Tip(self, e.title, 1, 0.82, 0, "ANCHOR_RIGHT")
+            local ok, objs = pcall(function() return C_QuestLog.GetQuestObjectives(e.id) end)
+            for _, o in ipairs(ok and objs or {}) do
+                if o.text then GameTooltip:AddLine(o.text, o.finished and 0.4 or 1, 1, o.finished and 0.4 or 1) end
+            end
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", CQ.TipHide)
+        f.rows[i] = r
+    end
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, d) offset, armed = offset - d * 3, nil Refresh() end)
+    f.grey = CQ.MakeButton(f, nil, nil, 220, 0.45, 0.3, 0.2)
+    f.grey:SetPoint("BOTTOMLEFT", 14, 10)
+    f.grey:SetScript("OnClick", function() safe("abandon", Ask) end)
+    f.done = CQ.MakeButton(f, "Fermer", "Close", 120, 0.35, 0.3, 0.25)
+    f.done:SetPoint("BOTTOMRIGHT", -14, 10)
+    f.done:SetScript("OnClick", function() f:Hide() end)
+    f:Hide()
+    CQ.Movable(f, "room")
+    if UISpecialFrames then table.insert(UISpecialFrames, "ChillQuestRoom") end
+    return f
+end
+
+CQ.MakeRoom = function()
+    win = win or Build()
+    if win:IsShown() then win:Hide() return end
+    offset, armed = 0, nil
+    win:Show()
+    safe("place", Refresh)
+end
+CQ.On("QUEST_LOG_UPDATE", function() safe("place", Refresh) end)
+
+-- le bouton, posé en bas du journal des quêtes de la carte
+local mapButton
+local function AddMapButton()
+    if mapButton or not QuestMapFrame then return end
+    mapButton = CQ.MakeButton(QuestMapFrame, "Faire de la place", "Make room", 180, 0.45, 0.3, 0.15)
+    mapButton:SetPoint("BOTTOM", QuestMapFrame, "BOTTOM", 0, 10)
+    mapButton:SetFrameStrata("HIGH")
+    mapButton:SetFrameLevel((QuestMapFrame:GetFrameLevel() or 1) + 20)
+    mapButton:SetScript("OnClick", function() safe("place", CQ.MakeRoom) end)
+end
+CQ.On("PLAYER_LOGIN", AddMapButton)
+CQ.On("QUEST_LOG_UPDATE", AddMapButton)
+
 CQ.AbandonCommand, CQ.GreyQuests = AbandonCommand, GreyQuests
