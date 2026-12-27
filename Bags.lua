@@ -717,7 +717,12 @@ local function Layout(v)
             local h = HeaderText(v, hi)
             h:ClearAllPoints()
             h:SetPoint("TOPLEFT", v.area, "TOPLEFT", 0, -y)
-            h:SetText((closed and "|cffffffff+|r " or "") .. title .. " |cffaaaaaa(" .. #items .. ")|r")
+            -- un bouton − / + devant chaque titre repliable : sans lui, rien ne le disait (vu le 27/12)
+            local sign = ""
+            if v == main and key then
+                sign = "|TInterface\\Buttons\\UI-" .. (closed and "Plus" or "Minus") .. "Button-Up:14:14|t "
+            end
+            h:SetText(sign .. title .. " |cffaaaaaa(" .. #items .. ")|r")
             h:Show()
             if v == main and key then
                 v.heads = v.heads or {}
@@ -734,6 +739,9 @@ local function Layout(v)
                         GameTooltip:Show()
                     end)
                     c:SetScript("OnLeave", TipHide)
+                    if c.SetHighlightTexture then
+                        c:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+                    end
                     v.heads[hi] = c
                 end
                 c.key = key
