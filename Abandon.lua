@@ -190,6 +190,12 @@ local ROWS = 14
 local win, offset, sortBy, armed = nil, 0, 1, nil
 local SORTS = { { "À jeter d'abord", "Drop first" }, { "Par zone", "By zone" }, { "Par niveau", "By level" } }
 
+-- les onglets : quelles quêtes montrer
+local KINDS = { { "all", "Toutes", "All" }, { "here", "Ici", "Here" }, { "dungeon", "Donjon", "Dungeon" },
+    { "group", "Groupe", "Group" }, { "class", "Classe", "Class" }, { "craft", "Métier", "Profession" },
+    { "grey", "Grises", "Grey" } }
+local kind = "all"
+
 local function MaxQuests()
     local fn = C_QuestLog.GetMaxNumQuestsCanAccept
     local ok, v = pcall(function() return fn and fn() end)
@@ -224,6 +230,13 @@ local function AllQuests()
             local id = info.questID
             local e = { id = id, title = info.title or "?", zone = zone, level = tonumber(info.level) or 0 }
             local done, need = Progress(id)
+            e.is = { all = true,
+                here = zone == ((GetRealZoneText and GetRealZoneText()) or ""),
+                dungeon = CQ.IsInstanceQuest and CQ.IsInstanceQuest(e) and true or false,
+                group = (tonumber(info.suggestedGroup) or 0) > 1,
+                class = zone == UnitClass("player"),
+                craft = CRAFTS[zone] or zone == TRADE_SKILLS or false,
+                grey = grey[id] or false }
             if Finished(id) then
                 e.rank, e.state = 6, "|cff55ff55" .. T("à rendre", "turn in") .. "|r"
             else
@@ -252,9 +265,18 @@ end
 
 local function Refresh()
     if not (win and win:IsShown()) then return end
-    local list = AllQuests()
+    local all = AllQuests()
+    local list, counts = {}, {}
+    for _, e in ipairs(all) do
+        for k, v in pairs(e.is) do if v then counts[k] = (counts[k] or 0) + 1 end end
+        if e.is[kind] then list[#list + 1] = e end
+    end
+    for _, b in ipairs(win.tabs) do
+        local k = b.kind
+        b.txt:SetText((kind == k[1] and "|cffffd100" or "|cff9a9a9a") .. T(k[2], k[3]) .. " " .. (counts[k[1]] or 0) .. "|r")
+    end
     offset = math.max(0, math.min(offset, #list - ROWS))
-    win.title:SetText(string.format(T("Faire de la place : %d/%d quêtes", "Make room: %d/%d quests"), #list, MaxQuests()))
+    win.title:SetText(string.format(T("Faire de la place : %d/%d quêtes", "Make room: %d/%d quests"), #all, MaxQuests()))
     CQ.SetL(win.sort.txt, SORTS[sortBy][1], SORTS[sortBy][2])
     local n = #ToAbandon()
     win.grey.txt:SetText(string.format(T("Abandonner les grises (%d)", "Abandon the grey ones (%d)"), n))
@@ -289,7 +311,7 @@ end
 
 local function Build()
     local f = CreateFrame("Frame", "ChillQuestRoom", UIParent)
-    f:SetSize(660, 90 + ROWS * 22)
+    f:SetSize(660, 116 + ROWS * 22)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
@@ -303,6 +325,14 @@ local function Build()
     f.sort = CQ.MakeButton(f, "À jeter d'abord", "Drop first", 130, 0.25, 0.3, 0.45)
     f.sort:SetPoint("TOPLEFT", 14, -30)
     f.sort:SetScript("OnClick", function() sortBy, offset, armed = sortBy % #SORTS + 1, 0, nil Refresh() end)
+    f.tabs = {}
+    for i, k in ipairs(KINDS) do
+        local b = CQ.MakeButton(f, nil, nil, 86, 0.2, 0.2, 0.25)
+        b:SetPoint("TOPLEFT", 14 + (i - 1) * 91, -56)
+        b.kind = k
+        b:SetScript("OnClick", function() kind, offset, armed = k[1], 0, nil Refresh() end)
+        f.tabs[i] = b
+    end
     f.page = f:CreateFontString(nil, "OVERLAY")
     f.page:SetFont(STANDARD_TEXT_FONT, 10, "")
     f.page:SetPoint("TOPRIGHT", -16, -36)
@@ -310,7 +340,7 @@ local function Build()
     for i = 1, ROWS do
         local r = CreateFrame("Button", nil, f)
         r:SetSize(632, 20)
-        r:SetPoint("TOPLEFT", 14, -58 - (i - 1) * 22)
+        r:SetPoint("TOPLEFT", 14, -84 - (i - 1) * 22)
         r.txt = Text(r, 11, 210, 0)
         r.zone = Text(r, 10, 130, 216)
         r.zone:SetTextColor(0.7, 0.7, 0.7)

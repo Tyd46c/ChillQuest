@@ -7073,6 +7073,10 @@ class AbandonDesQuetesGrises(Base):
         ligne = "ChillQuestRoom.rows[1]"
         self.assertTrue(self.jeu.eval("ChillQuestRoom:IsShown()"))
         self.assertIn("Vieille quête", self.jeu.eval(ligne + ".txt:GetText()"))     # les grises en premier
+        onglets = "for _, b in ipairs(ChillQuestRoom.tabs) do if b.kind[1] == '%s' then b:GetScript('OnClick')(b) end end"
+        self.jeu.run(onglets % "craft")
+        self.assertFalse(self.jeu.eval(ligne + ":IsShown()"))                       # aucune quête de métier
+        self.jeu.run(onglets % "all")
         clic = ligne + ".drop:GetScript('OnClick')(" + ligne + ".drop)"
         self.jeu.run(clic)
         self.assertEqual(ids_du_journal(self.jeu), "1,2,3,4")                       # 1er clic : « Sûr ? »

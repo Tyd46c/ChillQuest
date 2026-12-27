@@ -269,6 +269,8 @@ CQ.On("PLAYER_LOGIN", function()
     if p then frame:SetScale(p[2]) end
 end)
 
+CQ.IsInstanceQuest = IsInstanceQuest       -- la fenêtre « Faire de la place » s'en sert
+
 -- le menu des filtres
 local menu = CreateFrame("Frame", "ChillQuestTrackerFilters", UIParent, "BackdropTemplate")
 menu:SetFrameStrata("DIALOG")
