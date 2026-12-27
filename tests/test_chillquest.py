@@ -7477,6 +7477,18 @@ class AbandonDesQuetesGrises(Base):
         self.assertLess(self.jeu.eval("select(5, SIM.ns.TrackerRoomButton:GetPoint(1))"), 0)
         self.sans_erreur()
 
+    def test_objectif_trop_long_garde_le_compte(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.fs = { text = "" }
+            function SIM.fs:SetText(t) self.text = t end
+            function SIM.fs:IsTruncated() return #self.text > 30 end
+            SIM.fs.text = "Ragoût de fruits de mer saumâtre : 0/10"
+            SIM.ns.FitObjective(SIM.fs, SIM.fs.text, false, function(t) return t end)""")
+        texte = self.jeu.eval("SIM.fs.text")
+        self.assertTrue(texte.endswith("… : 0/10"), texte)
+        self.assertLessEqual(len(texte.encode("utf-8")), 30)
+        self.sans_erreur()
+
     def test_suivi_replie(self):
         journal_gris(self.jeu)
         self.jeu.connexion()

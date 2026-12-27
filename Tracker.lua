@@ -664,6 +664,25 @@ local function Color(level)
 end
 
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12:0:0|t "
+
+-- ligne trop longue (vu le 27/12 : « … saumâtre : 0/... ») : c'est le nom qu'on raccourcit, jamais le compte
+local function Truncated(fs)
+    if not fs.IsTruncated then return false end
+    local ok, v = pcall(fs.IsTruncated, fs)
+    return ok and v == true
+end
+local function FitObjective(fs, text, finished, render)
+    if not Truncated(fs) then return end
+    local name, count = text:match("^(.-)(%s*:%s*%d+%s*/%s*%d+)%s*$")
+    if not name then return end
+    for _ = 1, 40 do
+        name = name:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")        -- un caractère de moins (accents compris)
+        if #name < 6 then return end
+        fs:SetText(render((name:gsub("%s+$", "")) .. "…" .. count, finished))
+        if not Truncated(fs) then return end
+    end
+end
+CQ.FitObjective = FitObjective
 -- « Coffre de Smotts : 0/1 » : le compteur en couleur selon l'avancée
 local function Objective(text, finished)
     if finished then return "|cff7f7f7f" .. text .. "|r" end
@@ -846,7 +865,8 @@ local function Refresh()
                     end
                     for _, o in ipairs(shown) do
                         if line >= max then break end
-                        Put("|cff808080·|r " .. Objective(o.text, o.finished), 14)
+                        local function Line(text, finished) return "|cff808080·|r " .. Objective(text, finished) end
+                        FitObjective(Put(Line(o.text, o.finished), 14), o.text, o.finished, Line)
                     end
                     if shown ~= list and line < max then
                         local rest = #list - finished - #shown
@@ -874,7 +894,11 @@ local function Refresh()
     local count = total - filtered - (elsewhere or 0)
     local active = tr.zoneOnly or tr.hideGray or tr.hideReady or tr.onlyReady or tr.hideObj or tr.hideInstance or searchText ~= nil
     head:SetText(T("Quêtes", "Quests") .. " |cffffffff" .. count .. "|r" .. (count ~= total and ("|cff9a9a9a/" .. total .. "|r") or "")
-        .. (readyN > 0 and ("  |cff55ff55" .. READY .. readyN .. (readyXp > 0 and (" · " .. (readyXp >= 10000 and string.format("%.1fk", readyXp / 1000) or readyXp) .. " XP") or "") .. "|r") or ""))
+        .. (readyN > 0 and ("  |cff55ff55" .. READY .. readyN .. (readyXp > 0 and (" · " .. (readyXp >= 10000 and string.format("%dk", math.floor(readyXp / 1000 + 0.5)) or readyXp) .. " XP") or "") .. "|r") or ""))
+    if Truncated(head) then
+        local okT, text = pcall(head.GetText, head)
+        if okT and type(text) == "string" then head:SetText((text:gsub(" XP|r", "|r"):gsub("  |cff55ff55", " |cff55ff55"))) end
+    end
     filterBtn.icon:SetVertexColor(active and 1 or 0.75, active and 0.85 or 0.75, active and 0.3 or 0.75)
     frame:SetHeight(math.max(TopH() + 4, y + 2))
     frame:SetShown(total > 0)
