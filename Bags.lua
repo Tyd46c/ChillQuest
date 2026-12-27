@@ -128,6 +128,8 @@ end
 -- ordre des groupes dans la fenêtre : { clé, nom français, nom anglais } ; « Places libres » toujours à la fin
 local GROUPS = {
     { "quest", "Quêtes", "Quests" },
+    { "start", "Lancent une quête", "Start a quest" },
+    { "old", "Quête déjà faite (à jeter)", "Quest already done (to drop)" },
     { "gear", "Équipement", "Equipment" },
     { "use", "Consommables", "Consumables" },
     { "trade", "Métiers", "Trade goods" },
@@ -190,6 +192,12 @@ ItemGroup = function(bag, slot, info)
     end
     local q = Box.GetContainerItemQuestInfo and Box.GetContainerItemQuestInfo(bag, slot)
     local classID = info.itemID and C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(info.itemID))
+    -- objet qui lance une quête (27/12) : à part, pour ne pas l'oublier ; quête déjà faite : bon à jeter
+    if type(q) == "table" and q.questID and not q.isActive then
+        local log = C_QuestLog or {}
+        if log.IsQuestFlaggedCompleted and log.IsQuestFlaggedCompleted(q.questID) then return "old" end
+        if not (log.IsOnQuest and log.IsOnQuest(q.questID)) then return "start" end
+    end
     if (type(q) == "table" and (q.isQuestItem or q.questID)) or classID == 12 then return "quest" end
     if classID == 2 or classID == 4 then return "gear" end
     if classID == 0 or classID == 6 or classID == 11 then return "use" end
@@ -699,17 +707,48 @@ local function Layout(v)
         end
     end
     local y, placed, hi = 0, 0, 0
-    local function Place(items, title)
+    local function Place(items, title, key)
         if #items == 0 then return end
+        -- groupe replié (les sacs seulement) : la recherche le rouvre
+        local closed = v == main and key and search == "" and DB.bags.collapsed and DB.bags.collapsed[key]
         SortItems(items)
         if title then
             hi = hi + 1
             local h = HeaderText(v, hi)
             h:ClearAllPoints()
             h:SetPoint("TOPLEFT", v.area, "TOPLEFT", 0, -y)
-            h:SetText(title .. " |cffaaaaaa(" .. #items .. ")|r")
+            h:SetText((closed and "|cffffffff+|r " or "") .. title .. " |cffaaaaaa(" .. #items .. ")|r")
             h:Show()
+            if v == main and key then
+                v.heads = v.heads or {}
+                local c = v.heads[hi]
+                if not c then
+                    c = CreateFrame("Button", nil, v.area)
+                    c:SetScript("OnClick", function(self)
+                        DB.bags.collapsed = DB.bags.collapsed or {}
+                        DB.bags.collapsed[self.key] = (not DB.bags.collapsed[self.key]) or nil
+                        Layout(v)
+                    end)
+                    c:SetScript("OnEnter", function(self)
+                        Tip(self, T("Clic : replier ou déplier", "Click: collapse or expand"), 1, 0.82, 0)
+                        GameTooltip:Show()
+                    end)
+                    c:SetScript("OnLeave", TipHide)
+                    v.heads[hi] = c
+                end
+                c.key = key
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", v.area, "TOPLEFT", 0, -y)
+                c:SetSize(w, HEAD)
+                c:Show()
+            end
             y = y + HEAD
+        end
+        if closed then
+            for _, it in ipairs(items) do it.b:Hide() end
+            y = y + 4
+            placed = placed + #items
+            return
         end
         for k, it in ipairs(items) do
             it.b:ClearAllPoints()
@@ -725,17 +764,18 @@ local function Layout(v)
             for _, it in ipairs(order) do if it.g == g[1] then items[#items + 1] = it end end
             local title = T(g[2], g[3])
             if (g[1] == "special" or g[1] == "reserved") and #items > 0 then title = SpecialTitle(g[1], items) end
-            Place(items, title)
+            Place(items, title, g[1])
         end
     else
         Place(order)
     end
     for i = hi + 1, #v.headers do v.headers[i]:Hide() end
+    for i, c in pairs(v.heads or {}) do if i > hi then c:Hide() end end
     local h = math.max(y - GAP, SIZE)
     v.win.cqSlots, v.win.cqAllSlots = placed, all
     v.sig = GroupSig(v)
     v.area:SetSize(w, h)
-    v.win:SetSize(w + 2 * PAD, v.top + h + BOTTOM)
+    v.win:SetSize(w + 2 * PAD, v.top + h + BOTTOM + (v == main and 26 or 0))   -- « Faire de la place »
     v.win:SetScale(DB.bags.scale or 1)
     Refresh(v)
 end
@@ -987,6 +1027,7 @@ end
 searchBox:SetScript("OnTextChanged", function(self)
     search = self:GetText() or ""
     searchBox.hint:SetShown(search == "")
+    if DB and DB.bags.collapsed and next(DB.bags.collapsed) and win:IsShown() then Layout() end
     RefreshAll()
     if CQ.SyncBankSearch then CQ.SyncBankSearch(search) end
     if CQ.UpdateElsewhere then CQ.UpdateElsewhere() end
@@ -1482,6 +1523,7 @@ local bankOpen = false
 
 local function KindMatch(kind, group)
     if kind == "all" then return group == "gear" or group == "trade" or group == "misc" end
+    if kind == "quest" and (group == "start" or group == "old") then return true end
     return group == kind
 end
 local function BagBags() local l = {} for bag = 0, LAST do l[#l + 1] = bag end return l end

@@ -5678,6 +5678,33 @@ def sacs_remplis(jeu):
     """)
 
 
+class SacsDeLaPlace(Base):
+    """27/12 : jeter ce qui vaut le moins (deux clics), groupes repliables."""
+
+    def test_jeter_et_replier(self):
+        sacs_remplis(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("""OpenAllBags()
+            C_Container.PickupContainerItem = function(b, s) SIM.cur = { b, s, SIM.slots[b][s].itemID } end
+            GetCursorInfo = function() if SIM.cur then return "item", SIM.cur[3] end end
+            ClearCursor = function() SIM.cur = nil end
+            DeleteCursorItem = function() SIM.slots[SIM.cur[1]][SIM.cur[2]] = nil SIM.cur = nil end
+            SIM.ns.BagsRoom()""")
+        ligne = "ChillQuestBagsRoom.rows[1]"
+        nom = self.jeu.eval(ligne + ".txt:GetText()")
+        self.assertNotIn("Épée", nom)                                  # pas d'arme dans la liste
+        clic = ligne + ".drop:GetScript('OnClick')(" + ligne + ".drop)"
+        avant = self.jeu.eval("SIM.ns.FreeBagSlots()")
+        self.jeu.run(clic)
+        self.assertEqual(self.jeu.eval("SIM.ns.FreeBagSlots()"), avant)   # 1er clic : « Sûr ? »
+        self.jeu.run(clic)
+        self.assertEqual(self.jeu.eval("SIM.ns.FreeBagSlots()"), avant + 1)
+        self.jeu.run("""for _, f in ipairs(SIM.all_frames()) do
+            if f.key == "gear" and f._scripts and f._scripts.OnClick then f._scripts.OnClick(f) break end end""")
+        self.assertTrue(self.jeu.eval("next(ChillQuestDB.bags.collapsed) ~= nil"))
+        self.sans_erreur()
+
+
 class SacsRefaits(Base):
     """1.4.1 : rangement par groupes, infos sur les cases, banque, barre de remplissage, poignée de taille."""
 
@@ -5733,7 +5760,7 @@ class SacsRefaits(Base):
 
     def test_poignee_change_les_colonnes(self):
         self.ouvrir(sacs_remplis)
-        self.jeu.run("""local g for _, f in ipairs(SIM.all_frames()) do if f._scripts.OnMouseDown and f._parent == ChillQuestBags then g = f end end
+        self.jeu.run("""local g for _, f in ipairs(SIM.all_frames()) do if f._scripts.OnMouseDown and f._parent == ChillQuestBags and f ~= SIM.ns.BagsRoomButton then g = f end end
             SIM.grip = g  SIM.cursor = { 500, 300 }  g:GetScript('OnMouseDown')(g)
             SIM.cursor = { 500 - 2 * 41, 300 }  g:GetScript('OnUpdate')(g)  g:GetScript('OnMouseUp')(g)""")
         self.assertEqual(self.jeu.db().bags.columns, 12)              # accrochée à droite : tirer à gauche élargit

@@ -31,6 +31,7 @@ Marks.lua
 Pings.lua
 Merchant.lua
 Bags.lua
+BagsRoom.lua
 Mailbox.lua
 Rares.lua
 Buffs.lua
