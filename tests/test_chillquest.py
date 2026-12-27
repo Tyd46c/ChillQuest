@@ -5678,6 +5678,27 @@ def sacs_remplis(jeu):
     """)
 
 
+class EmoteSansMana(Base):
+    """27/12 : /pdm tout seul quand un sort échoue faute de mana, en groupe, une fois toutes les 30 s."""
+
+    def test_emote(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.emotes = {}
+            ERR_OUT_OF_MANA = "Pas assez de mana"
+            C_ChatInfo = C_ChatInfo or {}
+            C_ChatInfo.PerformEmote = function(e) SIM.emotes[#SIM.emotes + 1] = e end
+            IsInGroup = function() return true end""")
+        self.jeu.sim.advance(31)
+        self.jeu.sim.fire("UI_ERROR_MESSAGE", 50, "Pas assez de mana")
+        self.assertEqual(self.jeu.eval("#SIM.emotes"), 0)              # éteinte au départ
+        self.jeu.run("ChillQuestDB.assist.oom = true")
+        self.jeu.sim.fire("UI_ERROR_MESSAGE", 50, "Pas assez de mana")
+        self.jeu.sim.fire("UI_ERROR_MESSAGE", 50, "Pas assez de mana")
+        self.jeu.sim.fire("UI_ERROR_MESSAGE", 51, "Hors de portée")
+        self.assertEqual(self.jeu.eval("table.concat(SIM.emotes, ',')"), "OOM")
+        self.sans_erreur()
+
+
 class CarteBoutons(Base):
     """27/12 : boutons de la carte, trajet de la tournée, coordonnées sans doublon."""
 

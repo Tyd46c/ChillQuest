@@ -2124,3 +2124,6 @@ Bags: what is worth least	Taschen: das am wenigsten Wertvolle	Bolsas: lo que men
 Nothing to drop.	Nichts wegzuwerfen.	Nada que tirar.	Niente da buttare.	Nada para jogar fora.	
 Herbs: hidden	Kräuter: versteckt	Plantas: ocultas	Erbe: nascoste	Plantas: ocultas	
 Herbs: shown	Kräuter: sichtbar	Plantas: visibles	Erbe: visibili	Plantas: visíveis	
+The game refuses the out of mana emote: stopped for this session.	Das Spiel verweigert das Mana-Emote: für diese Sitzung angehalten.	El juego rechaza el emote de sin maná: detenido en esta sesión.	Il gioco rifiuta l'emote del mana finito: fermata per questa sessione.	O jogo recusa a emote de sem mana: parada nesta sessão.	
+Out of mana emote	Emote „kein Mana“	Emote «sin maná»	Emote «senza mana»	Emote «sem mana»	
+In a group, when a spell fails for lack of mana: your character does /oom by itself (once every 30 s at most).	In der Gruppe, wenn ein Zauber wegen Mana scheitert: dein Charakter macht /oom von selbst (höchstens alle 30 s).	En grupo, cuando un hechizo falla por falta de maná: tu personaje hace /oom solo (como mucho cada 30 s).	In gruppo, quando un incantesimo fallisce per mancanza di mana: il personaggio fa /oom da solo (al massimo ogni 30 s).	Em grupo, quando um feitiço falha por falta de mana: o personagem faz /oom sozinho (no máximo a cada 30 s).	

@@ -720,6 +720,32 @@ On("PLAYER_REGEN_DISABLED", function() drink:Hide() end)
 On("PLAYER_REGEN_ENABLED", function() C_Timer.After(0.5, CQ.DrinkCheck) end)
 On("UNIT_POWER_UPDATE", function(unit) if unit == "player" and drink:IsShown() then CQ.DrinkCheck() end end)
 
+------------------------------------------------------------------ à sec de mana (27/12) : l'émote /pdm
+-- En groupe, quand un sort échoue faute de mana : l'émote du jeu, au plus une fois toutes les 30 s. Le mana
+-- lui-même est souvent caché aux addons en combat : on écoute le message d'erreur, qui, lui, se lit.
+local lastOom, oomRefused = -30, false
+On("UI_ERROR_MESSAGE", function(a, b)
+    if oomRefused or not (DB and DB.assist.oom == true and IsInGroup and IsInGroup()) then return end
+    local msg = b or a
+    if not (Plain(msg) and msg == (ERR_OUT_OF_MANA or "Pas assez de mana")) then return end
+    if GetTime() - lastOom < 30 then return end
+    lastOom = GetTime()
+    local ok, restricted
+    if C_ChatInfo and type(C_ChatInfo.PerformEmote) == "function" then
+        ok, restricted = pcall(C_ChatInfo.PerformEmote, "OOM", nil, true)
+        if ok and restricted == true then ok = false end
+    elseif type(DoEmote) == "function" then
+        ok = pcall(DoEmote, "OOM")
+    end
+    if not ok then
+        oomRefused = true
+        if CQ.Toast then
+            CQ.Toast(T("Le jeu refuse l'émote « à sec de mana » : arrêtée pour cette session.",
+                "The game refuses the out of mana emote: stopped for this session."))
+        end
+    end
+end)
+
 ------------------------------------------------------------------ 13. résumé du donjon en y entrant
 local lastDungeon
 local function DungeonSummary()

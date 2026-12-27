@@ -1972,6 +1972,10 @@ local function BuildOptions()
     Toggle(p, "« Bois d'abord ! »", "« Drink first! »", g, function(v) s(v) CQ.DrinkCheck() end,
         "Hors combat, un monstre ciblé et moins de 40 % de mana : un bouton avec ta meilleure boisson, un clic la boit.",
         "Out of combat, a monster targeted and under 40% mana: a button with your best drink, one click drinks it.")
+    Toggle(p, "Émote « à sec de mana »", "Out of mana emote", function() return DB.assist.oom == true end,
+        function(v) DB.assist.oom = v end,
+        "En groupe, quand un sort échoue faute de mana : ton personnage fait /pdm tout seul (au plus une fois toutes les 30 s).",
+        "In a group, when a spell fails for lack of mana: your character does /oom by itself (once every 30 s at most).")
     g, s = A("dungeon")
     Toggle(p, "Résumé du donjon", "Dungeon summary", g, s,
         "En entrant dans un donjon : ses quêtes que tu as dans ton journal, et combien tu aurais pu en prendre.",
