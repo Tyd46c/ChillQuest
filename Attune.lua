@@ -130,6 +130,53 @@ local function Share(e)
     if CQ.ChatInsert then CQ.ChatInsert(msg) elseif ChatFrame_OpenChat then ChatFrame_OpenChat(msg) end
 end
 
+------------------------------------------------------------------ la guilde (éteint au départ)
+-- Allumé : ChillQuest envoie à la guilde, par le canal caché des addons, la liste de tes accès faits, et reçoit
+-- la leur. Rien d'autre n'est envoyé ; rien n'est gardé après la partie.
+local PREFIX = "ChillQuestA"
+local mates, asked, answered = {}, -60, -30            -- [nom] = { [accès] = true }
+local function Sharing()
+    return DB and DB.assist and DB.assist.keys == true and IsInGuild and IsInGuild()
+        and C_ChatInfo and C_ChatInfo.SendAddonMessage and true or false
+end
+local function Mine()
+    local out = {}
+    for _, e in ipairs(Entries()) do
+        local _, all = Steps(e)
+        if all then out[#out + 1] = e.key end
+    end
+    return "A=" .. table.concat(out, ",")
+end
+local function Send(msg) if Sharing() then pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD") end end
+local function Ask()
+    if not Sharing() or GetTime() - asked < 60 then return end
+    asked = GetTime()
+    Send("A?")
+    Send(Mine())
+end
+if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
+On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
+    if prefix ~= PREFIX or channel ~= "GUILD" or type(msg) ~= "string" or #msg > 250 or not Sharing() then return end
+    local who = type(sender) == "string" and sender:match("^[^-]+")
+    if not who or who == UnitName("player") then return end
+    if msg == "A?" then
+        if GetTime() - answered >= 30 then answered = GetTime() Send(Mine()) end
+        return
+    end
+    local list = msg:match("^A=([%a,]*)$")
+    if not list then return end
+    local set = {}
+    for k in list:gmatch("%a+") do set[k] = true end
+    mates[who] = set
+end)
+local function Who(key)
+    local out = {}
+    for who, set in pairs(mates) do if set[key] then out[#out + 1] = who end end
+    table.sort(out)
+    return out
+end
+CQ.AttuneWho = Who
+
 ------------------------------------------------------------------ la fenêtre
 local WIDTH, LINE = 420, 18
 local win = CreateFrame("Frame", "ChillQuestAttune", UIParent)
@@ -153,6 +200,26 @@ x:SetPoint("TOPRIGHT", -2, -2)
 x:SetScript("OnClick", function() win:Hide() end)
 
 local rows, open, Refresh = {}, nil, nil
+local share = CreateFrame("Button", "ChillQuestAttuneShare", win)
+share:SetSize(WIDTH - 20, 16)
+share:SetPoint("BOTTOMLEFT", 10, 6)
+share.txt = share:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+share.txt:SetAllPoints()
+share.txt:SetJustifyH("LEFT")
+share:SetScript("OnClick", function()
+    DB.assist = DB.assist or {}
+    DB.assist.keys = not DB.assist.keys or nil
+    asked = -60
+    Ask()
+    Refresh()
+end)
+share:SetScript("OnEnter", function(self)
+    Tip(self, T("Accès de la guilde", "Guild attunements"), 1, 0.82, 0, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(T("Allumé : la liste de tes accès faits part à la guilde (canal caché des addons) et tu vois qui a quoi en survolant une ligne. Seuls ceux qui l'ont allumé apparaissent.",
+        "On: the list of your finished attunements is sent to the guild (hidden addon channel) and hovering a line shows who has what. Only those who turned it on show up."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+share:SetScript("OnLeave", TipHide)
 local OK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t "
 local NO = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t "
 
@@ -174,6 +241,12 @@ local function Row(i)
         if not self.e then return end
         Tip(self, self.e.name, 1, 0.82, 0, "ANCHOR_RIGHT")
         GameTooltip:AddLine(self.e.how, 1, 1, 1, true)
+        if Sharing() then
+            local who = Who(self.e.key)
+            local names = #who > 15 and (table.concat(who, ", ", 1, 15) .. "...") or table.concat(who, ", ")
+            GameTooltip:AddLine(T("Dans la guilde : ", "In the guild: ") .. (#who > 0 and names or T("personne de connu", "nobody known")),
+                0.25, 1, 0.25, true)
+        end
         GameTooltip:AddLine(T("Clic : voir les étapes", "Click: see the steps"), 0.6, 0.8, 1)
         GameTooltip:Show()
     end)
@@ -224,10 +297,13 @@ Refresh = function()
         end
     end
     for i = n + 1, #rows do rows[i]:Hide() end
-    win:SetHeight(y + 8)
+    local on = DB and DB.assist and DB.assist.keys == true
+    share.txt:SetText(on and ("|cff55ff55" .. T("Partage avec la guilde : oui (clic pour arrêter)", "Sharing with the guild: on (click to stop)") .. "|r")
+        or ("|cff9a9a9a" .. T("Partage avec la guilde : non (clic pour voir qui a quoi)", "Sharing with the guild: off (click to see who has what)") .. "|r"))
+    win:SetHeight(y + 28)
 end
 
-win:SetScript("OnShow", function() safe("accès", Refresh) end)
+win:SetScript("OnShow", function() safe("accès", Ask) safe("accès", Refresh) end)
 On("BAG_UPDATE_DELAYED", function() safe("accès", Refresh) end)
 On("QUEST_TURNED_IN", function() C_Timer.After(0.5, function() safe("accès", Refresh) end) end)
 CQ.OnLanguage(function() safe("accès", Refresh) end)

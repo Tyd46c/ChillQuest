@@ -305,6 +305,8 @@ il y a un échange avec la guilde ; voici TOUT ce qui se voit ou s'envoie :
 - l'émote « merci » (/merci) quand un joueur vous donne un buff, hors combat, une fois
   par joueur toutes les 10 minutes ; à couper avec /chill merci ou dans les options (onglet Général) ;
 - l'émote « à sec de mana » (/oom), seulement si vous activez cette option (éteinte au départ) ;
+- les accès de la guilde, seulement si vous les allumez (éteint au départ) : la liste de vos accès de donjon
+  et de raid terminés, envoyée à la guilde par le canal caché des addons ;
 - les pings, seulement quand vous les lancez vous-même (Alt + clic) ;
 - le compte à rebours « Pull », seulement quand vous cliquez dessus en groupe : le décompte du
   jeu, ou à défaut quelques lignes (« Pull dans 10 »...) dans le tchat du groupe ;

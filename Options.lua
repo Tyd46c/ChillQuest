@@ -2061,6 +2061,22 @@ local function BuildOptions()
         function(v) DB.assist.delword = v end,
         "Quand le jeu demande d'écrire un mot pour jeter un objet rare, ChillQuest l'écrit. Le clic de confirmation reste à toi.",
         "When the game asks you to type a word to delete a rare item, ChillQuest types it. The confirm click is still yours.")
+    for _, e in ipairs({
+        { "stock", "Mage : refaire eau et nourriture", "Mage: restock water and food",
+          "Moins de 10 : un bouton pour en invoquer, hors combat.", "Fewer than 10: a button to conjure more, out of combat." },
+        { "gear", "Alerte : mauvais équipement en combat", "Warning: wrong gear in combat",
+          "Canne à pêche en main ou carotte encore équipée.", "Fishing pole in hand or carrot still equipped." },
+        { "aid", "Secourisme : faire des bandages", "First aid: make bandages",
+          "Peu de bandages et assez de tissu : un bouton ouvre le métier.", "Few bandages and enough cloth: a button opens the profession." },
+        { "hearth", "Rappel du foyer dans une auberge", "Hearth reminder at an inn",
+          "Dans une auberge loin de ton foyer, une fois par endroit.", "At an inn far from your hearth, once per place." },
+        { "raids", "Raids verrouillés dans l'horloge", "Locked raids in the clock",
+          "Dans l'infobulle de l'horloge, avec le temps restant.", "In the clock tooltip, with the time left." },
+    }) do
+        local key = e[1]
+        Toggle(p, e[2], e[3], function() return DB.assist[key] ~= false end,
+            function(v) DB.assist[key] = v; CQ.UpdateExtras() end, e[4], e[5])
+    end
     Toggle(p, "Passer les cinématiques déjà vues", "Skip seen cinematics", function() return DB.assist.cine ~= false end,
         function(v) DB.assist.cine = v end,
         "La première fois tu regardes ; ensuite la même cinématique est passée toute seule.",

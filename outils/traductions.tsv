@@ -2231,3 +2231,28 @@ What you need to enter dungeons and raids, ticked automatically.	Was du für Dun
 Zul'Farrak: mallet	Zul'Farrak: Hammer	Zul'Farrak: mazo	Zul'Farrak: maglio	Zul'Farrak: malho	
 done	erledigt	hecho	fatto	feito	
 next	als Nächstes	siguiente	prossimo	a seguir	
+%dh %dmin	%d Std. %d Min.	%d h %d min	%d h %d min	%d h %d min	
+At an inn far from your hearth, once per place.	In einem Gasthaus fern von deinem Ruhestein, einmal pro Ort.	En una posada lejos de tu hogar, una vez por lugar.	In una locanda lontana dal tuo focolare, una volta per posto.	Em uma estalagem longe do seu lar, uma vez por lugar.	
+Few bandages and enough cloth: a button opens the profession.	Wenige Verbände und genug Stoff: ein Knopf öffnet den Beruf.	Pocas vendas y tela suficiente: un botón abre la profesión.	Poche bende e abbastanza stoffa: un pulsante apre la professione.	Poucas bandagens e tecido suficiente: um botão abre a profissão.	
+Fewer than 10: a button to conjure more, out of combat.	Weniger als 10: ein Knopf zum Herbeizaubern, außerhalb des Kampfes.	Menos de 10: un botón para conjurar más, fuera de combate.	Meno di 10: un pulsante per evocarne altro, fuori dal combattimento.	Menos de 10: um botão para conjurar mais, fora de combate.	
+First aid: cloth for %d bandages	Erste Hilfe: Stoff für %d Verbände	Primeros auxilios: tela para %d vendas	Primo soccorso: stoffa per %d bende	Primeiros socorros: tecido para %d bandagens	
+First aid: make bandages	Erste Hilfe: Verbände herstellen	Primeros auxilios: hacer vendas	Primo soccorso: fare bende	Primeiros socorros: fazer bandagens	
+Fishing pole in hand or carrot still equipped.	Angel in der Hand oder Karotte noch angelegt.	Caña de pescar en la mano o zanahoria aún equipada.	Canna da pesca in mano o carota ancora equipaggiata.	Vara de pescar na mão ou cenoura ainda equipada.	
+Guild attunements	Zugänge der Gilde	Accesos de la hermandad	Accessi di gilda	Acessos da guilda	
+Hearth reminder at an inn	Ruhestein-Erinnerung im Gasthaus	Aviso del hogar en una posada	Promemoria del focolare in locanda	Lembrete do lar na estalagem	
+In the clock tooltip, with the time left.	Im Tooltip der Uhr, mit der Restzeit.	En la descripción del reloj, con el tiempo restante.	Nel suggerimento dell'orologio, con il tempo rimasto.	Na dica do relógio, com o tempo restante.	
+In the guild: 	In der Gilde: 	En la hermandad: 	Nella gilda: 	Na guilda:	
+Locked raids	Gesperrte Schlachtzüge	Bandas bloqueadas	Incursioni bloccate	Raides bloqueadas	
+Locked raids in the clock	Gesperrte Schlachtzüge in der Uhr	Bandas bloqueadas en el reloj	Incursioni bloccate nell'orologio	Raides bloqueadas no relógio	
+Low on food (%d): conjure	Wenig Essen (%d): herbeizaubern	Poca comida (%d): conjurar	Poco cibo (%d): evocane	Pouca comida (%d): conjurar	
+Low on water (%d): conjure	Wenig Wasser (%d): herbeizaubern	Poca agua (%d): conjurar	Poca acqua (%d): evocane	Pouca água (%d): conjurar	
+Mage: restock water and food	Magier: Wasser und Essen nachfüllen	Mago: reponer agua y comida	Mago: rifornisci acqua e cibo	Mago: repor água e comida	
+On: the list of your finished attunements is sent to the guild (hidden addon channel) and hovering a line shows who has what. Only those who turned it on show up.	An: die Liste deiner fertigen Zugänge geht an die Gilde (versteckter Addon-Kanal), und beim Überfahren einer Zeile siehst du, wer was hat. Nur wer es eingeschaltet hat, erscheint.	Activado: la lista de tus accesos completados se envía a la hermandad (canal oculto de addons) y al pasar sobre una línea ves quién tiene qué. Solo aparecen quienes lo activaron.	Attivo: l'elenco dei tuoi accessi completati va alla gilda (canale nascosto degli addon) e passando su una riga vedi chi ha cosa. Compare solo chi lo ha attivato.	Ligado: a lista dos seus acessos concluídos vai para a guilda (canal oculto de addons) e ao passar numa linha você vê quem tem o quê. Só aparece quem ligou.	
+Right-click: later	Rechtsklick: später	Clic derecho: más tarde	Clic destro: più tardi	Clique direito: depois	
+Sharing with the guild: off (click to see who has what)	Teilen mit der Gilde: aus (klicken, um zu sehen, wer was hat)	Compartir con la hermandad: no (clic para ver quién tiene qué)	Condivisione con la gilda: no (clic per vedere chi ha cosa)	Compartilhar com a guilda: não (clique para ver quem tem o quê)	
+Sharing with the guild: on (click to stop)	Teilen mit der Gilde: an (klicken zum Beenden)	Compartir con la hermandad: sí (clic para parar)	Condivisione con la gilda: sì (clic per fermare)	Compartilhar com a guilda: sim (clique para parar)	
+The carrot is still equipped!	Die Karotte ist noch angelegt!	¡La zanahoria sigue equipada!	La carota è ancora equipaggiata!	A cenoura ainda está equipada!	
+Warning: wrong gear in combat	Warnung: falsche Ausrüstung im Kampf	Aviso: equipo equivocado en combate	Avviso: equipaggiamento sbagliato in combattimento	Aviso: equipamento errado em combate	
+Your fishing pole is still in your hand!	Du hast noch die Angel in der Hand!	¡Aún tienes la caña en la mano!	Hai ancora la canna da pesca in mano!	A vara de pescar ainda está na sua mão!	
+Your hearth is set to %s. You can change it with the innkeeper here.	Dein Ruhestein ist auf %s gesetzt. Beim Gastwirt hier kannst du das ändern.	Tu hogar está en %s. Puedes cambiarlo con el posadero de aquí.	Il tuo focolare è a %s. Puoi cambiarlo dal locandiere di qui.	Seu lar está em %s. Você pode mudá-lo com o estalajadeiro daqui.	
+nobody known	niemand bekannt	nadie conocido	nessuno noto	ninguém conhecido	

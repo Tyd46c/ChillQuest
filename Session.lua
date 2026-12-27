@@ -370,6 +370,7 @@ clock:SetScript("OnEnter", function(self)
         GameTooltip:AddDoubleLine(T("Prête dans", "Ready in"), left > 0 and Eta(left) or T("prête", "ready"), 1, 1, 1, 1, 1, 1)
     end
     if CQ.InstanceTip then safe("donjons", CQ.InstanceTip, GameTooltip) end        -- Instances.lua
+    if CQ.RaidTip then safe("raids", CQ.RaidTip, GameTooltip) end                  -- Extras.lua
     if CQ.StatsTip then safe("caractéristiques", CQ.StatsTip, GameTooltip) end      -- Stats.lua
     if CQ.AssistTip then safe("aides", CQ.AssistTip, GameTooltip) end              -- Assist.lua
     GameTooltip:AddLine(" ")

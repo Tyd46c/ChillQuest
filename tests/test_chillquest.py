@@ -7337,6 +7337,44 @@ class AccesEtCles(Base):
         self.sans_erreur()
 
 
+class AidesDu27(Base):
+    """Eau du mage, mauvais équipement, secourisme, foyer, raids, accès de la guilde."""
+
+    def test_boutons_alerte_raids_et_guilde(self):
+        self.jeu.run("""UnitClass = function() return "Mage", "MAGE" end
+            C_Spell = C_Spell or {} C_Spell.GetSpellName = function(id) return "Sort" .. id end
+            IsPlayerSpell = function() return true end
+            SIM.stock = { [2589] = 12 }
+            C_Item = C_Item or {} C_Item.GetItemCount = function(id) return SIM.stock[id] or 0 end
+            GetNumSkillLines = function() return 1 end
+            GetSkillLineInfo = function() return "Sort3273", false, nil, 40, nil, nil, 75 end
+            GetInventoryItemID = function(_, s) if s == 13 then return 11122 end end
+            GetNumSavedInstances = function() return 1 end
+            GetSavedInstanceInfo = function() return "Cœur du Magma", 1, 90000, 1, true, false, 0, true end
+            IsInGuild = function() return true end
+            C_ChatInfo = C_ChatInfo or {} SIM.envoi = {}
+            C_ChatInfo.SendAddonMessage = function(p, m) SIM.envoi[#SIM.envoi + 1] = m end""")
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.UpdateExtras()")
+        self.assertTrue(self.jeu.eval("ChillQuestStockButton:IsShown()"))
+        self.assertIn("12", self.jeu.eval("ChillQuestAidButton.txt:GetText()"))
+        self.jeu.run("SIM.stock = { [5350] = 20, [5349] = 20, [1251] = 9 } SIM.ns.UpdateExtras()")
+        self.assertFalse(self.jeu.eval("ChillQuestStockButton:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestAidButton:IsShown()"))
+        self.jeu.run("SIM.lignes = {} SIM.ns.RaidTip({ AddLine = function() end, "
+                     "AddDoubleLine = function(_, a, b) SIM.lignes[#SIM.lignes + 1] = a .. ' ' .. b end })")
+        self.assertIn("Cœur du Magma 1 j 1 h", self.jeu.eval("SIM.lignes[1]"))
+        # rien ne part tant que le partage est éteint
+        self.jeu.run("SIM.ns.AttuneToggle()")
+        self.assertEqual(self.jeu.eval("#SIM.envoi"), 0)
+        self.jeu.run("ChillQuestAttuneShare:GetScript('OnClick')(ChillQuestAttuneShare)")
+        self.assertEqual(self.jeu.eval("SIM.envoi[1]"), "A?")
+        self.jeu.sim.fire("CHAT_MSG_ADDON", "ChillQuestA", "A=mc,brd", "GUILD", "Ana-Royaume")
+        self.assertEqual(self.jeu.eval("SIM.ns.AttuneWho('mc')[1]"), "Ana")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.sans_erreur()
+
+
 class AbandonDesQuetesGrises(Base):
     """Abandonner d'un coup les quêtes grises (idée de RecklessAbandon)."""
 
