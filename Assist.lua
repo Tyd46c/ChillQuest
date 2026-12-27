@@ -901,6 +901,58 @@ CQ.PerfLine = function()
 end
 On("PLAYER_ENTERING_WORLD", CQ.PerfLine)
 
+------------------------------------------------------------------ totems du chaman (27/12)
+-- une petite rangée : l'icône de chaque totem posé et les secondes qui lui restent
+local totems, totemTick
+local function TotemLoop()
+    if not totems then return end
+    local any = false
+    for slot = 1, 4 do
+        local f = totems[slot]
+        local ok, have, _, start, dur, icon = pcall(GetTotemInfo, slot)
+        local left
+        if ok and Plain(start) and Plain(dur) and start and dur and dur > 0 then left = start + dur - GetTime() end
+        if On_("totems") and ok and Plain(have) and have and (not left or left > 0) then
+            any = true
+            f.icon:SetTexture(icon)
+            f.text:SetText(left and (left >= 60 and string.format("%d m", math.ceil(left / 60)) or tostring(math.ceil(left))) or "")
+            f.text:SetTextColor(1, (left and left < 10) and 0.4 or 1, (left and left < 10) and 0.3 or 1)
+            f:Show()
+        else
+            f:Hide()
+        end
+    end
+    totems:SetShown(any)
+    if any and not totemTick and C_Timer.NewTicker then totemTick = C_Timer.NewTicker(1, TotemLoop)
+    elseif not any and totemTick then totemTick:Cancel() totemTick = nil end
+end
+local function Totems()
+    local _, class = UnitClass("player")
+    if class ~= "SHAMAN" or not GetTotemInfo then return end
+    if not totems then
+        totems = CreateFrame("Frame", "ChillQuestTotems", UIParent)
+        totems:SetSize(4 * 34, 30)
+        totems:SetPoint("CENTER", 0, -200)
+        for slot = 1, 4 do
+            local f = CreateFrame("Frame", nil, totems)
+            f:SetSize(30, 30)
+            f:SetPoint("LEFT", (slot - 1) * 34, 0)
+            f.icon = f:CreateTexture(nil, "ARTWORK")
+            f.icon:SetAllPoints()
+            f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            f.text = f:CreateFontString(nil, "OVERLAY")
+            f.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+            f.text:SetPoint("BOTTOM", 0, -12)
+            totems[slot] = f
+        end
+        if CQ.Movable then CQ.Movable(totems, "totems") end
+    end
+    TotemLoop()
+end
+CQ.UpdateTotems = function() safe("totems", Totems) end
+On("PLAYER_TOTEM_UPDATE", CQ.UpdateTotems)
+On("PLAYER_ENTERING_WORLD", CQ.UpdateTotems)
+
 ------------------------------------------------------------------ combat discret (27/12)
 -- En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.
 local FADED = { "ChillQuestClock", "ChillQuestTracker", "ChillQuestNext" }

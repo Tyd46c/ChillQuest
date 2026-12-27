@@ -2032,6 +2032,10 @@ local function BuildOptions()
         Stepper(p, "Poudres aveuglantes à garder", "Blinding Powder to keep", function() return DB.merchant.blind or 0 end,
             function(v) DB.merchant.blind = v end, 5, 0, 100, HELP, HELPEN)
     end
+    Toggle(p, "Totems du chaman", "Shaman totems", function() return DB.assist.totems ~= false end,
+        function(v) DB.assist.totems = v; CQ.UpdateTotems() end,
+        "Chaman : l'icône de chaque totem posé et le temps qui lui reste (Alt + glisser pour la déplacer).",
+        "Shaman: an icon for each totem down and its time left (Alt + drag to move it).")
     Toggle(p, "Clignoter dans la barre des tâches", "Flash in the taskbar", function() return DB.assist.flash ~= false end,
         function(v) DB.assist.flash = v end,
         "Quand tu es sur une autre fenêtre : fin de vol, invocation, invitation, chuchotement, résurrection, appel.",

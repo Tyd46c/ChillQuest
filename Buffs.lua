@@ -25,7 +25,15 @@ local SOON, LONG = 60, 300          -- « bientôt fini » : moins de 60 s, sur 
 -- weapon = enchantement d'arme (16 : main droite, 17 : main gauche) : cast = sorts, items = objets (poisons)
 local INSTANT = { 8928, 8927, 8926, 6950, 6949, 6947 }      -- poisons instantanés, du meilleur au premier
 local DEADLY = { 8985, 8984, 2893, 2892 }                    -- poisons mortels
+-- démoniste : pierres de soins et d'âme (objets créés), démons du plus utile au plus simple
+local HEALTHSTONES = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 }
+local SOULSTONES = { 5232, 16892, 16893, 16895, 16896 }
+local IMP, SHARD = 688, 6265
 local GROUPS = {
+    WARRIOR = {
+        -- Cri de guerre : seulement quand tu as la rage pour le lancer
+        { have = { 6673 }, cast = { 6673 }, rage = 10 },
+    },
     MAGE = {
         { have = { 1459, 23028 }, cast = { 1459 } },                       -- Intelligence / Illumination des Arcanes
         { have = { 7302, 168, 6117 }, cast = { 7302, 168, 6117 } },        -- Armure de glace, de givre, du mage
@@ -42,6 +50,9 @@ local GROUPS = {
     },
     WARLOCK = {
         { have = { 706, 687 }, cast = { 706, 687 } },                      -- Armure démoniaque, Peau de démon
+        { pet = true, cast = { 691, 712, 697, IMP } },                    -- aucun démon sorti
+        { make = 6201, items = HEALTHSTONES },                             -- pierre de soins
+        { make = 693, items = SOULSTONES },                                -- pierre d'âme
     },
     HUNTER = {
         { have = { 13165, 13163, 5118, 13159 }, cast = { 13165, 13163 } }, -- un aspect (faucon, singe, guépard, meute)
@@ -52,6 +63,7 @@ local GROUPS = {
     },
     PALADIN = {
         { have = { 19740, 19742, 20217, 19977, 1038, 20911 }, cast = { 19740, 19742 } }, -- une bénédiction
+        { have = { 465, 7294, 19746, 19876, 19888, 19891, 20218 }, cast = { 465, 7294 } }, -- une aura
     },
     ROGUE = {
         { weapon = 16, items = INSTANT },
@@ -126,6 +138,11 @@ end
 -- ce qu'il faut faire : { spell = id } ou { item = id, slot = 16 } ; why = "missing" / "soon" / "weapon" ;
 -- nextCheck : dans combien de secondes un buff présent passera sous la barre des 60 s
 local nextCheck
+-- la rage peut être cachée aux addons (« secrète ») : dans ce cas on ne propose rien
+local function HasRage(n)
+    local ok, v = pcall(UnitPower, "player", 1)
+    return ok and CQ.Plain(v) and type(v) == "number" and v >= n
+end
 local function Need()
     nextCheck = nil
     local function Watch(left)
@@ -136,7 +153,22 @@ local function Need()
     end
     local class = select(2, UnitClass("player"))
     for _, g in ipairs(GROUPS[class] or {}) do
-        if g.weapon then
+        if g.pet then
+            if not (UnitExists and UnitExists("pet")) then
+                for _, id in ipairs(g.cast) do
+                    -- les autres démons coûtent un fragment d'âme
+                    if IsPlayerSpell(id) and (id == IMP or ItemCount(SHARD) > 0) then return { spell = id, why = "pet" } end
+                end
+            end
+        elseif g.make then
+            local have = false
+            for _, id in ipairs(g.items) do
+                if ItemCount(id) > 0 then have = true break end
+            end
+            if not have and IsPlayerSpell(g.make) and ItemCount(SHARD) > 0 then return { spell = g.make, why = "make" } end
+        elseif g.rage and not HasRage(g.rage) then
+            -- pas assez de rage : rien à proposer
+        elseif g.weapon then
             local left = WeaponLeft(g.weapon)
             if left ~= nil and (left == false or left <= SOON) then
                 for _, id in ipairs(g.cast or {}) do
@@ -309,6 +341,8 @@ local LABEL = {
     soon = { "Bientôt fini : %s", "Running out: %s" },
     weapon = { "Arme : %s", "Weapon: %s" },
     track = { "Détection éteinte : %s", "Tracking off: %s" },
+    pet = { "Aucun démon : %s", "No demon: %s" },
+    make = { "À créer : %s", "To create: %s" },
 }
 
 local pending = false
@@ -427,7 +461,7 @@ On("PLAYER_REGEN_DISABLED", function() holder:Hide() end)       -- dernier momen
 On("PLAYER_REGEN_ENABLED", Soon)
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_ALIVE",
                      "PLAYER_UNGHOST", "PLAYER_DEAD", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST",
-                     "BAG_UPDATE_DELAYED", "MINIMAP_UPDATE_TRACKING" }) do
+                     "BAG_UPDATE_DELAYED", "MINIMAP_UPDATE_TRACKING", "UNIT_PET" }) do
     On(e, Soon)
 end
 

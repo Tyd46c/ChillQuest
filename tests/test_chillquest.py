@@ -5861,6 +5861,28 @@ class AutresClasses(Base):
         self.sans_erreur()
 
 
+class DemonisteEtChaman(Base):
+    """27/12 : démon absent, pierres à créer, totems."""
+
+    def test_demoniste_et_chaman(self):
+        self.jeu.connexion()
+        self.jeu.run("""UnitClass = function() return 'Démoniste', 'WARLOCK', 9 end
+            IsPlayerSpell = function(id) return id == 688 or id == 6201 end
+            C_Spell.GetSpellName = function(id) return "Sort " .. id end
+            C_Item.GetItemCount = function(id) return id == 6265 and 3 or 0 end
+            SIM.ns.UpdateBuffs()""")
+        self.assertIn("Aucun démon", self.jeu.eval("SIM.ns.BuffButton.label:GetText()"))
+        self.jeu.run("""local u = UnitExists
+            UnitExists = function(x) if x == 'pet' then return true end return u(x) end
+            SIM.ns.UpdateBuffs()""")
+        self.assertIn("À créer", self.jeu.eval("SIM.ns.BuffButton.label:GetText()"))
+        self.jeu.run("""UnitClass = function() return 'Chaman', 'SHAMAN', 7 end
+            GetTotemInfo = function(slot) return slot == 1, 'Totem', GetTime(), 45, 'icone' end
+            SIM.ns.UpdateTotems()""")
+        self.assertTrue(self.jeu.eval("ChillQuestTotems:IsShown()"))
+        self.sans_erreur()
+
+
 class CombatDiscret(Base):
     """27/12 : en combat, horloge et suivi presque transparents ; remis à la sortie."""
 

@@ -1,0 +1,19 @@
+**Toutes les classes** (essayé en jeu seulement avec un mage : vos retours sont les bienvenus !)
+- **Composants rachetés** chez le marchand, chacun les siens (à régler dans les options).
+- **Chaman** : les totems posés et leur temps restant.
+- **Démoniste** : rappel du démon absent, pierres de soins et d'âme à créer.
+- **Guerrier** : rappel du Cri de guerre. **Paladin** : rappel d'aura, bénédiction adaptée à la classe.
+- Plus de contrôles minutés et d'interruptions ; Rappel astral et Reflet-de-Lune dans le trajet.
+
+**Chez le marchand et le maître**
+- **Bouton « Tout apprendre »**, avec le prix.
+
+**Carte**
+- Niveaux des zones ; quais des bateaux, zeppelins et tram.
+
+**Confort**
+- Mot à taper pour jeter un objet rare, rempli tout seul.
+- Cinématiques déjà vues passées.
+- Refus des invitations de guilde et des chartes (option).
+- Résurrection et invocation signalées ; icône qui clignote dans la barre des tâches.
+- Objets de quête scintillants (option) ; images par seconde et latence (option).
