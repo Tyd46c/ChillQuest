@@ -167,6 +167,35 @@ local function AddLines(tip, link)
     if not first then tip:Show() end
 end
 
+-- pour le tirage de butin (Social.lua) : "empty", "better" (+ pourcentage), "worse", ou nil si on ne sait pas
+CQ.LootVerdict = function(link)
+    local specs = Specs()
+    if not (specs and DB) then return nil end
+    local pick = DB.score.spec
+    local best, sum = specs[pick], nil
+    if not best then                                   -- la spé pour laquelle ton équipement est le meilleur
+        for _, spec in ipairs(specs) do
+            local total = 0
+            for slot = 1, 18 do
+                local l = GetInventoryItemLink("player", slot)
+                if l then total = total + (Score(l, spec[3]) or 0) end
+            end
+            if not sum or total > sum then best, sum = spec, total end
+        end
+    end
+    local equip = select(9, ((C_Item and C_Item.GetItemInfo) or GetItemInfo)(link))
+    local slots = equip and SLOTS[equip]
+    if not (best and slots) then return nil end
+    local sc = Score(link, best[3])
+    if not sc or sc <= 0 then return nil end
+    local worn = WornScore(slots, best[3], link, equip)
+    if not worn then return nil end
+    if worn == 0 then return "empty" end
+    local pct = math.floor((sc - worn) / worn * 100 + 0.5)
+    if pct > 0 then return "better", pct end
+    return "worse"
+end
+
 CQ.ItemScore = function(link, specIndex)
     local specs = Specs()
     if not (specs and specs[specIndex or 1]) then return nil end

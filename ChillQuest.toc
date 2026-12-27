@@ -90,6 +90,7 @@ Travel.lua
 Wishlist.lua
 Attune.lua
 Extras.lua
+Social.lua
 Flight.lua
 Journal.lua
 BuffOthers.lua

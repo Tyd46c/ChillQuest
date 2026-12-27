@@ -289,6 +289,8 @@ is an exchange with the guild; here is EVERYTHING that can be seen or is sent:
 - the "out of mana" emote (/oom), only if you turn this option on (off by default);
 - guild attunements, only if you turn them on (off by default): the list of your finished dungeon and raid
   attunements, sent to the guild through the hidden addon channel;
+- mage: when someone whispers for a portal or water, the offered button invites them and answers "On my
+  way!", only if you click it;
 - pings, only when you send them yourself (Alt + click);
 - the "Pull" countdown, only when you click it in a group: the game's countdown, or failing
   that a few lines ("Pull in 10"...) in the group chat;

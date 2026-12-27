@@ -2077,6 +2077,25 @@ local function BuildOptions()
         Toggle(p, e[2], e[3], function() return DB.assist[key] ~= false end,
             function(v) DB.assist[key] = v; CQ.UpdateExtras() end, e[4], e[5])
     end
+    for _, e in ipairs({
+        { "ask", "Mage : portail ou eau demandés", "Mage: portal or water requests",
+          "Chuchoté « portail Forgefer » ou « de l'eau » : un bouton lance le sort, invite et répond.",
+          "Whispered \"portal Ironforge\" or \"water\": a button casts, invites and answers." },
+        { "roll", "Tirage de butin : mieux que le mien ?", "Loot roll: better than mine?",
+          "Pendant Besoin / Cupidité. Le choix reste le tien.", "During Need / Greed. The choice is still yours." },
+        { "mailexp", "Courrier qui va expirer", "Mail about to expire",
+          "Objets ou argent à moins de 3 jours, vu à ta dernière visite à la boîte.", "Items or money under 3 days, as seen on your last mailbox visit." },
+        { "ready", "En groupe : à refaire avant le donjon", "In a group: what to fix before the dungeon",
+          "Réparation, place dans les sacs, eau, composants.", "Repair, bag space, water, reagents." },
+        { "mates", "Compagnons de route : me prévenir", "Travel companions: tell me",
+          "Un message quand tu regroupes avec quelqu'un déjà croisé.", "A message when you group again with someone you know." },
+    }) do
+        local key = e[1]
+        Toggle(p, e[2], e[3], function() return DB.assist[key] ~= false end,
+            function(v) DB.assist[key] = v end, e[4], e[5])
+    end
+    Action(p, "Compagnons de route : la liste", "Travel companions: the list", function() CQ.MatesToggle() end,
+        "Avec qui tu as groupé : une étoile et une note.", "Who you grouped with: a star and a note.")
     Toggle(p, "Passer les cinématiques déjà vues", "Skip seen cinematics", function() return DB.assist.cine ~= false end,
         function(v) DB.assist.cine = v end,
         "La première fois tu regardes ; ensuite la même cinématique est passée toute seule.",

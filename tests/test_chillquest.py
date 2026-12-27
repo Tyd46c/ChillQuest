@@ -7376,6 +7376,45 @@ class AidesDu27(Base):
         self.sans_erreur()
 
 
+class EntreJoueurs(Base):
+    """Demandes au mage, courrier qui expire, avant le donjon, compagnons de route."""
+
+    def test_demandes_courrier_donjon_compagnons(self):
+        self.jeu.run("""UnitClass = function() return "Mage", "MAGE" end
+            C_Spell = C_Spell or {} C_Spell.GetSpellName = function(id) return "Sort" .. id end
+            IsPlayerSpell = function() return true end
+            IsInGroup = function() return SIM.groupe end
+            IsInRaid = function() return false end
+            local nom = UnitName
+            UnitName = function(u) if u == "party1" then return SIM.groupe and "Ana" or nil end
+                if u and u:find("^party") then return nil end return nom(u) end
+            GetInboxNumItems = function() return 2 end
+            GetInboxHeaderInfo = function(i) return nil, nil, "Bo", "x", 0, 0, i == 1 and 2 or 20, 1 end
+            GetInventoryItemDurability = function(s) if s == 5 then return 10, 100 end end""")
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("SIM.ns.AskWanted('un portail pour Forgefer stp')"), 11416)
+        self.assertEqual(self.jeu.eval("SIM.ns.AskWanted('de l eau svp')"), 5504)
+        self.assertIsNone(self.jeu.eval("SIM.ns.AskWanted('beau travail')"))
+        self.jeu.sim.fire("CHAT_MSG_WHISPER", "portail hurlevent ?", "Ana-Royaume")
+        self.assertIn("Ana : Sort10059", self.jeu.eval("ChillQuestAskButton.txt:GetText()"))
+        self.jeu.run("SIM.ns.ChatSend = function(t, c, qui) SIM.dit = c .. ' ' .. qui end "
+                     "ChillQuestAskButton:GetScript('PostClick')(ChillQuestAskButton, 'LeftButton', false)")
+        self.assertEqual(self.jeu.eval("SIM.dit"), "WHISPER Ana-Royaume")
+        self.jeu.sim.fire("MAIL_INBOX_UPDATE")
+        self.jeu.run("SIM.ns.MailWarn()")
+        self.assertIn("1 lettre(s)", self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"))
+        self.jeu.run("SIM.groupe = false")
+        self.jeu.sim.fire("GROUP_ROSTER_UPDATE")
+        self.jeu.run("SIM.groupe = true")
+        self.jeu.sim.fire("GROUP_ROSTER_UPDATE")
+        self.assertTrue(self.jeu.eval("ChillQuestReadyCard:IsShown()"))
+        self.assertIn("10 %", self.jeu.eval("ChillQuestReadyCard.txt:GetText()"))
+        self.assertEqual(self.jeu.eval("ChillQuestDB.mates.Ana.n"), 1)
+        self.jeu.run("SIM.ns.MatesToggle()")
+        self.assertTrue(self.jeu.eval("ChillQuestMates:IsShown()"))
+        self.sans_erreur()
+
+
 class AbandonDesQuetesGrises(Base):
     """Abandonner d'un coup les quêtes grises (idée de RecklessAbandon)."""
 
