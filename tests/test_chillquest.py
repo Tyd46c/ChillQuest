@@ -5644,7 +5644,7 @@ class CacherLeTchat(Base):
         self.jeu.connexion()
         self.assertFalse(self.jeu.eval("SIM.ns.ClockRowLast() == nil"))
         visibles = self.jeu.eval("(function() local n = 0 for _, f in ipairs(SIM.frames) do if f.cqDiscreet and f:IsShown() and f:GetParent() == ChillQuestClock and rawget(f, 'icon') and f:GetWidth() == 18 then n = n + 1 end end return n end)()")
-        self.assertEqual(visibles, 5)                                   # /reload, copier, idée, loupe, lettre (22/12)
+        self.assertEqual(visibles, 6)                                   # /reload, copier, idée, loupe, lettre, clé (27/12)
         self.jeu.run("ChillQuestDB.clock.btnChat = true SIM.ns.LayoutClockRow1()")
         self.assertIn("tchat", self.jeu.sim.hover_icon("UI-ChatIcon-Chat"))
         self.jeu.run("ChillQuestDB.clock.btnReload = false SIM.ns.LayoutClockRow1()")
@@ -7310,6 +7310,31 @@ def ids_du_journal(jeu):
         for _, q in ipairs(SIM.quests) do if q.id then out[#out + 1] = q.id end end
         return table.concat(out, ",")
     end)()""")
+
+
+class AccesEtCles(Base):
+    """La fenêtre des accès et des clés (demandée le 27/12) : cochée toute seule, partageable au tchat."""
+
+    def test_etapes_et_message(self):
+        self.jeu.run("""C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 3802 or id == 4322 end
+            C_Item = C_Item or {}
+            C_Item.GetItemCount = function(id) return id == 11000 and 1 or 0 end""")
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.ChatInsert = function(t) SIM.dit = t end SIM.ns.AttuneToggle()")
+        self.assertTrue(self.jeu.eval("ChillQuestAttune:IsShown()"))
+        self.assertTrue(self.jeu.eval("select(2, SIM.ns.AttuneSteps('brd'))"))
+        self.assertFalse(self.jeu.eval("select(2, SIM.ns.AttuneSteps('ony'))"))
+        # une étape loin dans la chaîne : les précédentes sont cochées aussi
+        self.assertTrue(self.jeu.eval("SIM.ns.AttuneSteps('ony')[1].done"))
+        self.assertFalse(self.jeu.eval("SIM.ns.AttuneSteps('ony')[13].done"))
+        onze = "for _, r in ipairs(SIM.ns.AttuneRows) do if r.e and r.e.key == 'ony' then r:GetScript('OnClick')(r) end end"
+        haut = self.jeu.eval("ChillQuestAttune:GetHeight()")
+        self.jeu.run(onze)
+        self.assertGreater(self.jeu.eval("ChillQuestAttune:GetHeight()"), haut)
+        self.jeu.run("for _, r in ipairs(SIM.ns.AttuneRows) do if r.e and r.e.key == 'ony' then "
+                     "r.say:GetScript('OnClick')(r.say) end end")
+        self.assertIn("12/16", self.jeu.eval("SIM.dit"))
+        self.sans_erreur()
 
 
 class AbandonDesQuetesGrises(Base):

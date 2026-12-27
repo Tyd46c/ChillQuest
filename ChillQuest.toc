@@ -88,6 +88,7 @@ UnitFrames.lua
 TargetInfo.lua
 Travel.lua
 Wishlist.lua
+Attune.lua
 Flight.lua
 Journal.lua
 BuffOthers.lua

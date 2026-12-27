@@ -1314,6 +1314,9 @@ local function BuildOptions()
         "Noter une idée pour l'addon (clic droit : la liste).", "Note an idea for the addon (right-click: the list).")
     ClockBtn("btnChat", "Icône : cacher / montrer le tchat", "Icon: hide / show the chat",
         "Cache tout le tchat du jeu d'un clic (comme /tc).", "Hides the whole game chat in one click (same as /tc).")
+    ClockBtn("btnKeys", "Icône : clé (accès et clés)", "Icon: key (attunements and keys)",
+        "Ce qu'il faut pour entrer dans les donjons et les raids, coché tout seul.",
+        "What you need to enter dungeons and raids, ticked automatically.")
     ClockBtn("btnFind", "Icône : loupe (rechercher partout)", "Icon: magnifier (search everywhere)",
         "Une fenêtre où l'on tape : objets de tous tes personnages, quêtes, réglages et actions de ChillQuest.",
         "A window where you type: items of all your characters, quests, ChillQuest settings and actions.")
@@ -1398,6 +1401,9 @@ local function BuildOptions()
     Action(p, "Quêtes des donjons : la fenêtre", "Dungeon quests: the window", function() CQ.DungeonQuestsOpen() end,
         "Les quêtes du donjon le plus proche de ton niveau ; les flèches < > changent de donjon.",
         "The quests of the dungeon closest to your level; the < > arrows change dungeon.")
+    Action(p, "Accès et clés : la fenêtre", "Attunements and keys: the window", function() CQ.AttuneToggle() end,
+        "Donjons et raids : les clés et les quêtes d'accès, cochées toutes seules.",
+        "Dungeons and raids: keys and attunement quests, ticked automatically.")
     Mod(p, "inst")
 
     ---------------------------------------------------------------- Flèches
