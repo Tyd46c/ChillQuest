@@ -5791,6 +5791,7 @@ class CinqAjouts(Base):
     def test_cinq(self):
         self.jeu.connexion()
         self.jeu.run("""SIM.achats, SIM.appris = 0, {}
+            UnitClass = function() return "Mage", "MAGE", 8 end
             C_Item.GetItemCount = function() return 2 end
             GetMerchantNumItems = function() return 1 end
             GetMerchantItemID = function() return 17031 end
@@ -5838,6 +5839,25 @@ class TroisAjouts(Base):
         self.jeu.run("ChillQuestDB.assist.perf = true SIM.ns.PerfLine()")
         self.assertIn("60 img/s · 42 ms", self.jeu.eval("ChillQuestPerf:GetText()"))
         self.jeu.run("ChillQuestDB.assist.perf = false SIM.ns.PerfLine()")
+        self.sans_erreur()
+
+
+class AutresClasses(Base):
+    """27/12 : composants, contrôles, interruptions et bénédictions des autres classes."""
+
+    def test_paladin(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.achats = {}
+            UnitClass = function(u) if u == 'player' then return 'Paladin', 'PALADIN', 2 end return 'Guerrier', 'WARRIOR', 1 end
+            C_Item.GetItemCount = function() return 0 end
+            GetMerchantNumItems = function() return 2 end
+            GetMerchantItemID = function(i) return i == 1 and 17031 or 21177 end
+            GetMerchantItemMaxStack = function() return 100 end
+            BuyMerchantItem = function(i, n) SIM.achats[#SIM.achats + 1] = i .. "x" .. n end
+            ChillQuestDB.merchant.runesTP, ChillQuestDB.merchant.kings = 10, 40""")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("table.concat(SIM.achats, ',')"), "2x40")    # jamais les runes du mage
+        self.assertEqual(self.jeu.eval("SIM.ns.AssistCC[20066]"), 6)
         self.sans_erreur()
 
 

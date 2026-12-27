@@ -356,13 +356,22 @@ On("MERCHANT_CLOSED", function() open = false HideGear() end)
 
 ------------------------------------------------------------------ racheter les runes (27/12)
 -- DB.merchant.runesTP / runesPortal : combien en garder (0 = ne rien acheter)
--- aussi la poudre des arcanes (buff de groupe) et les plumes légères (chute lente)
-local RUNES = { { 17031, "runesTP" }, { 17032, "runesPortal" }, { 17020, "powder" }, { 17056, "feathers" } }
+-- chaque classe ses composants : { objet, réglage } (27/12)
+local RUNES = {
+    MAGE    = { { 17031, "runesTP" }, { 17032, "runesPortal" }, { 17020, "powder" }, { 17056, "feathers" } },
+    PRIEST  = { { 17028, "holy" }, { 17029, "sacred" }, { 17056, "feathers" } },
+    PALADIN = { { 21177, "kings" }, { 17033, "divinity" } },
+    DRUID   = { { 17021, "berries" }, { 17026, "thornroot" }, { 17034, "maple" }, { 17035, "stranglethorn" },
+                { 17036, "ashwood" }, { 17037, "hornbeam" }, { 17038, "ironwood" } },
+    SHAMAN  = { { 17030, "ankh" } },
+    ROGUE   = { { 5140, "flash" }, { 5530, "blind" } },
+}
 local function Restock()
     if not (GetMerchantNumItems and GetMerchantItemID and BuyMerchantItem) then return end
     local count = (C_Item and C_Item.GetItemCount) or GetItemCount
     if not count then return end
-    for _, rune in ipairs(RUNES) do
+    local _, class = UnitClass("player")
+    for _, rune in ipairs(RUNES[class or ""] or {}) do
         local id, want = rune[1], DB.merchant[rune[2]] or 0
         local need = want - (count(id) or 0)
         if need > 0 then

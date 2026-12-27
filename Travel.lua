@@ -144,6 +144,18 @@ local function Plan(goal)
         local i = Add(Point(h.m, h.x, h.y, h.n or T("ton auberge", "your inn")))
         if i then Edge(1, i, CAST, "hearth", string.format(T("Pierre de foyer : %s", "Hearthstone: %s"), pts[i].label)) end
     end
+    -- chaman : Rappel astral (comme la pierre de foyer) ; druide : Reflet-de-Lune (sans rune)
+    local function Spell(id)
+        return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)) or "?"
+    end
+    if h and Known(556) then
+        local i = Add(Point(h.m, h.x, h.y, h.n or T("ton auberge", "your inn")))
+        if i then Edge(1, i, CAST, "hearth", Spell(556)) end
+    end
+    if Known(18960) then
+        local i = Add(Point(1450, 0.56, 0.32, Spell(18960)))
+        if i then Edge(1, i, CAST, "tp", Spell(18960)) end
+    end
     local runes = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(RUNE)) or (GetItemCount and GetItemCount(RUNE)) or 0
     if (tonumber(runes) or 0) > 0 then
         for _, tp in ipairs(TELEPORTS) do

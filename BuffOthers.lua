@@ -13,6 +13,12 @@ local BUFF = { MAGE = 1459, PRIEST = 1243, DRUID = 1126 }      -- rang 1 : le je
 -- proposée quand 3 membres ou plus n'ont pas le buff. Sinon, en groupe, un clic = le membre suivant.
 local GROUP = { MAGE = 23028, PRIEST = 21562, DRUID = 21849 }
 
+-- paladin : Puissance pour le guerrier et le voleur, Sagesse pour les autres ; on ne propose rien à qui a
+-- déjà une bénédiction, quelle qu'elle soit
+local MIGHT, WISDOM = 19740, 19742
+local MELEE = { WARRIOR = true, ROGUE = true }
+local BLESSINGS = { 19740, 19742, 20217, 1038, 19977, 20911, 25782, 25894, 25898, 25895, 25890, 25899 }
+
 local function SpellName(id)
     return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)) or nil
 end
@@ -104,15 +110,30 @@ end
 local function Wanted()
     if not (DB and DB.buffOthers ~= false) then return nil end
     local _, class = UnitClass("player")
-    local id = BUFF[class or ""]
+    local paladin = class == "PALADIN"
+    local id = paladin and MIGHT or BUFF[class or ""]
     if not (id and Known(id)) then return nil end
     local name = SpellName(id)
     if not name then return nil end
     local gid = GROUP[class or ""]
     local gname = gid and SpellName(gid)
     local names = { name, gname }
+    if paladin then
+        names = {}
+        for _, b in ipairs(BLESSINGS) do names[#names + 1] = SpellName(b) end
+    end
+    local function Pick(unit)                       -- le sort pour ce joueur
+        if paladin then
+            local _, c = UnitClass(unit)
+            if CQ.Plain(c) and c and not MELEE[c] and Known(WISDOM) then return SpellName(WISDOM), WISDOM end
+        end
+        return name, id
+    end
     -- d'abord ta cible
-    if not Same("target", "player") and Lacks("target", names) then return name, id, "target", 1 end
+    if not Same("target", "player") and Lacks("target", names) then
+        local n2, i2 = Pick("target")
+        return n2, i2, "target", 1
+    end
     -- puis ton groupe (toi compris : le rappel de buffs s'occupe de toi seul, ici c'est pour tout le monde)
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
     if n == 0 then return nil end
@@ -129,7 +150,8 @@ local function Wanted()
     local others = {}                                  -- toi seul : c'est le rappel de buffs qui s'en charge
     for _, u in ipairs(missing) do if not Same(u, "player") then others[#others + 1] = u end end
     if #others == 0 then return nil end
-    return name, id, others[1], #others
+    local n2, i2 = Pick(others[1])
+    return n2, i2, others[1], #others
 end
 CQ.BuffOtherWanted = Wanted
 

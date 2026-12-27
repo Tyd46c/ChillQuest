@@ -1984,22 +1984,54 @@ local function BuildOptions()
         function(v) DB.assist.fight = v; CQ.CombatFade(v and InCombatLockdown()) end,
         "En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.",
         "In combat, the clock, the quest tracker and \"Next quest\" become nearly transparent.")
-    Stepper(p, "Runes de téléportation à garder", "Runes of Teleportation to keep", function() return DB.merchant.runesTP or 0 end,
-        function(v) DB.merchant.runesTP = v end, 1, 0, 20,
-        "Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
-        "At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought.")
-    Stepper(p, "Runes des portails à garder", "Runes of Portals to keep", function() return DB.merchant.runesPortal or 0 end,
-        function(v) DB.merchant.runesPortal = v end, 1, 0, 20,
-        "Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
-        "At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought.")
-    Stepper(p, "Poudre des arcanes à garder", "Arcane Powder to keep", function() return DB.merchant.powder or 0 end,
-        function(v) DB.merchant.powder = v end, 5, 0, 100,
-        "Pour le buff de groupe. Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
-        "For the group buff. At a merchant who sells it, ChillQuest buys what is missing. 0: nothing is bought.")
-    Stepper(p, "Plumes légères à garder", "Light Feathers to keep", function() return DB.merchant.feathers or 0 end,
-        function(v) DB.merchant.feathers = v end, 5, 0, 100,
-        "Pour Chute lente. Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
-        "For Slow Fall. At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought.")
+    local HELP = "Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté."
+    local HELPEN = "At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought."
+    local _, myClass = UnitClass("player")          -- chaque classe ne voit que ses composants
+    if myClass == "MAGE" then
+        Stepper(p, "Runes de téléportation à garder", "Runes of Teleportation to keep", function() return DB.merchant.runesTP or 0 end,
+            function(v) DB.merchant.runesTP = v end, 1, 0, 20, HELP, HELPEN)
+        Stepper(p, "Runes des portails à garder", "Runes of Portals to keep", function() return DB.merchant.runesPortal or 0 end,
+            function(v) DB.merchant.runesPortal = v end, 1, 0, 20, HELP, HELPEN)
+        Stepper(p, "Poudre des arcanes à garder", "Arcane Powder to keep", function() return DB.merchant.powder or 0 end,
+            function(v) DB.merchant.powder = v end, 5, 0, 100, HELP, HELPEN)
+        Stepper(p, "Plumes légères à garder", "Light Feathers to keep", function() return DB.merchant.feathers or 0 end,
+            function(v) DB.merchant.feathers = v end, 5, 0, 100, HELP, HELPEN)
+    elseif myClass == "PRIEST" then
+        Stepper(p, "Bougies sacrées à garder", "Holy Candles to keep", function() return DB.merchant.holy or 0 end,
+            function(v) DB.merchant.holy = v end, 5, 0, 100, HELP, HELPEN)
+        Stepper(p, "Bougies bénites à garder", "Sacred Candles to keep", function() return DB.merchant.sacred or 0 end,
+            function(v) DB.merchant.sacred = v end, 5, 0, 100, HELP, HELPEN)
+        Stepper(p, "Plumes légères à garder", "Light Feathers to keep", function() return DB.merchant.feathers or 0 end,
+            function(v) DB.merchant.feathers = v end, 5, 0, 100, HELP, HELPEN)
+    elseif myClass == "PALADIN" then
+        Stepper(p, "Symboles des rois à garder", "Symbols of Kings to keep", function() return DB.merchant.kings or 0 end,
+            function(v) DB.merchant.kings = v end, 20, 0, 300, HELP, HELPEN)
+        Stepper(p, "Symboles de divinité à garder", "Symbols of Divinity to keep", function() return DB.merchant.divinity or 0 end,
+            function(v) DB.merchant.divinity = v end, 1, 0, 20, HELP, HELPEN)
+    elseif myClass == "DRUID" then
+        Stepper(p, "Baies sauvages à garder", "Wild Berries to keep", function() return DB.merchant.berries or 0 end,
+            function(v) DB.merchant.berries = v end, 5, 0, 100, HELP, HELPEN)
+        Stepper(p, "Ronces sauvages à garder", "Wild Thornroot to keep", function() return DB.merchant.thornroot or 0 end,
+            function(v) DB.merchant.thornroot = v end, 5, 0, 100, HELP, HELPEN)
+        Stepper(p, "Graines d'érable à garder", "Maple Seeds to keep", function() return DB.merchant.maple or 0 end,
+            function(v) DB.merchant.maple = v end, 1, 0, 20, HELP, HELPEN)
+        Stepper(p, "Graines de Strangleronce à garder", "Stranglethorn Seeds to keep", function() return DB.merchant.stranglethorn or 0 end,
+            function(v) DB.merchant.stranglethorn = v end, 1, 0, 20, HELP, HELPEN)
+        Stepper(p, "Graines de frêne à garder", "Ashwood Seeds to keep", function() return DB.merchant.ashwood or 0 end,
+            function(v) DB.merchant.ashwood = v end, 1, 0, 20, HELP, HELPEN)
+        Stepper(p, "Graines de charme à garder", "Hornbeam Seeds to keep", function() return DB.merchant.hornbeam or 0 end,
+            function(v) DB.merchant.hornbeam = v end, 1, 0, 20, HELP, HELPEN)
+        Stepper(p, "Graines de bois-de-fer à garder", "Ironwood Seeds to keep", function() return DB.merchant.ironwood or 0 end,
+            function(v) DB.merchant.ironwood = v end, 1, 0, 20, HELP, HELPEN)
+    elseif myClass == "SHAMAN" then
+        Stepper(p, "Ankhs à garder", "Ankhs to keep", function() return DB.merchant.ankh or 0 end,
+            function(v) DB.merchant.ankh = v end, 1, 0, 20, HELP, HELPEN)
+    elseif myClass == "ROGUE" then
+        Stepper(p, "Poudres éclipsantes à garder", "Flash Powder to keep", function() return DB.merchant.flash or 0 end,
+            function(v) DB.merchant.flash = v end, 5, 0, 100, HELP, HELPEN)
+        Stepper(p, "Poudres aveuglantes à garder", "Blinding Powder to keep", function() return DB.merchant.blind or 0 end,
+            function(v) DB.merchant.blind = v end, 5, 0, 100, HELP, HELPEN)
+    end
     Toggle(p, "Clignoter dans la barre des tâches", "Flash in the taskbar", function() return DB.assist.flash ~= false end,
         function(v) DB.assist.flash = v end,
         "Quand tu es sur une autre fenêtre : fin de vol, invocation, invitation, chuchotement, résurrection, appel.",

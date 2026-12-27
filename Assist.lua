@@ -162,6 +162,12 @@ local CC = {
     [5782] = 10, [6213] = 15, [6215] = 20,                                               -- Peur
     [9484] = 30, [9485] = 40, [10955] = 50,                                              -- Entraves des morts-vivants
     [2637] = 20, [18657] = 30, [18658] = 40,                                             -- Hibernation
+    [20066] = 6,                                                                         -- Repentir
+    [710] = 20, [18647] = 30,                                                            -- Bannissement
+    [339] = 12, [1062] = 15, [5195] = 18, [5196] = 21, [9852] = 24, [9853] = 27,         -- Sarments
+    [2094] = 10,                                                                         -- Cécité
+    [19386] = 12, [24132] = 12, [24133] = 12,                                            -- Piqûre de wyverne
+    [1513] = 10, [14326] = 15, [14327] = 20,                                             -- Effrayer une bête
 }
 CQ.AssistCC = CC
 local cc = CreateFrame("StatusBar", "ChillQuestCC", UIParent)
@@ -231,11 +237,15 @@ local function OnCC(id)
 end
 
 ------------------------------------------------------------------ 3. « Contresort ! »
-local INTERRUPT = { MAGE = { 2139 }, ROGUE = { 1766 }, WARRIOR = { 6552, 72 }, SHAMAN = { 8042 } }
+local INTERRUPT = { MAGE = { 2139 }, ROGUE = { 1766 }, WARRIOR = { 6552, 72 }, SHAMAN = { 8042 },
+    PRIEST = { 15487 }, PALADIN = { 10308, 5589, 5588, 853 }, DRUID = { 16979, 8983, 6798, 5211 } }
 local function MyInterrupt()
     local _, class = UnitClass("player")
     for _, id in ipairs(INTERRUPT[class or ""] or {}) do
-        if Known(id) and Ready(id) then return id end
+        -- druide : Sonner et Charge farouche ne servent que dans la bonne forme
+        local usable = true
+        if class == "DRUID" and C_Spell and C_Spell.IsSpellUsable then usable = C_Spell.IsSpellUsable(id) ~= false end
+        if usable and Known(id) and Ready(id) then return id end
     end
 end
 local function CheckCast()
