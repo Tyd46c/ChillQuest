@@ -2062,8 +2062,8 @@ local function BuildOptions()
         "Quand le jeu demande d'écrire un mot pour jeter un objet rare, ChillQuest l'écrit. Le clic de confirmation reste à toi.",
         "When the game asks you to type a word to delete a rare item, ChillQuest types it. The confirm click is still yours.")
     for _, e in ipairs({
-        { "stock", "Mage : refaire eau et nourriture", "Mage: restock water and food",
-          "Moins de 10 : un bouton pour en invoquer, hors combat.", "Fewer than 10: a button to conjure more, out of combat." },
+        { "stock", "Mage : carte des réserves à refaire", "Mage: card of supplies to conjure",
+          "Eau, nourriture, gemmes : des icônes à cliquer au lieu du message.", "Water, food, gems: icons to click instead of the message." },
         { "gear", "Alerte : mauvais équipement en combat", "Warning: wrong gear in combat",
           "Canne à pêche en main ou carotte encore équipée.", "Fishing pole in hand or carrot still equipped." },
         { "aid", "Secourisme : faire des bandages", "First aid: make bandages",

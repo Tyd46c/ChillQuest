@@ -227,6 +227,28 @@ local function MageSupplies()
     return lines, states
 end
 
+-- pour la carte des réserves (Extras.lua) : { spell, item (icône), count (nil : gemme), name }
+CQ.MageMissing = function()
+    local out = {}
+    local _, class = UnitClass("player")
+    if not (DB and DB.alerts.mage and class == "MAGE") then return out end
+    for _, s in ipairs({
+        { "water", WATER, WATER_SPELL, "Eau invoquée", "Conjured water" },
+        { "food", FOOD, FOOD_SPELL, "Nourriture invoquée", "Conjured food" },
+    }) do
+        local n = CountAll(s[2])
+        if KnowsSpell(s[3]) and n < (DB.alerts[s[1] .. "Min"] or SUPPLY_LOW) then
+            out[#out + 1] = { spell = s[3], count = n, name = T(s[4], s[5]) }
+        end
+    end
+    for _, g in ipairs(GEMS) do
+        if Count(g[1]) == 0 and (KnowsSpell(g[2]) or KnowsSpellName(T(g[5], g[6]))) then
+            out[#out + 1] = { spell = g[2], spellName = T(g[5], g[6]), item = g[1], name = T(g[3], g[4]) }
+        end
+    end
+    return out
+end
+
 local RANK = { ok = 0, low = 1, empty = 2 }
 local function CheckMage()
     if not (DB and DB.alerts.mage) then return end
@@ -241,6 +263,7 @@ local function CheckMage()
     local gemsWorse = states.gemCount > (supplyState.gemCount or 0)       -- une gemme de plus vient de manquer
     supplyState.gemCount = states.gemCount
     if #worse == 0 and not gemsWorse then return end
+    if CQ.SupplyCard and CQ.SupplyCard() then return end       -- la carte à icônes le montre déjà
     local lines = MageSupplies()
     Say("|cffffd100" .. table.concat(lines, " ") .. "|r")
 end
@@ -255,7 +278,7 @@ On("PLAYER_UPDATE_RESTING", function()
     local now = IsResting() and true or false
     if wasResting and not now and DB and DB.alerts.mage and GetTime() - lastLeave > 600 then
         local lines = MageSupplies()
-        if #lines > 0 then
+        if #lines > 0 and not (CQ.SupplyCard and CQ.SupplyCard()) then
             lastLeave = GetTime()
             Say("|cffffd100" .. T("Avant de partir : ", "Before you leave: ") .. table.concat(lines, " ") .. "|r")
         end

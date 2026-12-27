@@ -7356,10 +7356,11 @@ class AidesDu27(Base):
             C_ChatInfo.SendAddonMessage = function(p, m) SIM.envoi[#SIM.envoi + 1] = m end""")
         self.jeu.connexion()
         self.jeu.run("SIM.ns.UpdateExtras()")
-        self.assertTrue(self.jeu.eval("ChillQuestStockButton:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestSupplies:IsShown()"))
+        self.assertIn("0", self.jeu.eval("ChillQuestSupply1.count:GetText()"))
         self.assertIn("12", self.jeu.eval("ChillQuestAidButton.txt:GetText()"))
-        self.jeu.run("SIM.stock = { [5350] = 20, [5349] = 20, [1251] = 9 } SIM.ns.UpdateExtras()")
-        self.assertFalse(self.jeu.eval("ChillQuestStockButton:IsShown()"))
+        self.jeu.run("SIM.stock = { [5350] = 20, [5349] = 20, [1251] = 9, [5514] = 1, [5513] = 1, [8007] = 1, [8008] = 1 } SIM.ns.UpdateExtras()")
+        self.assertFalse(self.jeu.eval("ChillQuestSupplies:IsShown()"))
         self.assertFalse(self.jeu.eval("ChillQuestAidButton:IsShown()"))
         self.jeu.run("SIM.lignes = {} SIM.ns.RaidTip({ AddLine = function() end, "
                      "AddDoubleLine = function(_, a, b) SIM.lignes[#SIM.lignes + 1] = a .. ' ' .. b end })")
@@ -8211,6 +8212,7 @@ class Alertes(Base):
     def mage(self, eau=20, pain=20, agate=1):
         self.jeu.run("SIM.class = 'MAGE' SIM.known[5504] = true SIM.known[587] = true SIM.known[759] = true")
         self.jeu.run("SIM.bags[8077] = %d SIM.bags[8075] = %d SIM.bags[5514] = %d" % (eau, pain, agate))
+        self.jeu.run("ChillQuestDB = ChillQuestDB or {} ChillQuestDB.assist = { stock = false }")   # le message seul
 
     def test_mage_eau_basse_puis_vide(self):
         self.mage()

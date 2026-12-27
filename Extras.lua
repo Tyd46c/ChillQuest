@@ -1,5 +1,5 @@
 -- ChillQuest - d'autres petites aides (demandées le 27/12) :
---   1. mage : presque plus d'eau ou de nourriture invoquée : un bouton pour en refaire ;
+--   1. mage : eau, nourriture ou gemme à refaire : une petite carte à icônes cliquables ;
 --   2. mauvais équipement au début d'un combat : canne à pêche en main, carotte encore au cou ;
 --   3. secourisme : peu de bandages et assez de tissu : un bouton ouvre le métier ;
 --   4. foyer : en arrivant dans une auberge loin de ton foyer, un rappel ;
@@ -67,7 +67,6 @@ local function MakeSecure(key, name, y)
     if CQ.Movable then CQ.Movable(b, key, true) end
     return b
 end
-local stock = MakeSecure("stock", "ChillQuestStockButton", 260)
 local aid = MakeSecure("aid", "ChillQuestAidButton", 294)
 
 local function Offer(b, spell, icon, text)
@@ -78,23 +77,79 @@ local function Offer(b, spell, icon, text)
     b:Show()
 end
 
------------------------------------------------------------------- 1. mage : eau et nourriture
-local WATER = { 5350, 2288, 2136, 3772, 8077, 8078, 8079 }
-local FOOD = { 5349, 1113, 1114, 1487, 8075, 8076 }
+------------------------------------------------------------------ 1. mage : la carte des réserves
+-- (demandée le 27/12 à la place du grand bandeau de texte) : une icône par chose à refaire, avec ce qu'il en
+-- reste ; un clic l'invoque, un clic droit range la carte jusqu'à la zone suivante.
+local ICON, GAP = 36, 8
+local card = CreateFrame("Frame", "ChillQuestSupplies", UIParent)
+card:SetSize(120, 66)
+card:SetPoint("TOP", UIParent, "TOP", 0, -150)
+card:Hide()
+card.bg = card:CreateTexture(nil, "BACKGROUND")
+card.bg:SetAllPoints()
+card.bg:SetColorTexture(0.05, 0.05, 0.08, 0.8)
+if CQ.Edge then CQ.Edge(card, 0.55, 0.5, 0.42, 0.9, 10, 0) end
+card.title = card:CreateFontString(nil, "OVERLAY")
+card.title:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+card.title:SetPoint("TOP", 0, -5)
+card.title:SetTextColor(1, 0.82, 0)
+if CQ.Movable then CQ.Movable(card, "supplies", true) end
+
+local slots = {}
+local function Slot(i)
+    if slots[i] then return slots[i] end
+    local b = CreateFrame("Button", "ChillQuestSupply" .. i, card, "SecureActionButtonTemplate")
+    b:SetSize(ICON, ICON)
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.count = b:CreateFontString(nil, "OVERLAY")
+    b.count:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+    b.count:SetPoint("BOTTOMRIGHT", 1, 1)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetScript("PostClick", function(_, button)
+        if button == "RightButton" and not Busy() then later.stock = true card:Hide() end
+    end)
+    b:SetScript("OnEnter", function(self)
+        local e = self.e
+        if not e then return end
+        Tip(self, e.name, 1, 0.82, 0)
+        GameTooltip:AddLine(e.count and string.format(T("Il en reste %d. Clic : en invoquer", "%d left. Click: conjure more"), e.count)
+            or T("Clic : l'invoquer", "Click: conjure it"), 1, 1, 1)
+        GameTooltip:AddLine(T("Clic droit : plus tard", "Right-click: later"), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", TipHide)
+    slots[i] = b
+    return b
+end
+
+CQ.SupplyCard = function() return On_("stock") end
 local function Stock()
-    local _, class = UnitClass("player")
-    if class ~= "MAGE" or not On_("stock") or later.stock then return false end
-    for _, e in ipairs({ { 5504, WATER, T("Peu d'eau (%d) : en invoquer", "Low on water (%d): conjure") },
-            { 587, FOOD, T("Peu de nourriture (%d) : en invoquer", "Low on food (%d): conjure") } }) do
-        local n = Count(e[2])
-        local name = SpellName(e[1])
-        if n < 10 and name and Known(e[1]) then
-            local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e[1])
-            Offer(stock, name, icon, string.format(e[3], n))
-            return true
-        end
+    if not On_("stock") or later.stock then return false end
+    local list = CQ.MageMissing and CQ.MageMissing() or {}
+    if #list == 0 then return false end
+    card.title:SetText(T("À refaire", "To conjure"))
+    local width = math.max(100, #list * (ICON + GAP) + GAP)
+    card:SetWidth(width)
+    local x = (width - (#list * (ICON + GAP) - GAP)) / 2
+    for i, e in ipairs(list) do
+        local b = Slot(i)
+        b.e = e
+        b:SetAttribute("type1", "spell")
+        b:SetAttribute("spell1", e.spellName or SpellName(e.spell) or e.spell)
+        local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e.spell)
+        if e.item and C_Item and C_Item.GetItemIconByID then tex = C_Item.GetItemIconByID(e.item) end
+        b.icon:SetTexture(tex)
+        b.count:SetText(e.count and ((e.count == 0 and "|cffff5050" or "|cffffffff") .. e.count .. "|r") or "")
+        b:ClearAllPoints()
+        b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", x + (i - 1) * (ICON + GAP), 7)
+        b:Show()
     end
-    return false
+    for i = #list + 1, #slots do slots[i]:Hide() end
+    card:Show()
+    return true
 end
 
 ------------------------------------------------------------------ 3. secourisme
@@ -131,7 +186,7 @@ local dirty = false
 local function Update()
     if Busy() then dirty = true return end
     dirty = false
-    if not Stock() then stock:Hide() end
+    if not Stock() then card:Hide() end
     if not FirstAid() then aid:Hide() end
 end
 CQ.UpdateExtras = function() safe("aides", Update) end
@@ -161,7 +216,7 @@ local function Gear()
 end
 On("PLAYER_REGEN_DISABLED", function()
     -- à ce moment le jeu permet encore de cacher les boutons
-    if not Busy() then stock:Hide() aid:Hide() end
+    if not Busy() then card:Hide() aid:Hide() end
     dirty = true
     safe("équipement", Gear)
 end)
