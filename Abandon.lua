@@ -34,6 +34,21 @@ local function Finished(id)
     return ok and v and true or false
 end
 
+-- quête qu'on regretterait de jeter : de classe, de métier, ou suivie d'une autre (27/12)
+local CRAFTS = { ["Artisanat"] = true, ["Crafting"] = true, ["Alchimie"] = true, ["Couture"] = true, ["Forge"] = true,
+    ["Ingénierie"] = true, ["Enchantement"] = true, ["Travail du cuir"] = true, ["Cuisine"] = true, ["Secourisme"] = true,
+    ["Pêche"] = true, ["Herboristerie"] = true, ["Minage"] = true, ["Dépeçage"] = true, ["Alchemy"] = true,
+    ["Tailoring"] = true, ["Blacksmithing"] = true, ["Engineering"] = true, ["Enchanting"] = true,
+    ["Leatherworking"] = true, ["Cooking"] = true, ["First Aid"] = true, ["Fishing"] = true }
+local function Precious(id, zone)
+    if zone and zone == UnitClass("player") then return T("classe", "class") end
+    if zone and (CRAFTS[zone] or zone == TRADE_SKILLS) then return T("métier", "profession") end
+    if CQ.ChainInfo then
+        local _, i, n = CQ.ChainInfo(id)
+        if i and i < n then return T("suite", "chain") end
+    end
+end
+
 -- les quêtes grises du journal : { {id=, title=, level=, kept=}, ... }, mises de côté comprises
 local function GreyQuests()
     local out = {}
@@ -41,13 +56,16 @@ local function GreyQuests()
     if not (q and q.GetNumQuestLogEntries and q.GetInfo) then return out end
     local me = UnitLevel("player") or 1
     local limit = me - GreyGap(me)
+    local zone
     for i = 1, q.GetNumQuestLogEntries() do
         local info = q.GetInfo(i)
-        if info and not info.isHeader and not info.isHidden and info.questID then
+        if info and info.isHeader then zone = info.title
+        elseif info and not info.isHidden and info.questID then
             local lvl = tonumber(info.level) or tonumber(info.difficultyLevel)
             if lvl and lvl > 0 and lvl < limit and not Finished(info.questID) then
                 out[#out + 1] = { id = info.questID, title = info.title or "?", level = lvl,
-                                  kept = DB.abandon.keep[info.questID] and true or false }
+                                  kept = DB.abandon.keep[info.questID] and true or false,
+                                  precious = Precious(info.questID, zone) }
             end
         end
     end
@@ -56,7 +74,7 @@ end
 
 local function ToAbandon()
     local out = {}
-    for _, g in ipairs(GreyQuests()) do if not g.kept then out[#out + 1] = g end end
+    for _, g in ipairs(GreyQuests()) do if not (g.kept or g.precious) then out[#out + 1] = g end end
     return out
 end
 
@@ -215,6 +233,8 @@ local function AllQuests()
                 elseif done == 0 then e.rank, e.why = 4, T("pas commencée", "not started")
                 else e.rank = 5 end
             end
+            local precious = e.rank ~= 6 and Precious(id, zone)
+            if precious then e.rank, e.why = 5.5, "|cff71d5ff" .. precious .. "|r" end
             e.kept = DB.abandon.keep[id] and true or false
             if e.kept then e.rank = 7 end
             out[#out + 1] = e
@@ -352,6 +372,65 @@ CQ.MakeRoom = function()
 end
 CQ.On("QUEST_LOG_UPDATE", function() safe("place", Refresh) end)
 
+------------------------------------------------------------------ journal presque plein
+local warnedAt = 0
+local function CheckFull()
+    local n = #AllQuests()
+    local max = MaxQuests()
+    if n < max - 2 then warnedAt = 0 return end
+    if n <= warnedAt then warnedAt = n return end
+    warnedAt = n
+    local msg = string.format(T("Journal presque plein : %d/%d quêtes", "Quest log almost full: %d/%d quests"), n, max)
+    if CQ.Toast then CQ.Toast(msg) end
+    Print(msg .. "  " .. CQ.Link("Faire de la place", "Make room", "room", function() CQ.MakeRoom() end))
+end
+CQ.On("QUEST_ACCEPTED", function() C_Timer.After(1, function() safe("journal plein", CheckFull) end) end)
+
+------------------------------------------------------------------ tournée de rendu (les quêtes finies, la plus proche d'abord)
+local touring, done = false, {}
+
+local function Distance(id)
+    local ok, d = pcall(function() return C_QuestLog.GetDistanceSqToQuest(id) end)
+    return (ok and type(d) == "number") and d or math.huge
+end
+
+local function NextStop()
+    if not touring then return end
+    local list = {}
+    for _, e in ipairs(CQ.ScanLog()) do
+        if e.ready and not done[e.id] then list[#list + 1] = { id = e.id, title = e.title, d = Distance(e.id) } end
+    end
+    table.sort(list, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.title < b.title end)
+    for _, e in ipairs(list) do
+        if CQ.PointToQuest(e.id) then
+            CQ.SelectQuest(e.id, true)
+            local far = e.d < math.huge and string.format(" (%d m)", math.floor(math.sqrt(e.d) * 0.9144 + 0.5)) or ""
+            Print(string.format(T("Tournée : |cffffd100%s|r%s, encore %d à rendre.", "Round: |cffffd100%s|r%s, %d left to turn in."),
+                e.title, far, #list))
+            return
+        end
+        done[e.id] = true                                    -- lieu inconnu : on passe à la suivante
+    end
+    touring = false
+    Print(T("Tournée terminée : plus de quête à rendre dont on connaît le lieu.",
+        "Round over: no more quests to turn in with a known location."))
+end
+
+CQ.TurnInTour = function()
+    if touring then
+        touring = false
+        Print(T("Tournée de rendu arrêtée.", "Turn-in round stopped."))
+        return
+    end
+    touring, done = true, {}
+    safe("tournée", NextStop)
+end
+CQ.On("QUEST_TURNED_IN", function(id)
+    if not touring then return end
+    if id then done[id] = true end
+    C_Timer.After(1, function() safe("tournée", NextStop) end)
+end)
+
 -- le bouton, posé sous le journal des quêtes de la carte
 local mapButton
 local function AddMapButton()
@@ -362,6 +441,11 @@ local function AddMapButton()
     mapButton:SetFrameStrata("HIGH")
     mapButton:SetFrameLevel((QuestMapFrame:GetFrameLevel() or 1) + 20)
     mapButton:SetScript("OnClick", function() safe("place", CQ.MakeRoom) end)
+    local tour = CQ.MakeButton(QuestMapFrame, "Tournée de rendu", "Turn-in round", 180, 0.2, 0.4, 0.25)
+    tour:SetPoint("RIGHT", mapButton, "LEFT", -10, 0)
+    tour:SetFrameStrata("HIGH")
+    tour:SetFrameLevel((QuestMapFrame:GetFrameLevel() or 1) + 20)
+    tour:SetScript("OnClick", function() safe("tournée", CQ.TurnInTour) end)
 end
 CQ.On("PLAYER_LOGIN", AddMapButton)
 CQ.On("QUEST_LOG_UPDATE", AddMapButton)

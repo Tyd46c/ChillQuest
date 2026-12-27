@@ -7024,6 +7024,32 @@ def ids_du_journal(jeu):
 class AbandonDesQuetesGrises(Base):
     """Abandonner d'un coup les quêtes grises (idée de RecklessAbandon)."""
 
+    def test_quetes_precieuses_et_journal_plein(self):
+        self.jeu.run("""SIM.quests = { { header = "Artisanat" }, { id = 1, title = "Potion", level = 5 },
+            { header = "Forêt d'Elwynn" }, { id = 2, title = "Vieille", level = 5 } }
+            C_QuestLog.GetMaxNumQuestsCanAccept = function() return 3 end""")
+        self.jeu.connexion()
+        self.jeu.cmd("/chill abandon")
+        texte = self.jeu.eval("StaticPopupDialogs.CHILLQUEST_ABANDON.text")
+        self.assertIn("Vieille", texte)
+        self.assertNotIn("Potion", texte)                     # quête de métier : jamais avec les grises
+        self.jeu.sim.fire("QUEST_ACCEPTED", 2)
+        self.jeu.sim.advance(2)
+        self.assertIn("Journal presque plein : 2/3", self.jeu.sortie())
+        self.sans_erreur()
+
+    def test_tournee_et_format_d_ecran(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.TurnInTour() SIM.ns.TurnInTour()")
+        for n in (1, 2, 3, 4, 5, 6):
+            self.jeu.run("SIM.ns.ScreenFormat(%d)" % n)
+            self.assertEqual(self.jeu.eval("ChillQuestDB.tracker.screen"), n)
+        self.assertEqual(self.jeu.eval("SIM.ns.ScreenFormatName(6)"), "32:9")
+        self.jeu.run("SIM.ns.ScreenFormat(0)")
+        self.assertIsNone(self.jeu.eval("ChillQuestDB.pos.tracker"))
+        self.sans_erreur()
+
     def test_faire_de_la_place(self):
         journal_gris(self.jeu)
         self.jeu.connexion()

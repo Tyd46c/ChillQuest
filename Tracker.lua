@@ -201,6 +201,59 @@ headLine:SetPoint("TOPRIGHT", 0, -TOP + 3)
 headLine:SetHeight(1)
 headLine:SetColorTexture(1, 0.82, 0, 0.35)
 
+-- format d'écran (27/12) : la taille du suivi et sa place selon la forme de l'écran ; « Non » remet l'ancienne
+-- { nom, taille, part de la largeur laissée à sa droite }
+local FORMATS = { { "4:3", 0.85, 0 }, { "16:10", 0.95, 0 }, { "16:9", 1, 0.02 }, { "21:9", 1.15, 0.09 }, { "32:9", 1.35, 0.17 } }
+
+-- « auto » : d'après la taille réelle de l'écran (5:4 compte comme 4:3)
+local function Detect()
+    local w, h
+    if GetPhysicalScreenSize then w, h = GetPhysicalScreenSize() end
+    if not (w and h and h > 0) then w, h = UIParent:GetWidth(), UIParent:GetHeight() end
+    local r = (w and h and h > 0) and w / h or 16 / 9
+    return r < 1.45 and 1 or r < 1.7 and 2 or r < 2 and 3 or r < 2.8 and 4 or 5
+end
+-- 0 : non ; 1 : auto ; 2 à 6 : un format choisi
+local function Preset(n)
+    if n == 1 then return FORMATS[Detect()] end
+    return FORMATS[(n or 0) - 1]
+end
+CQ.ScreenFormatName = function(n)
+    if n == 1 then return "Auto" end
+    return FORMATS[(n or 0) - 1] and FORMATS[n - 1][1] or T("Non", "Off")
+end
+CQ.ScreenFormat = function(n)
+    if InCombatLockdown() then
+        CQ.Print("|cffff5555" .. T("Pas en combat : réessaie après.", "Not in combat: try again afterwards.") .. "|r")
+        return
+    end
+    n = math.floor(n or 0) % (#FORMATS + 2)
+    local tr = DB.tracker
+    DB.pos = DB.pos or {}
+    local was = tr.screen or 0
+    if n ~= 0 and was == 0 then tr.before = DB.pos.tracker or false end
+    tr.screen = n
+    local p = Preset(n)
+    local scale = p and p[2] or 1
+    local pos = tr.before or { point = "TOPRIGHT", x = -80, y = -260 }
+    if p then
+        pos = { point = "TOPRIGHT", x = -math.floor(math.max(80, (UIParent:GetWidth() or 1920) * p[3]) / scale),
+                y = math.floor(-260 / scale) }
+        DB.pos.tracker = pos
+    elseif was ~= 0 then
+        DB.pos.tracker = tr.before or nil
+        tr.before = nil
+    end
+    frame:SetScale(scale)
+    frame:ClearAllPoints()
+    frame:SetPoint(pos.point, UIParent, pos.point, pos.x, pos.y)
+    if p then CQ.Print(string.format(T("Suivi réglé pour un écran %s.", "Tracker set for a %s screen."), p[1])) end
+end
+CQ.On("PLAYER_LOGIN", function()
+    local p = Preset(DB.tracker.screen)
+    if p then frame:SetScale(p[2]) end
+end)
+
 -- le menu des filtres
 local menu = CreateFrame("Frame", "ChillQuestTrackerFilters", UIParent, "BackdropTemplate")
 menu:SetFrameStrata("DIALOG")
@@ -229,6 +282,8 @@ local function MenuPaint()
         if f.sort then
             r.txt:SetText("|cffffd100" .. (DB.tracker.sort == "distance" and T("Tri : du plus près au plus loin", "Sort: nearest first")
                 or T("Tri : du plus bas niveau au plus haut", "Sort: lowest level first")) .. "|r")
+        elseif f.screen then
+            r.txt:SetText("|cffffd100" .. T("Format d'écran : ", "Screen format: ") .. CQ.ScreenFormatName(DB.tracker.screen or 0) .. "|r")
         else
             local label = f.fold and (DB.tracker.allFolded and T("Tout déplier", "Expand all") or T("Tout replier", "Collapse all"))
                 or T(f[2], f[3])
@@ -240,6 +295,7 @@ do
     local list = { { sort = true } }
     for _, f in ipairs(FILTERS) do list[#list + 1] = f end
     list[#list + 1] = { fold = true }
+    list[#list + 1] = { screen = true }
     local y = -12
     for _, f in ipairs(list) do
         local b = CreateFrame("Button", nil, menu)
@@ -256,6 +312,8 @@ do
             local tr = DB.tracker
             if f.sort then
                 tr.sort = tr.sort ~= "distance" and "distance" or "level"
+            elseif f.screen then
+                CQ.ScreenFormat((tr.screen or 0) + 1)
             elseif f.fold then
                 tr.allFolded = not tr.allFolded
                 tr.collapsed = {}
@@ -270,7 +328,7 @@ do
         menu.rows[#menu.rows + 1] = { b = b, txt = b.txt, f = f }
         y = y - 21
     end
-    menu:SetSize(240, -y + 12)
+    menu:SetSize(300, -y + 12)
 end
 
 local filterBtn = CreateFrame("Button", "ChillQuestTrackerFilterButton", frame)

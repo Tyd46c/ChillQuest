@@ -2094,3 +2094,19 @@ Abandon the grey ones (%d)	Graue abbrechen (%d)	Abandonar las grises (%d)	Abband
 Make room	Platz schaffen	Hacer sitio	Fare spazio	Abrir espaço	
 Sure?	Sicher?	¿Seguro?	Sicuro?	Certeza?	
 kept	behalten	guardada	tenuta	mantida	
+class	Klasse	clase	classe	classe	
+profession	Beruf	profesión	professione	profissão	
+chain	Reihe	cadena	catena	cadeia	
+Quest log almost full: %d/%d quests	Questlog fast voll: %d/%d Quests	Diario casi lleno: %d/%d misiones	Diario quasi pieno: %d/%d missioni	Diário quase cheio: %d/%d missões	
+Round: |cffffd100%s|r%s, %d left to turn in.	Runde: |cffffd100%s|r%s, noch %d abzugeben.	Ronda: |cffffd100%s|r%s, quedan %d por entregar.	Giro: |cffffd100%s|r%s, ne restano %d da consegnare.	Rota: |cffffd100%s|r%s, faltam %d para entregar.	
+Round over: no more quests to turn in with a known location.	Runde beendet: keine abgabebereite Quest mit bekanntem Ort mehr.	Ronda terminada: no quedan misiones por entregar con lugar conocido.	Giro finito: non ci sono più missioni da consegnare con luogo noto.	Rota encerrada: não há mais missões para entregar com local conhecido.	
+Turn-in round stopped.	Abgaberunde angehalten.	Ronda de entrega detenida.	Giro di consegna fermato.	Rota de entrega parada.	
+Turn-in round	Abgaberunde	Ronda de entrega	Giro di consegna	Rota de entrega	
+Wide screen: bigger, nearer the centre	Breitbild: größer, zur Mitte	Pantalla ancha: mayor, al centro	Schermo largo: più grande, al centro	Tela larga: maior, ao centro	
+Tracker: wide screen	Verfolgung: Breitbild	Seguimiento: pantalla ancha	Monitoraggio: schermo largo	Rastreador: tela larga	
+For a very wide screen: a bigger tracker, nearer the centre. NO: back where it was. Move the minimap with the game (Escape > Edit Mode).	Für sehr breite Bildschirme: größere Questverfolgung, näher an der Mitte. NEIN: alter Platz. Die Minikarte verschiebst du im Spiel (Esc > Bearbeitungsmodus).	Para pantallas muy anchas: seguimiento más grande y más cerca del centro. NO: vuelve a su sitio. El minimapa se mueve con el juego (Esc > Modo de edición).	Per schermi molto larghi: monitoraggio più grande e più vicino al centro. NO: torna al suo posto. La minimappa si sposta dal gioco (Esc > Modalità modifica).	Para telas muito largas: rastreador maior e mais perto do centro. NÃO: volta ao lugar. O minimapa se move pelo jogo (Esc > Modo de Edição).	
+Off	Aus	No	No	Não	
+Screen format: 	Bildschirmformat: 	Formato de pantalla: 	Formato schermo: 	Formato de tela: 	
+Tracker set for a %s screen.	Questverfolgung für einen %s-Bildschirm eingestellt.	Seguimiento ajustado para pantalla %s.	Monitoraggio regolato per uno schermo %s.	Rastreador ajustado para tela %s.	
+Tracker: screen format	Verfolgung: Bildschirmformat	Seguimiento: formato de pantalla	Monitoraggio: formato schermo	Rastreador: formato de tela	
+Tracker size and place for your screen: Auto, 4:3, 16:10, 16:9, 21:9 or 32:9. Off: back where it was. Move the minimap with the game (Escape > Edit Mode).	Größe und Platz der Questverfolgung für deinen Bildschirm: Auto, 4:3, 16:10, 16:9, 21:9 oder 32:9. Aus: alter Platz. Die Minikarte verschiebst du im Spiel (Esc > Bearbeitungsmodus).	Tamaño y sitio del seguimiento según tu pantalla: Auto, 4:3, 16:10, 16:9, 21:9 o 32:9. No: vuelve a su sitio. El minimapa se mueve con el juego (Esc > Modo de edición).	Dimensione e posizione del monitoraggio per il tuo schermo: Auto, 4:3, 16:10, 16:9, 21:9 o 32:9. No: torna al suo posto. La minimappa si sposta dal gioco (Esc > Modalità modifica).	Tamanho e lugar do rastreador para a sua tela: Auto, 4:3, 16:10, 16:9, 21:9 ou 32:9. Não: volta ao lugar. O minimapa se move pelo jogo (Esc > Modo de Edição).	

@@ -902,7 +902,7 @@ local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten, fmt)
     SetHelp(row, fr, en, tfr, ten)
     SetHelp(plus, fr, en, tfr, ten)
     SetHelp(minus, fr, en, tfr, ten)
-    optRows[#optRows + 1] = { refresh = function() val:SetText(string.format(fmt or "%.2f", get() or 1)) end }
+    optRows[#optRows + 1] = { refresh = function() val:SetText(type(fmt) == "function" and fmt(get() or 0) or string.format(fmt or "%.2f", get() or 1)) end }
     Index(p, row, fr, en, tfr, ten, p.y)
     p.y = p.y - 26
 end
@@ -1333,6 +1333,11 @@ local function BuildOptions()
         "Cache le suivi de quêtes du jeu (/reload pour le remettre).", "Hides the game's quest tracker (/reload to bring it back).")
     Toggle(p, "Suivi : seulement cette zone", "Tracker: this zone only", function() return DB.tracker.zoneOnly end, function(v) DB.tracker.zoneOnly = v; CQ.UpdateTracker() end,
         "Ne montre que les quêtes de la zone où tu es (aussi : bouton loupe en haut du suivi).", "Only shows quests of the zone you are in (also: the magnifier button at the top of the tracker).")
+        Stepper(p, "Suivi : format d'écran", "Tracker: screen format", function() return DB.tracker.screen or 0 end,
+        function(v) CQ.ScreenFormat(v) end, 1, 0, 6,
+        "Taille et place du suivi selon ton écran : Auto, 4:3, 16:10, 16:9, 21:9 ou 32:9. Non : sa place d'avant. La minicarte se déplace dans le jeu (Échap > Mode Édition).",
+        "Tracker size and place for your screen: Auto, 4:3, 16:10, 16:9, 21:9 or 32:9. Off: back where it was. Move the minimap with the game (Escape > Edit Mode).",
+        function(v) return CQ.ScreenFormatName(v) end)
     Stepper(p, "Suivi : lignes au plus", "Tracker: max lines", function() return DB.tracker.max end, function(v) DB.tracker.max = v; CQ.UpdateTracker() end, 5, 10, 60,
         "Le suivi s'arrête après ce nombre de lignes.", "The tracker stops after this many lines.", "%d")
     Heading(p, "Quête terminée", "Quest complete")

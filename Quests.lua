@@ -845,4 +845,6 @@ CQ.PointToQuest = function(id)                -- flèche vers une quête (clic d
     local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)
     local ok, why = SetWaypoint({ id = id, title = title })
     if not ok and why then Print(why) end
+    return ok
 end
+CQ.ChainInfo = ChainInfo
