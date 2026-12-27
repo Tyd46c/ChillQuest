@@ -101,7 +101,7 @@ local function Slot(i)
     b:SetScript("OnEnter", function(self)
         local e = self.e
         if not e then return end
-        Tip(self, e.title, 1, 0.82, 0)
+        Tip(self, e.title, 1, 0.82, 0, "ANCHOR_RIGHT")       -- à côté : le curseur la cachait
         if e.hint then GameTooltip:AddLine(e.hint, 1, 1, 1, true) end
         GameTooltip:AddLine(T("Clic droit : plus tard", "Right-click: later"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
