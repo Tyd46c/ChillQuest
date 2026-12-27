@@ -5701,6 +5701,22 @@ class FormatsDEcran(Base):
         self.sans_erreur()
 
 
+class CombatDiscret(Base):
+    """27/12 : en combat, horloge et suivi presque transparents ; remis à la sortie."""
+
+    def test_estompe(self):
+        self.jeu.connexion()
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestClock:GetAlpha()"), 0.3)
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestTracker:GetAlpha()"), 0.3)
+        self.jeu.sim.fire("PLAYER_REGEN_ENABLED")
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestClock:GetAlpha()"), 1)
+        self.jeu.run("ChillQuestDB.assist.fight = false")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestClock:GetAlpha()"), 1)
+        self.sans_erreur()
+
+
 class EmoteSansMana(Base):
     """27/12 : /pdm tout seul quand un sort échoue faute de mana, en groupe, une fois toutes les 30 s."""
 

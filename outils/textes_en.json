@@ -952,6 +952,7 @@
 "In a reagent's tooltip, the recipes that use it. ChillQuest learns them when you open a profession window (for each of your characters).",
 "In a weapon or armor tooltip: its score for your specialization, and how much better or worse it is than what you wear.",
 "In combat, 3 or more monsters target you: a warning (nameplates turned on).",
+"In combat, the clock, the quest tracker and \"Next quest\" become nearly transparent.",
 "In combat: when a debuff you put on the target fades (or is about to), its icon flashes left of the frame, with a sound.",
 "In flight, a bar shows the destination and the time left. The first flight of a route is timed, then remembered.",
 "In flight: the route resumes when you land.",
@@ -1471,6 +1472,7 @@
 "Quick replies",
 "Quick replies: %d saved.",
 "Quiet chat",
+"Quiet combat",
 "RIGHT",
 "R_Evasion",
 "R_Eviscerate",
@@ -2446,6 +2448,7 @@
 "|cffffd100thanks|r - thank players who buff you on/off (|cffffd100thanks group|r: also in a group)  |  |cffffd100fishing|r - right double-click fishing on/off (|cffffd100fishing sound|r: louder bobber)",
 "|cffffd100turnin|r  - completed quests to turn in",
 "~%d more like this for level %d",
+"~%d to level %d",
 "« Drink first! »",
 "… and %d more",
 "★ In your wishlist"

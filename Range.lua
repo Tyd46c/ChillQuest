@@ -251,6 +251,8 @@ rangeFrame.trend = rangeFrame:CreateFontString(nil, "OVERLAY")
 rangeFrame.trend:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 rangeFrame.trend:SetPoint("BOTTOM", 0, 5)
 rangeFrame:Hide()
+rangeFrame:SetScript("OnShow", function() if CQ.KillsHide then CQ.KillsHide(true) end end)
+rangeFrame:SetScript("OnHide", function() if CQ.KillsHide then CQ.KillsHide(false) end end)
 rangeFrame:SetScript("OnDragStart", function(self)
     if not DB.clock.locked then self:StartMoving() end
 end)
@@ -314,7 +316,10 @@ local function UpdateRange()
         if rangeLastD and d ~= rangeLastD then rangeTrend = d < rangeLastD and -1 or 1 end
         rangeLastD = d
         -- la distance exacte n'existe pas pour un ennemi : on donne la fourchette mesurée
-        SetText(rangeFrame.trend, "trend", "|cffdddddd" .. SpanText(d, from) .. "|r  " .. TrendText(rangeTrend))
+        -- avec « encore X monstres » sur la même ligne (sinon les deux textes s'empilaient, 27/12)
+        local k = CQ.KillsShort and CQ.KillsShort()
+        SetText(rangeFrame.trend, "trend", "|cffdddddd" .. SpanText(d, from) .. "|r  "
+            .. (k and ("|cffb3d9ff" .. k .. "|r") or TrendText(rangeTrend)))
     end
     if not rangeFrame:IsShown() then rangeFrame:Show() end
 end

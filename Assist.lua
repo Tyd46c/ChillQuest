@@ -111,8 +111,12 @@ local kills = (ChillQuestTargetFrame or TargetFrame or UIParent):CreateFontStrin
 kills:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 kills:SetPoint("BOTTOMLEFT", ChillQuestTargetFrame or TargetFrame or UIParent, "TOPLEFT", 4, 3)
 kills:SetTextColor(0.7, 0.85, 1)
+local killsShort                  -- la version courte, pour la boîte de distance (Range.lua)
+CQ.KillsShort = function() return killsShort end
+CQ.KillsHide = function(hide) kills:SetAlpha(hide and 0 or 1) end   -- déjà dans la boîte de distance
 local function UpdateKills()
     kills:SetText("")
+    killsShort = nil
     if not (On_("kills") and DB) then return end
     if not (UnitExists("target") and not UnitIsPlayer("target")) then return end
     local okA, can = pcall(UnitCanAttack, "player", "target")
@@ -127,6 +131,7 @@ local function UpdateKills()
     if not (Plain(cur) and Plain(max)) or max <= 0 then return end
     local n = math.ceil(math.max(1, max - cur) / xp)
     kills:SetText(string.format(T("encore ~%d comme lui pour le niveau %d", "~%d more like this for level %d"), n, lvl + 1))
+    killsShort = string.format(T("~%d avant le niv. %d", "~%d to level %d"), n, lvl + 1)
 end
 CQ.KillsToLevelUpdate = function() safe("avant le niveau", UpdateKills) end
 CQ.KillsToLevelText = function() return kills:GetText() end
@@ -745,6 +750,28 @@ On("UI_ERROR_MESSAGE", function(a, b)
         end
     end
 end)
+
+------------------------------------------------------------------ combat discret (27/12)
+-- En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.
+local FADED = { "ChillQuestClock", "ChillQuestTracker", "ChillQuestNext" }
+local before = {}
+local function Fade(on)
+    for _, name in ipairs(FADED) do
+        local f = _G[name]
+        if f and f.SetAlpha then
+            if on and before[name] == nil then
+                before[name] = f:GetAlpha() or 1
+                f:SetAlpha(0.3)
+            elseif not on and before[name] then
+                f:SetAlpha(before[name])
+                before[name] = nil
+            end
+        end
+    end
+end
+CQ.CombatFade = function(on) safe("combat discret", Fade, on and On_("fight")) end
+On("PLAYER_REGEN_DISABLED", function() CQ.CombatFade(true) end)
+On("PLAYER_REGEN_ENABLED", function() CQ.CombatFade(false) end)
 
 ------------------------------------------------------------------ 13. résumé du donjon en y entrant
 local lastDungeon

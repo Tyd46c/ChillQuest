@@ -1972,6 +1972,10 @@ local function BuildOptions()
     Toggle(p, "« Bois d'abord ! »", "« Drink first! »", g, function(v) s(v) CQ.DrinkCheck() end,
         "Hors combat, un monstre ciblé et moins de 40 % de mana : un bouton avec ta meilleure boisson, un clic la boit.",
         "Out of combat, a monster targeted and under 40% mana: a button with your best drink, one click drinks it.")
+    Toggle(p, "Combat discret", "Quiet combat", function() return DB.assist.fight ~= false end,
+        function(v) DB.assist.fight = v; CQ.CombatFade(v and InCombatLockdown()) end,
+        "En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.",
+        "In combat, the clock, the quest tracker and \"Next quest\" become nearly transparent.")
     Toggle(p, "Émote « à sec de mana »", "Out of mana emote", function() return DB.assist.oom == true end,
         function(v) DB.assist.oom = v end,
         "En groupe, quand un sort échoue faute de mana : ton personnage fait /pdm tout seul (au plus une fois toutes les 30 s).",
