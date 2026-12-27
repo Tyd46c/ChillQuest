@@ -263,6 +263,7 @@ CQ.ScreenFormat = function(n)
     frame:SetScale(scale)
     frame:ClearAllPoints()
     frame:SetPoint(pos.point, UIParent, pos.point, pos.x, pos.y)
+    if p and C_Timer and C_Timer.After then C_Timer.After(0.2, CQ.TrackerClearBars) end
 end
 CQ.On("PLAYER_LOGIN", function()
     local p = Preset(DB.tracker.screen)
@@ -272,6 +273,48 @@ end)
 
 CQ.QuestTag = TagOf                      -- « + » : groupe ou élite (même règle que le suivi)
 CQ.IsInstanceQuest = IsInstanceQuest       -- la fenêtre « Faire de la place » s'en sert
+
+-- jamais sous les barres verticales de droite (vu le 27/12) : si des boutons recouvrent le suivi, il se range
+-- juste à leur gauche. Regardé à la connexion et quand on choisit un format ; jamais en combat.
+local BAR_BUTTONS = { "MultiBarRightButton", "MultiBarLeftButton", "MultiBar5Button", "MultiBar6Button",
+    "MultiBar7Button", "ChillQuestConsButton" }
+
+-- côtés d'un cadre, en pixels d'écran : gauche, droite, haut, bas
+local function Box(f)
+    local ok, l, r, t, b, k = pcall(function()
+        return f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom(), f:GetEffectiveScale()
+    end)
+    if ok and l and r and t and b and k then return l * k, r * k, t * k, b * k end
+end
+
+local function ClearBars()
+    if InCombatLockdown() or not frame:IsShown() then return end
+    local _, right, top, bottom = Box(frame)
+    local _, screenR, screenT = Box(UIParent)
+    if not (right and screenR) then return end
+    local edge
+    for _, prefix in ipairs(BAR_BUTTONS) do
+        for i = 1, 24 do
+            local btn = _G[prefix .. i]
+            if btn and btn.IsVisible and btn:IsVisible() then
+                local l, _, t, b = Box(btn)
+                if l and l > screenR * 0.6 and b < top and t > bottom and (not edge or l < edge) then edge = l end
+            end
+        end
+    end
+    local k = frame:GetEffectiveScale()
+    if not edge or right <= edge - 8 * k then return end
+    local x = math.floor((edge - screenR) / k - 10)
+    local y = math.floor((top - screenT) / k)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", x, y)
+    DB.pos = DB.pos or {}
+    DB.pos.tracker = { point = "TOPRIGHT", x = x, y = y }
+end
+CQ.TrackerClearBars = function() safe("suivi : barres", ClearBars) end
+CQ.On("PLAYER_ENTERING_WORLD", function()
+    if C_Timer and C_Timer.After then C_Timer.After(4, CQ.TrackerClearBars) end
+end)
 
 -- le menu des filtres
 local menu = CreateFrame("Frame", "ChillQuestTrackerFilters", UIParent, "BackdropTemplate")

@@ -5701,6 +5701,29 @@ class FormatsDEcran(Base):
         self.sans_erreur()
 
 
+class SuiviEtBarres(Base):
+    """27/12 : des barres verticales recouvraient le suivi : il se range à leur gauche."""
+
+    def test_se_range_a_gauche(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            local function box(f, l, r, t, b)
+                f.GetLeft = function() return l end f.GetRight = function() return r end
+                f.GetTop = function() return t end f.GetBottom = function() return b end
+                f.GetEffectiveScale = function() return 1 end
+                f.IsVisible = function() return true end
+                return f
+            end
+            box(UIParent, 0, 2000, 800, 0)
+            box(ChillQuestTracker, 1660, 1920, 600, 200)
+            ChillQuestTracker.IsShown = function() return true end
+            MultiBarRightButton1 = box({}, 1890, 1930, 500, 460)
+            MultiBarLeftButton1 = box({}, 100, 140, 500, 460)
+            SIM.ns.TrackerClearBars()""")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.pos.tracker.x"), -120)
+        self.sans_erreur()
+
+
 class CombatDiscret(Base):
     """27/12 : en combat, horloge et suivi presque transparents ; remis à la sortie."""
 
