@@ -5824,6 +5824,23 @@ class CinqAjouts(Base):
         self.sans_erreur()
 
 
+class TroisAjouts(Base):
+    """27/12 : clignotement dans la barre des tâches, images par seconde."""
+
+    def test_trois(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.flash = 0
+            FlashClientIcon = function() SIM.flash = SIM.flash + 1 end
+            GetFramerate = function() return 59.6 end
+            GetNetStats = function() return 0, 0, 30, 42 end""")
+        self.jeu.sim.fire("CONFIRM_SUMMON")
+        self.assertEqual(self.jeu.eval("SIM.flash"), 1)
+        self.jeu.run("ChillQuestDB.assist.perf = true SIM.ns.PerfLine()")
+        self.assertIn("60 img/s · 42 ms", self.jeu.eval("ChillQuestPerf:GetText()"))
+        self.jeu.run("ChillQuestDB.assist.perf = false SIM.ns.PerfLine()")
+        self.sans_erreur()
+
+
 class CombatDiscret(Base):
     """27/12 : en combat, horloge et suivi presque transparents ; remis à la sortie."""
 

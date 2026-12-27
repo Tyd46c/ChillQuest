@@ -1992,6 +1992,21 @@ local function BuildOptions()
         function(v) DB.merchant.runesPortal = v end, 1, 0, 20,
         "Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
         "At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought.")
+    Stepper(p, "Poudre des arcanes à garder", "Arcane Powder to keep", function() return DB.merchant.powder or 0 end,
+        function(v) DB.merchant.powder = v end, 5, 0, 100,
+        "Pour le buff de groupe. Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
+        "For the group buff. At a merchant who sells it, ChillQuest buys what is missing. 0: nothing is bought.")
+    Stepper(p, "Plumes légères à garder", "Light Feathers to keep", function() return DB.merchant.feathers or 0 end,
+        function(v) DB.merchant.feathers = v end, 5, 0, 100,
+        "Pour Chute lente. Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
+        "For Slow Fall. At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought.")
+    Toggle(p, "Clignoter dans la barre des tâches", "Flash in the taskbar", function() return DB.assist.flash ~= false end,
+        function(v) DB.assist.flash = v end,
+        "Quand tu es sur une autre fenêtre : fin de vol, invocation, invitation, chuchotement, résurrection, appel.",
+        "When you are in another window: flight end, summon, invite, whisper, resurrection, ready check.")
+    Toggle(p, "Images par seconde et latence", "Frames per second and latency", function() return DB.assist.perf == true end,
+        function(v) DB.assist.perf = v; CQ.PerfLine() end,
+        "Une petite ligne à gauche de l'horloge.", "A small line left of the clock.")
     Toggle(p, "Bouton « Tout apprendre »", "Train all button", function() return DB.merchant.trainAll ~= false end,
         function(v) DB.merchant.trainAll = v end,
         "Sous la fenêtre du maître : un clic apprend tout ce qui est disponible, le prix est écrit dessus.",

@@ -356,7 +356,8 @@ On("MERCHANT_CLOSED", function() open = false HideGear() end)
 
 ------------------------------------------------------------------ racheter les runes (27/12)
 -- DB.merchant.runesTP / runesPortal : combien en garder (0 = ne rien acheter)
-local RUNES = { { 17031, "runesTP" }, { 17032, "runesPortal" } }
+-- aussi la poudre des arcanes (buff de groupe) et les plumes légères (chute lente)
+local RUNES = { { 17031, "runesTP" }, { 17032, "runesPortal" }, { 17020, "powder" }, { 17056, "feathers" } }
 local function Restock()
     if not (GetMerchantNumItems and GetMerchantItemID and BuyMerchantItem) then return end
     local count = (C_Item and C_Item.GetItemCount) or GetItemCount
@@ -375,7 +376,7 @@ local function Restock()
                         left = left - n
                     end
                     local name = (C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(id)) or ("item " .. id)
-                    Print(string.format(T("Runes rachetées : %d x %s.", "Runes restocked: %d x %s."), need, name))
+                    Print(string.format(T("Composants rachetés : %d x %s.", "Reagents restocked: %d x %s."), need, name))
                     break
                 end
             end

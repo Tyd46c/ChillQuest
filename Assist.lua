@@ -850,6 +850,47 @@ CQ.QuestSparkle = function()
 end
 On("PLAYER_ENTERING_WORLD", CQ.QuestSparkle)
 
+------------------------------------------------------------------ icône qui clignote dans la barre des tâches (27/12)
+-- le jeu ne clignote que si tu es sur une autre fenêtre
+local function Flash()
+    if On_("flash") and FlashClientIcon then FlashClientIcon() end
+end
+for _, e in ipairs({ "PARTY_INVITE_REQUEST", "CHAT_MSG_WHISPER", "CONFIRM_SUMMON", "RESURRECT_REQUEST", "READY_CHECK" }) do
+    On(e, function() safe("clignote", Flash) end)
+end
+local flying
+On("PLAYER_CONTROL_LOST", function()
+    C_Timer.After(2, function() if UnitOnTaxi and UnitOnTaxi("player") then flying = true end end)
+end)
+On("PLAYER_CONTROL_GAINED", function()
+    if flying then flying = nil safe("clignote", Flash) end      -- fin du vol
+end)
+
+------------------------------------------------------------------ images par seconde et latence (27/12, éteint au départ)
+local perf, ticker
+local function PerfTick()
+    if not (perf and DB and DB.assist.perf == true) then return end
+    local fps = GetFramerate and GetFramerate() or 0
+    local ms = 0
+    if GetNetStats then ms = select(4, GetNetStats()) or select(3, GetNetStats()) or 0 end
+    perf:SetText(string.format("|cffcccccc%d %s · %d ms|r", math.floor(fps + 0.5), T("img/s", "fps"), ms))
+end
+CQ.PerfLine = function()
+    safe("images par seconde", function()
+        local on = DB and DB.assist.perf == true
+        if on and CQ.clock and not perf then
+            perf = CQ.clock:CreateFontString("ChillQuestPerf", "OVERLAY")
+            perf:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+            perf:SetPoint("TOPRIGHT", CQ.clock, "TOPLEFT", -6, -4)      -- à côté : rien d'autre ne bouge
+        end
+        if perf then perf:SetShown(on) end
+        if on and not ticker and C_Timer.NewTicker then ticker = C_Timer.NewTicker(2, PerfTick)
+        elseif not on and ticker then ticker:Cancel() ticker = nil end
+        PerfTick()
+    end)
+end
+On("PLAYER_ENTERING_WORLD", CQ.PerfLine)
+
 ------------------------------------------------------------------ combat discret (27/12)
 -- En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.
 local FADED = { "ChillQuestClock", "ChillQuestTracker", "ChillQuestNext" }
