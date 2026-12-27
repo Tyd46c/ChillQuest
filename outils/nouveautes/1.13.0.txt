@@ -1,0 +1,25 @@
+**Beaucoup de nouveautés, encore peu essayées en jeu : vos retours sont les bienvenus !**
+
+**Accès et clés** (icône clé sous l'horloge)
+- Les donjons et les raids, avec leurs étapes cochées toutes seules ; un message prêt pour le tchat avec le lien de la clé.
+- Partage avec la guilde pour voir qui a quoi (éteint au départ).
+
+**Des boutons quand il faut, hors combat**
+- **Mage** : une carte à icônes pour refaire eau, nourriture et gemmes, à la place du grand bandeau.
+- **Mage** : un portail ou de l'eau chuchotés : un clic lance le sort, invite et répond.
+- Bandages à fabriquer, ingrédients à cuire, appât à mettre sur la canne.
+
+**En groupe**
+- Tirage de butin : « mieux que le tien » ou non.
+- « Avant le donjon » : réparation, sacs, eau, bien nourri.
+- Compagnons de route : un message quand tu regroupes avec quelqu'un, une étoile et une note.
+
+**Et aussi**
+- Métiers : ce qui fait encore monter ta compétence.
+- Alertes : canne à pêche ou carotte en combat, courrier qui va expirer, foyer dans une auberge.
+- Niveau gagné : un bouton pour le dire à la guilde ; le journal d'aventure garde le temps de jeu et les zones.
+- Raids verrouillés dans l'horloge.
+
+**Suivi des quêtes**
+- Un bouton replie tout le cadre.
+- Le bouton « Faire de la place » ne recouvre plus la minicarte.

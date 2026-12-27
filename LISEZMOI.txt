@@ -219,6 +219,11 @@ CE QUE FAIT L'ADDON
     sur la carte, composants rachetés, « Tout apprendre ».
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
+- Nouveau en 1.13.0 :
+    Accès et clés des donjons et des raids, partage avec la guilde au choix ; boutons hors combat
+    (eau et nourriture du mage, portail ou eau demandés, bandages, cuisine, appât) ; tirage de
+    butin, « Avant le donjon », compagnons de route ; métiers qui montent encore, courrier qui
+    expire, mauvais équipement, foyer, raids verrouillés ; suivi des quêtes repliable.
 - Tout ce qui appartient à ChillQuest se déplace à la souris (le fil de messages : Alt +
   glisser).
 - Tout se fait à la souris, sans taper de commande :

@@ -204,6 +204,11 @@ WHAT THE ADDON DOES
     reagent restock, "Train all".
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
+- New in 1.13.0:
+    Dungeon and raid attunements and keys, optional guild sharing; out-of-combat buttons (mage
+    water and food, portal or water requests, bandages, cooking, fishing lure); loot roll advice,
+    "Before the dungeon", travel companions; recipes that still give skill, expiring mail, wrong
+    gear, hearth, locked raids; collapsible quest tracker.
 - Everything that belongs to ChillQuest can be moved with the mouse (the message feed:
   Alt + drag).
 - Everything can be done with the mouse, without typing commands:
