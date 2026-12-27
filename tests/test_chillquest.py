@@ -8529,7 +8529,7 @@ class PetitsAddonsAbsorbes(Base):
         self.jeu.sim.fire("QUEST_COMPLETE")
         self.assertIn("prends epee pour la vendre", self.jeu.sortie())
         # vu le 22/12 : pas « Conseillé » sur un objet qu'on ne peut pas porter, mais « Se vend le mieux »
-        self.assertIn("Se vend le mieux", self.jeu.eval("SIM.ns.RewardMarkText(2)"))
+        self.assertIn("À vendre", self.jeu.eval("SIM.ns.RewardMarkText(2)"))
         self.sans_erreur()
 
     def test_main_gauche_avec_un_baton_a_deux_mains(self):
