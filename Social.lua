@@ -207,6 +207,8 @@ local function Ready()
     if #out == 0 then return end
     ready.txt:SetText("|cffffd100" .. T("Avant le donjon", "Before the dungeon") .. "|r\n" .. table.concat(out, "\n"))
     ready:SetHeight(28 + #out * 17)
+    local supplies = ChillQuestSupplies and ChillQuestSupplies:IsShown()
+    if CQ.UnderClock then CQ.UnderClock(ready, supplies and 74 or 0) end
     ready:Show()
     C_Timer.After(15, function() ready:Hide() end)
 end

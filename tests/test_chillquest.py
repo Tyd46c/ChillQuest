@@ -7357,6 +7357,12 @@ class AidesDu27(Base):
         self.jeu.connexion()
         self.jeu.run("SIM.ns.UpdateExtras()")
         self.assertTrue(self.jeu.eval("ChillQuestSupplies:IsShown()"))
+        # sous l'horloge, sans y être accrochée (un bouton de sort accroché la bloquerait en combat)
+        self.jeu.run("SIM.ns.clock.GetCenter = function() return 960, 900 end SIM.ns.clock.GetBottom = function() return 850 end "
+                     "SIM.ns.clock.GetTop = function() return 950 end SIM.ns.UpdateExtras()")
+        self.assertEqual(self.jeu.eval("(select(3, ChillQuestSupplies:GetPoint(1)))"), "BOTTOM")
+        self.assertLessEqual(self.jeu.eval("(select(5, ChillQuestSupplies:GetPoint(1)))"), 810)
+        self.assertTrue(self.jeu.eval("select(2, ChillQuestSupplies:GetPoint(1)) ~= SIM.ns.clock"))
         self.assertIn("0", self.jeu.eval("ChillQuestSupply1.count:GetText()"))
         self.assertIn("12", self.jeu.eval("ChillQuestAidButton.txt:GetText()"))
         self.jeu.run("SIM.stock = { [5350] = 20, [5349] = 20, [1251] = 9, [5514] = 1, [5513] = 1, [8007] = 1, [8008] = 1 } SIM.ns.UpdateExtras()")

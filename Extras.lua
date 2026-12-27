@@ -35,6 +35,26 @@ local function Alert(msg)
     if DB and DB.sound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
 end
 
+------------------------------------------------------------------ sous l'horloge, jamais dessus
+-- Vu le 27/12 : la carte à une place fixe recouvrait l'horloge et ses icônes. Sa place est calculée d'après
+-- celle de l'horloge (au-dessus si l'horloge est en bas de l'écran), sans l'y accrocher : un bouton de sort
+-- accroché à l'horloge la bloquerait en combat. Une carte déplacée à la souris garde sa place.
+local ROW = 40                                      -- la rangée d'icônes sous l'horloge
+local function UnderClock(f, extra)
+    local clock = CQ.clock
+    if not clock or (f.cqPosKey and DB and DB.pos and DB.pos[f.cqPosKey]) then return end
+    local ok, cx, bottom, top, s, us = pcall(function()
+        return (clock:GetCenter()), clock:GetBottom(), clock:GetTop(), clock:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    end)
+    if not (ok and tonumber(cx) and tonumber(bottom) and tonumber(top) and tonumber(s) and tonumber(us) and us > 0) then return end
+    local k = s / us
+    local x, y = cx * k - UIParent:GetWidth() / 2, bottom * k - ROW - (extra or 0)
+    if y - f:GetHeight() < 0 then y = top * k + 8 + (extra or 0) + f:GetHeight() end
+    f:ClearAllPoints()
+    f:SetPoint("TOP", UIParent, "BOTTOM", x, y)
+end
+CQ.UnderClock = UnderClock
+
 ------------------------------------------------------------------ les deux boutons
 local later = {}                                    -- clic droit : plus tard (jusqu'à la zone suivante)
 local function MakeSecure(key, name, y)
@@ -148,6 +168,7 @@ local function Stock()
         b:Show()
     end
     for i = #list + 1, #slots do slots[i]:Hide() end
+    UnderClock(card)
     card:Show()
     return true
 end
@@ -180,6 +201,12 @@ local function FirstAid()
         end
     end
     return false
+end
+
+if CQ.clock and CQ.clock.HookScript then              -- l'horloge grandit ou rétrécit : la carte suit
+    CQ.clock:HookScript("OnSizeChanged", function()
+        if card:IsShown() and not Busy() then safe("aides", UnderClock, card) end
+    end)
 end
 
 local dirty = false
