@@ -5678,6 +5678,29 @@ def sacs_remplis(jeu):
     """)
 
 
+class FormatsDEcran(Base):
+    """27/12 : chaque format, avec des résolutions courantes : bonne détection, bonne taille, bord droit."""
+
+    CAS = [(1024, 768, 2, 0.85), (1280, 1024, 2, 0.85), (1440, 900, 3, 0.95), (1680, 1050, 3, 0.95),
+           (1920, 1200, 3, 0.95), (1366, 768, 4, 1), (1920, 1080, 4, 1), (2560, 1440, 4, 1), (3840, 2160, 4, 1),
+           (2560, 1080, 5, 1.15), (3440, 1440, 5, 1.15), (3840, 1080, 6, 1.35), (5120, 1440, 6, 1.35)]
+
+    def test_tous_les_formats(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.f = ChillQuestTracker")
+        for largeur, hauteur, choix, taille in self.CAS:
+            res = "%dx%d" % (largeur, hauteur)
+            self.jeu.run("GetPhysicalScreenSize = function() return %d, %d end" % (largeur, hauteur))
+            for n in (1, choix):                     # « Auto », puis le format choisi à la main
+                self.jeu.run("SIM.ns.ScreenFormat(0) SIM.ns.ScreenFormat(%d)" % n)
+                self.assertAlmostEqual(self.jeu.eval("SIM.f:GetScale()"), taille, msg=res)
+                x = self.jeu.eval("ChillQuestDB.pos.tracker.x") * taille
+                self.assertTrue(-81.5 <= x <= -78.5, "%s : %s" % (res, x))     # toujours au bord droit
+        self.jeu.run("SIM.ns.ScreenFormat(0)")
+        self.assertAlmostEqual(self.jeu.eval("SIM.f:GetScale()"), 1)
+        self.sans_erreur()
+
+
 class EmoteSansMana(Base):
     """27/12 : /pdm tout seul quand un sort échoue faute de mana, en groupe, une fois toutes les 30 s."""
 
