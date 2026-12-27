@@ -8,6 +8,10 @@ local Tip, TipHide, TrendText = CQ.Tip, CQ.TipHide, CQ.TrendText
 local SavePos, ApplyPos, TomTomOK, DistanceTo = CQ.SavePos, CQ.ApplyPos, CQ.TomTomOK, CQ.DistanceTo
 local DB
 CQ.UseDB(function(db) DB = db end)
+-- tchat silencieux : le trajet s'annonce à l'écran, pas dans la discussion (27/12)
+local function RouteSay(msg)
+    if type(ChillQuestDB) == "table" and ChillQuestDB.quietChat and CQ.Toast then CQ.Toast(msg) else CQ.Print(msg) end
+end
 
 ------------------------------------------------------------------ journal de quêtes
 local function ScanLog()
@@ -468,7 +472,7 @@ nextBtn:SetScript("OnClick", function(_, btn)
     end
     local ok, why = SetWaypoint(q)
     if ok then
-        Print(T("Parcours TomTom vers : ", "TomTom route to: ") .. "|cffffd100" .. q.title .. "|r"
+        RouteSay(T("Parcours TomTom vers : ", "TomTom route to: ") .. "|cffffd100" .. q.title .. "|r"
             .. (why == "Questie" and (" |cff999999" .. T("(objectif le plus proche, via Questie)",
                 "(nearest objective, via Questie)") .. "|r") or ""))
     else
@@ -822,7 +826,7 @@ On("SUPER_TRACKING_CHANGED", function()
     -- pas de « déjà fait » ici : si la flèche est partie ailleurs entre-temps, elle revient sur la quête suivie
     -- (SetWaypoint ne refait rien quand tout est déjà en place)
     local ok = SetWaypoint({ id = id, title = title })
-    if ok and announce then Print(T("Parcours TomTom vers : ", "TomTom route to: ") .. "|cffffd100" .. title .. "|r") end
+    if ok and announce then RouteSay(T("Parcours TomTom vers : ", "TomTom route to: ") .. "|cffffd100" .. title .. "|r") end
 end)
 
 On("QUEST_TURNED_IN", RefreshSoon)

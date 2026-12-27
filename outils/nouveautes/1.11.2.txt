@@ -1,0 +1,22 @@
+**Quêtes**
+- **Suivi refait** : zones repliables, tri par niveau ou distance, filtre donjon / raid, distance et direction, XP, épinglées, recherche, touche « objet de la quête la plus proche ».
+- **Journal plein** (40 quêtes) : alerte à l'écran et fenêtre « Faire de la place » (onglets Ici, Donjon, Groupe, Classe, Métier, Grises ; quêtes précieuses protégées).
+- **Tournée de rendu** : les quêtes à rendre, de la plus proche à la plus loin, numérotées sur la carte.
+
+**Sacs et marchand**
+- **Marquer « à vendre »** : une pièce d'or sur l'objet ; le marchand le propose.
+- **« Faire de la place »** dans les sacs : les objets les moins chers d'abord.
+- Groupes repliables ; objets qui lancent une quête et objets périmés à part.
+- Récompense de quête : une icône indique l'objet conseillé ou le plus cher.
+
+**Confort**
+- **Combat discret** : horloge et suivi presque transparents en combat.
+- Distance de la cible et « encore X monstres » sur une seule ligne.
+- **Tchat silencieux** (option) et **émote « à sec de mana »** (option).
+- **Format d'écran** (4:3 à 32:9) ; le suivi ne passe plus sous les barres verticales.
+- Plantes sur la minicarte moins envahissantes, et masquables sur la carte.
+- Lettres N E S O sur le cercle au sol ; allure harmonisée des cadres et boutons.
+
+**Corrigé**
+- Marchand : avec une arme à deux mains, les dagues et objets de main gauche plus faibles sont proposés.
+- Sacs au-dessus de l'horloge ; noms des pages d'options entiers.
