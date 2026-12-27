@@ -8599,8 +8599,8 @@ class PetitsAddonsAbsorbes(Base):
         self.jeu.run("for i = 1, 2 do CreateFrame('Button', 'QuestInfoRewardsFrameQuestInfoItem' .. i, UIParent) end")
         self.jeu.sim.fire("QUEST_COMPLETE")
         self.assertIn("prends epee pour la vendre", self.jeu.sortie())
-        # vu le 22/12 : pas « Conseillé » sur un objet qu'on ne peut pas porter, mais « Se vend le mieux »
-        self.assertIn("À vendre", self.jeu.eval("SIM.ns.RewardMarkText(2)"))
+        # vu le 22/12 : pas « Conseillé » sur un objet qu'on ne peut pas porter, mais la pièce d'or « à vendre »
+        self.assertIn("GoldIcon", self.jeu.eval("SIM.ns.RewardMarkText(2)"))
         self.sans_erreur()
 
     def test_main_gauche_avec_un_baton_a_deux_mains(self):

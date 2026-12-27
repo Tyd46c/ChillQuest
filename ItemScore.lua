@@ -214,7 +214,7 @@ local function RewardButton(i)
 end
 
 local marks = {}
--- label : le petit texte en bas à droite (« Conseillé », ou « À vendre » quand rien ne t'améliore :
+-- label : l'icône posée sur l'objet (coche verte : conseillé ; pièce d'or : à vendre, quand rien ne t'améliore :
 -- vu le 22/12, « Conseillé » sur une masse qu'un mage ne peut pas porter laissait croire à une erreur)
 local function Mark(i, r, g, b, label)
     for _, m in pairs(marks) do m:Hide() end
@@ -235,11 +235,11 @@ local function Mark(i, r, g, b, label)
             m.edges[#m.edges + 1] = tx
         end
         m.tag = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        m.tag:SetPoint("BOTTOMLEFT", 44, 2)   -- à gauche : la fenêtre coupe le bord droit du 2e bouton
+        m.tag:SetPoint("TOPLEFT", 1, -1)   -- sur l'icône : un texte recouvrait le nom de l'objet (vu le 27/12)
         marks[btn] = m
     end
     for _, tx in ipairs(m.edges) do tx:SetColorTexture(r, g, b, 1) end
-    m.tag:SetText(label or T("|cff20ff20Conseillé|r", "|cff20ff20Advised|r"))
+    m.tag:SetText(label or "|TInterface\\RaidFrame\\ReadyCheck-Ready:20:20|t")
     m:Show()
 end
 CQ.RewardMarkText = function(i)
@@ -294,7 +294,7 @@ local function AdviseReward()
         CQ.Print(string.format(T("Récompense conseillée : %s  |cff20ff20%s|r pour %s.", "Advised reward: %s  |cff20ff20%s|r for %s."),
             links[bestUp], bestPct and ("+" .. bestPct .. " %") or T("place vide", "empty slot"), T(spec[1], spec[2])))
     elseif cash then
-        Mark(cash, 1, 0.82, 0, "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12|t " .. T("|cffffd100À vendre|r", "|cffffd100Sell it|r"))
+        Mark(cash, 1, 0.82, 0, "|TInterface\\MoneyFrame\\UI-GoldIcon:18:18|t")
         CQ.Print(string.format(T("Aucune récompense ne t'améliore : prends %s pour la vendre, c'est la plus chère (%s).",
             "No reward is an upgrade: take %s to sell it, it's worth the most (%s)."), links[cash], CQ.Money(cashPrice)))
     end
