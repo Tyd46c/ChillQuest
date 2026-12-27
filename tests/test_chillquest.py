@@ -7035,7 +7035,9 @@ class AbandonDesQuetesGrises(Base):
         self.assertNotIn("Potion", texte)                     # quête de métier : jamais avec les grises
         self.jeu.sim.fire("QUEST_ACCEPTED", 2)
         self.jeu.sim.advance(2)
-        self.assertIn("Journal presque plein : 2/3", self.jeu.sortie())
+        self.assertIn("Journal presque plein : 2/3", self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"))
+        self.assertNotIn("Journal presque plein", self.jeu.sortie())      # à l'écran, plus dans le tchat
+        self.assertTrue(self.jeu.eval("SIM.ns.TrackerRoomButton:IsShown()"))
         self.sans_erreur()
 
     def test_tournee_et_format_d_ecran(self):

@@ -841,10 +841,10 @@ CQ.CurrentQuest = function() return candidates[candIdx] end
 CQ.ReadyCount = function() return #ReadyInZone(nil) end
 -- quête dont la flèche TomTom est en cours (pour la remettre après la mort)
 CQ.WaypointQuest = function() return wp.questID or lastTarget end
-CQ.PointToQuest = function(id)                -- flèche vers une quête (clic droit dans le suivi)
+CQ.PointToQuest = function(id, quiet)         -- flèche vers une quête (clic droit dans le suivi)
     local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)
     local ok, why = SetWaypoint({ id = id, title = title })
-    if not ok and why then Print(why) end
+    if not ok and why and not quiet then Print(why) end
     return ok
 end
 CQ.ChainInfo = ChainInfo

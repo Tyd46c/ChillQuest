@@ -372,6 +372,9 @@ CQ.MakeRoom = function()
 end
 CQ.On("QUEST_LOG_UPDATE", function() safe("place", Refresh) end)
 
+-- les messages automatiques s'affichent à l'écran, pas dans le tchat (demandé le 27/12)
+local function Say(msg) if CQ.Toast then CQ.Toast(msg) end end
+
 ------------------------------------------------------------------ journal presque plein
 local warnedAt = 0
 local function CheckFull()
@@ -381,8 +384,7 @@ local function CheckFull()
     if n <= warnedAt then warnedAt = n return end
     warnedAt = n
     local msg = string.format(T("Journal presque plein : %d/%d quêtes", "Quest log almost full: %d/%d quests"), n, max)
-    if CQ.Toast then CQ.Toast(msg) end
-    Print(msg .. "  " .. CQ.Link("Faire de la place", "Make room", "room", function() CQ.MakeRoom() end))
+    Say(msg)
 end
 CQ.On("QUEST_ACCEPTED", function() C_Timer.After(1, function() safe("journal plein", CheckFull) end) end)
 
@@ -402,24 +404,24 @@ local function NextStop()
     end
     table.sort(list, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.title < b.title end)
     for _, e in ipairs(list) do
-        if CQ.PointToQuest(e.id) then
+        if CQ.PointToQuest(e.id, true) then
             CQ.SelectQuest(e.id, true)
             local far = e.d < math.huge and string.format(" (%d m)", math.floor(math.sqrt(e.d) * 0.9144 + 0.5)) or ""
-            Print(string.format(T("Tournée : |cffffd100%s|r%s, encore %d à rendre.", "Round: |cffffd100%s|r%s, %d left to turn in."),
+            Say(string.format(T("Tournée : |cffffd100%s|r%s, encore %d à rendre.", "Round: |cffffd100%s|r%s, %d left to turn in."),
                 e.title, far, #list))
             return
         end
         done[e.id] = true                                    -- lieu inconnu : on passe à la suivante
     end
     touring = false
-    Print(T("Tournée terminée : plus de quête à rendre dont on connaît le lieu.",
+    Say(T("Tournée terminée : plus de quête à rendre dont on connaît le lieu.",
         "Round over: no more quests to turn in with a known location."))
 end
 
 CQ.TurnInTour = function()
     if touring then
         touring = false
-        Print(T("Tournée de rendu arrêtée.", "Turn-in round stopped."))
+        Say(T("Tournée de rendu arrêtée.", "Turn-in round stopped."))
         return
     end
     touring, done = true, {}

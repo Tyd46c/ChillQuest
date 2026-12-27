@@ -195,6 +195,21 @@ local head = frame:CreateFontString(nil, "OVERLAY")
 head:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
 head:SetPoint("TOPLEFT", 4, -4)
 head:SetTextColor(1, 0.82, 0)
+head:SetWidth(WIDTH - 50)                     -- jamais sous les boutons de recherche et de filtres (vu le 27/12)
+head:SetJustifyH("LEFT")
+head:SetWordWrap(false)
+-- journal presque plein : un bouton au-dessus du suivi ouvre « Faire de la place »
+local roomBtn = CQ.MakeButton(frame, nil, nil, WIDTH, 0.6, 0.25, 0.15)
+roomBtn:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 12)
+roomBtn:SetScript("OnClick", function() if CQ.MakeRoom then safe("place", CQ.MakeRoom) end end)
+roomBtn:Hide()
+CQ.TrackerRoomButton = roomBtn
+local function ShowRoom(total)
+    local ok, v = pcall(function() return C_QuestLog.GetMaxNumQuestsCanAccept() end)
+    local max = (ok and type(v) == "number" and v > 0) and v or 40
+    roomBtn:SetShown(total >= max - 2)
+    roomBtn.txt:SetText(string.format(T("Journal %d/%d : faire de la place", "Log %d/%d: make room"), total, max))
+end
 local headLine = frame:CreateTexture(nil, "ARTWORK")
 headLine:SetPoint("TOPLEFT", 0, -TOP + 3)
 headLine:SetPoint("TOPRIGHT", 0, -TOP + 3)
@@ -247,7 +262,6 @@ CQ.ScreenFormat = function(n)
     frame:SetScale(scale)
     frame:ClearAllPoints()
     frame:SetPoint(pos.point, UIParent, pos.point, pos.x, pos.y)
-    if p then CQ.Print(string.format(T("Suivi réglé pour un écran %s.", "Tracker set for a %s screen."), p[1])) end
 end
 CQ.On("PLAYER_LOGIN", function()
     local p = Preset(DB.tracker.screen)
@@ -778,8 +792,9 @@ local function Refresh()
     local count = total - filtered - (elsewhere or 0)
     local active = tr.zoneOnly or tr.hideGray or tr.hideReady or tr.onlyReady or tr.hideObj or tr.hideInstance or searchText ~= nil
     head:SetText(T("Quêtes", "Quests") .. " |cffffffff" .. count .. "|r" .. (count ~= total and ("|cff9a9a9a/" .. total .. "|r") or "")
-        .. (readyN > 0 and ("  |cff55ff55" .. READY .. readyN .. (readyXp > 0 and (" · " .. readyXp .. " XP") or "") .. "|r") or ""))
+        .. (readyN > 0 and ("  |cff55ff55" .. READY .. readyN .. (readyXp > 0 and (" · " .. (readyXp >= 10000 and string.format("%.1fk", readyXp / 1000) or readyXp) .. " XP") or "") .. "|r") or ""))
     filterBtn.icon:SetVertexColor(active and 1 or 0.75, active and 0.85 or 0.75, active and 0.3 or 0.75)
+    ShowRoom(total)
     frame:SetHeight(math.max(TopH() + 4, y + 2))
     frame:SetShown(total > 0)
 end
