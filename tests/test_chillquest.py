@@ -5785,6 +5785,45 @@ class PetitsConforts(Base):
         self.sans_erreur()
 
 
+class CinqAjouts(Base):
+    """27/12 : runes, tout apprendre, niveaux et quais sur la carte, scintillement."""
+
+    def test_cinq(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.achats, SIM.appris = 0, {}
+            C_Item.GetItemCount = function() return 2 end
+            GetMerchantNumItems = function() return 1 end
+            GetMerchantItemID = function() return 17031 end
+            GetMerchantItemMaxStack = function() return 20 end
+            BuyMerchantItem = function(_, n) SIM.achats = SIM.achats + n end
+            ChillQuestDB.merchant.runesTP = 10""")
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("SIM.achats"), 8)
+        self.jeu.run("""ClassTrainerFrame = CreateFrame("Frame", nil, UIParent)
+            GetNumTrainerServices = function() return 3 end
+            GetTrainerServiceInfo = function(i) return "Sort", i == 2 and "used" or "available" end
+            GetTrainerServiceCost = function() return 100 end
+            BuyTrainerService = function(i) SIM.appris[#SIM.appris + 1] = i end""")
+        self.jeu.sim.fire("TRAINER_SHOW")
+        self.jeu.sim.advance(1)
+        self.jeu.run("ChillQuestTrainAll:GetScript('OnClick')(ChillQuestTrainAll)")
+        self.assertEqual(self.jeu.eval("table.concat(SIM.appris, ',')"), "3,1")
+        self.jeu.run("""local c = CreateFrame("Frame", nil, UIParent) c:SetSize(1000, 600)
+            WorldMapFrame = CreateFrame("Frame", "WorldMapFrame", UIParent)
+            WorldMapFrame.GetMapID = function() return 1437 end
+            WorldMapFrame.GetCanvas = function() return c end
+            WorldMapFrame:Show()
+            SIM.ns.RefreshMapOverlay()
+            local cv = { v = "0" }
+            C_CVar = { GetCVar = function() return cv.v end, SetCVar = function(_, v) cv.v = v end }
+            SIM.cv = cv
+            ChillQuestDB.assist.sparkle = true SIM.ns.QuestSparkle()""")
+        self.assertEqual(self.jeu.eval("SIM.cv.v"), "1")
+        self.jeu.run("ChillQuestDB.assist.sparkle = false SIM.ns.QuestSparkle()")
+        self.assertEqual(self.jeu.eval("SIM.cv.v"), "0")
+        self.sans_erreur()
+
+
 class CombatDiscret(Base):
     """27/12 : en combat, horloge et suivi presque transparents ; remis à la sortie."""
 

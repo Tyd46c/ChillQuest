@@ -444,6 +444,16 @@ local function ZoneLevels(z)
     return z[2], z[3], false
 end
 
+-- pour la carte du monde (MapPins.lua) : { { map, lo, hi }, ... }
+CQ.MapZoneLevels = function()
+    local out = {}
+    for _, z in ipairs(ZONES) do
+        local lo, hi = ZoneLevels(z)
+        out[#out + 1] = { map = z[1], lo = lo, hi = hi }
+    end
+    return out
+end
+
 local function ZoneName(id)
     if not (C_Map and C_Map.GetMapInfo) then return nil end
     local ok, info = pcall(C_Map.GetMapInfo, id)

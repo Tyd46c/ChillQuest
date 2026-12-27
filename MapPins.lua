@@ -107,3 +107,97 @@ CQ.On("PLAYER_LOGIN", function()
     if hooksecurefunc and wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", CQ.RefreshMapPins) end
     if hooksecurefunc and wm.OnCanvasScaleChanged then hooksecurefunc(wm, "OnCanvasScaleChanged", CQ.RefreshMapPins) end
 end)
+
+------------------------------------------------------------------ niveaux des zones et quais (27/12)
+local labels, docks = {}, {}
+
+-- un point d'une zone, ramené sur la carte affichée (la zone elle-même, ou son continent)
+local function OnShownMap(shown, map, x, y)
+    if map == shown then return x, y end
+    if not (C_Map and C_Map.GetMapRectOnMap) then return end
+    local ok, x1, x2, y1, y2 = pcall(C_Map.GetMapRectOnMap, map, shown)
+    if not (ok and x1 and x2 and y1 and y2) or x2 - x1 <= 0 or x2 - x1 >= 0.9 then return end
+    return x1 + x * (x2 - x1), y1 + y * (y2 - y1)
+end
+
+local function Place(f, canvas, scale, x, y)
+    f:SetParent(canvas)
+    f:SetFrameLevel(canvas:GetFrameLevel() + 30)
+    f:SetScale(1 / scale)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", canvas, "TOPLEFT", x * canvas:GetWidth() * scale, -y * canvas:GetHeight() * scale)
+    f:Show()
+end
+
+local function Text(pool, i, canvas)
+    local f = pool[i]
+    if not f then
+        f = CreateFrame("Frame", nil, canvas)
+        f:SetSize(60, 16)
+        f.text = f:CreateFontString(nil, "OVERLAY")
+        f.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+        f.text:SetPoint("CENTER")
+        pool[i] = f
+    end
+    return f
+end
+
+local function Overlay()
+    for _, f in ipairs(labels) do f:Hide() end
+    for _, f in ipairs(docks) do f:Hide() end
+    local wm = WorldMapFrame
+    if not (DB and wm and wm:IsShown() and wm.GetMapID and wm.GetCanvas) then return end
+    local shown, canvas = wm:GetMapID(), wm:GetCanvas()
+    local scale = (wm.GetCanvasScale and wm:GetCanvasScale()) or 1
+    local level = (UnitLevel and UnitLevel("player")) or 1
+    local n = 0
+    if DB.mappins.levels ~= false and CQ.MapZoneLevels then
+        for _, z in ipairs(CQ.MapZoneLevels()) do
+            -- sur la zone : en haut ; sur le continent : au milieu de la zone
+            local x, y = OnShownMap(shown, z.map, 0.5, z.map == shown and 0.04 or 0.5)
+            if x then
+                n = n + 1
+                local f = Text(labels, n, canvas)
+                local color = (z.hi < level - 2 and "|cff999999") or (z.lo > level + 3 and "|cffff6655")
+                    or (z.lo > level and "|cffff9933") or "|cff55ff55"
+                f.text:SetText(string.format("%s%d-%d|r", color, z.lo, z.hi))
+                Place(f, canvas, scale, x, y)
+            end
+        end
+    end
+    n = 0
+    if DB.mappins.boats ~= false and CQ.TravelLinks then
+        local side = UnitFactionGroup and UnitFactionGroup("player")
+        for _, l in ipairs(CQ.TravelLinks) do
+            if l[1] == nil or l[1] == side then
+                for _, e in ipairs({ { l[2], l[3], l[4] }, { l[5], l[6], l[7] } }) do
+                    local x, y = OnShownMap(shown, e[1], e[2], e[3])
+                    if x then
+                        n = n + 1
+                        local f = Text(docks, n, canvas)
+                        local name = T(l[8], l[9])
+                        f.text:SetText("|cff66ccff" .. (name:match("^%S+") or name) .. "|r")
+                        f.name = name
+                        f:EnableMouse(true)
+                        f:SetScript("OnEnter", function(self)
+                            CQ.Tip(self, self.name, 1, 0.82, 0)
+                            GameTooltip:AddLine(T("Position du quai approximative.", "Approximate dock position."), 0.6, 0.6, 0.6)
+                            GameTooltip:Show()
+                        end)
+                        f:SetScript("OnLeave", CQ.TipHide)
+                        Place(f, canvas, scale, x, y)
+                    end
+                end
+            end
+        end
+    end
+end
+CQ.RefreshMapOverlay = function() safe("carte : niveaux et quais", Overlay) end
+
+CQ.On("PLAYER_LOGIN", function()
+    local wm = WorldMapFrame
+    if not (wm and wm.HookScript) then return end
+    wm:HookScript("OnShow", CQ.RefreshMapOverlay)
+    if hooksecurefunc and wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", CQ.RefreshMapOverlay) end
+    if hooksecurefunc and wm.OnCanvasScaleChanged then hooksecurefunc(wm, "OnCanvasScaleChanged", CQ.RefreshMapOverlay) end
+end)

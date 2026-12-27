@@ -28,6 +28,7 @@ local LINKS = {
     { "Horde",    1411, 0.506, 0.126, 1434, 0.316, 0.292, "Zeppelin Orgrimmar - Grom'gol", "Zeppelin Orgrimmar - Grom'gol", BOAT },
     { "Horde",    1420, 0.618, 0.590, 1434, 0.314, 0.302, "Zeppelin Fossoyeuse - Grom'gol", "Zeppelin Undercity - Grom'gol", BOAT },
 }
+CQ.TravelLinks = LINKS               -- montrés sur la carte du monde (MapPins.lua)
 CQ.TravelLinks = LINKS
 -- téléportations de mage : numéro du sort, carte de la ville d'arrivée
 local TELEPORTS = {

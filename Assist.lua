@@ -832,6 +832,24 @@ On("CONFIRM_SUMMON", function()
     safe("offre", Offer, T("On t'invoque : accepte !", "You are being summoned: accept!"), { "CONFIRM_SUMMON" })
 end)
 
+------------------------------------------------------------------ objets de quête qui scintillent (27/12)
+-- un réglage caché du jeu ; l'ancienne valeur est gardée pour la remettre quand on éteint
+local SPARKLE = "outlineModeShowLootEffectWhenDisabled"
+CQ.QuestSparkle = function()
+    safe("scintillement", function()
+        if not (DB and C_CVar and C_CVar.GetCVar and C_CVar.SetCVar) then return end
+        local now = C_CVar.GetCVar(SPARKLE)
+        if now == nil then return end                       -- le jeu n'a pas ce réglage
+        if DB.assist.sparkle == true then
+            if now ~= "1" then DB.assist.sparkleBefore = now C_CVar.SetCVar(SPARKLE, "1") end
+        elseif DB.assist.sparkleBefore then
+            C_CVar.SetCVar(SPARKLE, DB.assist.sparkleBefore)
+            DB.assist.sparkleBefore = nil
+        end
+    end)
+end
+On("PLAYER_ENTERING_WORLD", CQ.QuestSparkle)
+
 ------------------------------------------------------------------ combat discret (27/12)
 -- En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.
 local FADED = { "ChillQuestClock", "ChillQuestTracker", "ChillQuestNext" }

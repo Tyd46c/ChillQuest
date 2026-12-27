@@ -1759,6 +1759,14 @@ local function BuildOptions()
     Heading(p, "Objets et carte", "Items and map")
     Mod(p, "salvage")
     Mod(p, "mappins")
+    Toggle(p, "Carte : niveaux des zones", "Map: zone levels", function() return DB.mappins.levels ~= false end,
+        function(v) DB.mappins.levels = v; CQ.RefreshMapOverlay() end,
+        "Sur la carte du monde : les niveaux de chaque zone, en vert si elle est pour toi.",
+        "On the world map: each zone's levels, green if it suits you.")
+    Toggle(p, "Carte : bateaux et tram", "Map: boats and tram", function() return DB.mappins.boats ~= false end,
+        function(v) DB.mappins.boats = v; CQ.RefreshMapOverlay() end,
+        "Sur la carte du monde : les quais des bateaux, zeppelins et du tram (positions approximatives).",
+        "On the world map: boat, zeppelin and tram docks (approximate positions).")
     Mod(p, "score")
     Row(p, "Score : spécialisation", "Score: specialization", function() return "|cffffd100" .. CQ.ScoreSpecName(DB.score.spec or 0) .. "|r" end,
         function() DB.score.spec = ((DB.score.spec or 0) + 1) % 4 end,
@@ -1976,6 +1984,22 @@ local function BuildOptions()
         function(v) DB.assist.fight = v; CQ.CombatFade(v and InCombatLockdown()) end,
         "En combat, l'horloge, le suivi des quêtes et « Prochaine quête » deviennent presque transparents.",
         "In combat, the clock, the quest tracker and \"Next quest\" become nearly transparent.")
+    Stepper(p, "Runes de téléportation à garder", "Runes of Teleportation to keep", function() return DB.merchant.runesTP or 0 end,
+        function(v) DB.merchant.runesTP = v end, 1, 0, 20,
+        "Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
+        "At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought.")
+    Stepper(p, "Runes des portails à garder", "Runes of Portals to keep", function() return DB.merchant.runesPortal or 0 end,
+        function(v) DB.merchant.runesPortal = v end, 1, 0, 20,
+        "Chez un marchand qui en vend, ChillQuest achète ce qui manque. 0 : rien n'est acheté.",
+        "At a merchant who sells them, ChillQuest buys what is missing. 0: nothing is bought.")
+    Toggle(p, "Bouton « Tout apprendre »", "Train all button", function() return DB.merchant.trainAll ~= false end,
+        function(v) DB.merchant.trainAll = v end,
+        "Sous la fenêtre du maître : un clic apprend tout ce qui est disponible, le prix est écrit dessus.",
+        "Under the trainer window: one click learns everything available, the price is written on it.")
+    Toggle(p, "Objets de quête qui scintillent", "Sparkling quest items", function() return DB.assist.sparkle == true end,
+        function(v) DB.assist.sparkle = v; CQ.QuestSparkle() end,
+        "Change un réglage du jeu pour faire scintiller les objets de quête au sol.",
+        "Changes a game setting so quest objects on the ground sparkle.")
     Toggle(p, "Mot à taper pour jeter", "Fill in the delete word", function() return DB.assist.delword ~= false end,
         function(v) DB.assist.delword = v end,
         "Quand le jeu demande d'écrire un mot pour jeter un objet rare, ChillQuest l'écrit. Le clic de confirmation reste à toi.",

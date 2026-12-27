@@ -354,6 +354,78 @@ On("MERCHANT_SHOW", function()
 end)
 On("MERCHANT_CLOSED", function() open = false HideGear() end)
 
+------------------------------------------------------------------ racheter les runes (27/12)
+-- DB.merchant.runesTP / runesPortal : combien en garder (0 = ne rien acheter)
+local RUNES = { { 17031, "runesTP" }, { 17032, "runesPortal" } }
+local function Restock()
+    if not (GetMerchantNumItems and GetMerchantItemID and BuyMerchantItem) then return end
+    local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+    if not count then return end
+    for _, rune in ipairs(RUNES) do
+        local id, want = rune[1], DB.merchant[rune[2]] or 0
+        local need = want - (count(id) or 0)
+        if need > 0 then
+            for i = 1, GetMerchantNumItems() do
+                if GetMerchantItemID(i) == id then
+                    local max = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(i)) or 1
+                    local left = need
+                    while left > 0 do
+                        local n = math.min(left, math.max(1, max))
+                        BuyMerchantItem(i, n)
+                        left = left - n
+                    end
+                    local name = (C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(id)) or ("item " .. id)
+                    Print(string.format(T("Runes rachetées : %d x %s.", "Runes restocked: %d x %s."), need, name))
+                    break
+                end
+            end
+        end
+    end
+end
+On("MERCHANT_SHOW", function() safe("runes", Restock) end)
+
+------------------------------------------------------------------ « Tout apprendre » chez le maître (27/12)
+local trainBtn
+local function Available()
+    local list, cost = {}, 0
+    for i = 1, (GetNumTrainerServices and GetNumTrainerServices() or 0) do
+        local info = { GetTrainerServiceInfo(i) }
+        for k = 2, 4 do
+            if info[k] == "available" then
+                list[#list + 1] = i
+                cost = cost + ((GetTrainerServiceCost and GetTrainerServiceCost(i)) or 0)
+                break
+            end
+        end
+    end
+    return list, cost
+end
+local function TrainButton()
+    local frame = ClassTrainerFrame
+    if not frame then return end
+    local list, cost = Available()
+    if DB.merchant.trainAll == false or #list == 0 then
+        if trainBtn then trainBtn:Hide() end
+        return
+    end
+    if not trainBtn then
+        trainBtn = CQ.MakeButton(frame, "Tout apprendre", "Train all", 220, 0.2, 0.45, 0.2)
+        trainBtn:SetPoint("TOP", frame, "BOTTOM", 0, -4)
+        trainBtn:SetScript("OnClick", function()
+            safe("maître", function()
+                local todo = Available()
+                for k = #todo, 1, -1 do BuyTrainerService(todo[k]) end     -- de la fin : les numéros restent bons
+            end)
+        end)
+        if ChillQuestTrainAll == nil then ChillQuestTrainAll = trainBtn end
+    end
+    trainBtn.txt:SetText(string.format(T("Tout apprendre (%s)", "Train all (%s)"), Money(cost)))
+    trainBtn:Show()
+end
+local function TrainLater() C_Timer.After(0.1, function() safe("maître", TrainButton) end) end
+On("TRAINER_SHOW", TrainLater)
+On("TRAINER_UPDATE", TrainLater)
+
 -- /chill marchand [reparer | gris]
 local function MerchantCommand(arg)
     arg = arg or ""
