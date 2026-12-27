@@ -7334,6 +7334,21 @@ class AbandonDesQuetesGrises(Base):
         self.assertLess(self.jeu.eval("select(5, SIM.ns.TrackerRoomButton:GetPoint(1))"), 0)
         self.sans_erreur()
 
+    def test_suivi_replie(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.sim.advance(3)
+        haut = self.jeu.eval("ChillQuestTracker:GetHeight()")
+        self.jeu.run("ChillQuestTrackerFoldButton:GetScript('OnClick')(ChillQuestTrackerFoldButton)")
+        self.jeu.sim.advance(2)
+        self.assertTrue(self.jeu.eval("SIM.ns.TrackerRoomButton ~= nil and ChillQuestDB.tracker.folded"))
+        self.assertLess(self.jeu.eval("ChillQuestTracker:GetHeight()"), haut)
+        self.assertLessEqual(self.jeu.eval("ChillQuestTracker:GetHeight()"), 30)
+        self.jeu.run("ChillQuestTrackerFoldButton:GetScript('OnClick')(ChillQuestTrackerFoldButton)")
+        self.jeu.sim.advance(2)
+        self.assertEqual(self.jeu.eval("ChillQuestTracker:GetHeight()"), haut)
+        self.sans_erreur()
+
     def test_tournee_et_format_d_ecran(self):
         journal_gris(self.jeu)
         self.jeu.connexion()

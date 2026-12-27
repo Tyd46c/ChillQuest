@@ -194,11 +194,29 @@ if CQ.Edge then CQ.Edge(trackerBg, 0.55, 0.5, 0.42, 0.8, 12, 0) end
 
 local head = frame:CreateFontString(nil, "OVERLAY")
 head:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
-head:SetPoint("TOPLEFT", 4, -4)
+head:SetPoint("TOPLEFT", 22, -4)
 head:SetTextColor(1, 0.82, 0)
-head:SetWidth(WIDTH - 50)                     -- jamais sous les boutons de recherche et de filtres (vu le 27/12)
+head:SetWidth(WIDTH - 68)                     -- jamais sous les boutons de recherche et de filtres (vu le 27/12)
 head:SetJustifyH("LEFT")
 head:SetWordWrap(false)
+-- tout le cadre se replie (demandé le 27/12) : il ne reste que la ligne du titre ; retenu
+local foldBtn = CreateFrame("Button", "ChillQuestTrackerFoldButton", frame)
+foldBtn:SetSize(16, 16)
+foldBtn:SetPoint("TOPLEFT", 2, -3)
+foldBtn.sign = foldBtn:CreateTexture(nil, "ARTWORK")
+foldBtn.sign:SetAllPoints()
+foldBtn:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
+foldBtn:SetScript("OnClick", function()
+    DB.tracker.folded = not DB.tracker.folded or nil
+    CQ.TipHide()
+    CQ.UpdateTracker()
+end)
+foldBtn:SetScript("OnEnter", function(self)
+    CQ.Tip(self, DB.tracker.folded and T("Déplier le suivi", "Expand the tracker")
+        or T("Replier le suivi", "Collapse the tracker"), 1, 0.82, 0)
+    GameTooltip:Show()
+end)
+foldBtn:SetScript("OnLeave", CQ.TipHide)
 -- journal presque plein : un bouton sous le titre du suivi ouvre « Faire de la place » (dedans, et non
 -- au-dessus : il recouvrait la minicarte, vu le 27/12)
 local roomBtn = CQ.MakeButton(frame, nil, nil, WIDTH - 12, 0.6, 0.25, 0.15)
@@ -451,7 +469,10 @@ do
 end
 searchBtn:SetScript("OnClick", function()
     if search:IsShown() then search:SetText("") search:ClearFocus() search:Hide() searchText = nil
-    else search:Show() search:SetFocus() end
+    else
+        DB.tracker.folded = nil
+        search:Show() search:SetFocus()
+    end
     CQ.UpdateTracker()
 end)
 searchBtn:SetScript("OnEnter", function(self)
@@ -661,6 +682,12 @@ local function Refresh()
     local tr = DB.tracker
     local zones, order, elsewhere, here, total, filtered = Gather()
     ShowRoom(total)
+    local fold = tr.folded
+    foldBtn.sign:SetTexture(fold and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+    if fold then
+        roomBtn:Hide()
+        if search:IsShown() then search:SetText("") search:ClearFocus() search:Hide() searchText = nil end
+    end
     local line, nItem, nClick, nHead, y = 0, 0, 0, 0, TopH()
     if roomBtn:IsShown() then
         roomBtn:ClearAllPoints()
@@ -688,7 +715,7 @@ local function Refresh()
         y = y + LINE
         return fs
     end
-    for zi, z in ipairs(order) do
+    for zi, z in ipairs(fold and {} or order) do
         if line >= max then break end
         if zi > 1 then y = y + 3 end
         local folded = tr.collapsed and tr.collapsed[z]
@@ -830,7 +857,7 @@ local function Refresh()
             end
         end
     end
-    if (elsewhere or 0) > 0 and line < max then
+    if not fold and (elsewhere or 0) > 0 and line < max then
         y = y + 3
         Put("|cff808080" .. string.format(T("+%d quêtes dans d'autres zones", "+%d quests in other zones"), elsewhere) .. "|r", 0)
     end
