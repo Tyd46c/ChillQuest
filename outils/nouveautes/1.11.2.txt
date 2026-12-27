@@ -4,7 +4,7 @@
 - **Tournée de rendu** : les quêtes à rendre, de la plus proche à la plus loin, numérotées sur la carte.
 
 **Sacs et marchand**
-- **Marquer « à vendre »** : une pièce d'or sur l'objet ; le marchand le propose.
+- **Marquer « à vendre »** : une pièce d'or sur l'objet ; le marchand le propose, et les objets marqués ont leur **section dans les sacs**.
 - **« Faire de la place »** dans les sacs : les objets les moins chers d'abord.
 - Groupes repliables ; objets qui lancent une quête et objets périmés à part.
 - Récompense de quête : une icône indique l'objet conseillé ou le plus cher.

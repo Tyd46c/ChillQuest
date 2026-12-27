@@ -297,6 +297,7 @@ local function BuildGear()
             DB.merchant.keep = DB.merchant.keep or {}
             DB.merchant.keep[self.item.id] = true
             if DB.bags.sell then DB.bags.sell[self.item.id] = nil end
+            if CQ.BagsRelayout then CQ.BagsRelayout() end
             Print(string.format(T("Gardé, plus jamais proposé : %s", "Kept, never offered again: %s"),
                 self.item.link or self.item.id))
             ShowGear()

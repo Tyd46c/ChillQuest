@@ -963,6 +963,7 @@ CQ.L.es = {
     ["Mark bar: star first."] = "Barra de marcas: estrella primero.",
     ["Mark bar: vertical."] = "Barra de marcas: vertical.",
     ["Mark to sell"] = "Marcar para vender",
+    ["Marked to sell"] = "Marcados para vender",
     ["Marks: background opacity"] = "Marcas: opacidad del fondo",
     ["Marks: horizontal bar"] = "Marcas: barra horizontal",
     ["Marks: size"] = "Marcas: tamaño",

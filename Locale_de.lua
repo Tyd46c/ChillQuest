@@ -963,6 +963,7 @@ CQ.L.de = {
     ["Mark bar: star first."] = "Markierungsleiste: Stern zuerst.",
     ["Mark bar: vertical."] = "Markierungsleiste: senkrecht.",
     ["Mark to sell"] = "Zum Verkauf markieren",
+    ["Marked to sell"] = "Zum Verkauf markiert",
     ["Marks: background opacity"] = "Markierungen: Deckkraft des Hintergrunds",
     ["Marks: horizontal bar"] = "Markierungen: waagerechte Leiste",
     ["Marks: size"] = "Markierungen: Größe",

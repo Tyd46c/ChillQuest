@@ -131,6 +131,7 @@ end
 ------------------------------------------------------------------ rangement par groupes
 -- ordre des groupes dans la fenêtre : { clé, nom français, nom anglais } ; « Places libres » toujours à la fin
 local GROUPS = {
+    { "sell", "Marqués « à vendre »", "Marked to sell" },
     { "quest", "Quêtes", "Quests" },
     { "start", "Lancent une quête", "Start a quest" },
     { "old", "Quête déjà faite (à jeter)", "Quest already done (to drop)" },
@@ -183,6 +184,7 @@ end
 local ItemGroup
 local function GroupOf(bag, slot, info)
     if not info then return SpecialBag(bag) and "reserved" or "empty" end
+    if CQ.IsMarked and CQ.IsMarked(info.itemID) then return "sell" end        -- marqué à la pièce d'or
     if DB and DB.bags.special and SpecialBag(bag) then return "special" end   -- option « sacs spéciaux à part »
     return ItemGroup(bag, slot, info)
 end
@@ -487,6 +489,7 @@ CQ.GuardClick = function(b)
         DB.bags.sell[info.itemID] = (not DB.bags.sell[info.itemID]) or nil
         if DB.bags.sell[info.itemID] and DB.bags.locked then DB.bags.locked[info.itemID] = nil end
         if RefreshAllLater then RefreshAllLater() end
+        if CQ.BagsRelayout then CQ.BagsRelayout() end            -- il change de section tout de suite
     elseif CQ.lockMode then
         DB.bags.locked = DB.bags.locked or {}
         DB.bags.locked[info.itemID] = (not DB.bags.locked[info.itemID]) or nil
@@ -1052,6 +1055,7 @@ local function LayoutAll()
     Layout(main)
     if bankView and bankView.win:IsShown() then Layout(bankView) end
 end
+CQ.BagsRelayout = function() safe("sacs", LayoutAll) end
 
 searchBox:SetScript("OnTextChanged", function(self)
     search = self:GetText() or ""

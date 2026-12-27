@@ -5392,6 +5392,9 @@ class EquipementInutile(Base):
             c:GetScript('OnClick')(c)
             SIM.ns.GuardClick({ cqInfo = { itemID = 502 } })""")
         self.assertTrue(self.jeu.eval("ChillQuestDB.bags.sell[502]"))
+        self.assertTrue(self.jeu.eval(
+            """(function() for _, f in ipairs(SIM.all_frames()) do
+                if f.key == "sell" and f:IsShown() then return true end end return false end)()"""))
         self.ouvrir()
         liste = str(self.liste())
         self.assertIn("Gants neufs", liste)                 # marqué : proposé, même l'option éteinte

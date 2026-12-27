@@ -963,6 +963,7 @@ CQ.L.it = {
     ["Mark bar: star first."] = "Barra dei segni: stella per prima.",
     ["Mark bar: vertical."] = "Barra dei segni: verticale.",
     ["Mark to sell"] = "Segna da vendere",
+    ["Marked to sell"] = "Segnati da vendere",
     ["Marks: background opacity"] = "Simboli: opacità dello sfondo",
     ["Marks: horizontal bar"] = "Segni: barra orizzontale",
     ["Marks: size"] = "Segni: dimensione",
