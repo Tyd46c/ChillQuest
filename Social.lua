@@ -67,28 +67,23 @@ local function Wanted(text)
 end
 CQ.AskWanted = Wanted
 
-local ask = Box("ChillQuestAskButton", 260, 30, "BOTTOM", 400, "ask", "SecureActionButtonTemplate")
-ask:RegisterForClicks("AnyUp", "AnyDown")
-local asker, askAt, answered = nil, 0, true
-ask:SetScript("PostClick", function(self, button, down)
-    if Busy() then return end
-    if button == "RightButton" then self:Hide() return end
-    if down or answered or not asker then return end
-    answered = true
-    safe("demande", function()
-        local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
-        if invite then pcall(invite, asker) end
-        if CQ.ChatSend then CQ.ChatSend(T("J'arrive !", "On my way!"), "WHISPER", asker) end
-    end)
-    self:Hide()
-end)
-ask:SetScript("OnEnter", function(self)
-    Tip(self, self.txt:GetText() or "", 1, 0.82, 0)
-    GameTooltip:AddLine(T("Clic : lancer le sort, l'inviter et répondre « J'arrive ! »", "Click: cast, invite and answer \"On my way!\""), 1, 1, 1, true)
-    GameTooltip:AddLine(T("Clic droit : plus tard", "Right-click: later"), 0.6, 0.6, 0.6)
-    GameTooltip:Show()
-end)
-ask:SetScript("OnLeave", TipHide)
+local pending                                        -- { sender, spell, name, at }
+CQ.AskEntry = function()
+    local p = pending
+    if not (p and On_("ask")) or GetTime() - p.at >= 60 then pending = nil return nil end
+    local who = p.sender:match("^[^-]+") or p.sender
+    return { key = "ask", type = "spell", value = p.name, glow = true,
+        icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(p.spell), title = who .. " : " .. p.name,
+        hint = T("Clic : lancer le sort, l'inviter et répondre « J'arrive ! »", "Click: cast, invite and answer \"On my way!\""),
+        post = function(_, down)
+            if down or pending ~= p then return end
+            pending = nil
+            local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+            if invite then pcall(invite, p.sender) end
+            if CQ.ChatSend then CQ.ChatSend(T("J'arrive !", "On my way!"), "WHISPER", p.sender) end
+            C_Timer.After(0, function() if CQ.UpdateExtras then CQ.UpdateExtras() end end)
+        end }
+end
 On("CHAT_MSG_WHISPER", function(text, sender)
     local _, class = UnitClass("player")
     if class ~= "MAGE" or not On_("ask") or Busy() or not (Plain(text) and Plain(sender)) then return end
@@ -96,13 +91,13 @@ On("CHAT_MSG_WHISPER", function(text, sender)
     local spell = Wanted(text)
     local name = spell and SpellName(spell)
     if not name then return end
-    asker, askAt, answered = sender, GetTime(), false
-    ask:SetAttribute("type1", "spell")
-    ask:SetAttribute("spell1", name)
-    ask.txt:SetText((sender:match("^[^-]+") or sender) .. " : " .. name)
-    ask:Show()
-    local mine = askAt
-    C_Timer.After(60, function() if askAt == mine and not Busy() then ask:Hide() end end)
+    pending = { sender = sender, spell = spell, name = name, at = GetTime() }
+    if CQ.Toast then
+        CQ.Toast((sender:match("^[^-]+") or sender) .. " : " .. name .. ". "
+            .. T("Clique l'icône qui brille.", "Click the glowing icon."))
+    end
+    if CQ.UpdateExtras then CQ.UpdateExtras() end
+    C_Timer.After(61, function() if CQ.UpdateExtras then CQ.UpdateExtras() end end)
 end)
 
 ------------------------------------------------------------------ 2. tirage de butin
@@ -221,8 +216,8 @@ local function Ready()
     if #out == 0 then return end
     ready.txt:SetText("|cffffd100" .. T("Avant le donjon", "Before the dungeon") .. "|r\n" .. table.concat(out, "\n"))
     ready:SetHeight(28 + #out * 17)
-    local supplies = ChillQuestSupplies and ChillQuestSupplies:IsShown()
-    if CQ.UnderClock then CQ.UnderClock(ready, supplies and 74 or 0) end
+    local actions = ChillQuestActions and ChillQuestActions:IsShown()
+    if CQ.UnderClock then CQ.UnderClock(ready, actions and 60 or 0) end
     ready:Show()
     C_Timer.After(15, function() ready:Hide() end)
 end

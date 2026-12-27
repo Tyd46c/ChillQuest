@@ -1,5 +1,5 @@
 -- ChillQuest - d'autres petites aides (demandées le 27/12) :
---   1. mage : eau, nourriture ou gemme à refaire : une petite carte à icônes cliquables ;
+--   1. mage : eau, nourriture ou gemme à refaire : des icônes dans la barre d'actions ;
 --   2. mauvais équipement au début d'un combat : canne à pêche en main, carotte encore au cou ;
 --   3. secourisme : peu de bandages et assez de tissu : un bouton ouvre le métier ;
 --   4. foyer : en arrivant dans une auberge loin de ton foyer, un rappel ;
@@ -55,74 +55,32 @@ local function UnderClock(f, extra)
 end
 CQ.UnderClock = UnderClock
 
------------------------------------------------------------------- les deux boutons
-local later = {}                                    -- clic droit : plus tard (jusqu'à la zone suivante)
-local function MakeSecure(key, name, y)
-    local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
-    b:SetSize(230, 30)
-    b:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, y)
-    b:RegisterForClicks("AnyUp", "AnyDown")
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints()
-    b.bg:SetColorTexture(0.05, 0.05, 0.08, 0.85)
-    if CQ.Edge then CQ.Edge(b, 0.55, 0.5, 0.42, 0.9, 10, 0) end
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(24, 24)
-    b.icon:SetPoint("LEFT", 4, 0)
-    b.txt = b:CreateFontString(nil, "OVERLAY")
-    b.txt:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-    b.txt:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
-    b.txt:SetPoint("RIGHT", -4, 0)
-    b.txt:SetWordWrap(false)
-    b:SetScript("PostClick", function(self, button)
-        if button == "RightButton" and not Busy() then later[key] = true self:Hide() end
-    end)
-    b:SetScript("OnEnter", function(self)
-        Tip(self, self.txt:GetText() or "", 1, 0.82, 0)
-        GameTooltip:AddLine(T("Clic droit : plus tard", "Right-click: later"), 0.6, 0.6, 0.6)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", TipHide)
-    b:Hide()
-    if CQ.Movable then CQ.Movable(b, key, true) end
-    return b
-end
-local aid = MakeSecure("aid", "ChillQuestAidButton", 294)
-local cook = MakeSecure("cook", "ChillQuestCookButton", 330)
-local lure = MakeSecure("lure", "ChillQuestLureButton", 364)
-
-local function Offer(b, spell, icon, text)
-    b:SetAttribute("type1", "spell")
-    b:SetAttribute("spell1", spell)
-    b.icon:SetTexture(icon)
-    b.txt:SetText(text)
-    b:Show()
-end
-
------------------------------------------------------------------- 1. mage : la carte des réserves
--- (demandée le 27/12 à la place du grand bandeau de texte) : une icône par chose à refaire, avec ce qu'il en
--- reste ; un clic l'invoque, un clic droit range la carte jusqu'à la zone suivante.
+------------------------------------------------------------------ la barre d'actions
+-- (27/12, « ne pas encombrer l'écran ») : tout ce qui se fait d'un clic (portail demandé, eau, nourriture,
+-- gemmes, bandages, cuisine, appât) tient dans une seule petite rangée d'icônes, qui n'existe que s'il y a
+-- quelque chose à faire. Clic droit sur une icône : plus tard, jusqu'à la zone suivante.
+local later = {}
 local ICON, GAP = 36, 8
-local card = CreateFrame("Frame", "ChillQuestSupplies", UIParent)
-card:SetSize(120, 66)
-card:SetPoint("TOP", UIParent, "TOP", 0, -150)
-card:Hide()
-card.bg = card:CreateTexture(nil, "BACKGROUND")
-card.bg:SetAllPoints()
-card.bg:SetColorTexture(0.05, 0.05, 0.08, 0.8)
-if CQ.Edge then CQ.Edge(card, 0.55, 0.5, 0.42, 0.9, 10, 0) end
-card.title = card:CreateFontString(nil, "OVERLAY")
-card.title:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
-card.title:SetPoint("TOP", 0, -5)
-card.title:SetTextColor(1, 0.82, 0)
-if CQ.Movable then CQ.Movable(card, "supplies", true) end
+local bar = CreateFrame("Frame", "ChillQuestActions", UIParent)
+bar:SetSize(ICON + 2 * GAP, ICON + 14)
+bar:SetPoint("TOP", UIParent, "TOP", 0, -150)
+bar:Hide()
+bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+bar.bg:SetAllPoints()
+bar.bg:SetColorTexture(0.05, 0.05, 0.08, 0.8)
+if CQ.Edge then CQ.Edge(bar, 0.55, 0.5, 0.42, 0.9, 10, 0) end
+if CQ.Movable then CQ.Movable(bar, "actions", true) end
 
 local slots = {}
 local function Slot(i)
     if slots[i] then return slots[i] end
-    local b = CreateFrame("Button", "ChillQuestSupply" .. i, card, "SecureActionButtonTemplate")
+    local b = CreateFrame("Button", "ChillQuestAction" .. i, bar, "SecureActionButtonTemplate")
     b:SetSize(ICON, ICON)
     b:RegisterForClicks("AnyUp", "AnyDown")
+    b.glow = b:CreateTexture(nil, "BACKGROUND")                 -- quelqu'un attend : liseré doré
+    b.glow:SetPoint("TOPLEFT", -3, 3)
+    b.glow:SetPoint("BOTTOMRIGHT", 3, -3)
+    b.glow:SetColorTexture(1, 0.82, 0, 0.9)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -130,15 +88,21 @@ local function Slot(i)
     b.count:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
     b.count:SetPoint("BOTTOMRIGHT", 1, 1)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b:SetScript("PostClick", function(_, button)
-        if button == "RightButton" and not Busy() then later.stock = true card:Hide() end
+    b:SetScript("PostClick", function(self, button, down)
+        local e = self.e
+        if not e or Busy() then return end
+        if button == "RightButton" then
+            later[e.key] = true
+            CQ.UpdateExtras()
+        elseif e.post then
+            safe("actions", e.post, button, down)
+        end
     end)
     b:SetScript("OnEnter", function(self)
         local e = self.e
         if not e then return end
-        Tip(self, e.name, 1, 0.82, 0)
-        GameTooltip:AddLine(e.count and string.format(T("Il en reste %d. Clic : en invoquer", "%d left. Click: conjure more"), e.count)
-            or T("Clic : l'invoquer", "Click: conjure it"), 1, 1, 1)
+        Tip(self, e.title, 1, 0.82, 0)
+        if e.hint then GameTooltip:AddLine(e.hint, 1, 1, 1, true) end
         GameTooltip:AddLine(T("Clic droit : plus tard", "Right-click: later"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
@@ -147,32 +111,20 @@ local function Slot(i)
     return b
 end
 
+local function SpellIcon(id) return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) end
+local function ItemIcon(id) return C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) end
+
+------------------------------------------------------------------ 1. mage : les réserves
 CQ.SupplyCard = function() return On_("stock") end
-local function Stock()
-    if not On_("stock") or later.stock then return false end
-    local list = CQ.MageMissing and CQ.MageMissing() or {}
-    if #list == 0 then return false end
-    card.title:SetText(T("À refaire", "To conjure"))
-    local width = math.max(100, #list * (ICON + GAP) + GAP)
-    card:SetWidth(width)
-    local x = (width - (#list * (ICON + GAP) - GAP)) / 2
-    for i, e in ipairs(list) do
-        local b = Slot(i)
-        b.e = e
-        b:SetAttribute("type1", "spell")
-        b:SetAttribute("spell1", e.spellName or SpellName(e.spell) or e.spell)
-        local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e.spell)
-        if e.item and C_Item and C_Item.GetItemIconByID then tex = C_Item.GetItemIconByID(e.item) end
-        b.icon:SetTexture(tex)
-        b.count:SetText(e.count and ((e.count == 0 and "|cffff5050" or "|cffffffff") .. e.count .. "|r") or "")
-        b:ClearAllPoints()
-        b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", x + (i - 1) * (ICON + GAP), 7)
-        b:Show()
+local function Stock(list)
+    if not On_("stock") or later.stock then return end
+    for _, e in ipairs(CQ.MageMissing and CQ.MageMissing() or {}) do
+        list[#list + 1] = { key = "stock", type = "spell", value = e.spellName or SpellName(e.spell) or e.spell,
+            icon = (e.item and ItemIcon(e.item)) or SpellIcon(e.spell), title = e.name,
+            count = e.count and ((e.count == 0 and "|cffff5050" or "|cffffffff") .. e.count .. "|r"),
+            hint = e.count and string.format(T("Il en reste %d. Clic : en invoquer", "%d left. Click: conjure more"), e.count)
+                or T("Clic : l'invoquer", "Click: conjure it") }
     end
-    for i = #list + 1, #slots do slots[i]:Hide() end
-    UnderClock(card)
-    card:Show()
-    return true
 end
 
 ------------------------------------------------------------------ 3. secourisme
@@ -188,26 +140,25 @@ local function AidRank()
         if okS and not header and name == mine then return tonumber(rank), mine end
     end
 end
-local function FirstAid()
-    if not On_("aid") or later.aid or Count(BANDAGES) >= 5 then return false end
+local function FirstAid(list)
+    if not On_("aid") or later.aid or Count(BANDAGES) >= 5 then return end
     local rank, name = AidRank()
-    if not rank then return false end
+    if not rank then return end
     for _, c in ipairs(CLOTH) do
         if rank >= c[1] then
             local n = Count({ c[2] })
             if n >= 5 then
-                local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(3273)
-                Offer(aid, name, icon, string.format(T("Secourisme : de quoi faire %d bandages", "First aid: cloth for %d bandages"), n))
-                return true
+                list[#list + 1] = { key = "aid", type = "spell", value = name, icon = SpellIcon(3273), count = n,
+                    title = string.format(T("Secourisme : de quoi faire %d bandages", "First aid: cloth for %d bandages"), n) }
+                return
             end
         end
     end
-    return false
 end
 
-if CQ.clock and CQ.clock.HookScript then              -- l'horloge grandit ou rétrécit : la carte suit
+if CQ.clock and CQ.clock.HookScript then              -- l'horloge grandit ou rétrécit : la barre suit
     CQ.clock:HookScript("OnSizeChanged", function()
-        if card:IsShown() and not Busy() then safe("aides", UnderClock, card) end
+        if bar:IsShown() and not Busy() then safe("aides", UnderClock, bar) end
     end)
 end
 
@@ -226,46 +177,67 @@ local function RawMeat()
     end
     return n
 end
-local function Cook()
-    if not On_("cook") or later.cook then return false end
+local function Cook(list)
+    if not On_("cook") or later.cook then return end
     local name = SpellName(2550)                              -- le métier Cuisine, dans la langue du jeu
-    if not (name and Known(2550)) then return false end
+    if not (name and Known(2550)) then return end
     local n = RawMeat()
-    if n < 5 then return false end
-    local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(2550)
-    Offer(cook, name, icon, string.format(T("Cuisine : %d ingrédients à cuire", "Cooking: %d ingredients to cook"), n))
-    return true
+    if n < 5 then return end
+    list[#list + 1] = { key = "cook", type = "spell", value = name, icon = SpellIcon(2550), count = n,
+        title = string.format(T("Cuisine : %d ingrédients à cuire", "Cooking: %d ingredients to cook"), n) }
 end
 
 ------------------------------------------------------------------ pêche : la canne n'a plus d'appât
 local LURES = { 6533, 6532, 7307, 6811, 6530, 6529 }           -- du meilleur au plus simple
-local function Lure()
-    if not On_("lure") or later.lure or not (GetInventoryItemID and GetWeaponEnchantInfo) then return false end
+local function Lure(list)
+    if not On_("lure") or later.lure or not (GetInventoryItemID and GetWeaponEnchantInfo) then return end
     local main = GetInventoryItemID("player", 16)
-    if not (main and C_Item and C_Item.GetItemInfoInstant) then return false end
+    if not (main and C_Item and C_Item.GetItemInfoInstant) then return end
     local ok, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, main)
-    if not (ok and classID == 2 and subID == 20) or GetWeaponEnchantInfo() then return false end
+    if not (ok and classID == 2 and subID == 20) or GetWeaponEnchantInfo() then return end
     for _, id in ipairs(LURES) do
         if Count({ id }) > 0 then
-            lure:SetAttribute("type1", "macro")
-            lure:SetAttribute("macrotext1", "/use item:" .. id .. "\n/use 16")
-            lure.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(id))
-            lure.txt:SetText(T("Mettre un appât sur la canne", "Put a lure on the pole"))
-            lure:Show()
-            return true
+            list[#list + 1] = { key = "lure", type = "macro", value = "/use item:" .. id .. "\n/use 16",
+                icon = ItemIcon(id), title = T("Mettre un appât sur la canne", "Put a lure on the pole") }
+            return
         end
     end
-    return false
+end
+
+local ATTR = { spell = "spell1", macro = "macrotext1" }
+local function Ask(list)
+    local e = not later.ask and CQ.AskEntry and CQ.AskEntry()
+    if e then list[#list + 1] = e end
 end
 
 local dirty = false
 local function Update()
     if Busy() then dirty = true return end
     dirty = false
-    if not Stock() then card:Hide() end
-    if not FirstAid() then aid:Hide() end
-    if not Cook() then cook:Hide() end
-    if not Lure() then lure:Hide() end
+    local list = {}
+    for _, add in ipairs({ Ask, Stock, FirstAid, Cook, Lure }) do add(list) end      -- qui attend d'abord
+    for i, e in ipairs(list) do
+        local b = Slot(i)
+        b.e = e
+        b:SetAttribute("type1", e.type)
+        b:SetAttribute(ATTR[e.type], e.value)
+        b.icon:SetTexture(e.icon)
+        b.count:SetText(e.count or "")
+        b.glow:SetShown(e.glow and true or false)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", bar, "LEFT", GAP + (i - 1) * (ICON + GAP), 0)
+        b:Show()
+    end
+    for i = #list + 1, #slots do slots[i]:Hide() slots[i].e = nil end
+    if #list == 0 then bar:Hide() return end
+    bar:SetWidth(GAP + #list * (ICON + GAP))
+    UnderClock(bar)
+    bar:Show()
+end
+-- l'icône affichée pour une sorte d'action (tests et autres fichiers)
+CQ.Action = function(key)
+    if not bar:IsShown() then return nil end
+    for _, b in ipairs(slots) do if b.e and b.e.key == key and b:IsShown() then return b end end
 end
 CQ.UpdateExtras = function() safe("aides", Update) end
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
@@ -273,7 +245,7 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "SPELLS_CHAN
     On(e, function() CQ.UpdateExtras() end)
 end
 On("PLAYER_REGEN_ENABLED", function() if dirty then CQ.UpdateExtras() end CQ.UpdateExtras() end)
-On("ZONE_CHANGED_NEW_AREA", function() later.stock, later.aid, later.cook, later.lure = nil, nil, nil, nil CQ.UpdateExtras() end)
+On("ZONE_CHANGED_NEW_AREA", function() later.stock, later.aid, later.cook, later.lure, later.ask = nil, nil, nil, nil, nil CQ.UpdateExtras() end)
 
 ------------------------------------------------------------------ 2. mauvais équipement
 local CARROT, warned = 11122, -60
@@ -295,7 +267,7 @@ local function Gear()
 end
 On("PLAYER_REGEN_DISABLED", function()
     -- à ce moment le jeu permet encore de cacher les boutons
-    if not Busy() then card:Hide() aid:Hide() cook:Hide() lure:Hide() end
+    if not Busy() then bar:Hide() end
     dirty = true
     safe("équipement", Gear)
 end)

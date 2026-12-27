@@ -861,6 +861,12 @@ local function Toggle(p, fr, en, get, set, tfr, ten)
     return Row(p, fr, en, function() return YesNo(get()) end, function() set(not get()) end, tfr, ten, nil, nil, get)
 end
 
+-- une aide allumée au départ (DB.assist[key]) ; la barre d'actions est remise à jour
+local function Helper(p, key, fr, en, tfr, ten)
+    return Toggle(p, fr, en, function() return DB.assist[key] ~= false end,
+        function(v) DB.assist[key] = v; if CQ.UpdateExtras then CQ.UpdateExtras() end end, tfr, ten)
+end
+
 -- une partie de l'addon (même nom et même aide que dans l'onglet « Tout »)
 local MOD_PAGE = {}   -- id du module -> la page où il a son interrupteur (pour ranger « Tout d'un coup d'œil »)
 local function Mod(p, id)
@@ -1407,6 +1413,8 @@ local function BuildOptions()
     Mod(p, "inst")
 
     ---------------------------------------------------------------- Flèches
+    Helper(p, "raids", "Raids verrouillés dans l'horloge", "Locked raids in the clock",
+        "Dans l'infobulle de l'horloge, avec le temps restant.", "In the clock tooltip, with the time left.")
     p = NewPage("arrows", "Flèches", "Arrows", "Trouver ton chemin : flèche vers la quête, vers ton corps, au sol.",
         "Find your way: arrow to the quest, to your corpse, on the ground.")
     Mod(p, "auto")
@@ -1517,6 +1525,20 @@ local function BuildOptions()
         "Pings also work by clicking a spell on your bars (to say « I have it » / « it's ready »).")
 
     ---------------------------------------------------------------- Sacs et marchand
+    Heading(p, "Entre joueurs", "Between players")
+    Helper(p, "ask", "Mage : portail ou eau demandés", "Mage: portal or water requests",
+        "Chuchoté « portail Forgefer » ou « de l'eau » : une icône lance le sort, invite et répond.",
+        "Whispered \"portal Ironforge\" or \"water\": an icon casts, invites and answers.")
+    Helper(p, "roll", "Tirage de butin : mieux que le mien ?", "Loot roll: better than mine?",
+        "Pendant Besoin / Cupidité. Le choix reste le tien.", "During Need / Greed. The choice is still yours.")
+    Helper(p, "ready", "En groupe : à refaire avant le donjon", "In a group: what to fix before the dungeon",
+        "Réparation, place dans les sacs, eau, composants.", "Repair, bag space, water, reagents.")
+    Helper(p, "ding", "Niveau gagné : proposer de le dire à la guilde", "Level up: offer to tell the guild",
+        "Un bouton pendant 30 secondes ; rien ne part sans clic.", "A button for 30 seconds; nothing is sent without a click.")
+    Helper(p, "mates", "Compagnons de route : me prévenir", "Travel companions: tell me",
+        "Un message quand tu regroupes avec quelqu'un déjà croisé.", "A message when you group again with someone you know.")
+    Action(p, "Compagnons de route : la liste", "Travel companions: the list", function() CQ.MatesToggle() end,
+        "Avec qui tu as groupé : une étoile et une note.", "Who you grouped with: a star and a note.")
     p = NewPage("bags", "Sacs et marchand", "Bags and merchant", "Tes sacs, ce que portent tes autres personnages, le marchand et les métiers.",
         "Your bags, what your other characters carry, the merchant and professions.")
     Heading(p, "Sacs", "Bags")
@@ -1620,6 +1642,13 @@ local function BuildOptions()
         "Quelles alertes sont allumées.", "Which alerts are on.")
 
     ---------------------------------------------------------------- Tchat
+    Heading(p, "En jouant", "While playing")
+    Helper(p, "gear", "Alerte : mauvais équipement en combat", "Warning: wrong gear in combat",
+        "Canne à pêche en main ou carotte encore équipée.", "Fishing pole in hand or carrot still equipped.")
+    Helper(p, "hearth", "Rappel du foyer dans une auberge", "Hearth reminder at an inn",
+        "Dans une auberge loin de ton foyer, une fois par endroit.", "At an inn far from your hearth, once per place.")
+    Helper(p, "mailexp", "Courrier qui va expirer", "Mail about to expire",
+        "Objets ou argent à moins de 3 jours, vu à ta dernière visite à la boîte.", "Items or money under 3 days, as seen on your last mailbox visit.")
     p = NewPage("chat", "Tchat", "Chat", "Copier, liens web, couleurs, canaux courts, heure (si Prat est chargé, il garde la main).",
         "Copy, web links, colours, short channels, time (if Prat is loaded, it stays in charge).")
     local function ChatToggle(key, fr, en, tfr, ten)
@@ -1920,6 +1949,17 @@ local function BuildOptions()
         "The « eat / drink » macro on your cursor: drop it on an action bar.")
     Toggle(p, "Mage : boutons d'invocation", "Mage: conjure buttons", function() return DB.cons.mage end, function(v) DB.cons.mage = v; CQ.UpdateConsBar() end,
         "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
+    Heading(p, "Barre d'actions et métiers", "Action bar and professions")
+    Helper(p, "stock", "Mage : réserves à refaire", "Mage: supplies to conjure",
+        "Eau, nourriture, gemmes : des icônes à cliquer au lieu du message.", "Water, food, gems: icons to click instead of the message.")
+    Helper(p, "aid", "Secourisme : faire des bandages", "First aid: make bandages",
+        "Peu de bandages et assez de tissu : une icône ouvre le métier.", "Few bandages and enough cloth: an icon opens the profession.")
+    Helper(p, "cook", "Cuisine : des ingrédients à cuire", "Cooking: ingredients to cook",
+        "5 viandes ou poissons crus : une icône ouvre le métier.", "5 raw meats or fish: an icon opens the profession.")
+    Helper(p, "lure", "Pêche : mettre un appât", "Fishing: put a lure",
+        "Canne en main sans appât : une icône le met.", "Pole in hand with no lure: an icon puts one.")
+    Helper(p, "skillup", "Métiers : ce qui fait encore monter", "Professions: what still gives skill",
+        "Fenêtre du métier ouverte : les recettes réalisables qui donnent encore des points.", "Profession window open: craftable recipes that still give points.")
     Heading(p, "Ma liste de souhaits", "My wishlist")
     Action(p, "Ouvrir ma liste de souhaits", "Open my wishlist", function() CQ.WishToggle() end,
         "Maj + clic sur un objet pendant qu'elle est ouverte : il est ajouté. ChillQuest te prévient quand il le voit dans un butin, une récompense de quête ou chez un marchand.",
@@ -2061,55 +2101,6 @@ local function BuildOptions()
         function(v) DB.assist.delword = v end,
         "Quand le jeu demande d'écrire un mot pour jeter un objet rare, ChillQuest l'écrit. Le clic de confirmation reste à toi.",
         "When the game asks you to type a word to delete a rare item, ChillQuest types it. The confirm click is still yours.")
-    for _, e in ipairs({
-        { "stock", "Mage : carte des réserves à refaire", "Mage: card of supplies to conjure",
-          "Eau, nourriture, gemmes : des icônes à cliquer au lieu du message.", "Water, food, gems: icons to click instead of the message." },
-        { "gear", "Alerte : mauvais équipement en combat", "Warning: wrong gear in combat",
-          "Canne à pêche en main ou carotte encore équipée.", "Fishing pole in hand or carrot still equipped." },
-        { "aid", "Secourisme : faire des bandages", "First aid: make bandages",
-          "Peu de bandages et assez de tissu : un bouton ouvre le métier.", "Few bandages and enough cloth: a button opens the profession." },
-        { "hearth", "Rappel du foyer dans une auberge", "Hearth reminder at an inn",
-          "Dans une auberge loin de ton foyer, une fois par endroit.", "At an inn far from your hearth, once per place." },
-        { "raids", "Raids verrouillés dans l'horloge", "Locked raids in the clock",
-          "Dans l'infobulle de l'horloge, avec le temps restant.", "In the clock tooltip, with the time left." },
-    }) do
-        local key = e[1]
-        Toggle(p, e[2], e[3], function() return DB.assist[key] ~= false end,
-            function(v) DB.assist[key] = v; CQ.UpdateExtras() end, e[4], e[5])
-    end
-    for _, e in ipairs({
-        { "ask", "Mage : portail ou eau demandés", "Mage: portal or water requests",
-          "Chuchoté « portail Forgefer » ou « de l'eau » : un bouton lance le sort, invite et répond.",
-          "Whispered \"portal Ironforge\" or \"water\": a button casts, invites and answers." },
-        { "roll", "Tirage de butin : mieux que le mien ?", "Loot roll: better than mine?",
-          "Pendant Besoin / Cupidité. Le choix reste le tien.", "During Need / Greed. The choice is still yours." },
-        { "mailexp", "Courrier qui va expirer", "Mail about to expire",
-          "Objets ou argent à moins de 3 jours, vu à ta dernière visite à la boîte.", "Items or money under 3 days, as seen on your last mailbox visit." },
-        { "ready", "En groupe : à refaire avant le donjon", "In a group: what to fix before the dungeon",
-          "Réparation, place dans les sacs, eau, composants.", "Repair, bag space, water, reagents." },
-        { "mates", "Compagnons de route : me prévenir", "Travel companions: tell me",
-          "Un message quand tu regroupes avec quelqu'un déjà croisé.", "A message when you group again with someone you know." },
-    }) do
-        local key = e[1]
-        Toggle(p, e[2], e[3], function() return DB.assist[key] ~= false end,
-            function(v) DB.assist[key] = v end, e[4], e[5])
-    end
-    Action(p, "Compagnons de route : la liste", "Travel companions: the list", function() CQ.MatesToggle() end,
-        "Avec qui tu as groupé : une étoile et une note.", "Who you grouped with: a star and a note.")
-    for _, e in ipairs({
-        { "cook", "Cuisine : des ingrédients à cuire", "Cooking: ingredients to cook",
-          "5 viandes ou poissons crus : un bouton ouvre le métier.", "5 raw meats or fish: a button opens the profession." },
-        { "lure", "Pêche : mettre un appât", "Fishing: put a lure",
-          "Canne en main sans appât : un bouton le met.", "Pole in hand with no lure: a button puts one." },
-        { "skillup", "Métiers : ce qui fait encore monter", "Professions: what still gives skill",
-          "Fenêtre du métier ouverte : les recettes réalisables qui donnent encore des points.", "Profession window open: craftable recipes that still give points." },
-        { "ding", "Niveau gagné : proposer de le dire à la guilde", "Level up: offer to tell the guild",
-          "Un bouton pendant 30 secondes ; rien ne part sans clic.", "A button for 30 seconds; nothing is sent without a click." },
-    }) do
-        local key = e[1]
-        Toggle(p, e[2], e[3], function() return DB.assist[key] ~= false end,
-            function(v) DB.assist[key] = v; CQ.UpdateExtras() end, e[4], e[5])
-    end
     Toggle(p, "Passer les cinématiques déjà vues", "Skip seen cinematics", function() return DB.assist.cine ~= false end,
         function(v) DB.assist.cine = v end,
         "La première fois tu regardes ; ensuite la même cinématique est passée toute seule.",
