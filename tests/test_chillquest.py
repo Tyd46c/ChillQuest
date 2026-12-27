@@ -7329,6 +7329,9 @@ class AbandonDesQuetesGrises(Base):
         self.assertIn("Journal presque plein : 2/3", self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"))
         self.assertNotIn("Journal presque plein", self.jeu.sortie())      # à l'écran, plus dans le tchat
         self.assertTrue(self.jeu.eval("SIM.ns.TrackerRoomButton:IsShown()"))
+        # dans le suivi, sous le titre : au-dessus, il recouvrait la minicarte
+        self.assertEqual(self.jeu.eval("(SIM.ns.TrackerRoomButton:GetPoint(1))"), "TOPLEFT")
+        self.assertLess(self.jeu.eval("select(5, SIM.ns.TrackerRoomButton:GetPoint(1))"), 0)
         self.sans_erreur()
 
     def test_tournee_et_format_d_ecran(self):

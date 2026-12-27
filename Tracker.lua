@@ -199,9 +199,10 @@ head:SetTextColor(1, 0.82, 0)
 head:SetWidth(WIDTH - 50)                     -- jamais sous les boutons de recherche et de filtres (vu le 27/12)
 head:SetJustifyH("LEFT")
 head:SetWordWrap(false)
--- journal presque plein : un bouton au-dessus du suivi ouvre « Faire de la place »
-local roomBtn = CQ.MakeButton(frame, nil, nil, WIDTH, 0.6, 0.25, 0.15)
-roomBtn:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 12)
+-- journal presque plein : un bouton sous le titre du suivi ouvre « Faire de la place » (dedans, et non
+-- au-dessus : il recouvrait la minicarte, vu le 27/12)
+local roomBtn = CQ.MakeButton(frame, nil, nil, WIDTH - 12, 0.6, 0.25, 0.15)
+roomBtn:SetHeight(20)
 roomBtn:SetScript("OnClick", function() if CQ.MakeRoom then safe("place", CQ.MakeRoom) end end)
 roomBtn:Hide()
 CQ.TrackerRoomButton = roomBtn
@@ -659,7 +660,13 @@ local function Refresh()
     if not Active() then frame:Hide() return end
     local tr = DB.tracker
     local zones, order, elsewhere, here, total, filtered = Gather()
+    ShowRoom(total)
     local line, nItem, nClick, nHead, y = 0, 0, 0, 0, TopH()
+    if roomBtn:IsShown() then
+        roomBtn:ClearAllPoints()
+        roomBtn:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -y)
+        y = y + 24
+    end
     local nRight, nBar, readyN, readyXp = 0, 0, 0, 0
     local objCache = {}                        -- les objectifs ne sont lus qu'une fois par quête (barre + lignes)
     local function Objs(id)
@@ -842,7 +849,6 @@ local function Refresh()
     head:SetText(T("Quêtes", "Quests") .. " |cffffffff" .. count .. "|r" .. (count ~= total and ("|cff9a9a9a/" .. total .. "|r") or "")
         .. (readyN > 0 and ("  |cff55ff55" .. READY .. readyN .. (readyXp > 0 and (" · " .. (readyXp >= 10000 and string.format("%.1fk", readyXp / 1000) or readyXp) .. " XP") or "") .. "|r") or ""))
     filterBtn.icon:SetVertexColor(active and 1 or 0.75, active and 0.85 or 0.75, active and 0.3 or 0.75)
-    ShowRoom(total)
     frame:SetHeight(math.max(TopH() + 4, y + 2))
     frame:SetShown(total > 0)
 end
