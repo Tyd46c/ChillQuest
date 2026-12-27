@@ -268,7 +268,7 @@ end
 
 local function Build()
     local f = CreateFrame("Frame", "ChillQuestRoom", UIParent)
-    f:SetSize(600, 90 + ROWS * 22)
+    f:SetSize(660, 90 + ROWS * 22)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
@@ -288,14 +288,14 @@ local function Build()
     f.rows = {}
     for i = 1, ROWS do
         local r = CreateFrame("Button", nil, f)
-        r:SetSize(572, 20)
+        r:SetSize(632, 20)
         r:SetPoint("TOPLEFT", 14, -58 - (i - 1) * 22)
         r.txt = Text(r, 11, 210, 0)
-        r.zone = Text(r, 10, 110, 216)
+        r.zone = Text(r, 10, 130, 216)
         r.zone:SetTextColor(0.7, 0.7, 0.7)
-        r.state = Text(r, 10, 108, 330)
+        r.state = Text(r, 10, 142, 352)
         r.keep = CQ.MakeButton(r, nil, nil, 62, 0.25, 0.35, 0.25)
-        r.keep:SetPoint("LEFT", 440, 0)
+        r.keep:SetPoint("LEFT", 500, 0)
         r.keep:SetScript("OnClick", function()
             local e = r.item
             if not e then return end
@@ -304,7 +304,7 @@ local function Build()
             Refresh()
         end)
         r.drop = CQ.MakeButton(r, nil, nil, 60, 0.45, 0.2, 0.2)
-        r.drop:SetPoint("LEFT", 508, 0)
+        r.drop:SetPoint("LEFT", 568, 0)
         r.drop:SetScript("OnClick", function()
             local e = r.item
             if not e or e.kept then return end
