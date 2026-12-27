@@ -233,7 +233,7 @@ local function AllQuests()
             e.is = { all = true,
                 here = zone == ((GetRealZoneText and GetRealZoneText()) or ""),
                 dungeon = CQ.IsInstanceQuest and CQ.IsInstanceQuest(e) and true or false,
-                group = (tonumber(info.suggestedGroup) or 0) > 1,
+                group = CQ.QuestTag and CQ.QuestTag({ id = id, group = info.suggestedGroup }) == "+" or false,
                 class = zone == UnitClass("player"),
                 craft = CRAFTS[zone] or zone == TRADE_SKILLS or false,
                 grey = grey[id] or false }
@@ -243,7 +243,7 @@ local function AllQuests()
                 e.state = need > 0 and (done .. "/" .. need) or ""
                 if grey[id] then e.rank, e.why = 1, "|cff9d9d9d" .. T("grise", "grey") .. "|r"
                 elseif e.level >= me + 5 then e.rank, e.why = 2, "|cffff5555" .. T("trop dure", "too hard") .. "|r"
-                elseif (tonumber(info.suggestedGroup) or 0) > 1 then e.rank, e.why = 3, "|cffffa040" .. T("groupe", "group") .. "|r"
+                elseif e.is.group then e.rank, e.why = 3, "|cffffa040" .. T("groupe", "group") .. "|r"
                 elseif done == 0 then e.rank, e.why = 4, T("pas commencée", "not started")
                 else e.rank = 5 end
             end

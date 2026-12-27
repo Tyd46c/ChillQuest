@@ -269,6 +269,7 @@ CQ.On("PLAYER_LOGIN", function()
     if p then frame:SetScale(p[2]) end
 end)
 
+CQ.QuestTag = TagOf                      -- « + » : groupe ou élite (même règle que le suivi)
 CQ.IsInstanceQuest = IsInstanceQuest       -- la fenêtre « Faire de la place » s'en sert
 
 -- le menu des filtres
