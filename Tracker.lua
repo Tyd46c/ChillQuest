@@ -217,9 +217,10 @@ headLine:SetPoint("TOPRIGHT", 0, -TOP + 3)
 headLine:SetHeight(1)
 headLine:SetColorTexture(1, 0.82, 0, 0.35)
 
--- format d'écran (27/12) : la taille du suivi et sa place selon la forme de l'écran ; « Non » remet l'ancienne
--- { nom, taille, part de la largeur laissée à sa droite }
-local FORMATS = { { "4:3", 0.85, 0 }, { "16:10", 0.95, 0 }, { "16:9", 1, 0.02 }, { "21:9", 1.15, 0.09 }, { "32:9", 1.35, 0.17 } }
+-- format d'écran (27/12) : la taille du suivi selon la forme de l'écran ; il reste au bord droit (le ramener
+-- vers le centre le mettait en plein champ de vision, vu le 27/12). « Non » remet l'ancienne taille et place
+-- { nom, taille }
+local FORMATS = { { "4:3", 0.85 }, { "16:10", 0.95 }, { "16:9", 1 }, { "21:9", 1.15 }, { "32:9", 1.35 } }
 
 -- « auto » : d'après la taille réelle de l'écran (5:4 compte comme 4:3)
 local function Detect()
@@ -248,13 +249,12 @@ CQ.ScreenFormat = function(n)
     DB.pos = DB.pos or {}
     local was = tr.screen or 0
     if n ~= 0 and was == 0 then tr.before = DB.pos.tracker or false end
-    tr.screen = n
+    tr.screen, tr.screenV = n, 2
     local p = Preset(n)
     local scale = p and p[2] or 1
     local pos = tr.before or { point = "TOPRIGHT", x = -80, y = -260 }
     if p then
-        pos = { point = "TOPRIGHT", x = -math.floor(math.max(80, (UIParent:GetWidth() or 1920) * p[3]) / scale),
-                y = math.floor(-260 / scale) }
+        pos = { point = "TOPRIGHT", x = -math.floor(80 / scale), y = math.floor(-260 / scale) }
         DB.pos.tracker = pos
     elseif was ~= 0 then
         DB.pos.tracker = tr.before or nil
@@ -266,7 +266,8 @@ CQ.ScreenFormat = function(n)
 end
 CQ.On("PLAYER_LOGIN", function()
     local p = Preset(DB.tracker.screen)
-    if p then frame:SetScale(p[2]) end
+    if not p then return end
+    if DB.tracker.screenV ~= 2 then CQ.ScreenFormat(DB.tracker.screen) else frame:SetScale(p[2]) end
 end)
 
 CQ.QuestTag = TagOf                      -- « + » : groupe ou élite (même règle que le suivi)
