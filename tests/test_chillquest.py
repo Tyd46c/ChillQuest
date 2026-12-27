@@ -5678,6 +5678,28 @@ def sacs_remplis(jeu):
     """)
 
 
+class CarteBoutons(Base):
+    """27/12 : boutons de la carte, trajet de la tournée, coordonnées sans doublon."""
+
+    def test_boutons_et_trajet(self):
+        journal_gris(self.jeu)
+        self.jeu.connexion()
+        self.jeu.run("""WorldMapFrame = WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
+            WorldMapFrame.GetMapID = function() return 1 end
+            local c = CreateFrame("Frame", nil, WorldMapFrame) c:SetSize(1000, 700)
+            WorldMapFrame.GetCanvas = function() return c end
+            C_QuestLog.GetQuestsOnMap = function() return { { questID = 2, x = 0.4, y = 0.4 } } end
+            SIM.ns.On("CQ_MAP", function() end)""")
+        self.jeu.sim.fire("QUEST_LOG_UPDATE")
+        self.jeu.sim.advance(1)
+        self.jeu.run("WorldMapFrame:Show() SIM.ns.TurnInTour() SIM.ns.DrawTour()")
+        self.jeu.run("SIM.ns.HerbButton:GetScript('OnClick')(SIM.ns.HerbButton)")
+        self.assertFalse(self.jeu.eval("ChillQuestDB.gather.map"))
+        self.jeu.run("Questie = { db = { profile = { mapCoordinatesEnabled = true } } }")
+        self.assertEqual(self.jeu.eval("SIM.ns.MapCoordsText()"), "")
+        self.sans_erreur()
+
+
 class SacsDeLaPlace(Base):
     """27/12 : jeter ce qui vaut le moins (deux clics), groupes repliables."""
 

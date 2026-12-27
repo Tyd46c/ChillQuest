@@ -241,7 +241,7 @@ end
 
 local function RefreshMap()
     for _, pin in ipairs(mapPins) do pin:Hide() end
-    if not Enabled() then return end
+    if not Enabled() or DB.gather.map == false then return end
     local wm = WorldMapFrame
     if not (wm and wm:IsShown() and wm.GetMapID and wm.GetCanvas) then return end
     local map = wm:GetMapID()

@@ -464,23 +464,118 @@ CQ.On("QUEST_TURNED_IN", function(id)
     C_Timer.After(1, function() safe("tournée", NextStop) end)
 end)
 
--- le bouton, posé sous le journal des quêtes de la carte
-local mapButton
+------------------------------------------------------------------ le trajet de la tournée sur la carte
+-- un numéro sur chaque quête à rendre de la carte affichée : la plus proche de toi, puis la plus proche de
+-- celle-là, et ainsi de suite (le même ordre que la flèche)
+local numbers = {}
+
+local function Route(map)
+    local ok, spots = pcall(function() return C_QuestLog.GetQuestsOnMap(map) end)
+    if not ok or type(spots) ~= "table" then return {} end
+    local ready = {}
+    for _, e in ipairs(CQ.ScanLog()) do if e.ready then ready[e.id] = true end end
+    local left = {}
+    for _, p in ipairs(spots) do
+        if ready[p.questID] and p.x and p.y then left[#left + 1] = p end
+    end
+    local m, x, y = CQ.PlayerPos()
+    if m ~= map or not x then x, y = 0.5, 0.5 end
+    local route = {}
+    while #left > 0 do
+        local best, d
+        for i, p in ipairs(left) do
+            local v = (p.x - x) ^ 2 + (p.y - y) ^ 2
+            if not d or v < d then best, d = i, v end
+        end
+        local p = table.remove(left, best)
+        route[#route + 1], x, y = p, p.x, p.y
+    end
+    return route
+end
+
+local function DrawRoute()
+    for _, f in ipairs(numbers) do f:Hide() end
+    local wm = WorldMapFrame
+    if not (touring and wm and wm:IsShown() and wm.GetMapID and wm.GetCanvas) then return end
+    local canvas = wm:GetCanvas()
+    local w, h = canvas:GetWidth(), canvas:GetHeight()
+    local scale = (wm.GetCanvasScale and wm:GetCanvasScale()) or 1
+    for i, p in ipairs(Route(wm:GetMapID())) do
+        local f = numbers[i]
+        if not f then
+            f = CreateFrame("Frame", nil, canvas)
+            f:SetSize(22, 22)
+            f.txt = f:CreateFontString(nil, "OVERLAY")
+            f.txt:SetFont(STANDARD_TEXT_FONT, 18, "THICKOUTLINE")
+            f.txt:SetPoint("CENTER")
+            f.txt:SetTextColor(0.3, 1, 0.3)
+            numbers[i] = f
+        end
+        f.txt:SetText(i)
+        f:SetFrameLevel(canvas:GetFrameLevel() + 2500)
+        f:SetScale(1 / scale)
+        f:ClearAllPoints()
+        f:SetPoint("CENTER", canvas, "TOPLEFT", p.x * w * scale + 12, -p.y * h * scale + 12)
+        f:Show()
+    end
+end
+CQ.DrawTour = function() safe("tournée", DrawRoute) end
+
+------------------------------------------------------------------ les boutons de la carte
+-- sous le journal des quêtes ; carte en grand (sans journal) : en bas à droite, dans la carte
+local mapButton, tourButton, herbButton
+
+local function HerbText()
+    herbButton.txt:SetText(DB.gather.map == false and T("Plantes : cachées", "Herbs: hidden")
+        or T("Plantes : montrées", "Herbs: shown"))
+    herbButton:SetShown(DB.gather.on and true or false)
+end
+
+local function PlaceButtons()
+    if not mapButton then return end
+    mapButton:ClearAllPoints()
+    if QuestMapFrame and QuestMapFrame:IsShown() then
+        mapButton:SetPoint("TOPRIGHT", QuestMapFrame, "BOTTOMRIGHT", -4, -10)
+    else
+        mapButton:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMRIGHT", -14, 30)
+    end
+    HerbText()
+    DrawRoute()
+end
+
 local function AddMapButton()
-    if mapButton or not QuestMapFrame then return end
-    mapButton = CQ.MakeButton(QuestMapFrame, "Faire de la place", "Make room", 180, 0.45, 0.3, 0.15)
-    mapButton:SetPoint("TOPRIGHT", QuestMapFrame, "BOTTOMRIGHT", -4, -10)   -- sous la fenêtre : dedans, il cachait les quêtes
-    mapButton:SetClampedToScreen(true)
-    mapButton:SetFrameStrata("HIGH")
-    mapButton:SetFrameLevel((QuestMapFrame:GetFrameLevel() or 1) + 20)
-    mapButton:SetScript("OnClick", function() safe("place", CQ.MakeRoom) end)
-    local tour = CQ.MakeButton(QuestMapFrame, "Tournée de rendu", "Turn-in round", 180, 0.2, 0.4, 0.25)
-    tour:SetPoint("RIGHT", mapButton, "LEFT", -10, 0)
-    tour:SetFrameStrata("HIGH")
-    tour:SetFrameLevel((QuestMapFrame:GetFrameLevel() or 1) + 20)
-    tour:SetScript("OnClick", function() safe("tournée", CQ.TurnInTour) end)
+    local wm = WorldMapFrame
+    if mapButton or not wm then return end
+    local function Btn(fr, en, w, r, g, b, fn)
+        local btn = CQ.MakeButton(wm, fr, en, w, r, g, b)
+        btn:SetFrameStrata("HIGH")
+        btn:SetFrameLevel((wm:GetFrameLevel() or 1) + 60)
+        btn:SetClampedToScreen(true)
+        btn:SetScript("OnClick", function() safe("carte", fn) end)
+        return btn
+    end
+    mapButton = Btn("Faire de la place", "Make room", 180, 0.45, 0.3, 0.15, function() CQ.MakeRoom() end)
+    tourButton = Btn("Tournée de rendu", "Turn-in round", 180, 0.2, 0.4, 0.25, function() CQ.TurnInTour() DrawRoute() end)
+    tourButton:SetPoint("RIGHT", mapButton, "LEFT", -10, 0)
+    herbButton = Btn(nil, nil, 160, 0.25, 0.35, 0.45, function()
+        DB.gather.map = DB.gather.map == false
+        HerbText()
+        if CQ.GatherRefresh then CQ.GatherRefresh() end
+    end)
+    herbButton:SetPoint("RIGHT", tourButton, "LEFT", -10, 0)
+    local function Again() safe("carte", PlaceButtons) end
+    if wm.HookScript then wm:HookScript("OnShow", Again) end
+    if QuestMapFrame and QuestMapFrame.HookScript then
+        QuestMapFrame:HookScript("OnShow", Again)
+        QuestMapFrame:HookScript("OnHide", Again)
+    end
+    if hooksecurefunc and wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", CQ.DrawTour) end
+    if hooksecurefunc and wm.OnCanvasScaleChanged then hooksecurefunc(wm, "OnCanvasScaleChanged", CQ.DrawTour) end
+    CQ.TourButton, CQ.HerbButton = tourButton, herbButton
+    PlaceButtons()
 end
 CQ.On("PLAYER_LOGIN", AddMapButton)
 CQ.On("QUEST_LOG_UPDATE", AddMapButton)
+CQ.On("QUEST_TURNED_IN", function() C_Timer.After(1.2, CQ.DrawTour) end)
 
 CQ.AbandonCommand, CQ.GreyQuests = AbandonCommand, GreyQuests

@@ -10,7 +10,14 @@ local box
 
 local function Fmt(x, y) return string.format("%.1f, %.1f", x * 100, y * 100) end
 
+-- Questie écrit déjà tes coordonnées en haut de la carte : pas la peine de les répéter (vu le 27/12)
+local function Doubled()
+    local p = Questie and Questie.db and Questie.db.profile
+    return p and p.mapCoordinatesEnabled and true or false
+end
+
 local function Text()
+    if Doubled() then return "" end
     local wm = WorldMapFrame
     local map = wm.GetMapID and wm:GetMapID()
     local parts = {}
