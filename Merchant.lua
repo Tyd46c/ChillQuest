@@ -145,8 +145,19 @@ local function WornLevel(slots)
     for _, s in ipairs(slots) do
         local id = GetInventoryItemID and GetInventoryItemID("player", s)
         local it = id and ItemInfo(id)
-        if not it then return nil end                      -- une place vide : l'objet pourrait y servir
-        if not low or it.ilvl < low then low = it.ilvl end
+        local taken = false                                -- main gauche « vide » parce qu'on porte un bâton
+        if not id and s == 17 then
+            local main = GetInventoryItemID and GetInventoryItemID("player", 16)
+            local m = main and ItemInfo(main)
+            if m and m.loc == "INVTYPE_2HWEAPON" then
+                taken = true
+                if not low or m.ilvl < low then low = m.ilvl end
+            end
+        end
+        if not taken then
+            if not it then return nil end                  -- une place vide : l'objet pourrait y servir
+            if not low or it.ilvl < low then low = it.ilvl end
+        end
     end
     return low
 end

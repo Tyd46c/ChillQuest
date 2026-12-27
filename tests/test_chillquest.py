@@ -5370,6 +5370,19 @@ class EquipementInutile(Base):
         self.assertEqual(self.jeu.eval("SIM.player.money"), 0)    # rien de vendu sans clic
         self.sans_erreur()
 
+    def test_dague_avec_un_baton(self):
+        # vu le 27/12 : avec un bâton à deux mains, la main gauche comptait comme vide et la dague restait
+        self.jeu.connexion()
+        equipement_de_mage(self.jeu)
+        self.jeu.run("""
+            SIM.items[903] = { name = "Bâton porté", quality = 2, ilvl = 45, loc = "INVTYPE_2HWEAPON", class = 2, sub = 10 }
+            SIM.equipped[16] = 903
+            SIM.gear_item(0, 8, 507, { name = "Vieille dague", ilvl = 40, loc = "INVTYPE_WEAPON", class = 2, sub = 15 })
+        """)
+        self.ouvrir()
+        self.assertIn("Vieille dague", str(self.liste()))
+        self.sans_erreur()
+
     def test_vendre_sur_un_clic(self):
         self.jeu.connexion()
         equipement_de_mage(self.jeu)
