@@ -352,12 +352,13 @@ CQ.MakeRoom = function()
 end
 CQ.On("QUEST_LOG_UPDATE", function() safe("place", Refresh) end)
 
--- le bouton, posé en bas du journal des quêtes de la carte
+-- le bouton, posé sous le journal des quêtes de la carte
 local mapButton
 local function AddMapButton()
     if mapButton or not QuestMapFrame then return end
     mapButton = CQ.MakeButton(QuestMapFrame, "Faire de la place", "Make room", 180, 0.45, 0.3, 0.15)
-    mapButton:SetPoint("BOTTOM", QuestMapFrame, "BOTTOM", 0, 10)
+    mapButton:SetPoint("TOPRIGHT", QuestMapFrame, "BOTTOMRIGHT", -4, -10)   -- sous la fenêtre : dedans, il cachait les quêtes
+    mapButton:SetClampedToScreen(true)
     mapButton:SetFrameStrata("HIGH")
     mapButton:SetFrameLevel((QuestMapFrame:GetFrameLevel() or 1) + 20)
     mapButton:SetScript("OnClick", function() safe("place", CQ.MakeRoom) end)
