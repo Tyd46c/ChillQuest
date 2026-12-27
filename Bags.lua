@@ -421,6 +421,11 @@ local function NewButton(v, bag, slot)
     b.cqLock:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
     b.cqLock:SetTexCoord(0.22, 0.78, 0.22, 0.78)  -- l'image a beaucoup de vide autour : on ne garde que le cadenas
     b.cqLock:Hide()
+    b.cqSell = b:CreateTexture(nil, "OVERLAY", nil, 7)        -- marqué « à vendre »
+    b.cqSell:SetSize(15, 15)
+    b.cqSell:SetPoint("TOPRIGHT", -1, -1)
+    b.cqSell:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+    b.cqSell:Hide()
     -- garde : un cadre posé sur la case, qui prend le clic à sa place (mode « verrouiller », ou objet
     -- verrouillé chez le marchand) ; la case du jeu n'est jamais modifiée
     b.cqGuard = CreateFrame("Button", nil, b)
@@ -470,14 +475,22 @@ end
 
 -- objets verrouillés : par numéro d'objet (toutes les copies), gardés pour tous les personnages du compte
 CQ.IsKept = function(itemID) return itemID ~= nil and DB ~= nil and DB.bags.locked ~= nil and DB.bags.locked[itemID] == true end
-CQ.lockMode, CQ.merchantOpen = false, false
+CQ.lockMode, CQ.sellMode, CQ.merchantOpen = false, false, false
+-- objets marqués « à vendre » (27/12) : une pièce d'or sur la case, et le marchand les propose
+CQ.IsMarked = function(itemID) return itemID ~= nil and DB ~= nil and DB.bags.sell ~= nil and DB.bags.sell[itemID] == true end
 local RefreshAllLater                                   -- (plus bas)
 CQ.GuardClick = function(b)
     local info = b.cqInfo
     if not (info and info.itemID) then return end
-    if CQ.lockMode then
+    if CQ.sellMode then
+        DB.bags.sell = DB.bags.sell or {}
+        DB.bags.sell[info.itemID] = (not DB.bags.sell[info.itemID]) or nil
+        if DB.bags.sell[info.itemID] and DB.bags.locked then DB.bags.locked[info.itemID] = nil end
+        if RefreshAllLater then RefreshAllLater() end
+    elseif CQ.lockMode then
         DB.bags.locked = DB.bags.locked or {}
         DB.bags.locked[info.itemID] = (not DB.bags.locked[info.itemID]) or nil
+        if DB.bags.locked[info.itemID] and DB.bags.sell then DB.bags.sell[info.itemID] = nil end
         Print(string.format(DB.bags.locked[info.itemID] and T("Verrouillé (jamais vendu) : %s", "Locked (never sold): %s")
             or T("Déverrouillé : %s", "Unlocked: %s"), info.hyperlink or "?"))
         if RefreshAllLater then RefreshAllLater() end
@@ -489,7 +502,10 @@ end
 CQ.GuardTip = function(self, b)
     local info = b.cqInfo
     Tip(self, info and info.hyperlink or "?", 1, 0.82, 0)
-    if CQ.lockMode then
+    if CQ.sellMode then
+        GameTooltip:AddLine(CQ.IsMarked(info and info.itemID) and T("Clic : ne plus vendre", "Click: don't sell")
+            or T("Clic : marquer « à vendre »", "Click: mark to sell"), 1, 1, 1)
+    elseif CQ.lockMode then
         GameTooltip:AddLine(CQ.IsKept(info and info.itemID) and T("Clic : déverrouiller", "Click: unlock")
             or T("Clic : verrouiller (jamais vendu)", "Click: lock (never sold)"), 1, 1, 1)
     else
@@ -551,7 +567,8 @@ local function UpdateButton(b)
     local kept = info and CQ.IsKept(info.itemID) or false
     b.cqLock:SetShown(kept)
     b.cqLockBg:SetShown(kept)
-    b.cqGuard:SetShown(info ~= nil and (CQ.lockMode or (kept and CQ.merchantOpen)) or false)
+    b.cqSell:SetShown(info ~= nil and CQ.IsMarked(info.itemID))
+    b.cqGuard:SetShown(info ~= nil and (CQ.sellMode or CQ.lockMode or (kept and CQ.merchantOpen)) or false)
     local ok = Matches(info)
     b.cqMatch = ok
     b:SetAlpha(ok and 1 or 0.25)
@@ -1087,6 +1104,7 @@ local function LockBtnLook()
 end
 lockBtn:SetScript("OnClick", function()
     CQ.lockMode = not CQ.lockMode
+    if CQ.lockMode then CQ.sellMode = false if CQ.SellBtnLook then CQ.SellBtnLook() end end
     LockBtnLook()
     Print(CQ.lockMode and T("Verrouillage : clique sur les objets à garder (jamais vendus). Recliquer le cadenas pour finir.",
             "Locking: click the items to keep (never sold). Click the padlock again to finish.")
@@ -1106,6 +1124,41 @@ win:HookScript("OnHide", function()
     if CQ.lockMode then CQ.lockMode = false LockBtnLook() end
 end)
 LockBtnLook()
+
+-- la pièce d'or : mode « à vendre » (un clic sur un objet le marque ou le démarque)
+do
+    local coin = CreateFrame("Button", "ChillQuestBagsSellButton", win)
+    coin:SetSize(20, 20)
+    coin:SetPoint("RIGHT", lockBtn, "LEFT", -8, 0)
+    coin.icon = coin:CreateTexture(nil, "ARTWORK")
+    coin.icon:SetAllPoints()
+    coin.icon:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+    coin.hl = coin:CreateTexture(nil, "HIGHLIGHT")
+    coin.hl:SetAllPoints()
+    coin.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    coin.hl:SetBlendMode("ADD")
+    CQ.SellBtnLook = function()
+        coin.icon:SetDesaturated(not CQ.sellMode)
+        coin:SetSize(CQ.sellMode and 24 or 20, CQ.sellMode and 24 or 20)
+    end
+    coin:SetScript("OnClick", function()
+        CQ.sellMode = not CQ.sellMode
+        if CQ.sellMode then CQ.lockMode = false LockBtnLook() end
+        CQ.SellBtnLook()
+        RefreshAll()
+    end)
+    coin:SetScript("OnEnter", function(self)
+        Tip(self, T("Marquer « à vendre »", "Mark to sell"), 1, 0.82, 0)
+        GameTooltip:AddLine(T("Clic, puis clique sur les objets : une pièce d'or les marque. Chez le marchand, ils sont proposés à la vente. Reclique la pièce pour finir.",
+            "Click, then click items: a gold coin marks them. At a merchant they are offered for sale. Click the coin again to finish."), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    coin:SetScript("OnLeave", TipHide)
+    win:HookScript("OnHide", function()
+        if CQ.sellMode then CQ.sellMode = false CQ.SellBtnLook() end
+    end)
+    CQ.SellBtnLook()
+end
 On("MERCHANT_SHOW", function() CQ.merchantOpen = true RefreshAll() end)
 On("MERCHANT_CLOSED", function() CQ.merchantOpen = false RefreshAll() end)
 

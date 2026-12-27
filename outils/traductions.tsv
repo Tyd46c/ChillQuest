@@ -2130,3 +2130,10 @@ In a group, when a spell fails for lack of mana: your character does /oom by its
 ~%d to level %d	~%d bis Stufe %d	~%d para el nivel %d	~%d al livello %d	~%d para o nível %d	
 Quiet combat	Dezenter Kampf	Combate discreto	Combattimento discreto	Combate discreto	
 In combat, the clock, the quest tracker and "Next quest" become nearly transparent.	Im Kampf werden Uhr, Questverfolgung und „Nächste Quest“ fast durchsichtig.	En combate, el reloj, el seguimiento y «Siguiente misión» se vuelven casi transparentes.	In combattimento, orologio, monitoraggio e «Prossima missione» diventano quasi trasparenti.	Em combate, o relógio, o rastreador e «Próxima missão» ficam quase transparentes.	
+Click: don't sell	Klick: nicht verkaufen	Clic: no vender	Clic: non vendere	Clique: não vender	
+Click: mark to sell	Klick: zum Verkauf markieren	Clic: marcar para vender	Clic: segna da vendere	Clique: marcar para vender	
+Mark to sell	Zum Verkauf markieren	Marcar para vender	Segna da vendere	Marcar para vender	
+Click, then click items: a gold coin marks them. At a merchant they are offered for sale. Click the coin again to finish.	Klicken, dann Gegenstände anklicken: eine Goldmünze markiert sie. Beim Händler werden sie zum Verkauf angeboten. Erneut auf die Münze klicken zum Beenden.	Haz clic y luego en los objetos: una moneda de oro los marca. En el vendedor se ofrecen para vender. Vuelve a hacer clic en la moneda para terminar.	Clicca, poi clicca gli oggetti: una moneta d'oro li segna. Dal mercante vengono proposti in vendita. Clicca di nuovo la moneta per finire.	Clique e depois nos itens: uma moeda de ouro os marca. No vendedor eles são oferecidos para venda. Clique na moeda de novo para terminar.	
+you marked it to sell	von dir zum Verkauf markiert	lo marcaste para vender	lo hai segnato da vendere	você marcou para vender	
+To sell	Zu verkaufen	Para vender	Da vendere	Para vender	
+%d item(s) sold for %s.	%d Gegenstand/-stände für %s verkauft.	%d objeto(s) vendido(s) por %s.	%d oggetto/i venduto/i per %s.	%d item(ns) vendido(s) por %s.	

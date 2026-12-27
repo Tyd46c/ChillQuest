@@ -5383,6 +5383,21 @@ class EquipementInutile(Base):
         self.assertIn("Vieille dague", str(self.liste()))
         self.sans_erreur()
 
+    def test_objet_marque_a_vendre(self):
+        self.jeu.connexion()
+        equipement_de_mage(self.jeu)
+        self.jeu.run("""OpenAllBags()
+            ChillQuestDB.merchant.sellGear = false
+            local c = ChillQuestBagsSellButton
+            c:GetScript('OnClick')(c)
+            SIM.ns.GuardClick({ cqInfo = { itemID = 502 } })""")
+        self.assertTrue(self.jeu.eval("ChillQuestDB.bags.sell[502]"))
+        self.ouvrir()
+        liste = str(self.liste())
+        self.assertIn("Gants neufs", liste)                 # marqué : proposé, même l'option éteinte
+        self.assertNotIn("Haubert", liste)
+        self.sans_erreur()
+
     def test_vendre_sur_un_clic(self):
         self.jeu.connexion()
         equipement_de_mage(self.jeu)
@@ -5391,7 +5406,7 @@ class EquipementInutile(Base):
         self.assertEqual(self.jeu.eval("SIM.player.money"), 550)
         self.assertIsNone(self.jeu.eval("SIM.slots[0][1]"))
         self.assertIsNotNone(self.jeu.eval("SIM.slots[0][3]"))  # les gants neufs restent
-        self.assertIn("3 pièce(s) d'équipement vendue(s)", self.jeu.sortie())
+        self.assertIn("3 objet(s) vendu(s)", self.jeu.sortie())
         self.assertFalse(self.jeu.eval("ChillQuestGearSell:IsShown()"))
         self.sans_erreur()
 

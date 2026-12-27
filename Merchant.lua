@@ -165,6 +165,12 @@ end
 
 -- pourquoi vendre cet objet ? (nil : on le garde)
 local function GearReason(info, it, class)
+    -- marqué « à vendre » dans les sacs (27/12) : proposé quelle que soit sa nature
+    if CQ.IsMarked and CQ.IsMarked(info.itemID) then
+        if it.price > 0 and not info.hasNoValue then return T("tu l'as marqué à vendre", "you marked it to sell") end
+        return
+    end
+    if not DB.merchant.sellGear then return end
     if not (info.isBound and it.price > 0 and it.quality <= UNCOMMON and not info.hasNoValue) then return end
     if it.class ~= ARMOR and it.class ~= WEAPON then return end
     if DB.merchant.keep and DB.merchant.keep[info.itemID] then return end
@@ -238,8 +244,8 @@ local function SellGear(list)
     end
     HideGear()
     if sold > 0 then
-        Print(string.format(T("%d pièce(s) d'équipement vendue(s) pour %s.", "%d piece(s) of gear sold for %s."),
-            sold, Money(total)))
+        Print(string.format(T("%d objet(s) vendu(s) pour %s.", "%d item(s) sold for %s."), sold, Money(total)))
+        C_Timer.After(0.8, function() safe("vente", ShowGear) end)        -- la suite, s'il y en a plus de huit
     end
 end
 
@@ -253,7 +259,7 @@ local function BuildGear()
     f.title = f:CreateFontString(nil, "OVERLAY")
     f.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
     f.title:SetPoint("TOP", 0, -12)
-    CQ.SetL(f.title, "Équipement à vendre", "Gear to sell")
+    CQ.SetL(f.title, "À vendre", "To sell")
     CQ.Skin(f, nil, true)
     f.hint = f:CreateFontString(nil, "OVERLAY")
     f.hint:SetFont(STANDARD_TEXT_FONT, 10, "")
@@ -290,6 +296,7 @@ local function BuildGear()
             if not self.item then return end
             DB.merchant.keep = DB.merchant.keep or {}
             DB.merchant.keep[self.item.id] = true
+            if DB.bags.sell then DB.bags.sell[self.item.id] = nil end
             Print(string.format(T("Gardé, plus jamais proposé : %s", "Kept, never offered again: %s"),
                 self.item.link or self.item.id))
             ShowGear()
@@ -306,7 +313,7 @@ local function BuildGear()
 end
 
 ShowGear = function()
-    if not (open and DB.merchant.sellGear) then return HideGear() end
+    if not open then return HideGear() end
     local list = UselessGear()
     if #list == 0 then return HideGear() end
     gearWin = gearWin or BuildGear()
