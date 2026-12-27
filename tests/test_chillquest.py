@@ -7421,6 +7421,40 @@ class EntreJoueurs(Base):
         self.sans_erreur()
 
 
+class CuisinePecheNiveau(Base):
+    """Cuisine, appât, niveau à la guilde, métiers qui montent, souvenirs."""
+
+    def test_boutons_et_souvenirs(self):
+        self.jeu.run("""C_Spell = C_Spell or {} C_Spell.GetSpellName = function(id) return "Sort" .. id end
+            IsPlayerSpell = function() return true end
+            IsInGuild = function() return true end
+            GetInventoryItemID = function(_, s) if s == 16 then return 6256 end end
+            GetWeaponEnchantInfo = function() return false end
+            C_Item = C_Item or {}
+            C_Item.GetItemInfoInstant = function(id) if id == 6256 then return id, nil, nil, nil, nil, 2, 20 end
+                return id, nil, nil, nil, nil, 0, 0 end
+            C_Item.GetItemCount = function(id) return id == 6530 and 3 or 0 end
+            C_TradeSkillUI = C_TradeSkillUI or {}
+            C_TradeSkillUI.GetAllRecipeIDs = function() return { 1, 2 } end
+            C_TradeSkillUI.GetRecipeInfo = function(id) return { learned = true, name = "R" .. id,
+                relativeDifficulty = id == 1 and 0 or 3, numAvailable = 4 } end""")
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.UpdateExtras()")
+        self.assertTrue(self.jeu.eval("ChillQuestLureButton:IsShown()"))
+        self.jeu.sim.fire("TRADE_SKILL_SHOW")
+        texte = self.jeu.eval("ChillQuestSkillUp.txt:GetText()")
+        self.assertIn("R1", texte)
+        self.assertNotIn("R2", texte)
+        self.jeu.run("SIM.ns.ChatSend = function(t, c) SIM.dit = c .. ' ' .. t end")
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 47)
+        self.jeu.run("ChillQuestDingButton:GetScript('OnClick')(ChillQuestDingButton, 'LeftButton')")
+        self.assertEqual(self.jeu.eval("SIM.dit"), "GUILD Niveau 47 !")
+        self.jeu.sim.advance(3700)
+        self.jeu.sim.fire("PLAYER_LEVEL_UP", 48)
+        self.assertIn("1 h 1 min", self.jeu.eval("SIM.ns.JournalList()[#SIM.ns.JournalList()].text"))
+        self.sans_erreur()
+
+
 class AbandonDesQuetesGrises(Base):
     """Abandonner d'un coup les quêtes grises (idée de RecklessAbandon)."""
 

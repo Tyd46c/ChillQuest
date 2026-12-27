@@ -67,7 +67,7 @@ local function Wanted(text)
 end
 CQ.AskWanted = Wanted
 
-local ask = Box("ChillQuestAskButton", 260, 30, "BOTTOM", 330, "ask", "SecureActionButtonTemplate")
+local ask = Box("ChillQuestAskButton", 260, 30, "BOTTOM", 400, "ask", "SecureActionButtonTemplate")
 ask:RegisterForClicks("AnyUp", "AnyDown")
 local asker, askAt, answered = nil, 0, true
 ask:SetScript("PostClick", function(self, button, down)
@@ -170,6 +170,19 @@ local function Count(ids)
     for _, id in ipairs(ids) do local ok, c = pcall(f, id) n = n + (ok and tonumber(c) or 0) end
     return n
 end
+-- « bien nourri » : nil quand le jeu ne permet pas de lire les buffs
+local function WellFed()
+    local name = SpellName(19705)
+    local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    if not (name and get) then return nil end
+    for i = 1, 40 do
+        local ok, a = pcall(get, "player", i, "HELPFUL")
+        if not ok then return nil end
+        if not a then return false end
+        if Plain(a.name) and a.name == name then return true end
+    end
+    return false
+end
 local function Missing()
     local out = {}
     local low = 1
@@ -197,6 +210,7 @@ local function Missing()
             out[#out + 1] = Icon("INV_Misc_Dust_01") .. T("Plus de poudre des arcanes", "Out of arcane powder")
         end
     end
+    if WellFed() == false then out[#out + 1] = Icon("Spell_Misc_Food") .. T("Pas encore bien nourri", "Not well fed yet") end
     return out
 end
 CQ.ReadyMissing = Missing
@@ -212,6 +226,71 @@ local function Ready()
     ready:Show()
     C_Timer.After(15, function() ready:Hide() end)
 end
+
+------------------------------------------------------------------ niveau gagné : le dire à la guilde (sur clic)
+local ding = CreateFrame("Button", "ChillQuestDingButton", UIParent)
+ding:SetSize(230, 28)
+ding:SetPoint("CENTER", UIParent, "CENTER", 0, 180)
+ding.bg = ding:CreateTexture(nil, "BACKGROUND")
+ding.bg:SetAllPoints()
+ding.bg:SetColorTexture(0.05, 0.05, 0.08, 0.88)
+if CQ.Edge then CQ.Edge(ding, 0.55, 0.5, 0.42, 0.9, 10, 0) end
+ding.txt = ding:CreateFontString(nil, "OVERLAY")
+ding.txt:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+ding.txt:SetPoint("CENTER")
+ding:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+ding:Hide()
+ding:SetScript("OnClick", function(self, button)
+    if button ~= "RightButton" and self.level and CQ.ChatSend then
+        CQ.ChatSend(string.format(T("Niveau %d !", "Level %d!"), self.level), "GUILD")
+    end
+    self.level = nil
+    self:Hide()
+end)
+On("PLAYER_LEVEL_UP", function(level)
+    if not (On_("ding") and IsInGuild and IsInGuild() and tonumber(level)) then return end
+    ding.level = tonumber(level)
+    ding.txt:SetText(string.format(T("Annoncer le niveau %d à la guilde", "Tell the guild about level %d"), ding.level))
+    ding:Show()
+    C_Timer.After(30, function() ding:Hide() end)
+end)
+
+------------------------------------------------------------------ métier : ce qui fait encore monter
+-- fenêtre d'un métier ouverte : les recettes qui peuvent encore te donner un point et dont tu as les composants
+local skill = Box("ChillQuestSkillUp", 270, 60, "LEFT", 0, "skillup")
+skill.txt:SetJustifyH("LEFT")
+local COLOR = { [0] = "|cffff8040", [1] = "|cffffff00", [2] = "|cff40c040" }     -- orange, jaune, vert
+local function Rising()
+    local ui = C_TradeSkillUI
+    if not (ui and ui.GetAllRecipeIDs and ui.GetRecipeInfo) then return {} end
+    local ok, ids = pcall(ui.GetAllRecipeIDs)
+    local out = {}
+    for _, id in ipairs(ok and type(ids) == "table" and ids or {}) do
+        local okI, r = pcall(ui.GetRecipeInfo, id)
+        if okI and type(r) == "table" and r.learned and COLOR[r.relativeDifficulty] and (tonumber(r.numAvailable) or 0) > 0 then
+            out[#out + 1] = { name = r.name or "?", n = r.numAvailable, d = r.relativeDifficulty }
+        end
+    end
+    table.sort(out, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.name < b.name end)
+    return out
+end
+local function ShowRising()
+    if not On_("skillup") then skill:Hide() return end
+    local list = Rising()
+    if #list == 0 then skill:Hide() return end
+    local text = "|cffffd100" .. T("Font encore monter", "Still give skill") .. "|r"
+    local n = math.min(#list, 8)
+    for i = 1, n do
+        text = text .. "\n" .. COLOR[list[i].d] .. list[i].name .. "|r  x" .. list[i].n
+    end
+    skill.txt:SetText(text)
+    skill:SetHeight(24 + n * 15)
+    skill:Show()
+end
+for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE" }) do
+    On(e, function() safe("métiers", ShowRising) end)
+end
+On("TRADE_SKILL_CLOSE", function() skill:Hide() end)
 
 ------------------------------------------------------------------ 5. compagnons de route
 local seen = {}

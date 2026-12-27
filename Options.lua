@@ -2096,6 +2096,20 @@ local function BuildOptions()
     end
     Action(p, "Compagnons de route : la liste", "Travel companions: the list", function() CQ.MatesToggle() end,
         "Avec qui tu as groupé : une étoile et une note.", "Who you grouped with: a star and a note.")
+    for _, e in ipairs({
+        { "cook", "Cuisine : des ingrédients à cuire", "Cooking: ingredients to cook",
+          "5 viandes ou poissons crus : un bouton ouvre le métier.", "5 raw meats or fish: a button opens the profession." },
+        { "lure", "Pêche : mettre un appât", "Fishing: put a lure",
+          "Canne en main sans appât : un bouton le met.", "Pole in hand with no lure: a button puts one." },
+        { "skillup", "Métiers : ce qui fait encore monter", "Professions: what still gives skill",
+          "Fenêtre du métier ouverte : les recettes réalisables qui donnent encore des points.", "Profession window open: craftable recipes that still give points." },
+        { "ding", "Niveau gagné : proposer de le dire à la guilde", "Level up: offer to tell the guild",
+          "Un bouton pendant 30 secondes ; rien ne part sans clic.", "A button for 30 seconds; nothing is sent without a click." },
+    }) do
+        local key = e[1]
+        Toggle(p, e[2], e[3], function() return DB.assist[key] ~= false end,
+            function(v) DB.assist[key] = v; CQ.UpdateExtras() end, e[4], e[5])
+    end
     Toggle(p, "Passer les cinématiques déjà vues", "Skip seen cinematics", function() return DB.assist.cine ~= false end,
         function(v) DB.assist.cine = v end,
         "La première fois tu regardes ; ensuite la même cinématique est passée toute seule.",

@@ -48,8 +48,41 @@ end
 On("ZONE_CHANGED_NEW_AREA", function() safe("journal", FirstVisit) end)
 On("PLAYER_ENTERING_WORLD", function() if DB then C_Timer.After(3, function() safe("journal", FirstVisit) end) end end)
 
+-- souvenirs de chaque niveau (27/12) : le temps de jeu passé et les zones traversées depuis le précédent
+local mark                                          -- GetTime() jusqu'où le temps est déjà compté
+local function Count()
+    if not DB then return end
+    local b = Book()
+    local now = GetTime()
+    if mark then b.secs = (b.secs or 0) + (now - mark) end
+    mark = now
+    local zone = GetRealZoneText and GetRealZoneText() or ""
+    if zone ~= "" then
+        b.zones = b.zones or {}
+        for _, z in ipairs(b.zones) do if z == zone then return end end
+        if #b.zones < 12 then b.zones[#b.zones + 1] = zone end
+    end
+end
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_LOGOUT" }) do
+    On(e, function() safe("journal", Count) end)
+end
+local function Memory()
+    local b, out = Book(), {}
+    Count()
+    if b.counted then                               -- le premier niveau après l'installation serait incomplet
+        local min = math.floor((b.secs or 0) / 60)
+        out[#out + 1] = string.format(T("%d h %d min de jeu", "%dh %dmin played"), math.floor(min / 60), min % 60)
+        if b.zones and #b.zones > 0 then out[#out + 1] = table.concat(b.zones, ", ") end
+    end
+    b.counted, b.secs, b.zones = true, 0, nil
+    Count()
+    return #out > 0 and (" |cff999999(" .. table.concat(out, " · ") .. ")|r") or ""
+end
+
 On("PLAYER_LEVEL_UP", function(level)
-    safe("journal", Write, string.format(T("Niveau %s atteint !", "Reached level %s!"), tostring(level or "?")))
+    safe("journal", function()
+        Write(string.format(T("Niveau %s atteint !", "Reached level %s!"), tostring(level or "?")) .. Memory())
+    end)
 end)
 
 -- objets rares ou mieux : « Vous recevez le butin : [objet]. » (le tien seulement)

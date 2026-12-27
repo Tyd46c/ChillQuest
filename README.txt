@@ -291,6 +291,7 @@ is an exchange with the guild; here is EVERYTHING that can be seen or is sent:
   attunements, sent to the guild through the hidden addon channel;
 - mage: when someone whispers for a portal or water, the offered button invites them and answers "On my
   way!", only if you click it;
+- on level up, a button offers to tell the guild: the message is only sent if you click it;
 - pings, only when you send them yourself (Alt + click);
 - the "Pull" countdown, only when you click it in a group: the game's countdown, or failing
   that a few lines ("Pull in 10"...) in the group chat;

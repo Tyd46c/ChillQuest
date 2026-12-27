@@ -88,6 +88,8 @@ local function MakeSecure(key, name, y)
     return b
 end
 local aid = MakeSecure("aid", "ChillQuestAidButton", 294)
+local cook = MakeSecure("cook", "ChillQuestCookButton", 330)
+local lure = MakeSecure("lure", "ChillQuestLureButton", 364)
 
 local function Offer(b, spell, icon, text)
     b:SetAttribute("type1", "spell")
@@ -209,19 +211,69 @@ if CQ.clock and CQ.clock.HookScript then              -- l'horloge grandit ou r�
     end)
 end
 
+------------------------------------------------------------------ cuisine : de la viande ou du poisson crus
+local function RawMeat()
+    local n = 0
+    if not (C_Container and C_Item and C_Item.GetItemInfoInstant) then return 0 end
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then
+                local ok, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, info.itemID)
+                if ok and classID == 7 and subID == 8 then n = n + (info.stackCount or 1) end   -- « viande » (artisanat)
+            end
+        end
+    end
+    return n
+end
+local function Cook()
+    if not On_("cook") or later.cook then return false end
+    local name = SpellName(2550)                              -- le métier Cuisine, dans la langue du jeu
+    if not (name and Known(2550)) then return false end
+    local n = RawMeat()
+    if n < 5 then return false end
+    local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(2550)
+    Offer(cook, name, icon, string.format(T("Cuisine : %d ingrédients à cuire", "Cooking: %d ingredients to cook"), n))
+    return true
+end
+
+------------------------------------------------------------------ pêche : la canne n'a plus d'appât
+local LURES = { 6533, 6532, 7307, 6811, 6530, 6529 }           -- du meilleur au plus simple
+local function Lure()
+    if not On_("lure") or later.lure or not (GetInventoryItemID and GetWeaponEnchantInfo) then return false end
+    local main = GetInventoryItemID("player", 16)
+    if not (main and C_Item and C_Item.GetItemInfoInstant) then return false end
+    local ok, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, main)
+    if not (ok and classID == 2 and subID == 20) or GetWeaponEnchantInfo() then return false end
+    for _, id in ipairs(LURES) do
+        if Count({ id }) > 0 then
+            lure:SetAttribute("type1", "macro")
+            lure:SetAttribute("macrotext1", "/use item:" .. id .. "\n/use 16")
+            lure.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(id))
+            lure.txt:SetText(T("Mettre un appât sur la canne", "Put a lure on the pole"))
+            lure:Show()
+            return true
+        end
+    end
+    return false
+end
+
 local dirty = false
 local function Update()
     if Busy() then dirty = true return end
     dirty = false
     if not Stock() then card:Hide() end
     if not FirstAid() then aid:Hide() end
+    if not Cook() then cook:Hide() end
+    if not Lure() then lure:Hide() end
 end
 CQ.UpdateExtras = function() safe("aides", Update) end
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "SPELLS_CHANGED" }) do
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
+        "UNIT_INVENTORY_CHANGED" }) do
     On(e, function() CQ.UpdateExtras() end)
 end
 On("PLAYER_REGEN_ENABLED", function() if dirty then CQ.UpdateExtras() end CQ.UpdateExtras() end)
-On("ZONE_CHANGED_NEW_AREA", function() later.stock, later.aid = nil, nil CQ.UpdateExtras() end)
+On("ZONE_CHANGED_NEW_AREA", function() later.stock, later.aid, later.cook, later.lure = nil, nil, nil, nil CQ.UpdateExtras() end)
 
 ------------------------------------------------------------------ 2. mauvais équipement
 local CARROT, warned = 11122, -60
@@ -243,7 +295,7 @@ local function Gear()
 end
 On("PLAYER_REGEN_DISABLED", function()
     -- à ce moment le jeu permet encore de cacher les boutons
-    if not Busy() then card:Hide() aid:Hide() end
+    if not Busy() then card:Hide() aid:Hide() cook:Hide() lure:Hide() end
     dirty = true
     safe("équipement", Gear)
 end)

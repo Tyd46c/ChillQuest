@@ -309,6 +309,7 @@ il y a un échange avec la guilde ; voici TOUT ce qui se voit ou s'envoie :
   et de raid terminés, envoyée à la guilde par le canal caché des addons ;
 - mage : si l'on vous chuchote pour un portail ou de l'eau, le bouton proposé invite le joueur et lui répond
   « J'arrive ! », seulement si vous cliquez dessus ;
+- à un niveau gagné, un bouton propose de l'annoncer à la guilde : le message ne part que si vous cliquez ;
 - les pings, seulement quand vous les lancez vous-même (Alt + clic) ;
 - le compte à rebours « Pull », seulement quand vous cliquez dessus en groupe : le décompte du
   jeu, ou à défaut quelques lignes (« Pull dans 10 »...) dans le tchat du groupe ;
