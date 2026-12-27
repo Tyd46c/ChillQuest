@@ -54,6 +54,7 @@ local function Label()
     local n = 0
     for i = 1, Count() do if Collectable(Header(i)) then n = n + 1 end end
     btn.txt:SetText(running and T("Arrêter", "Stop") or string.format(T("Tout prendre (%d)", "Take all (%d)"), n))
+    btn:SetShown(running or n > 0)      -- rien à prendre : pas de bouton (vu le 27/12)
 end
 
 local function Finish(reason)

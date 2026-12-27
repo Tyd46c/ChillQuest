@@ -47,7 +47,7 @@ local Money = CQ.Money
 
 ------------------------------------------------------------------ la fenêtre
 local win = CreateFrame("Frame", "ChillQuestBags", UIParent)
-win:SetFrameStrata("MEDIUM")
+win:SetFrameStrata("HIGH")       -- au-dessus de l'horloge et des barres (vu le 27/12)
 win:SetToplevel(true)
 win:SetClampedToScreen(true)
 win:SetMovable(true)
@@ -59,6 +59,10 @@ win.bg:SetColorTexture(0.05, 0.05, 0.07, 0.92)
 win:Hide()
 table.insert(UISpecialFrames, "ChillQuestBags")          -- Échap ferme la fenêtre
 CQ.Skin(win, true)                                       -- habillage du jeu, bouton de fermeture du jeu
+win.under = win:CreateTexture(nil, "BACKGROUND", nil, -8)
+win.under:SetPoint("TOPLEFT", 4, -4)
+win.under:SetPoint("BOTTOMRIGHT", -4, 4)
+win.under:SetColorTexture(0.04, 0.04, 0.05, 0.98)
 
 win:SetScript("OnDragStart", function(self) if not Busy() then self:StartMoving() end end)
 win:SetScript("OnDragStop", function(self)
@@ -1395,7 +1399,7 @@ local function BankDiag()
 end
 
 local bankWin = CreateFrame("Frame", "ChillQuestBank", UIParent)
-bankWin:SetFrameStrata("MEDIUM")
+bankWin:SetFrameStrata("HIGH")
 bankWin:SetToplevel(true)
 bankWin:SetClampedToScreen(true)
 bankWin:EnableMouse(true)
