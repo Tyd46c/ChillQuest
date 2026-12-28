@@ -133,7 +133,8 @@ end
 local function InsertText(text)
     local e = ActiveEdit()
     if e then e:Insert(text) return end
-    if ChatFrame_OpenChat then ChatFrame_OpenChat(text, DEFAULT_CHAT_FRAME) end
+    local open = ChatFrame_OpenChat or (ChatFrameUtil and ChatFrameUtil.OpenChat)
+    if open then open(text, DEFAULT_CHAT_FRAME) end
 end
 CQ.ChatInsert = InsertText
 
@@ -310,7 +311,7 @@ local toButtons = {}
 local function PaintTo()
     local list = Dests()
     local cur = Dest(list)
-    toBar.title:SetText(cur.type and T("Un clic sur une phrase l'envoie à :", "A click on a line sends it to:")
+    toBar.title:SetText(cur.type and T("Clique une phrase, puis Entrée :", "Click a line, then press Enter:")
         or T("Où envoyer ta phrase ?", "Where to send your line?"))
     -- les canaux ont un nom long : boutons plus larges ; on passe à la ligne quand la place manque
     local x, row = 0, 0

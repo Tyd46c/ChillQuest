@@ -3593,7 +3593,9 @@ class MobsDeQuete(Base):
 
     # --- « mieux qu'au micro » (demandé le 22/12, « tout ») ---
     def _envoyes(self):
-        self.jeu.run("SIM.sent = {} SendChatMessage = function(m, t, l, tg) table.insert(SIM.sent, (t or '') .. '>' .. (tg or '') .. ':' .. m) end")
+        self.jeu.run("SIM.sent = {} ChatEdit_GetActiveWindow = function() end "
+                     "ChatFrame_OpenChat = function(line) local tg, m = line:match('^/w (%S+) (.*)$') "
+                     "if m then table.insert(SIM.sent, 'WHISPER>' .. tg .. ':' .. m) else table.insert(SIM.sent, line) end end")
 
     def test_conversations_gardees(self):
         self.jeu.connexion()
@@ -7565,12 +7567,12 @@ class AbandonDesQuetesGrises(Base):
     def test_reponse_rapide_envoyee_au_canal_choisi(self):
         self.jeu.connexion()
         self.jeu.run("""SIM.envoi = nil
-            C_ChatInfo = C_ChatInfo or {}
-            C_ChatInfo.SendChatMessage = function(text, kind) SIM.envoi = kind .. ":" .. text end
+            ChatEdit_GetActiveWindow = function() end
+            ChatFrame_OpenChat = function(line) SIM.envoi = line end
             SIM.ns.ChatQuickMenu()
             ChillQuestQuickTo2:GetScript("OnClick")(ChillQuestQuickTo2)
             ChillQuestQuickMenu.rows[1]:GetScript("OnClick")(ChillQuestQuickMenu.rows[1])""")
-        self.assertEqual(self.jeu.eval("SIM.envoi"), "SAY:Merci !")
+        self.assertEqual(self.jeu.eval("SIM.envoi"), "/s Merci !")
         self.sans_erreur()
 
     def test_suivi_replie(self):

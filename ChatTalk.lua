@@ -41,9 +41,20 @@ local function Clean(s)
     return s
 end
 local function Cut(s, n) if #s > n then return s:sub(1, n - 3) .. "..." end return s end
+-- (28/12, vu en jeu : « Échec d'une action d'interface ») : le jeu refuse qu'un addon envoie lui-même un
+-- message, même après un clic. La ligne est préparée dans la zone de saisie ; Entrée l'envoie.
+local SLASH = { SAY = "/s", PARTY = "/p", RAID = "/raid", GUILD = "/g", INSTANCE_CHAT = "/i" }
 local function Send(text, chatType, target)
-    local f = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    if type(f) == "function" and type(text) == "string" and text ~= "" then f(text, chatType, nil, target) end
+    if type(text) ~= "string" or text == "" then return end
+    local cmd = SLASH[chatType]
+    if chatType == "WHISPER" and target then cmd = "/w " .. target
+    elseif chatType == "CHANNEL" and target then cmd = "/" .. target end
+    if not cmd then return end
+    local line = cmd .. " " .. text
+    local edit = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if edit and edit:IsShown() then edit:SetText(line) return end
+    local open = ChatFrame_OpenChat or (ChatFrameUtil and ChatFrameUtil.OpenChat)
+    if open then open(line, DEFAULT_CHAT_FRAME) end
 end
 CQ.ChatSend = Send
 local function TypeColor(chatType)
