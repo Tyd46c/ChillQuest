@@ -897,6 +897,7 @@ CQ.L.pt = {
     ["In the input box: your position (zone and coordinates), with a map pin when the game allows it."] = "Na caixa de texto: a tua posição (zona e coordenadas), com um marcador no mapa quando o jogo o permite.",
     ["In the reagents panel: what the reagents cost at the auction house, what the crafted item is worth, and the profit or loss. Look at the auction house prices first."] = "No painel de reagentes: quanto custam os reagentes na casa de leilões, quanto vale o item fabricado e o lucro ou prejuízo. Veja antes os preços na casa de leilões.",
     ["In your group"] = "No teu grupo",
+    ["In your wishlist"] = "Na tua lista de desejos",
     ["In:"] = "Em:",
     ["Info when hovering a name"] = "Info ao passar sobre um nome",
     ["Inscription"] = "Escrivania",
@@ -2207,5 +2208,4 @@ CQ.L.pt = {
     ["~%d to level %d"] = "~%d para o nível %d",
     ["« Drink first! »"] = "« Bebe primeiro! »",
     ["… and %d more"] = "… e mais %d",
-    ["★ In your wishlist"] = "★ Na tua lista de desejos",
 }

@@ -1078,7 +1078,7 @@ class FlecheAuSol(Base):
             self.jeu.sim.fire("CHAT_MSG_SKILL", "Votre compétence en Herboristerie est maintenant de %d." % n)
         self.jeu.sim.fire("CHAT_MSG_SKILL", "Votre compétence en Alchimie est maintenant de 90.")
         self.jeu.run("SIM.ns.PrintSummary()")
-        self.assertIn("Métiers : Herboristerie 149 → 152, Alchimie 89 → 90", self.jeu.sortie())
+        self.assertIn("Métiers : Herboristerie 149 > 152, Alchimie 89 > 90", self.jeu.sortie())
         self.sans_erreur()
 
     def test_compte_a_rebours_en_vol(self):

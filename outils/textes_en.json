@@ -1037,6 +1037,7 @@
 "In the input box: your position (zone and coordinates), with a map pin when the game allows it.",
 "In the reagents panel: what the reagents cost at the auction house, what the crafted item is worth, and the profit or loss. Look at the auction house prices first.",
 "In your group",
+"In your wishlist",
 "In:",
 "Info when hovering a name",
 "Ins",
@@ -2636,6 +2637,5 @@
 "~%d more like this for level %d",
 "~%d to level %d",
 "« Drink first! »",
-"… and %d more",
-"★ In your wishlist"
+"… and %d more"
 ]

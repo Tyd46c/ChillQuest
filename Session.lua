@@ -112,7 +112,7 @@ local function SummaryLines(s, dur, money)
     end
     if type(s.skills) == "table" and #s.skills > 0 then
         local parts = {}
-        for _, e in ipairs(s.skills) do parts[#parts + 1] = string.format("%s %d → %d", e.n, e.from, e.to) end
+        for _, e in ipairs(s.skills) do parts[#parts + 1] = string.format("%s %d > %d", e.n, e.from, e.to) end
         lines[#lines + 1] = T("Métiers : ", "Professions: ") .. table.concat(parts, ", ")
     end
     if s.best then lines[#lines + 1] = T("Meilleur objet : ", "Best item: ") .. s.best end

@@ -73,7 +73,7 @@ On("BAG_UPDATE_DELAYED", function() safe("souhaits", CheckBags) end)
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
         if not (DB and data and data.id and DB.wish and DB.wish[data.id]) then return end
-        pcall(tip.AddLine, tip, T("★ Dans ta liste de souhaits", "★ In your wishlist"), 1, 0.82, 0)
+        pcall(tip.AddLine, tip, T("Dans ta liste de souhaits", "In your wishlist"), 1, 0.82, 0)
     end)
 end
 
