@@ -42,7 +42,7 @@ end
 local ROW = 40                                      -- la rangée d'icônes sous l'horloge
 local function UnderClock(f, extra)
     local clock = CQ.clock
-    if not clock or (f.cqPosKey and DB and DB.pos and DB.pos[f.cqPosKey]) then return end
+    if not clock or f.cqDragging or (f.cqPosKey and DB and DB.pos and DB.pos[f.cqPosKey]) then return end
     local ok, cx, bottom, top, s, us = pcall(function()
         return (clock:GetCenter()), clock:GetBottom(), clock:GetTop(), clock:GetEffectiveScale(), UIParent:GetEffectiveScale()
     end)

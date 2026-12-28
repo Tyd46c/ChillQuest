@@ -794,6 +794,20 @@ local function PlaceSaved(frame)
     return true
 end
 
+-- lâche le cadre et garde sa place
+local function Drop(frame, key)
+    frame.cqDragging = nil
+    -- combat commencé pendant le glisser : le jeu refuse de lâcher un cadre protégé, on le lâche
+    -- à la sortie du combat
+    if Locked(frame) then pendingStop[frame] = key return end
+    frame:StopMovingOrSizing()
+    local p, _, _, x, y = frame:GetPoint(1)
+    local db = ChillQuestDB
+    if p and type(db) == "table" and type(db.pos) == "table" then
+        db.pos[key] = { point = p, x = math.floor((x or 0) + 0.5), y = math.floor((y or 0) + 0.5) }
+    end
+end
+
 local function Movable(frame, key, alt)
     frame.cqPosKey = key
     local p, rel, rp, x, y = frame:GetPoint(1)
@@ -812,21 +826,16 @@ local function Movable(frame, key, alt)
             local db = ChillQuestDB
             if alt and type(db) == "table" and type(db.clock) == "table" and db.clock.locked then return end
             if Locked(self) then return end
+            self.cqDragging = true
             self:StartMoving()
         end)
     end
     if not frame:GetScript("OnDragStop") then
-        frame:SetScript("OnDragStop", function(self)
-            -- combat commencé pendant le glisser : le jeu refuse de lâcher un cadre protégé, on le lâche
-            -- à la sortie du combat
-            if Locked(self) then pendingStop[self] = key return end
-            self:StopMovingOrSizing()
-            local p, _, _, x, y = self:GetPoint(1)
-            local db = ChillQuestDB
-            if type(db) == "table" and type(db.pos) == "table" then
-                db.pos[key] = { point = p, x = math.floor((x or 0) + 0.5), y = math.floor((y or 0) + 0.5) }
-            end
-        end)
+        frame:SetScript("OnDragStop", function(self) Drop(self, key) end)
+    end
+    -- caché pendant qu'on le déplace : le jeu n'enverrait jamais le « lâcher »
+    if frame.HookScript then
+        frame:HookScript("OnHide", function(self) if self.cqDragging then Drop(self, key) end end)
     end
     movables[#movables + 1] = frame
 end
@@ -836,6 +845,7 @@ On("MODIFIER_STATE_CHANGED", function(key, down)
     if key ~= "LALT" and key ~= "RALT" then return end
     for i = 1, #altMovables do
         local f = altMovables[i]
+        if down ~= 1 and f.cqDragging then Drop(f, f.cqPosKey) end
         if not Locked(f) then f:EnableMouse(down == 1) end
     end
 end)
