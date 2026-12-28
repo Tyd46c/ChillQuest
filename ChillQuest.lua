@@ -808,6 +808,47 @@ local function Drop(frame, key)
     end
 end
 
+-- « Éléments verrouillés » (réglage)
+local function Frozen()
+    local db = ChillQuestDB
+    return type(db) == "table" and type(db.clock) == "table" and db.clock.locked and true or false
+end
+
+local function Start(frame)
+    if Locked(frame) then return end
+    frame.cqDragging = true
+    frame:StartMoving()
+end
+
+-- (28/12, « plus simple que des raccourcis clavier ») : une petite ancre au coin ; on la tient, on déplace,
+-- on lâche. Alt + glisser marche toujours.
+local function Grip(frame, key)
+    local g = CreateFrame("Button", nil, frame)
+    g:SetSize(14, 14)
+    g:SetPoint("CENTER", frame, "TOPLEFT", 0, 0)
+    if frame.GetFrameLevel then g:SetFrameLevel((frame:GetFrameLevel() or 1) + 10) end
+    g.dot = g:CreateTexture(nil, "OVERLAY")
+    g.dot:SetAllPoints()
+    g.dot:SetTexture("Interface\\CURSOR\\UI-Cursor-Move")
+    g:SetAlpha(0.6)
+    g:SetScript("OnMouseDown", function(_, button)
+        if (button == nil or button == "LeftButton") and not Frozen() then Start(frame) end
+    end)
+    g:SetScript("OnMouseUp", function() if frame.cqDragging then Drop(frame, key) end end)
+    g:SetScript("OnEnter", function(self)
+        self:SetAlpha(1)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(Frozen() and T("Éléments verrouillés (voir les options)", "Elements locked (see options)")
+            or T("Maintiens le clic pour déplacer", "Hold the click to move"), 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+    g:SetScript("OnLeave", function(self) self:SetAlpha(0.6) if GameTooltip then GameTooltip:Hide() end end)
+    g:SetShown(not Frozen())
+    if frame.HookScript then frame:HookScript("OnShow", function() g:SetShown(not Frozen()) end) end
+    frame.cqGrip = g
+end
+
 local function Movable(frame, key, alt)
     frame.cqPosKey = key
     local p, rel, rp, x, y = frame:GetPoint(1)
@@ -823,11 +864,8 @@ local function Movable(frame, key, alt)
         frame:SetScript("OnDragStart", function(self)
             if clickable and not (IsAltKeyDown and IsAltKeyDown()) then return end
             -- « Éléments verrouillés » : les cadres posés sur l'écran ne bougent plus (les fenêtres, si)
-            local db = ChillQuestDB
-            if alt and type(db) == "table" and type(db.clock) == "table" and db.clock.locked then return end
-            if Locked(self) then return end
-            self.cqDragging = true
-            self:StartMoving()
+            if alt and Frozen() then return end
+            Start(self)
         end)
     end
     if not frame:GetScript("OnDragStop") then
@@ -837,6 +875,7 @@ local function Movable(frame, key, alt)
     if frame.HookScript then
         frame:HookScript("OnHide", function(self) if self.cqDragging then Drop(self, key) end end)
     end
+    if alt then Grip(frame, key) end
     movables[#movables + 1] = frame
 end
 

@@ -7502,6 +7502,18 @@ class AbandonDesQuetesGrises(Base):
         self.assertIsNotNone(self.jeu.eval("ChillQuestDB.pos.actions"))
         self.sans_erreur()
 
+    def test_ancre_deplace_la_barre(self):
+        self.jeu.connexion()
+        self.jeu.run("""local bar = ChillQuestActions
+            bar.StartMoving = function() SIM.moving = true end
+            bar.StopMovingOrSizing = function() SIM.moving = false end
+            bar.cqGrip:GetScript("OnMouseDown")(bar.cqGrip, "LeftButton")""")
+        self.assertIs(self.jeu.eval("SIM.moving"), True)
+        self.jeu.run("ChillQuestActions.cqGrip:GetScript('OnMouseUp')(ChillQuestActions.cqGrip)")
+        self.assertIs(self.jeu.eval("SIM.moving"), False)
+        self.assertIsNotNone(self.jeu.eval("ChillQuestDB.pos.actions"))
+        self.sans_erreur()
+
     def test_suivi_replie(self):
         journal_gris(self.jeu)
         self.jeu.connexion()
