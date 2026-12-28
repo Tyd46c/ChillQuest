@@ -159,8 +159,12 @@ local function AddLines(tip, link)
                 elseif worn == 0 then
                     diff = "  |cff20ff20" .. T("(place vide)", "(empty slot)") .. "|r"
                 end
+                -- (capture du 28/12) « Givre : 16.9 +16 % » se lisait comme un bonus de givre
+                if diff ~= "" and worn > 0 then
+                    diff = "  (" .. diff:sub(3) .. " " .. T("que l'objet porté", "vs worn item") .. ")"
+                end
                 if first then tip:AddLine(" ") first = false end
-                tip:AddLine(string.format("|cff9fd5ff%s|r : %.1f%s", T(spec[1], spec[2]), sc, diff), 1, 1, 1)
+                tip:AddLine(string.format("|cff9fd5ff" .. T("Note %s", "%s score") .. "|r : %.1f%s", T(spec[1], spec[2]), sc, diff), 1, 1, 1)
             end
         end
     end
