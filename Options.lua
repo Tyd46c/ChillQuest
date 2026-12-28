@@ -1256,7 +1256,7 @@ local function BuildOptions()
             .. "Les fenêtres (comme celle-ci) se déplacent toujours.",
         "YES: the clock, marks, range, buffs and messages no longer move when dragged. "
             .. "Windows (like this one) can always be moved.")
-    Toggle(p, "Tchat silencieux", "Quiet chat", function() return DB.quietChat end, function(v) DB.quietChat = v end,
+    Toggle(p, "Tchat silencieux", "Quiet chat", function() return DB.quietChat ~= false end, function(v) DB.quietChat = v end,
     "ChillQuest n'écrit plus de lui-même dans la fenêtre de discussion (les alertes à l'écran restent). Tes clics et tes commandes reçoivent toujours leur réponse.",
     "ChillQuest no longer writes in the chat window on its own (on-screen alerts stay). Your clicks and commands are still answered.")
     Toggle(p, "Argent avec les pièces", "Money with coins", function() return DB.coinIcons ~= false end,

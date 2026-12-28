@@ -10,7 +10,7 @@ local DB
 CQ.UseDB(function(db) DB = db end)
 -- tchat silencieux : le trajet s'annonce à l'écran, pas dans la discussion (27/12)
 local function RouteSay(msg)
-    if type(ChillQuestDB) == "table" and ChillQuestDB.quietChat and CQ.Toast then CQ.Toast(msg) else CQ.Print(msg) end
+    if type(ChillQuestDB) == "table" and ChillQuestDB.quietChat ~= false and CQ.Toast then CQ.Toast(msg) else CQ.Print(msg) end
 end
 
 ------------------------------------------------------------------ journal de quêtes

@@ -53,6 +53,7 @@ class Jeu:
     def connexion(self, attendre=10):
         self.sim.fire("PLAYER_LOGIN")
         self.sim.fire("PLAYER_ENTERING_WORLD", True, False)
+        self.lua.execute("if type(ChillQuestDB) == 'table' and ChillQuestDB.quietChat == nil then ChillQuestDB.quietChat = false end")
         self.sim.advance(attendre)
 
     def cmd(self, texte):
@@ -7539,6 +7540,16 @@ class AbandonDesQuetesGrises(Base):
         self.assertIn("Suivante", self.jeu.eval("ChillQuestNextAsk1.txt:GetText()"))
         self.jeu.run("ChillQuestNextAsk1:GetScript('OnClick')(ChillQuestNextAsk1)")
         self.assertFalse(self.jeu.eval("ChillQuestNextAsk:IsShown()"))
+        self.sans_erreur()
+
+    def test_tchat_silencieux_par_defaut(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.quietChat = nil")
+        self.jeu.sortie()
+        self.jeu.run("SIM.ns.Auto(function() SIM.ns.Print('message tout seul') end)()")
+        self.assertNotIn("message tout seul", self.jeu.sortie())
+        self.jeu.run("SIM.ns.Print('reponse a un clic')")
+        self.assertIn("reponse a un clic", self.jeu.sortie())
         self.sans_erreur()
 
     def test_suivi_replie(self):

@@ -242,7 +242,7 @@ local Timer = {
 CQ.Timer = Timer
 
 local function Print(msg, always)
-    if auto and not always and type(ChillQuestDB) == "table" and ChillQuestDB.quietChat then return end
+    if auto and not always and type(ChillQuestDB) == "table" and ChillQuestDB.quietChat ~= false then return end
     local line = "|cff66ccffChillQuest|r " .. tostring(msg)
     -- tchat de WoW visible : on écrit dedans seulement (sinon les deux textes se superposent)
     local chat = DEFAULT_CHAT_FRAME
