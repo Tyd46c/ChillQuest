@@ -1425,9 +1425,9 @@ local function BuildOptions()
     Mod(p, "corpse")
     Mod(p, "ground")
     Mod(p, "mapcoords")
-    Stepper(p, "Flèche de navigation : taille", "Navigation arrow: size", function() return DB.nav.scale end,
+    Stepper(p, "Flèche en haut de l'écran : taille", "Arrow at the top of the screen: size", function() return DB.nav.scale end,
         function(v) DB.nav.scale = v; if ChillQuestNavArrow then ChillQuestNavArrow:SetScale(v) end end, 0.1, 0.5, 2,
-        "La flèche qui montre la direction de ta destination (sans TomTom).", "The arrow pointing to your destination (without TomTom).")
+        "La flèche en haut de l'écran (sans TomTom). Sans effet quand la boussole est allumée.", "The arrow at the top of the screen (without TomTom). No effect while the compass is on.")
     Action(p, "Régler la boussole (forme, couleur...)", "Compass settings (shape, color...)",
         Hide(function() CQ.GroundCommand("regler") end),
         "Des boutons pour placer la flèche et choisir sa taille.", "Buttons to place the arrow and choose its size.", true)

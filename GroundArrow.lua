@@ -72,6 +72,8 @@ local CHOICES = {
     lsize = { { 12, "normales", "normal" }, { 15, "grandes", "large" }, { 18, "très grandes", "huge" },
               { 9, "petites", "small" } },
     dist = { { "m", "oui", "yes" }, { "temps", "avec le temps", "with time" }, { "non", "non", "no" } },
+    arrow = { { "std", "d'origine", "original" }, { "mini", "minicarte", "minimap" }, { "chevron", "chevron", "chevron" } },
+    asize = { { 1, "normale", "normal" }, { 1.4, "grande", "large" }, { 1.8, "très grande", "huge" }, { 0.7, "petite", "small" } },
 }
 local function Choice(kind)
     local v = DB and DB.arrowFeet and DB.arrowFeet[kind]
@@ -88,6 +90,13 @@ local function Color()
         return 1, 0.82, 0.25
     end
     return c[4], c[5], c[6]
+end
+
+-- flèche « chevron » : dessinée avec des points (aucune image à charger)
+ground.chevron = {}
+for i = 1, 11 do ground.chevron[i] = ground:CreateTexture(nil, "OVERLAY") ground.chevron[i]:Hide() end
+local function HideChevron()
+    for _, d in ipairs(ground.chevron) do d:Hide() end
 end
 
 -- distance du centre au bord de la forme dans la direction th (1 = le cercle)
@@ -291,20 +300,42 @@ local function UpdateGround()
     local txt
     if arrived then
         ground.arrow:Hide()
+        HideChevron()
+        arrowA = nil
         txt = "|cff55ff55" .. T("Arrivé !", "Arrived!") .. "|r"
     else
         -- angle par rapport à là où regarde le personnage : 0 = devant (haut de l'ellipse), + = à gauche
         local a = dir - facing
         if a ~= arrowA or R ~= arrowR or K ~= arrowK then
             arrowA, arrowR, arrowK = a, R, K
-            local W = R
-            ground.arrow:ClearAllPoints()
+            local W = R * Choice("asize")[1]
+            local style = Choice("arrow")[1]
+            ground.arrow:SetAlpha(style == "chevron" and 0 or 1)
+            HideChevron()
             local m = Shape(a)
+            ground.arrow:ClearAllPoints()
             ground.arrow:SetPoint("CENTER", ground, "CENTER", -R * m * math.sin(a), R * m * K * math.cos(a))
-            if groundResolver then
+            if style == "chevron" then
+                ground.arrow:SetSize(W, W)
+                local cr, cg, cb = Color()
+                local ca, sa, dot = math.cos(a), math.sin(a), math.max(2.5, W * 0.11)
+                for i, d in ipairs(ground.chevron) do
+                    local n = i - 6                                  -- 0 : la pointe ; de chaque côté, les branches
+                    local x, y = n * W * 0.075, W * 0.32 - math.abs(n) * W * 0.13
+                    d:SetColorTexture(cr, cg, cb, 1)
+                    d:SetSize(dot, dot)
+                    d:ClearAllPoints()
+                    d:SetPoint("CENTER", ground.arrow, "CENTER", x * ca - y * sa, (x * sa + y * ca) * K)
+                    d:Show()
+                end
+            elseif style == "std" and groundResolver then
+                ground.arrow:SetTexture(GROUND_IMG)
+                ground.arrow:SetRotation(0)
                 ground.arrow:SetSize(W, W * K)          -- flèche vue de dessus, aplatie comme le sol (boussole : pas aplatie)
                 ground.arrow:SetTexCoord(groundResolver(a))
             else
+                ground.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
+                ground.arrow:SetTexCoord(0, 1, 0, 1)
                 ground.arrow:SetSize(W * 0.6, W * 0.6)
                 ground.arrow:SetRotation(a)
             end
@@ -417,7 +448,7 @@ local function TuneGround(vy, vs, reset)
 end
 
 local tune = CreateFrame("Frame", "ChillQuestGroundTune", UIParent)
-tune:SetSize(190, 300)
+tune:SetSize(190, 348)
 tune:SetPoint("CENTER", UIParent, "CENTER", 210, -40)      -- à droite du personnage
 tune:SetFrameStrata("HIGH")
 tune:SetClampedToScreen(true)
@@ -544,15 +575,17 @@ StyleButton("ring", -226, function()
     return T("Cercle", "Circle") .. " : " .. ((DB and DB.arrowFeet.ring == false) and T("non", "no") or T("oui", "yes"))
 end, function() DB.arrowFeet.ring = DB.arrowFeet.ring == false end)
 StyleButton("dist", -250, Label("Distance", "Distance", "dist"), function() Next("dist") end)
+StyleButton("arrow", -274, Label("Flèche", "Arrow", "arrow"), function() Next("arrow") end)
+StyleButton("asize", -298, Label("Taille de la flèche", "Arrow size", "asize"), function() Next("asize") end)
 
-TuneButton("Par défaut", "Default", 8, -274, 0.27, 0.27, 0.3, function()
+TuneButton("Par défaut", "Default", 8, -322, 0.27, 0.27, 0.3, function()
     local af = DB.arrowFeet
-    af.color, af.shape, af.letters, af.lsize, af.ring, af.dist = nil, nil, nil, nil, nil, nil
+    af.color, af.shape, af.letters, af.lsize, af.ring, af.dist, af.arrow, af.asize = nil, nil, nil, nil, nil, nil, nil, nil
     DB.hud.groundLetters = true
     TuneGround(0, 0, true)
     PaintStyles()
 end)
-TuneButton("OK", "OK", 98, -274, 0.18, 0.49, 0.29, function() tune:Hide() end)
+TuneButton("OK", "OK", 98, -322, 0.18, 0.49, 0.29, function() tune:Hide() end)
 RefreshTune()
 
 local function OpenTune()

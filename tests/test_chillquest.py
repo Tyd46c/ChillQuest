@@ -9657,7 +9657,7 @@ class IdeesDesListesDAddons(Base):
         self.jeu.connexion()
         self.jeu.sim.advance(2)
         self.jeu.run("ChillQuestDB.arrowFeet.mode = 'fixe' SIM.ns.GroundCommand('regler')")
-        for key in ("color", "shape", "letters", "lsize", "ring", "dist"):
+        for key in ("color", "shape", "letters", "lsize", "ring", "dist", "arrow", "asize"):
             seen = set()
             for _ in range(8):
                 self.jeu.run("ChillQuestTune_%s:GetScript('OnClick')(ChillQuestTune_%s)" % (key, key))
