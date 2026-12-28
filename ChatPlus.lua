@@ -217,7 +217,7 @@ local function ListEditor(o)
                 CQ.Toast(string.format(T("%d ligne(s) non gardée(s) : %d au plus.", "%d line(s) not kept: %d at most."), left, max))
             end
         end)
-        local sort = CQ.MakeButton(editWin, "Trier A→Z", "Sort A→Z", 110, 0.25, 0.35, 0.55)
+        local sort = CQ.MakeButton(editWin, "Trier A-Z", "Sort A-Z", 110, 0.25, 0.35, 0.55)
         sort:SetPoint("BOTTOMLEFT", 12, 10)
         sort:SetScript("OnClick", function()
             local list = Lines()
