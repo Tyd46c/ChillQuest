@@ -237,8 +237,8 @@ CQ.ListEditor = ListEditor
 
 local function OpenEditor()
     ListEditor({ title = { "Réponses rapides", "Quick replies" },
-        help = { "Une par ligne, 10 au plus. Clic sur une réponse, ou tape son numéro (1 à 10) puis la touche Tab.",
-            "One per line, 10 at most. Click a reply, or type its number (1 to 10) then the Tab key." },
+        help = { "Une phrase par ligne, 10 au plus. Pour les envoyer : clique sur la bulle du tchat.",
+            "One line each, 10 at most. To send them: click the chat bubble." },
         list = QuickList(), max = 10,
         save = function(list)
             DB.chat.quickList = list
@@ -270,28 +270,111 @@ local function MenuRow(i)
     return b
 end
 
--- items = { { text = "...", run = function, keep = true (le menu reste ouvert) } }
-local function FillMenu(items)
+-- « Envoyer à » (28/12, « je ne comprends pas comment l'utiliser ») : on choisit une fois où parler, puis un
+-- clic sur la phrase l'envoie. « Écrire » (au départ) la met seulement dans la zone de saisie.
+local function Dests()
+    local list = { { key = "write", label = T("Écrire", "Type") }, { key = "say", label = T("Dire", "Say"), type = "SAY" } }
+    if IsInRaid and IsInRaid() then list[#list + 1] = { key = "raid", label = "Raid", type = "RAID" }
+    elseif IsInGroup and IsInGroup() then list[#list + 1] = { key = "party", label = T("Groupe", "Party"), type = "PARTY" } end
+    if IsInGuild and IsInGuild() then list[#list + 1] = { key = "guild", label = T("Guilde", "Guild"), type = "GUILD" } end
+    if GetChannelList then                                -- général, commerce... : les trois premiers canaux
+        local c, n = { GetChannelList() }, 0
+        for i = 1, #c, 3 do
+            if n < 3 and type(c[i + 1]) == "string" and not c[i + 2] then
+                n = n + 1
+                list[#list + 1] = { key = "c:" .. c[i + 1], label = c[i] .. ". " .. c[i + 1], type = "CHANNEL", target = c[i] }
+            end
+        end
+    end
+    local last = tellers[1]
+    if last then
+        list[#list + 1] = { key = "reply", label = "@ " .. last, type = "WHISPER",
+            target = (whispers[last] and whispers[last].full) or last }
+    end
+    return list
+end
+local function Dest(list)
+    for _, d in ipairs(list) do if DB and d.key == DB.chat.quickTo then return d end end
+    return list[1]                                        -- plus dans le groupe... : on n'envoie nulle part
+end
+
+local toBar = CreateFrame("Frame", nil, menu)
+toBar:SetPoint("TOPLEFT", 6, -6)
+toBar:SetSize(228, 20)
+toBar:Hide()
+toBar.title = toBar:CreateFontString(nil, "OVERLAY")
+toBar.title:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+toBar.title:SetPoint("TOPLEFT", 2, -2)
+toBar.title:SetTextColor(1, 0.82, 0)
+local toButtons = {}
+local function PaintTo()
+    local list = Dests()
+    local cur = Dest(list)
+    toBar.title:SetText(cur.type and T("Un clic sur une phrase l'envoie à :", "A click on a line sends it to:")
+        or T("Où envoyer ta phrase ?", "Where to send your line?"))
+    for i, d in ipairs(list) do
+        local b = toButtons[i]
+        if not b then
+            b = CreateFrame("Button", "ChillQuestQuickTo" .. i, toBar)
+            b:SetSize(74, 20)
+            b:SetPoint("TOPLEFT", ((i - 1) % 3) * 77, -16 - math.floor((i - 1) / 3) * 22)
+            b.bg = b:CreateTexture(nil, "BACKGROUND")
+            b.bg:SetAllPoints()
+            b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+            b.txt = b:CreateFontString(nil, "OVERLAY")
+            b.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+            b.txt:SetPoint("CENTER")
+            b.txt:SetWidth(70)
+            b.txt:SetWordWrap(false)
+            b:SetScript("OnClick", function(self)
+                DB.chat.quickTo = self.key
+                PaintTo()
+            end)
+            toButtons[i] = b
+        end
+        b.key = d.key
+        b.txt:SetText(d.label)
+        if d == cur then b.bg:SetColorTexture(0.65, 0.5, 0.1, 0.9) else b.bg:SetColorTexture(1, 1, 1, 0.1) end
+        b:Show()
+    end
+    for i = #list + 1, #toButtons do toButtons[i]:Hide() end
+    local height = 18 + math.ceil(#list / 3) * 22
+    toBar:SetHeight(height)
+    return height + 4
+end
+local function Say(text)
+    local d = Dest(Dests())
+    -- « /g ... » : déjà une commande, elle va dans la zone de saisie
+    if d.type and CQ.ChatSend and text:sub(1, 1) ~= "/" then CQ.ChatSend(text, d.type, d.target)
+    else InsertText(text) end
+end
+
+-- items = { { text = "...", run = function, keep = true (le menu reste ouvert) } } ; top : place prise en haut
+local function FillMenu(items, top)
+    top = top or 0
+    toBar:SetShown(top > 0)
     for i, it in ipairs(items) do
         local b = MenuRow(i)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 6, -6 - top - (i - 1) * 21)
         b.run, b.keep = it.run, it.keep
         b.txt:SetText(it.text)
         b:Show()
     end
     for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
-    menu:SetHeight(12 + #items * 21)
+    menu:SetHeight(12 + top + #items * 21)
 end
 CQ.ChatFillMenu = FillMenu
 
 local function ShowMenu(anchor)
     local items = {}
     for i, text in ipairs(QuickList()) do
-        items[#items + 1] = { text = "|cffffd100" .. i .. "|r   " .. text, run = function() InsertText(text) end }
+        items[#items + 1] = { text = "|cffffd100" .. i .. "|r   " .. text, run = function() Say(text) end }
     end
     -- « je suis ici », partager une quête... (ChatTalk.lua)
     if CQ.ChatMenuExtras then for _, it in ipairs(CQ.ChatMenuExtras()) do items[#items + 1] = it end end
     items[#items + 1] = { text = "|cff999999" .. T("Modifier la liste...", "Edit the list...") .. "|r", run = OpenEditor }
-    FillMenu(items)
+    FillMenu(items, PaintTo())
     menu.anchor = anchor
     menu:ClearAllPoints()
     if anchor then menu:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 4)
@@ -411,7 +494,7 @@ local function Setup(edit)
     qb:SetScript("OnClick", function(self) CQ.ChatQuickMenu(self) end)
     qb:SetScript("OnEnter", function(self)
         Tip(self, T("Réponses rapides", "Quick replies"), 1, 0.82, 0)
-        GameTooltip:AddLine(T("Clic : la liste. Au clavier : son numéro puis Tab.", "Click: the list. Keyboard: its number then Tab."), 1, 1, 1, true)
+        GameTooltip:AddLine(T("Clic : choisir où parler, puis la phrase.", "Click: pick where to talk, then the line."), 1, 1, 1, true)
         if Opt("chanTab") then
             GameTooltip:AddLine(T("Tab (zone vide) : canal suivant", "Tab (empty box): next channel"), 0.7, 0.7, 0.7, true)
         end

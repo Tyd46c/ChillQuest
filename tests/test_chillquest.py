@@ -7561,6 +7561,17 @@ class AbandonDesQuetesGrises(Base):
         self.assertTrue(self.jeu.eval("ChillQuestQuickEditBox:GetText()").startswith("Bonjour\nÉcoute\nz1"))
         self.sans_erreur()
 
+    def test_reponse_rapide_envoyee_au_canal_choisi(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.envoi = nil
+            C_ChatInfo = C_ChatInfo or {}
+            C_ChatInfo.SendChatMessage = function(text, kind) SIM.envoi = kind .. ":" .. text end
+            SIM.ns.ChatQuickMenu()
+            ChillQuestQuickTo2:GetScript("OnClick")(ChillQuestQuickTo2)
+            ChillQuestQuickMenu.rows[1]:GetScript("OnClick")(ChillQuestQuickMenu.rows[1])""")
+        self.assertEqual(self.jeu.eval("SIM.envoi"), "SAY:Merci !")
+        self.sans_erreur()
+
     def test_suivi_replie(self):
         journal_gris(self.jeu)
         self.jeu.connexion()
