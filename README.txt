@@ -204,6 +204,10 @@ WHAT THE ADDON DOES
     reagent restock, "Train all".
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
+- New in 1.14.0:
+    A small corner anchor to move things (no more Alt or Shift); a single icon bar; quiet chat
+    by default; quest complete: offers the next one; quick replies sent with one click to the
+    channel you pick; potion cooldowns.
 - New in 1.13.0:
     Dungeon and raid attunements and keys, optional guild sharing; out-of-combat buttons (mage
     water and food, portal or water requests, bandages, cooking, fishing lure); loot roll advice,

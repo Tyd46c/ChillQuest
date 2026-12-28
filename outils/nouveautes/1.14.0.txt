@@ -1,0 +1,17 @@
+**Déplacer sans raccourci**
+- Une petite ancre au coin : tenir le clic, déplacer, lâcher. Plus besoin d'Alt ni de Maj, y compris sur les fenêtres du jeu (clic droit sur leur ancre : retour à sa place).
+- Un cadre ne reste plus collé au curseur.
+
+**Plus propre**
+- Une seule petite barre d'icônes pour ce qu'il y a à faire (eau, gemmes, portail demandé, bandages, cuisine, appât).
+- « Tchat silencieux » coché au départ : ChillQuest n'écrit plus de lui-même dans la discussion.
+
+**Quêtes**
+- Quête terminée : deux boutons proposent la suivante (la plus proche, ou la première de ton suivi).
+- Objectifs longs et titre du suivi plus coupés.
+
+**Et aussi**
+- Réponses rapides : choisis où parler (dire, groupe, guilde, canaux), un clic envoie ; 10 phrases, tri A-Z.
+- Barre des consommables : temps de recharge des potions.
+- « Avant le donjon » seulement en entrant dans un donjon.
+- Options mieux rangées ; petits carrés à la place de certains signes corrigés.

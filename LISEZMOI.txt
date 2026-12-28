@@ -219,6 +219,10 @@ CE QUE FAIT L'ADDON
     sur la carte, composants rachetés, « Tout apprendre ».
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
+- Nouveau en 1.14.0 :
+    Petite ancre au coin pour déplacer (plus d'Alt ni de Maj) ; une seule barre d'icônes ;
+    tchat silencieux au départ ; quête terminée : proposer la suivante ; réponses rapides
+    envoyées d'un clic au canal choisi ; recharge des potions.
 - Nouveau en 1.13.0 :
     Accès et clés des donjons et des raids, partage avec la guilde au choix ; boutons hors combat
     (eau et nourriture du mage, portail ou eau demandés, bandages, cuisine, appât) ; tirage de
