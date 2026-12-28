@@ -1658,7 +1658,7 @@ class FlecheAuSol(Base):
         self.jeu.sim.click("Flèche au sol / boussole")
         self.assertTrue(self.jeu.eval("ChillQuestDB.arrowFeet.on"))
         self.jeu.sim.click("OK")
-        self.jeu.sim.click("Régler la flèche (sol / boussole)")
+        self.jeu.sim.click("Régler la boussole (forme, couleur...)")
         self.assertTrue(self.jeu.eval("ChillQuestGroundTune:IsShown()"))
         self.assertFalse(self.jeu.eval("ChillQuestOptions:IsShown()"))
         self.sans_erreur()
@@ -9651,6 +9651,18 @@ class IdeesDesListesDAddons(Base):
         self.jeu.run("SIM.ns.Auto(function() SIM.ns.Notify('recharge prete') end)()")
         self.assertNotIn("recharge prete", self.jeu.sortie())
         self.assertIn("recharge prete", self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"))
+        self.sans_erreur()
+
+    def test_boussole_reglable(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(2)
+        self.jeu.run("ChillQuestDB.arrowFeet.mode = 'fixe' SIM.ns.GroundCommand('regler')")
+        for key in ("color", "shape", "letters", "lsize", "ring", "dist"):
+            seen = set()
+            for _ in range(8):
+                self.jeu.run("ChillQuestTune_%s:GetScript('OnClick')(ChillQuestTune_%s)" % (key, key))
+                seen.add(self.jeu.eval("ChillQuestTune_%s.txt:GetText()" % key))
+            self.assertGreater(len(seen), 1, key)
         self.sans_erreur()
 
     def test_equipement_des_autres_joueurs(self):

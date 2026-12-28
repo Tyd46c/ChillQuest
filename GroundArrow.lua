@@ -49,7 +49,59 @@ for i, l in ipairs({ { "N", "N" }, { "O", "W" }, { "S", "S" }, { "E", "E" } }) d
     fs:Hide()
     ground.letters[i] = fs
 end
+-- (28/12) boussole réglable : entre-deux (NE, SO...), couleur, forme, taille des lettres, cercle, distance
+for i, l in ipairs({ { "NO", "NW" }, { "SO", "SW" }, { "SE", "SE" }, { "NE", "NE" } }) do
+    local fs = ground:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 1)
+    fs.l = l
+    fs:Hide()
+    ground.letters[4 + i] = fs
+end
 local lettersF, lettersR, lettersK
+
+-- premier choix de chaque liste = l'aspect d'origine
+local CHOICES = {
+    color = { { "or", "doré", "gold", 1, 0.82, 0.25 }, { "blanc", "blanc", "white", 1, 1, 1 },
+              { "vert", "vert", "green", 0.35, 1, 0.45 }, { "bleu", "bleu", "blue", 0.35, 0.75, 1 },
+              { "rouge", "rouge", "red", 1, 0.35, 0.3 }, { "violet", "violet", "purple", 0.8, 0.5, 1 },
+              { "classe", "ta classe", "your class" } },
+    shape = { { "rond", "ronde", "round" }, { "carre", "carrée", "square" }, { "losange", "losange", "diamond" },
+              { "octogone", "octogone", "octagon" }, { "demi", "demi-cercle", "half circle" } },
+    lsize = { { 12, "normales", "normal" }, { 15, "grandes", "large" }, { 18, "très grandes", "huge" },
+              { 9, "petites", "small" } },
+    dist = { { "m", "oui", "yes" }, { "temps", "avec le temps", "with time" }, { "non", "non", "no" } },
+}
+local function Choice(kind)
+    local v = DB and DB.arrowFeet and DB.arrowFeet[kind]
+    for i, c in ipairs(CHOICES[kind]) do if c[1] == v then return c, i end end
+    return CHOICES[kind][1], 1
+end
+
+local function Color()
+    local c = Choice("color")
+    if c[1] == "classe" then
+        local _, class = UnitClass("player")
+        local k = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if k then return k.r, k.g, k.b end
+        return 1, 0.82, 0.25
+    end
+    return c[4], c[5], c[6]
+end
+
+-- distance du centre au bord de la forme dans la direction th (1 = le cercle)
+local function Shape(th)
+    local s = Choice("shape")[1]
+    local x, y = math.abs(math.sin(th)), math.abs(math.cos(th))
+    if s == "carre" then return 0.88 / math.max(x, y) end
+    if s == "losange" then return 1.2 / (x + y) end
+    if s == "octogone" then
+        local part = math.pi / 4
+        return math.cos(part / 2) / math.cos((th % part) - part / 2)
+    end
+    return 1
+end
 
 -- La flèche habituelle de TomTom ne disparaît pas vraiment : on la confie à un parent invisible. TomTom
 -- continue ainsi tout son travail (arrivée, point suivant le plus proche...) sans qu'elle se voie ni
@@ -180,19 +232,31 @@ local function UpdateGround()
     if groundRingR ~= R or groundRingK ~= K or arrived or groundArrived ~= arrived then
         local pulse = arrived and (0.55 + 0.45 * math.sin(GetTime() * 6)) or 1
         local moved = groundRingR ~= R or groundRingK ~= K
+        local cr, cg, cb = Color()
+        local show = af.ring ~= false
+        local half = Choice("shape")[1] == "demi"
+        if moved then
+            local plain = Choice("color")[1] == "or"
+            if ground.arrow.SetDesaturated then ground.arrow:SetDesaturated(not plain) end
+            if plain then ground.arrow:SetVertexColor(1, 1, 1) else ground.arrow:SetVertexColor(cr, cg, cb) end
+            ground.dist:SetTextColor(1, 1, 1)
+            if not plain then ground.dist:SetTextColor(cr, cg, cb) end
+        end
         for i, t in ipairs(ground.dots) do
             local th = (i - 1) / GROUND_DOTS * 2 * math.pi
+            t:SetShown(show and not (half and math.cos(th) < -0.1))
             local back = fixed and 0 or (math.cos(th) + 1) / 2   -- 1 = fond de l'anneau (loin), 0 = devant
             if moved then
                 local s = (2.8 - back) * f
                 if fixed then t:SetSize(s * 1.2, s * 1.2) else t:SetSize(s * 1.5, s) end
                 t:ClearAllPoints()
-                t:SetPoint("CENTER", ground, "CENTER", R * math.sin(th), R * K * math.cos(th))
+                local m = Shape(th)
+                t:SetPoint("CENTER", ground, "CENTER", R * m * math.sin(th), R * m * K * math.cos(th))
             end
             if arrived then
                 t:SetColorTexture(0.35, 1, 0.35, (0.95 - 0.4 * back) * pulse)
             else
-                t:SetColorTexture(1, 0.82, 0.25, fixed and 0.8 or (0.65 - 0.35 * back))
+                t:SetColorTexture(cr, cg, cb, fixed and 0.8 or (0.65 - 0.35 * back))
             end
         end
         if moved then ground:SetSize(2 * R + 16, 2 * R * K + 16) end     -- zone saisissable pour glisser la boussole
@@ -203,12 +267,20 @@ local function UpdateGround()
     if DB and DB.hud and DB.hud.groundLetters ~= false and type(facing) == "number" then
         if facing ~= lettersF or R ~= lettersR or K ~= lettersK then
             lettersF, lettersR, lettersK = facing, R, K
+            local which = af.letters or "4"
+            local size = Choice("lsize")[1]
+            local cr, cg, cb = Color()
             for i, fs in ipairs(ground.letters) do
-                local a = (i - 1) * math.pi / 2 - facing
+                local a = (i <= 4 and (i - 1) * math.pi / 2 or (i - 5) * math.pi / 2 + math.pi / 4) - facing
+                local m = Shape(a)
+                fs:SetFont(STANDARD_TEXT_FONT, i <= 4 and size or size - 3, "OUTLINE")
+                if i == 1 then fs:SetTextColor(1, 0.35, 0.2)
+                elseif Choice("color")[1] == "or" then fs:SetTextColor(1, 0.9, 0.6)
+                else fs:SetTextColor(cr, cg, cb) end
                 fs:SetText(T(fs.l[1], fs.l[2]))
                 fs:ClearAllPoints()
-                fs:SetPoint("CENTER", ground, "CENTER", -(R + 11) * math.sin(a), (R * K + 9) * math.cos(a))
-                fs:Show()
+                fs:SetPoint("CENTER", ground, "CENTER", -(R * m + size - 1) * math.sin(a), (R * m * K + size - 3) * math.cos(a))
+                fs:SetShown(i == 1 or (which == "4" and i <= 4) or which == "8")
             end
         end
     elseif lettersF ~= false then
@@ -227,7 +299,8 @@ local function UpdateGround()
             arrowA, arrowR, arrowK = a, R, K
             local W = R
             ground.arrow:ClearAllPoints()
-            ground.arrow:SetPoint("CENTER", ground, "CENTER", -R * math.sin(a), R * K * math.cos(a))
+            local m = Shape(a)
+            ground.arrow:SetPoint("CENTER", ground, "CENTER", -R * m * math.sin(a), R * m * K * math.cos(a))
             if groundResolver then
                 ground.arrow:SetSize(W, W * K)          -- flèche vue de dessus, aplatie comme le sol (boussole : pas aplatie)
                 ground.arrow:SetTexCoord(groundResolver(a))
@@ -237,14 +310,25 @@ local function UpdateGround()
             end
         end
         if not ground.arrow:IsShown() then ground.arrow:Show() end
-        txt = demo and ("|cffffd100" .. T("Réglage", "Tuning") .. "|r") or GroundDistText(dist)
+        local how = Choice("dist")[1]
+        if demo then txt = "|cffffd100" .. T("Réglage", "Tuning") .. "|r"
+        elseif how == "non" then txt = ""
+        else
+            txt = GroundDistText(dist)
+            local speed = how == "temps" and GetUnitSpeed and GetUnitSpeed("player")
+            if CQ.Plain(speed) and type(speed) == "number" and speed > 1 then
+                local s = math.floor(dist / speed + 0.5)
+                txt = txt .. " - " .. (s < 60 and (s .. " s") or string.format("%d min %02d", math.floor(s / 60), s % 60))
+            end
+        end
     end
     if txt ~= distText then
         distText = txt
         ground.dist:SetText(txt)
     end
     -- (capture du 28/12) la distance passait sur le « S » : avec les lettres, elle se place sous elles
-    local low = R * K + (lettersF and 18 or 4)
+    local deep = R * K * (Choice("shape")[1] == "losange" and 1.2 or 1)
+    local low = deep + (lettersF and Choice("lsize")[1] + 6 or 4)
     if distY ~= low then
         distY = low
         ground.dist:ClearAllPoints()
@@ -333,7 +417,7 @@ local function TuneGround(vy, vs, reset)
 end
 
 local tune = CreateFrame("Frame", "ChillQuestGroundTune", UIParent)
-tune:SetSize(190, 156)
+tune:SetSize(190, 300)
 tune:SetPoint("CENTER", UIParent, "CENTER", 210, -40)      -- à droite du personnage
 tune:SetFrameStrata("HIGH")
 tune:SetClampedToScreen(true)
@@ -402,8 +486,73 @@ TuneButton("Monter", "Up", 8, -76, 0.2, 0.2, 0.24, function() TuneGround(1, 0) e
 TuneButton("Descendre", "Down", 98, -76, 0.2, 0.2, 0.24, function() TuneGround(-1, 0) end)
 TuneButton("Plus grand", "Bigger", 8, -100, 0.2, 0.2, 0.24, function() TuneGround(0, 1) end)
 TuneButton("Plus petit", "Smaller", 98, -100, 0.2, 0.2, 0.24, function() TuneGround(0, -1) end)
-TuneButton("Par défaut", "Default", 8, -130, 0.27, 0.27, 0.3, function() TuneGround(0, 0, true) end)
-TuneButton("OK", "OK", 98, -130, 0.18, 0.49, 0.29, function() tune:Hide() end)
+local LETTERS = { { "4", "N O S E", "N W S E" }, { "8", "8 directions", "8 directions" }, { "n", "le nord seul", "north only" },
+                  { "0", "aucune", "none" } }
+local function LettersNow()
+    if DB and DB.hud and DB.hud.groundLetters == false then return 4 end
+    local v = DB and DB.arrowFeet and DB.arrowFeet.letters
+    return v == "8" and 2 or v == "n" and 3 or 1
+end
+
+local styles = {}
+local function PaintStyles()
+    for _, b in ipairs(styles) do b.txt:SetText(b.label()) end
+end
+local function StyleButton(key, y, label, change)
+    local b = CreateFrame("Button", "ChillQuestTune_" .. key, tune)
+    b:SetSize(174, 20)
+    b:SetPoint("TOPLEFT", 8, y)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(0.16, 0.22, 0.3, 0.95)
+    b.txt = b:CreateFontString(nil, "OVERLAY")
+    b.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    b.txt:SetPoint("CENTER")
+    b.label = label
+    b:SetScript("OnClick", function()
+        safe("reglage fleche", function()
+            change()
+            ForgetDrawn()
+            UpdateGround()
+            PaintStyles()
+        end)
+    end)
+    styles[#styles + 1] = b
+end
+local function Next(kind)
+    local _, i = Choice(kind)
+    DB.arrowFeet[kind] = CHOICES[kind][i % #CHOICES[kind] + 1][1]
+end
+local function Label(fr, en, kind)
+    return function()
+        local c = Choice(kind)
+        return T(fr, en) .. " : " .. T(c[2], c[3])
+    end
+end
+StyleButton("color", -130, Label("Couleur", "Color", "color"), function() Next("color") end)
+StyleButton("shape", -154, Label("Forme", "Shape", "shape"), function() Next("shape") end)
+StyleButton("letters", -178, function()
+    local c = LETTERS[LettersNow()]
+    return T("Lettres", "Letters") .. " : " .. T(c[2], c[3])
+end, function()
+    local c = LETTERS[LettersNow() % #LETTERS + 1]
+    DB.hud.groundLetters = c[1] ~= "0"
+    DB.arrowFeet.letters = c[1] ~= "0" and c[1] or nil
+end)
+StyleButton("lsize", -202, Label("Taille des lettres", "Letter size", "lsize"), function() Next("lsize") end)
+StyleButton("ring", -226, function()
+    return T("Cercle", "Circle") .. " : " .. ((DB and DB.arrowFeet.ring == false) and T("non", "no") or T("oui", "yes"))
+end, function() DB.arrowFeet.ring = DB.arrowFeet.ring == false end)
+StyleButton("dist", -250, Label("Distance", "Distance", "dist"), function() Next("dist") end)
+
+TuneButton("Par défaut", "Default", 8, -274, 0.27, 0.27, 0.3, function()
+    local af = DB.arrowFeet
+    af.color, af.shape, af.letters, af.lsize, af.ring, af.dist = nil, nil, nil, nil, nil, nil
+    DB.hud.groundLetters = true
+    TuneGround(0, 0, true)
+    PaintStyles()
+end)
+TuneButton("OK", "OK", 98, -274, 0.18, 0.49, 0.29, function() tune:Hide() end)
 RefreshTune()
 
 local function OpenTune()
@@ -411,6 +560,7 @@ local function OpenTune()
     groundTuning = true
     ForgetDrawn()
     RefreshTune()
+    PaintStyles()
     tune:Show()
     UpdateGround()
 end
@@ -481,6 +631,7 @@ end)
 
 CQ.OnLanguage(function()
     RefreshTune()
+    if DB then PaintStyles() end
     distText = nil                     -- « Arrivé ! » / « Réglage » : réécrits à la prochaine image
 end)
 CQ.GroundCommand = GroundCommand

@@ -1428,7 +1428,7 @@ local function BuildOptions()
     Stepper(p, "Flèche de navigation : taille", "Navigation arrow: size", function() return DB.nav.scale end,
         function(v) DB.nav.scale = v; if ChillQuestNavArrow then ChillQuestNavArrow:SetScale(v) end end, 0.1, 0.5, 2,
         "La flèche qui montre la direction de ta destination (sans TomTom).", "The arrow pointing to your destination (without TomTom).")
-    Action(p, "Régler la flèche (sol / boussole)", "Arrow settings (ground / compass)",
+    Action(p, "Régler la boussole (forme, couleur...)", "Compass settings (shape, color...)",
         Hide(function() CQ.GroundCommand("regler") end),
         "Des boutons pour placer la flèche et choisir sa taille.", "Buttons to place the arrow and choose its size.", true)
 
