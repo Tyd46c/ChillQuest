@@ -9665,6 +9665,18 @@ class IdeesDesListesDAddons(Base):
             self.assertGreater(len(seen), 1, key)
         self.sans_erreur()
 
+    def test_potion_prete_montre_l_objet(self):
+        self.jeu.connexion()
+        self.jeu.run("C_Container.GetContainerNumSlots = function(b) return b == 0 and 1 or 0 end "
+                     "C_Container.GetContainerItemID = function() return 929 end "
+                     "C_Item = C_Item or {} C_Item.GetItemSpell = function() return 'soin', 440 end "
+                     "C_Item.GetItemIconByID = function() return 'fiole' end "
+                     "C_Item.GetItemNameByID = function() return 'Potion de soins' end")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.jeu.run("SIM.ns.PulseShow(440)")
+        self.assertIn("Potion de soins", self.jeu.eval("ChillQuestPulse.name:GetText()"))
+        self.sans_erreur()
+
     def test_equipement_des_autres_joueurs(self):
         self.jeu.run("""
             SIM.inspected = nil

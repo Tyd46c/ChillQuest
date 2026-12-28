@@ -48,9 +48,32 @@ local function Cooldown(id)
     end
 end
 
+-- (vu le 28/12) une potion lance un sort à l'image passe-partout : on montre l'objet (retenu même épuisé)
+local fromItem = {}                    -- [numéro du sort] = { nom, icône } de l'objet qui le lance
+local function ScanBags()
+    local C = C_Container
+    local spellOf = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    local iconOf = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    local nameOf = (C_Item and C_Item.GetItemNameByID) or GetItemInfo
+    if not (C and C.GetContainerNumSlots and C.GetContainerItemID and spellOf and iconOf and nameOf) then return end
+    for bag = 0, 4 do
+        for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+            local item = C.GetContainerItemID(bag, slot)
+            if item then
+                local _, spell = spellOf(item)
+                if spell then fromItem[spell] = { nameOf(item), iconOf(item) } end
+            end
+        end
+    end
+end
+On("PLAYER_ENTERING_WORLD", function() safe("sort prêt", ScanBags) end)
+On("BAG_UPDATE_DELAYED", function() safe("sort prêt", ScanBags) end)
+
 local function Show(id)
     local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)) or ""
     local icon = (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or (GetSpellTexture and GetSpellTexture(id))
+    local it = fromItem[id]
+    if it then name, icon = it[1] or name, it[2] or icon end
     pulse.icon:SetTexture(icon)
     pulse.name:SetText(string.format(T("%s : prêt !", "%s: ready!"), name))
     pulse.shownAt = GetTime()
