@@ -243,10 +243,12 @@ local function UpdateGround()
         distText = txt
         ground.dist:SetText(txt)
     end
-    if distY ~= R * K then
-        distY = R * K
+    -- (capture du 28/12) la distance passait sur le « S » : avec les lettres, elle se place sous elles
+    local low = R * K + (lettersF and 18 or 4)
+    if distY ~= low then
+        distY = low
         ground.dist:ClearAllPoints()
-        ground.dist:SetPoint("TOP", ground, "CENTER", 0, -distY - 4)
+        ground.dist:SetPoint("TOP", ground, "CENTER", 0, -distY)
     end
     if not ground:IsShown() then ground:Show() end
 end
