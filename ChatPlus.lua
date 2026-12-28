@@ -237,9 +237,9 @@ CQ.ListEditor = ListEditor
 
 local function OpenEditor()
     ListEditor({ title = { "Réponses rapides", "Quick replies" },
-        help = { "Une réponse par ligne, 20 au plus. Dans le tchat : son numéro puis Tab.",
-            "One reply per line, 20 at most. In the chat: its number then Tab." },
-        list = QuickList(), max = 20,
+        help = { "Une réponse par ligne, 10 au plus. Dans le tchat : son numéro puis Tab.",
+            "One reply per line, 10 at most. In the chat: its number then Tab." },
+        list = QuickList(), max = 10,
         save = function(list)
             DB.chat.quickList = list
             Print(string.format(T("Réponses rapides : %d enregistrée(s).", "Quick replies: %d saved."), #list))
