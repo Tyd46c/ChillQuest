@@ -103,7 +103,7 @@ local function NewFrame(unit, name, key, point, x, y)
     f:SetScript("OnEnter", function(self)
         if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, self) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT") end
         if GameTooltip.SetUnit then pcall(GameTooltip.SetUnit, GameTooltip, self.unit) end
-        GameTooltip:AddLine(T("Maj + glisser : déplacer (hors combat)", "Shift + drag: move (out of combat)"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(T("Ancre au coin : déplacer (hors combat)", "Corner anchor: move (out of combat)"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)

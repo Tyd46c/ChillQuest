@@ -45,7 +45,7 @@ main:SetScript("OnDragStart", function(self)
     if self.inClock or not (IsAltKeyDown and IsAltKeyDown()) then return end
     self:StartMoving()
 end)
-if CQ.Movable then CQ.Movable(main, "minibag") end
+if CQ.Movable then CQ.Movable(main, "minibag") CQ.Grip(main, "minibag") end
 
 local tray = CreateFrame("Frame", "ChillQuestMinibagTray", main)
 tray:SetFrameStrata("HIGH")
@@ -154,6 +154,7 @@ local function Dock()
     local want = DB.minibag.clock ~= false and clock ~= nil
     if want then
         main.inClock = true
+        if main.cqGrip then main.cqGrip:Hide() end
         main:SetParent(clock)
         main:SetFrameStrata(clock:GetFrameStrata())
         main:SetFrameLevel((clock:GetFrameLevel() or 1) + 5)
@@ -165,6 +166,7 @@ local function Dock()
         main:RegisterForDrag()                       -- pas de déplacement : sa place est dans l'horloge
     elseif main.inClock then
         main.inClock = nil
+        if main.cqGrip then main.cqGrip:Show() end
         main:SetParent(UIParent)
         main:SetFrameStrata("MEDIUM")
         main:SetSize(22, 22)

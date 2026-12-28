@@ -260,6 +260,7 @@ rangeFrame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     SavePos(self, DB.range)
 end)
+if CQ.Grip then CQ.Grip(rangeFrame) end
 
 -- la mesure, 5 fois par seconde, seulement quand une cible existe (cadre caché sinon : le jeu n'appelle
 -- pas OnUpdate d'un cadre caché, le cadre de portée ne coûte donc rien sans cible)

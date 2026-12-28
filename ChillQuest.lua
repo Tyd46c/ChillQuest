@@ -823,18 +823,29 @@ end
 -- (28/12, « plus simple que des raccourcis clavier ») : une petite ancre au coin ; on la tient, on déplace,
 -- on lâche. Alt + glisser marche toujours.
 local function Grip(frame, key)
+    if frame.cqGrip then return end
+    local function Release()
+        if not frame.cqDragging then return end
+        frame.cqDragging = nil
+        local stop = frame:GetScript("OnDragStop")
+        if stop then stop(frame) elseif key then Drop(frame, key) end
+    end
+    local function Shown() return not Frozen() and not frame.inClock end
     local g = CreateFrame("Button", nil, frame)
     g:SetSize(14, 14)
     g:SetPoint("CENTER", frame, "TOPLEFT", 0, 0)
     if frame.GetFrameLevel then g:SetFrameLevel((frame:GetFrameLevel() or 1) + 10) end
+    g.bg = g:CreateTexture(nil, "BACKGROUND")              -- visible même sur un fond clair
+    g.bg:SetAllPoints()
+    g.bg:SetColorTexture(0.05, 0.05, 0.08, 0.85)
     g.dot = g:CreateTexture(nil, "OVERLAY")
     g.dot:SetAllPoints()
     g.dot:SetTexture("Interface\\CURSOR\\UI-Cursor-Move")
-    g:SetAlpha(0.6)
+    g:SetAlpha(0.8)
     g:SetScript("OnMouseDown", function(_, button)
-        if (button == nil or button == "LeftButton") and not Frozen() then Start(frame) end
+        if (button == nil or button == "LeftButton") and Shown() then Start(frame) end
     end)
-    g:SetScript("OnMouseUp", function() if frame.cqDragging then Drop(frame, key) end end)
+    g:SetScript("OnMouseUp", Release)
     g:SetScript("OnEnter", function(self)
         self:SetAlpha(1)
         if not GameTooltip then return end
@@ -843,9 +854,12 @@ local function Grip(frame, key)
             or T("Maintiens le clic pour déplacer", "Hold the click to move"), 1, 0.82, 0)
         GameTooltip:Show()
     end)
-    g:SetScript("OnLeave", function(self) self:SetAlpha(0.6) if GameTooltip then GameTooltip:Hide() end end)
-    g:SetShown(not Frozen())
-    if frame.HookScript then frame:HookScript("OnShow", function() g:SetShown(not Frozen()) end) end
+    g:SetScript("OnLeave", function(self) self:SetAlpha(0.8) if GameTooltip then GameTooltip:Hide() end end)
+    g:SetShown(Shown())
+    if frame.HookScript then
+        frame:HookScript("OnShow", function() g:SetShown(Shown()) end)
+        frame:HookScript("OnHide", Release)
+    end
     frame.cqGrip = g
 end
 

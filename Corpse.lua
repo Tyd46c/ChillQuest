@@ -51,6 +51,7 @@ corpseUi:Hide()
 local corpsePosApplied, corpseLastD, corpseTrend, corpseAnnounced
 corpseUi:SetScript("OnDragStart", function(self) if not DB.clock.locked then self:StartMoving() end end)
 corpseUi:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePos(self, DB.corpseUi) end)
+if CQ.Grip then CQ.Grip(corpseUi) end
 
 local function CorpseVerdict(d)
     if d <= CORPSE_RANGE then return T("Ressuscitable !", "Can resurrect!"), "55ff55" end

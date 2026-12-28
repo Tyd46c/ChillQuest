@@ -7519,6 +7519,17 @@ class AbandonDesQuetesGrises(Base):
         self.assertIsNotNone(self.jeu.eval("ChillQuestDB.pos.actions"))
         self.sans_erreur()
 
+    def test_ancre_sur_l_horloge(self):
+        self.jeu.connexion()
+        self.jeu.run("""local c = ChillQuestClock
+            c.StartMoving = function() SIM.moving = true end
+            c.StopMovingOrSizing = function() SIM.moving = false end
+            c.cqGrip:GetScript("OnMouseDown")(c.cqGrip, "LeftButton")
+            c.cqGrip:GetScript("OnMouseUp")(c.cqGrip)""")
+        self.assertIs(self.jeu.eval("SIM.moving"), False)
+        self.assertIsNone(self.jeu.eval("ChillQuestClock.cqDragging"))
+        self.sans_erreur()
+
     def test_suivi_replie(self):
         journal_gris(self.jeu)
         self.jeu.connexion()

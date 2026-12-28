@@ -333,6 +333,7 @@ local function DropClock(self)
     SavePos(self, DB.clock)
 end
 clock:SetScript("OnDragStop", DropClock)
+if CQ.Grip then CQ.Grip(clock) end
 CQ.On("PLAYER_REGEN_ENABLED", function() if clockPending then DropClock(clock) end end)
 clock:SetScript("OnMouseUp", function(_, btn)
     if btn == "RightButton" then

@@ -309,6 +309,7 @@ nextBtn:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     SavePos(self, DB.nextq)
 end)
+if CQ.Grip then CQ.Grip(nextBtn) end
 
 ------------------------------------------------------------------ TomTom : parcours vers la quête
 local wp = {}   -- notre point : uid, questID, mapID, x, y

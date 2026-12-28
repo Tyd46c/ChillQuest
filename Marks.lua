@@ -50,6 +50,7 @@ bar:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     if DB then CQ.SavePos(self, DB.marks) end
 end)
+if CQ.Grip then CQ.Grip(bar) end
 
 local function Hover(btn, title, l1, l2)
     btn:SetScript("OnEnter", function(self)
