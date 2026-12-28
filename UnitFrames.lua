@@ -93,7 +93,7 @@ local function NewFrame(unit, name, key, point, x, y)
 
     -- Maj + glisser (ou Alt Gr), hors combat seulement (un cadre sécurisé ne bouge pas en combat). Pas Alt seul :
     -- Alt + clic sur un portrait, c'est le ping, qui prenait le dessus (vu le 20/12)
-    if CQ.Movable then CQ.Movable(f, key) end
+    if CQ.Movable then CQ.Movable(f, key) CQ.Grip(f, key) end     -- avec l'ancre, pas besoin de Maj
     local start = f:GetScript("OnDragStart")
     f:SetScript("OnDragStart", function(self)
         local shift = IsShiftKeyDown and IsShiftKeyDown()

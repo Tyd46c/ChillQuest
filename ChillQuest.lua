@@ -995,7 +995,7 @@ CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, 
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin, CQ.Discreet = SavePos, ApplyPos, MakeButton, Skin, Discreet
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo
 CQ.On, CQ.UseDB, CQ.AddOnLoaded = On, UseDB, AddOnLoaded
-CQ.Movable, CQ.PlaceSaved, CQ.ApplyLanguage = Movable, PlaceSaved, ApplyLanguage
+CQ.Grip, CQ.Movable, CQ.PlaceSaved, CQ.ApplyLanguage = Grip, Movable, PlaceSaved, ApplyLanguage
 -- « Positions par défaut » : oublie les places gardées et remet chaque cadre à sa place d'origine
 CQ.ResetMovables = function()
     if type(ChillQuestDB) == "table" then ChillQuestDB.pos = {} end
