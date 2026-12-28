@@ -1,7 +1,7 @@
 -- ChillQuest - compte à rebours de groupe (idée du 21/12, la partie la plus simple de DBM et BigWigs) :
 -- en groupe, un petit bouton « Pull » : un clic lance un décompte de 10 secondes pour tout le groupe avant
 -- d'attaquer le boss ; clic droit : l'annule. Le décompte du jeu (C_PartyInfo.DoCountdown) s'affiche chez
--- tout le monde, même sans addon ; sans lui, ChillQuest écrit le décompte dans le tchat du groupe.
+-- tout le monde, même sans addon ; sans lui, ChillQuest prépare une ligne dans le tchat du groupe.
 -- Rien à l'écran quand tu es seul. Glisser pour le déplacer.
 local ADDON, CQ = ...
 local C_Timer = CQ.Timer        -- garde « message automatique » (tchat silencieux)
@@ -25,18 +25,10 @@ btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 btn:Hide()
 CQ.Movable(btn, "pull")
 
--- décompte écrit dans le tchat (quand le jeu n'a pas le sien) : 10, 5, 3, 2, 1, puis « Go »
-local ticket = 0
-local function ChatCountdown(sec)
-    ticket = ticket + 1
-    local mine = ticket
-    local say = function(msg) if mine == ticket then pcall(SendChatMessage, msg, Channel()) end end
-    say(string.format(T("Pull dans %d s", "Pull in %d s"), sec))
-    for _, at in ipairs({ 5, 3, 2, 1 }) do
-        if at < sec then C_Timer.After(sec - at, function() say(tostring(at)) end) end
-    end
-    C_Timer.After(sec, function() say(T(">> Go ! <<", ">> Go! <<")) end)
-end
+-- sans le décompte du jeu : un addon n'a pas le droit d'écrire tout seul dans le tchat (vu le 28/12),
+-- la ligne est préparée et Entrée l'envoie
+local prepared = false
+local function Prepare(msg) if CQ.ChatSend then CQ.ChatSend(msg, Channel()) end end
 
 local function Start()
     if not InGroup() then Print(T("Le compte à rebours sert en groupe.", "The countdown is for groups.")) return end
@@ -45,15 +37,16 @@ local function Start()
         local ok = pcall(C_PartyInfo.DoCountdown, sec)
         if ok then return "game" end
     end
-    ChatCountdown(sec)
+    prepared = true
+    Prepare(string.format(T("Pull dans %d s", "Pull in %d s"), sec))
     return "chat"
 end
 
 local function Cancel()
     if C_PartyInfo and C_PartyInfo.DoCountdown then pcall(C_PartyInfo.DoCountdown, 0) end
-    if ticket > 0 then
-        ticket = ticket + 1        -- les messages encore prévus ne partiront pas
-        pcall(SendChatMessage, T("Pull annulé", "Pull cancelled"), Channel())
+    if prepared then
+        prepared = false
+        Prepare(T("Pull annulé", "Pull cancelled"))
     end
 end
 CQ.PullStart, CQ.PullCancel = Start, Cancel

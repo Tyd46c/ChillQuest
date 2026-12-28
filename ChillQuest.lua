@@ -1018,6 +1018,19 @@ end
 CQ.Lang = function() return LANG end
 CQ.LANGS, CQ.LANG_NAMES = LANGS, LANG_NAMES
 CQ.defaults, CQ.Print, CQ.safe, CQ.Toast, CQ.ToastFrame = defaults, Print, safe, Toast, toast
+-- un rappel utile qui arrive tout seul : à l'écran si le tchat est silencieux, sinon dans le tchat
+do
+    local lines, lineAt = nil, -10
+    CQ.Notify = function(msg)
+        if auto and not (type(ChillQuestDB) == "table" and ChillQuestDB.quietChat == false) then
+            lines = (GetTime() - lineAt < 1 and lines) and (lines .. "\n" .. msg) or msg     -- plusieurs d'un coup
+            lineAt = GetTime()
+            Toast(lines)
+        else
+            Print(msg)
+        end
+    end
+end
 CQ.FmtDur, CQ.TrendText, CQ.Tip, CQ.TipHide, CQ.Money = FmtDur, TrendText, Tip, TipHide, Money
 CQ.SavePos, CQ.ApplyPos, CQ.MakeButton, CQ.Skin, CQ.Discreet = SavePos, ApplyPos, MakeButton, Skin, Discreet
 CQ.TomTomOK, CQ.PlayerPos, CQ.DistanceTo = TomTomOK, PlayerPos, DistanceTo

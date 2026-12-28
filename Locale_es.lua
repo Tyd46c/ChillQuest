@@ -162,7 +162,6 @@ CQ.L.es = {
     ["5 raw meats or fish: an icon opens the profession."] = "5 carnes o pescados crudos: un icono abre la profesión.",
     ["< Previous"] = "< Anterior",
     ["<- you are here"] = "<- estás aquí",
-    [">> Go! <<"] = ">> ¡Vamos! <<",
     ["A bigger bag is in your bags"] = "Hay una bolsa más grande en tus bolsas",
     ["A blue frame flashes around your portrait when your mana is critical."] = "Un marco azul parpadea alrededor de tu retrato cuando tu maná es crítico.",
     ["A button for 30 seconds; nothing is sent without a click."] = "Un botón durante 30 segundos; no se envía nada sin clic.",

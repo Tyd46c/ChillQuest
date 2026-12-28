@@ -476,7 +476,7 @@ On("PLAYER_CAMPING", function()
         if not On_("camp") or not IsResting or IsResting() then return end
         local cap = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
         if (UnitLevel("player") or 1) >= cap then return end
-        Print("|cffffd100" .. T("Tu n'es pas dans une auberge ni une ville : ton XP reposée montera 4 fois moins vite.",
+        CQ.Notify("|cffffd100" .. T("Tu n'es pas dans une auberge ni une ville : ton XP reposée montera 4 fois moins vite.",
             "You are not in an inn or a city: your rested XP will build 4 times slower.") .. "|r")
     end)
 end)
@@ -526,7 +526,7 @@ local function SkillReminder()
     end
     if #late == 0 then return end
     DB.assist.skillWarned = lvl
-    Print("|cffffd100" .. T("Compétence d'arme en retard : ", "Weapon skill lagging behind: ") .. table.concat(late, ", ")
+    CQ.Notify("|cffffd100" .. T("Compétence d'arme en retard : ", "Weapon skill lagging behind: ") .. table.concat(late, ", ")
         .. T(". Frappe un peu avec : sinon tes coups ratent plus souvent.", ". Hit things with it a bit: otherwise you miss more often.") .. "|r")
 end
 CQ.SkillReminder = function() safe("compétences", SkillReminder) end
@@ -638,7 +638,7 @@ local function ProfTick()
         local at = (DB.profCD[Char()] or {})[e.fr]
         if at then
             if at <= time() and notified[e.fr] == false then
-                Print("|cff55ff55" .. string.format(T("%s : de nouveau prête !", "%s: ready again!"), T(e.fr, e.en)) .. "|r")
+                CQ.Notify("|cff55ff55" .. string.format(T("%s : de nouveau prête !", "%s: ready again!"), T(e.fr, e.en)) .. "|r")
             end
             notified[e.fr] = at <= time()
         end

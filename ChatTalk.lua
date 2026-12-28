@@ -46,6 +46,16 @@ local function Cut(s, n) if #s > n then return s:sub(1, n - 3) .. "..." end retu
 local SLASH = { SAY = "/s", PARTY = "/p", RAID = "/raid", GUILD = "/g", INSTANCE_CHAT = "/i" }
 local function Send(text, chatType, target)
     if type(text) ~= "string" or text == "" then return end
+    if chatType == "WHISPER" and type(target) == "string" and target:find(" ", 1, true) then
+        local tell = ChatFrame_SendTell or (ChatFrameUtil and ChatFrameUtil.SendTell)
+        if tell then
+            tell(target)
+            local active = ChatEdit_GetActiveWindow or (ChatFrameUtil and ChatFrameUtil.GetActiveWindow)
+            local box = active and active()
+            if box then box:Insert(text) end
+            return
+        end
+    end
     local cmd = SLASH[chatType]
     if chatType == "WHISPER" and target then cmd = "/w " .. target
     elseif chatType == "CHANNEL" and target then cmd = "/" .. target end

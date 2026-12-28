@@ -76,7 +76,7 @@ local function Enter(name)
         elseif n == LIMIT - 1 then
             msg = msg .. " |cffffd100" .. T("Plus qu'une place.", "Only one slot left.") .. "|r"
         end
-        Print(msg)
+        if n >= LIMIT - 1 then CQ.Notify(msg) else Print(msg) end
     end
     if not run or run.name ~= name then
         run = { name = name, start = time(), money = GetMoney() or 0, xp = 0, lastXP = UnitXP("player") or 0, lastMax = UnitXPMax("player") or 0 }
@@ -116,7 +116,7 @@ C_Timer.NewTicker(60, function()
     if n >= LIMIT then full = true
     elseif full then
         full = false
-        Print(T("Une place de donjon s'est libérée.", "A dungeon slot is free again."))
+        CQ.Notify(T("Une place de donjon s'est libérée.", "A dungeon slot is free again."))
     end
 end)
 

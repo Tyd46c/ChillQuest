@@ -9624,19 +9624,33 @@ class IdeesDesListesDAddons(Base):
         self.assertFalse(self.jeu.eval("ChillQuestPull:IsShown()"))
         self.sans_erreur()
 
-    def test_pull_sans_decompte_du_jeu_passe_par_le_tchat(self):
-        self.jeu.run("SIM.said = {} SendChatMessage = function(m, ch) table.insert(SIM.said, ch .. ':' .. m) end")
+    def test_pull_sans_decompte_du_jeu_prepare_la_ligne(self):
         self.jeu.connexion()
-        self.jeu.run("SIM.group = true")
+        self.jeu.run("SIM.group = true SIM.said = {} ChatEdit_GetActiveWindow = function() end "
+                     "ChatFrame_OpenChat = function(line) table.insert(SIM.said, line) end")
         self.jeu.run("ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'LeftButton')")
         self.jeu.sim.advance(11)
-        said = self.jeu.eval("table.concat(SIM.said, '|')")
-        self.assertEqual(said, "PARTY:Pull dans 10 s|PARTY:5|PARTY:3|PARTY:2|PARTY:1|PARTY:>> Go ! <<")
-        self.jeu.run("SIM.said = {} ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'LeftButton')")
-        self.jeu.sim.advance(2)
         self.jeu.run("ChillQuestPull:GetScript('OnClick')(ChillQuestPull, 'RightButton')")
-        self.jeu.sim.advance(10)
-        self.assertEqual(self.jeu.eval("table.concat(SIM.said, '|')"), "PARTY:Pull dans 10 s|PARTY:Pull annulé")
+        self.assertEqual(self.jeu.eval("table.concat(SIM.said, '|')"), "/p Pull dans 10 s|/p Pull annulé")
+        self.sans_erreur()
+
+    def test_chuchotement_a_un_pseudo_en_deux_mots(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.box = { Insert = function(self, t) self.text = t end } "
+                     "ChatFrame_SendTell = function(n) SIM.tell = n end "
+                     "ChatEdit_GetActiveWindow = function() return SIM.box end "
+                     "SIM.ns.ChatSend('Salut', 'WHISPER', 'Dontworry Bigboy')")
+        self.assertEqual(self.jeu.eval("SIM.tell"), "Dontworry Bigboy")
+        self.assertEqual(self.jeu.eval("SIM.box.text"), "Salut")
+        self.sans_erreur()
+
+    def test_rappel_a_l_ecran_quand_le_tchat_est_silencieux(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.quietChat = nil")
+        self.jeu.sortie()
+        self.jeu.run("SIM.ns.Auto(function() SIM.ns.Notify('recharge prete') end)()")
+        self.assertNotIn("recharge prete", self.jeu.sortie())
+        self.assertIn("recharge prete", self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"))
         self.sans_erreur()
 
     def test_equipement_des_autres_joueurs(self):

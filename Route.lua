@@ -841,7 +841,8 @@ local function PrintReminders(level, onlyNew)
             if (onlyNew and r[1] == level) or (not onlyNew and level >= r[1] and level <= r[2]) then
                 local show, text = Reminder(r)
                 if show then
-                    Print(T("Route : ", "Route: ") .. text)
+                    local say = onlyNew and CQ.Notify or Print        -- niveau gagné : rappel à voir
+                    say(T("Route : ", "Route: ") .. text)
                     printed = true
                 end
             end
