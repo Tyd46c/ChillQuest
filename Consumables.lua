@@ -176,6 +176,13 @@ local function Button(i)
     b.count = b:CreateFontString(nil, "OVERLAY")
     b.count:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
     b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    -- la recharge (vu le 28/12 : après une potion, rien ne disait quand reboire)
+    local ok, cd = pcall(CreateFrame, "Cooldown", nil, b, "CooldownFrameTemplate")
+    if ok and cd then
+        cd:SetAllPoints()
+        if cd.SetHideCountdownNumbers then pcall(cd.SetHideCountdownNumbers, cd, false) end
+        b.cooldown = cd
+    end
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         if self.item then GameTooltip:SetItemByID(self.item) elseif self.spell then GameTooltip:SetSpellByID(self.spell) end
@@ -184,6 +191,22 @@ local function Button(i)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     buttons[i] = b
     return b
+end
+
+-- permis en combat : la roue n'est pas un bouton protégé ; valeurs passées telles quelles au jeu
+local function Cooldowns()
+    local get = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    if not get then return end
+    for _, b in ipairs(buttons) do
+        if b.cooldown then
+            if b.item and b:IsShown() then
+                local ok, start, duration = pcall(get, b.item)
+                if ok then pcall(b.cooldown.SetCooldown, b.cooldown, start, duration) end
+            else
+                pcall(b.cooldown.SetCooldown, b.cooldown, 0, 0)
+            end
+        end
+    end
 end
 
 local dirty = false
@@ -250,6 +273,7 @@ local function Refresh()
     for i = #list + 1, #buttons do buttons[i]:Hide() end
     bar:SetWidth(math.max(FIRST + SIZE, x - GAP) + PAD)
     bar:SetShown(#list > 0)
+    Cooldowns()
 end
 CQ.UpdateConsBar = function() safe("consommables", Refresh) end
 
@@ -257,7 +281,12 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
+pcall(ev.RegisterEvent, ev, "BAG_UPDATE_COOLDOWN")
 ev:SetScript("OnEvent", CQ.Auto(function(_, event)
+    if event == "BAG_UPDATE_COOLDOWN" then
+        if bar:IsShown() then safe("consommables", Cooldowns) end
+        return
+    end
     if event == "PLAYER_REGEN_ENABLED" and not dirty then return end
     CQ.UpdateConsBar()
 end))
