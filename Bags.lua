@@ -408,6 +408,7 @@ local function NewButton(v, bag, slot)
     b.cqUp:SetSize(14, 14)
     b.cqUp:SetPoint("TOPRIGHT", -1, -1)
     b.cqUp:SetTexture("Interface\\Buttons\\UI-MicroStream-Green")
+    b.cqUp:SetTexCoord(0, 1, 1, 0)        -- (capture du 28/12) l'image pointe vers le bas : retournée
     b.cqUp:Hide()
     -- cadenas : objet verrouillé (jamais vendu par ChillQuest, ni d'un clic droit chez le marchand)
     -- petit badge net en bas à gauche (seul coin libre : niveau, flèche et quantité prennent les autres),
