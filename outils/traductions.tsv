@@ -2394,3 +2394,7 @@ Arrow at the top of the screen: size	Pfeil oben am Bildschirm: Größe	Flecha ar
 The arrow at the top of the screen (without TomTom). No effect while the compass is on.	Der Pfeil oben am Bildschirm (ohne TomTom). Ohne Wirkung, solange der Kompass an ist.	La flecha arriba de la pantalla (sin TomTom). Sin efecto mientras la brújula está activada.	La freccia in alto sullo schermo (senza TomTom). Senza effetto con la bussola accesa.	A seta no topo da tela (sem TomTom). Sem efeito enquanto a bússola está ligada.	
 vs worn item	zum getragenen Teil	que lo equipado	rispetto a quello indossato	que o item equipado	
 %s score	Wertung %s	Nota %s	Voto %s	Nota %s	
+Sold by: 	Verkauft von: 	Lo vende: 	Venduto da: 	Vendido por:	
+Drops from: 	Beute von: 	Lo suelta: 	Lasciato da: 	Cai de:	
+Tooltip: where to get an item	Tooltip: wo man einen Gegenstand bekommt	Descripción: dónde conseguir un objeto	Descrizione: dove trovare un oggetto	Dica: onde conseguir um item	
+Reagents, consumables...: who sells it and what drops it (what you have seen, and Questie).	Reagenzien, Verbrauchsgüter...: wer es verkauft und wer es fallen lässt (selbst gesehen und Questie).	Componentes, consumibles...: quién lo vende y quién lo suelta (lo que has visto, y Questie).	Reagenti, consumabili...: chi li vende e chi li lascia (ciò che hai visto, e Questie).	Componentes, consumíveis...: quem vende e quem deixa cair (o que viste, e o Questie).	

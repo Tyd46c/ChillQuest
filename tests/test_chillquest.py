@@ -9677,6 +9677,25 @@ class IdeesDesListesDAddons(Base):
         self.assertIn("Potion de soins", self.jeu.eval("ChillQuestPulse.name:GetText()"))
         self.sans_erreur()
 
+    def test_ou_se_procurer_un_objet(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            GetMerchantNumItems = function() return 1 end
+            GetMerchantItemID = function() return 17056 end
+            UnitName = function() return "Marchande Lila" end
+            GetRealZoneText = function() return "Forlorn" end
+        """)
+        self.jeu.sim.fire("MERCHANT_SHOW")
+        self.assertEqual(self.jeu.eval("(SIM.ns.ItemWhere(17056))"), "Marchande Lila (Forlorn)")
+        self.jeu.run("""
+            C_Item = C_Item or {} C_Item.GetItemInfoInstant = function() return 1, "", "", "", "", 7 end
+            SIM.lines = {}
+            SIM.ns.AddWhereLines({ AddLine = function(_, t) table.insert(SIM.lines, t) end, Show = function() end },
+                                 { id = 17056 })
+        """)
+        self.assertIn("Marchande Lila", self.jeu.eval("table.concat(SIM.lines, '|')"))
+        self.sans_erreur()
+
     def test_equipement_des_autres_joueurs(self):
         self.jeu.run("""
             SIM.inspected = nil

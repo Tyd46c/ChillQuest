@@ -1938,6 +1938,10 @@ local function BuildOptions()
     Heading(p, "Familier et infobulles", "Pet and tooltips")
     Mod(p, "pet")
     Mod(p, "questtip")
+    Toggle(p, "Infobulle : où se procurer un objet", "Tooltip: where to get an item", function() return DB.whereTip ~= false end,
+        function(v) DB.whereTip = v end,
+        "Composants, consommables... : qui le vend et sur quoi il tombe (ce que tu as vu, et Questie).",
+        "Reagents, consumables...: who sells it and what drops it (what you have seen, and Questie).")
     Heading(p, "Danger", "Danger")
     Mod(p, "danger")
     Toggle(p, "Sors de là : son", "Get out: sound", function() return DB.danger.sound end, function(v) DB.danger.sound = v end,
