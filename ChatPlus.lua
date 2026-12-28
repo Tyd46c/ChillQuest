@@ -312,19 +312,18 @@ local function PaintTo()
     local cur = Dest(list)
     toBar.title:SetText(cur.type and T("Un clic sur une phrase l'envoie à :", "A click on a line sends it to:")
         or T("Où envoyer ta phrase ?", "Where to send your line?"))
+    -- les canaux ont un nom long : boutons plus larges ; on passe à la ligne quand la place manque
+    local x, row = 0, 0
     for i, d in ipairs(list) do
         local b = toButtons[i]
         if not b then
             b = CreateFrame("Button", "ChillQuestQuickTo" .. i, toBar)
-            b:SetSize(74, 20)
-            b:SetPoint("TOPLEFT", ((i - 1) % 3) * 77, -16 - math.floor((i - 1) / 3) * 22)
             b.bg = b:CreateTexture(nil, "BACKGROUND")
             b.bg:SetAllPoints()
             b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
             b.txt = b:CreateFontString(nil, "OVERLAY")
             b.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
             b.txt:SetPoint("CENTER")
-            b.txt:SetWidth(70)
             b.txt:SetWordWrap(false)
             b:SetScript("OnClick", function(self)
                 DB.chat.quickTo = self.key
@@ -332,13 +331,20 @@ local function PaintTo()
             end)
             toButtons[i] = b
         end
+        local w = d.type == "CHANNEL" and 113 or 74
+        if x + w > 230 then x, row = 0, row + 1 end
+        b:SetSize(w, 20)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", x, -21 - row * 22)          -- sous la croix de fermeture
+        b.txt:SetWidth(w - 4)
+        x = x + w + 3
         b.key = d.key
         b.txt:SetText(d.label)
-        if d == cur then b.bg:SetColorTexture(0.65, 0.5, 0.1, 0.9) else b.bg:SetColorTexture(1, 1, 1, 0.1) end
+        if d == cur then b.bg:SetColorTexture(0.15, 0.45, 0.2, 1) else b.bg:SetColorTexture(1, 1, 1, 0.1) end
         b:Show()
     end
     for i = #list + 1, #toButtons do toButtons[i]:Hide() end
-    local height = 18 + math.ceil(#list / 3) * 22
+    local height = 23 + (row + 1) * 22
     toBar:SetHeight(height)
     return height + 4
 end
