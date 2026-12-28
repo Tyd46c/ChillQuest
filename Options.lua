@@ -1531,7 +1531,7 @@ local function BuildOptions()
         "Whispered \"portal Ironforge\" or \"water\": an icon casts, invites and answers.")
     Helper(p, "roll", "Tirage de butin : mieux que le mien ?", "Loot roll: better than mine?",
         "Pendant Besoin / Cupidité. Le choix reste le tien.", "During Need / Greed. The choice is still yours.")
-    Helper(p, "ready", "En groupe : à refaire avant le donjon", "In a group: what to fix before the dungeon",
+    Helper(p, "ready", "En entrant dans un donjon : ce qu'il manque", "Entering a dungeon: what is missing",
         "Réparation, place dans les sacs, eau, composants.", "Repair, bag space, water, reagents.")
     Helper(p, "ding", "Niveau gagné : proposer de le dire à la guilde", "Level up: offer to tell the guild",
         "Un bouton pendant 30 secondes ; rien ne part sans clic.", "A button for 30 seconds; nothing is sent without a click.")

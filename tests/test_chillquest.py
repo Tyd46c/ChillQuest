@@ -7413,8 +7413,13 @@ class EntreJoueurs(Base):
         self.jeu.sim.fire("GROUP_ROSTER_UPDATE")
         self.jeu.run("SIM.groupe = true")
         self.jeu.sim.fire("GROUP_ROSTER_UPDATE")
+        self.assertFalse(self.jeu.eval("ChillQuestReadyCard:IsShown()"))     # rejoindre un groupe : rien
+        self.jeu.run("IsInInstance = function() return true, 'party' end")
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD")
+        self.jeu.sim.advance(6)
         self.assertTrue(self.jeu.eval("ChillQuestReadyCard:IsShown()"))
         self.assertIn("10 %", self.jeu.eval("ChillQuestReadyCard.txt:GetText()"))
+        self.jeu.sim.advance(181)
         self.assertEqual(self.jeu.eval("ChillQuestDB.mates.Ana.n"), 1)
         self.jeu.run("SIM.ns.MatesToggle()")
         self.assertTrue(self.jeu.eval("ChillQuestMates:IsShown()"))

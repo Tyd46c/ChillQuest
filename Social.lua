@@ -209,7 +209,6 @@ local function Missing()
     return out
 end
 CQ.ReadyMissing = Missing
-local grouped = nil
 local function Ready()
     if not On_("ready") or Busy() then return end
     local out = Missing()
@@ -301,26 +300,38 @@ local function Meet()
                 CQ.Toast(string.format(T("Tu as déjà groupé avec %s (%d fois).", "You've grouped with %s before (%d times)."), name, m.n)
                     .. (m.note and (" " .. m.note) or ""))
             end
-            m = m or { n = 0 }
-            m.n, m.last = m.n + 1, time()
-            DB.mates[name] = m
+            -- compté après 3 min ensemble : un groupe pour changer de couche ne fait pas un compagnon
+            local token = {}
+            seen[name] = token
+            C_Timer.After(180, function()
+                if seen[name] ~= token then return end          -- le groupe a été quitté entre-temps
+                for j = 1, 4 do
+                    local other = UnitName("party" .. j)
+                    if other and Plain(other) and other == name then
+                        local k = DB.mates[name] or { n = 0 }
+                        k.n, k.last = k.n + 1, time()
+                        DB.mates[name] = k
+                        return
+                    end
+                end
+            end)
         end
     end
 end
 On("GROUP_ROSTER_UPDATE", function()
-    local now = (IsInGroup and IsInGroup()) and true or false
-    if now then
+    if IsInGroup and IsInGroup() then
         safe("compagnons", Meet)
-        if grouped == false and not (IsInRaid and IsInRaid()) then safe("donjon", Ready) end
     else
         seen = {}
     end
-    grouped = now
 end)
 On("PLAYER_ENTERING_WORLD", function()
-    grouped = (IsInGroup and IsInGroup()) and true or false
-    if grouped then                    -- déjà groupé (rechargement, entrée d'instance) : pas compté deux fois
-        for i = 1, 4 do local n = UnitName("party" .. i) if n and Plain(n) then seen[n] = true end end
+    -- « avant le donjon » : seulement en y entrant, pas dès qu'on rejoint un groupe pour quêter (vu le 28/12)
+    local inside, kind
+    if IsInInstance then inside, kind = IsInInstance() end
+    if inside and kind == "party" then C_Timer.After(5, function() safe("donjon", Ready) end) end
+    if IsInGroup and IsInGroup() then  -- déjà groupé (rechargement, entrée d'instance) : pas compté deux fois
+        for i = 1, 4 do local n = UnitName("party" .. i) if n and Plain(n) then seen[n] = seen[n] or true end end
     end
 end)
 
