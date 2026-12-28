@@ -1893,6 +1893,10 @@ local function BuildOptions()
     Toggle(p, "Plantes et filons : minicarte", "Herbs and veins: minimap", function() return DB.gather.mini ~= false end,
         function(v) DB.gather.mini = v; CQ.GatherRefresh() end,
         "Les plantes et filons déjà récoltés apparaissent aussi sur la minicarte.", "Herbs and veins you already gathered also show on the minimap.")
+    Toggle(p, "Plantes et filons : repères creux", "Herbs and veins: hollow markers", function() return DB.gather.hollow ~= false end,
+        function(v) DB.gather.hollow = v; CQ.GatherRefresh() end,
+        "OUI : un anneau (vert : plante, orange : filon), on voit au milieu si elle est là. NON : une image.",
+        "YES: a ring (green: herb, orange: vein), you can see in the middle if it is there. NO: a picture.")
     Stepper(p, "Plantes et filons : points sur la minicarte", "Herbs and veins: minimap points", function() return DB.gather.miniMax or 15 end,
         function(v) DB.gather.miniMax = v; CQ.GatherRefresh() end, 5, 5, 40,
         "Seulement les plus proches, ce nombre au plus (celles cueillies il y a moins de 10 min restent très pâles).",

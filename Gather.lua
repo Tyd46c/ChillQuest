@@ -325,6 +325,7 @@ end
 local miniMap, miniList          -- liste de la carte en cours, refaite seulement quand la carte change
 local wantNear = {}              -- réutilisée à chaque passage (pas de table neuve 5 fois par seconde)
 local function RefreshMini()
+    local hollow = DB and DB.gather and DB.gather.hollow ~= false
     local used = 0
     local m, px, py = PlayerSpot()
     if m ~= miniMap then miniMap, miniList = m, m and Nodes(m) or nil end
@@ -362,9 +363,25 @@ local function RefreshMini()
             pin.p = p
             pin.tex:SetTexture(ICONS[p.k] or ICONS.herb)
             pin.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            pin.tex:SetShown(not hollow)
+            pin:SetSize(hollow and 16 or 11, hollow and 16 or 11)
+            if not pin.ring then
+                pin.ring = {}
+                for i = 1, 12 do
+                    local d = pin:CreateTexture(nil, "OVERLAY")
+                    d:SetSize(2.4, 2.4)
+                    d:SetPoint("CENTER", pin, "CENTER", 7 * math.cos(i * math.pi / 6), 7 * math.sin(i * math.pi / 6))
+                    pin.ring[i] = d
+                end
+            end
             local far = math.sqrt(e.d2 / r2)                                 -- 0 = sur toi, 1 = au bord
             -- cueillie il y a moins de 10 min : la plante n'y est plus, le point reste très pâle (sans clignoter)
-            pin.tex:SetAlpha(e.picked and 0.25 or ((p.gm and 0.75 or 1) * (1 - 0.5 * far)))
+            local alpha = e.picked and 0.25 or ((p.gm and 0.75 or 1) * (1 - 0.5 * far))
+            pin.tex:SetAlpha(alpha)
+            for _, d in ipairs(pin.ring) do
+                if p.k == "herb" then d:SetColorTexture(0.3, 1, 0.35, alpha) else d:SetColorTexture(1, 0.5, 0.15, alpha) end
+                d:SetShown(hollow)
+            end
             pin:ClearAllPoints()
             pin:SetPoint("CENTER", Minimap, "CENTER", rx * ppy, -ry * ppy)
             pin:Show()
