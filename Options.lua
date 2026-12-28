@@ -239,8 +239,8 @@ local MODULES = {
     { "Rappel de buffs", "Buff reminder", "Hors combat, une icône à cliquer quand un buff de ta classe manque.",
       "Out of combat, an icon to click when one of your class buffs is missing.",
       function() return DB.buffs.on end, function(v) DB.buffs.on = v; CQ.UpdateBuffs() end, id = "buffs" },
-    { "Dissipation du groupe", "Group dispel", "Un carré par membre du groupe, qui s'allume quand tu peux retirer son debuff : un clic lance le bon sort. Alt + glisser pour le déplacer.",
-      "One square per group member, lit when you can remove their debuff: a click casts the right spell. Alt + drag to move it.",
+    { "Dissipation du groupe", "Group dispel", "Un carré par membre du groupe, qui s'allume quand tu peux retirer son debuff : un clic lance le bon sort. Se déplace avec l'ancre au coin.",
+      "One square per group member, lit when you can remove their debuff: a click casts the right spell. Move it with the corner anchor.",
       function() return DB.decurse.on end, function(v) DB.decurse.on = v; CQ.UpdateDecurse() end, id = "decurse" },
     { "Barres d'action ChillQuest", "ChillQuest action bars", "Remplace les barres du jeu : jusqu'à 10 barres à placer où tu veux, en ligne, colonne ou grille, rondes ou carrées. Effet complet après /reload.",
       "Replaces the game's bars: up to 10 bars placed where you want, in a row, column or grid, round or square. Fully applied after /reload.",
@@ -260,8 +260,8 @@ local MODULES = {
     { "Entrées des donjons", "Dungeon entrances", "Sur la carte du monde, une icône à l'entrée de chaque donjon (positions de Questie). Clic : la flèche vers l'entrée.",
       "On the world map, an icon at each dungeon entrance (Questie's positions). Click: the arrow to the entrance.",
       function() return DB.mappins.on end, function(v) DB.mappins.on = v; CQ.RefreshMapPins() end, id = "mappins" },
-    { "Butin rapide", "Fast loot", "Le butin est pris d'un coup dès l'ouverture, et une petite liste montre ce qui a été ramassé (Alt + glisser pour la déplacer).",
-      "Loot is taken at once when it opens, and a small list shows what was picked up (Alt + drag to move it).",
+    { "Butin rapide", "Fast loot", "Le butin est pris d'un coup dès l'ouverture, et une petite liste montre ce qui a été ramassé (ancre au coin).",
+      "Loot is taken at once when it opens, and a small list shows what was picked up (corner anchor).",
       function() return DB.loot.on end, function(v) DB.loot.on = v end, id = "loot" },
     { "Bonheur du familier", "Pet happiness", "Chasseur : au survol de l'humeur du familier, son état et la nourriture qu'il accepte ; un clic le nourrit. Message s'il devient mécontent.",
       "Hunter: hover the pet's mood to see its state and the food it accepts; a click feeds it. A message if it becomes unhappy.",
@@ -278,11 +278,11 @@ local MODULES = {
     { "Sert à fabriquer", "Used to craft", "Dans l'infobulle d'un composant, les recettes qui l'utilisent. ChillQuest les apprend quand tu ouvres une fenêtre de métier (pour chacun de tes personnages).",
       "In a reagent's tooltip, the recipes that use it. ChillQuest learns them when you open a profession window (for each of your characters).",
       function() return DB.usedin.on end, function(v) DB.usedin.on = v end, id = "usedin" },
-    { "Barre des consommables", "Consumables bar", "Une petite barre avec la meilleure nourriture, boisson, potion et bandage de tes sacs : un clic l'utilise. Alt + glisser pour la déplacer.",
-      "A small bar with the best food, drink, potion and bandage in your bags: one click uses it. Alt + drag to move it.",
+    { "Barre des consommables", "Consumables bar", "Une petite barre avec la meilleure nourriture, boisson, potion et bandage de tes sacs : un clic l'utilise. Se déplace avec l'ancre au coin.",
+      "A small bar with the best food, drink, potion and bandage in your bags: one click uses it. Move it with the corner anchor.",
       function() return DB.cons.on end, function(v) DB.cons.on = v; CQ.UpdateConsBar() end, id = "cons" },
-    { "Suivi des quêtes", "Quest tracker", "Les quêtes du journal par zone (la tienne en premier), triées par niveau, avec objectifs et bouton d'objet. Alt + glisser pour le déplacer.",
-      "Your log's quests by zone (yours first), sorted by level, with objectives and item button. Alt + drag to move it.",
+    { "Suivi des quêtes", "Quest tracker", "Les quêtes du journal par zone (la tienne en premier), triées par niveau, avec objectifs et bouton d'objet. Se déplace avec l'ancre au coin.",
+      "Your log's quests by zone (yours first), sorted by level, with objectives and item button. Move it with the corner anchor.",
       function() return DB.tracker.on end, function(v) DB.tracker.on = v; CQ.UpdateTracker() end, id = "tracker" },
     { "Quêtes de groupe dans le tchat", "Group quests in chat", "Quand quelqu'un parle dans le tchat d'une quête de groupe de ton journal, un message avec son nom cliquable.",
       "When someone in chat mentions a group quest from your log, a message with their clickable name.",
@@ -312,8 +312,8 @@ local MODULES = {
     { "Rappel de détection", "Tracking reminder", "Si tu connais une détection (plantes, minerais, trésors, pistage) et qu'aucune n'est allumée, une icône la rallume d'un clic. Le jeu l'éteint à chaque mort.",
       "If you know a tracking spell (herbs, minerals, treasure, beasts...) and none is on, an icon turns it back on in one click. The game turns it off every time you die.",
       function() return DB.buffs.tracking end, function(v) DB.buffs.tracking = v if CQ.UpdateBuffs then CQ.UpdateBuffs() end end, id = "tracking" },
-    { "Vie et mana critiques", "Critical health and mana", "Un voyant clignote à côté de ton portrait, comme dans une voiture : potion rouge = vie basse, potion bleue = mana basse. Alt + glisser pour le déplacer.",
-      "A warning light flashes next to your portrait, like in a car: red potion = low health, blue potion = low mana. Alt + drag to move it.",
+    { "Vie et mana critiques", "Critical health and mana", "Un voyant clignote à côté de ton portrait, comme dans une voiture : potion rouge = vie basse, potion bleue = mana basse. Se déplace avec l'ancre au coin.",
+      "A warning light flashes next to your portrait, like in a car: red potion = low health, blue potion = low mana. Move it with the corner anchor.",
       function() return DB.alerts.low end, function(v) DB.alerts.low = v if CQ.CheckLow then CQ.CheckLow() end end, id = "low" },
     { "Alerte de debuffs", "Debuff alert", "Prévient quand un poison, une maladie, une malédiction ou un effet magique t'atteint, et dit si ta classe peut le retirer.",
       "Warns when a poison, disease, curse or magic effect hits you, and says if your class can remove it.",
@@ -339,11 +339,11 @@ local MODULES = {
     { "Portails du mage", "Mage portals", "Mage : un bouton qui ouvre la liste de tes téléportations et portails ; un clic lance le sort. Les runes qu'il te reste sont écrites dessous. Glisser pour le déplacer.",
       "Mage: a button that opens the list of your teleports and portals; one click casts it. Your remaining runes are written below. Drag to move it.",
       function() return DB.ports.on end, function(v) DB.ports.on = v; CQ.UpdatePorts() end, id = "ports" },
-    { "Réputation", "Reputation", "À chaque gain de réputation, une barre à l'écran : la faction, le gain, ton rang et où tu en es. Elle disparaît une minute après. Alt + glisser pour la déplacer.",
-      "On every reputation gain, a bar on screen: the faction, the gain, your standing and your progress. It fades a minute later. Alt + drag to move it.",
+    { "Réputation", "Reputation", "À chaque gain de réputation, une barre à l'écran : la faction, le gain, ton rang et où tu en es. Elle disparaît une minute après. Se déplace avec l'ancre au coin.",
+      "On every reputation gain, a bar on screen: the faction, the gain, your standing and your progress. It fades a minute later. Move it with the corner anchor.",
       function() return DB.rep.on end, function(v) DB.rep.on = v end, id = "rep" },
-    { "Portraits ChillQuest", "ChillQuest portraits", "Remplace les portraits du joueur et de la cible : barre de vie en couleur, pourcentage, mana, Élite / Rare, bord rouge en combat. Maj + glisser pour les déplacer (hors combat).",
-      "Replaces the player and target portraits: coloured health bar, percent, mana, Elite / Rare, red edge in combat. Shift + drag to move them (out of combat).",
+    { "Portraits ChillQuest", "ChillQuest portraits", "Remplace les portraits du joueur et de la cible : barre de vie en couleur, pourcentage, mana, Élite / Rare, bord rouge en combat. Se déplace avec l'ancre au coin.",
+      "Replaces the player and target portraits: coloured health bar, percent, mana, Elite / Rare, red edge in combat. Move it with the corner anchor.",
       function() return DB.frames.on end, function(v) DB.frames.on = v; CQ.UpdateUnitFrames() end, id = "frames" },
     { "Sorts du maître de classe", "Class trainer spells", "Sous l'horloge : le livre (sorts à apprendre maintenant) et la montre (prochain lot et son prix) ; un message quand tu as assez d'argent.",
       "Under the clock: the book (spells to learn now) and the watch (next batch and its price); a message when you have enough money.",
@@ -360,8 +360,8 @@ local MODULES = {
       "A button when you target a friendly player: one click opens a trade with a stack of water and food of the right level.",
       function() return DB.give.on end, function(v) DB.give.on = v; CQ.UpdateMageGive() end, id = "give" },
     { "Règle des 5 secondes", "Five-second rule",
-      "Classes à mana : après un sort qui coûte de la mana, une petite barre compte les 5 secondes pendant lesquelles ta mana ne remonte presque pas. Alt + glisser pour la déplacer.",
-      "Mana classes: after a spell that costs mana, a small bar counts the 5 seconds during which your mana barely comes back. Alt + drag to move it.",
+      "Classes à mana : après un sort qui coûte de la mana, une petite barre compte les 5 secondes pendant lesquelles ta mana ne remonte presque pas. Se déplace avec l'ancre au coin.",
+      "Mana classes: after a spell that costs mana, a small bar counts the 5 seconds during which your mana barely comes back. Move it with the corner anchor.",
       function() return DB.fsr.on end, function(v) DB.fsr.on = v; if not v then CQ.FiveSecondBar:Hide() end end, id = "fsr" },
     { "Désenchantement (infobulle)", "Disenchanting (tooltip)",
       "Au survol d'une arme ou d'une armure verte, bleue ou violette : ce que le désenchantement donnerait (poussière, essence, éclat), et sa valeur à l'hôtel des ventes si ChillQuest en connaît les prix.",
@@ -408,8 +408,8 @@ local MODULES = {
       "At the bottom of the world map: your coordinates and the mouse's, like in guides.",
       function() return DB.mapcoords.on end, function(v) DB.mapcoords.on = v; CQ.UpdateMapCoords() end, id = "mapcoords" },
     { "Menace sur ta cible", "Threat on your target",
-      "En groupe et en combat : une petite barre avec ta menace sur ta cible, et une alerte quand tu vas reprendre le monstre au tank. Alt + glisser pour la déplacer.",
-      "In a group and in combat: a small bar with your threat on your target, and a warning when you're about to pull aggro from the tank. Alt + drag to move it.",
+      "En groupe et en combat : une petite barre avec ta menace sur ta cible, et une alerte quand tu vas reprendre le monstre au tank. Se déplace avec l'ancre au coin.",
+      "In a group and in combat: a small bar with your threat on your target, and a warning when you're about to pull aggro from the tank. Move it with the corner anchor.",
       function() return DB.threat.on end, function(v) DB.threat.on = v; CQ.UpdateThreat() end, id = "threat" },
     { "Macro manger / boire", "Eat / drink macro",
       "Une macro « CQ Repas » qui utilise ta meilleure boisson (classes à mana) ou nourriture, et l'autre avec Maj. Elle se tient à jour toute seule : pose-la une fois sur une barre.",
@@ -424,8 +424,8 @@ local MODULES = {
       "The mouse wheel pulls the camera farther back than usual, to see more around you. Turning it off restores the previous setting.",
       function() return DB.comfort.farCamera end, function(v) DB.comfort.farCamera = v; CQ.ApplyCamera() end, id = "farcam" },
     { "Points de combo", "Combo points",
-      "Voleur et druide : 5 grosses pastilles qui s'allument avec tes points de combo, rouges à 5. Alt + glisser pour les déplacer.",
-      "Rogue and druid: 5 big dots that light up with your combo points, red at 5. Alt + drag to move them.",
+      "Voleur et druide : 5 grosses pastilles qui s'allument avec tes points de combo, rouges à 5. Se déplace avec l'ancre au coin.",
+      "Rogue and druid: 5 big dots that light up with your combo points, red at 5. Move it with the corner anchor.",
       function() return DB.combo.on end, function(v) DB.combo.on = v; CQ.UpdateCombo() end, id = "combo" },
     { "Sons", "Sounds", "Les petits sons de l'addon (alertes, quête finie...).", "The addon's little sounds (alerts, quest done...).",
       function() return DB.sound end, function(v) DB.sound = v end, id = "sound" },
@@ -1788,7 +1788,7 @@ local function BuildOptions()
     Toggle(p, "Garder la place des fenêtres", "Keep window places", function() return DB.move.keep end, function(v) DB.move.keep = v end,
         "Oui : les fenêtres gardent leur place d'une connexion à l'autre. Non : jusqu'à la déconnexion.",
         "Yes: windows keep their place from one login to the next. No: until you log out.")
-    Toggle(p, "Fenêtres : Maj pour déplacer", "Windows: Shift to move", function() return DB.move.shift end, function(v) DB.move.shift = v end,
+    Toggle(p, "Fenêtres : par l'ancre seulement", "Windows: anchor only", function() return DB.move.shift end, function(v) DB.move.shift = v end,
         "Oui : il faut tenir Maj pour déplacer une fenêtre (pas de déplacement par erreur).",
         "Yes: hold Shift to move a window (no moving by mistake).")
     Heading(p, "Objets et carte", "Items and map")
@@ -1855,8 +1855,8 @@ local function BuildOptions()
         "Range aussi le bouton ChillQuest dans le tiroir (/reload pour le ressortir).", "Also puts ChillQuest's button in the drawer (/reload to take it out).")
     Toggle(p, "Tiroir : dans l'horloge", "Drawer: in the clock", function() return DB.minibag.clock ~= false end,
         function(v) DB.minibag.clock = v; CQ.UpdateMinibag() end,
-        "OUI : le bouton du tiroir est dans l'horloge, en haut à gauche. NON : au bord de la minicarte (Alt + glisser pour le déplacer).",
-        "YES: the drawer button sits in the clock, top left. NO: at the edge of the minimap (Alt + drag to move it).")
+        "OUI : le bouton du tiroir est dans l'horloge, en haut à gauche. NON : au bord de la minicarte (ancre au coin).",
+        "YES: the drawer button sits in the clock, top left. NO: at the edge of the minimap (corner anchor).")
 
     ---------------------------------------------------------------- HUD de récolte
     p = NewPage("hud", "HUD de récolte", "Gathering HUD", "La minicarte en grand au milieu de l'écran, pour les plantes et les filons.",
@@ -1926,7 +1926,7 @@ local function BuildOptions()
     Action(p, "Essayer la liste", "Try the list", function()
         CQ.LootFeedAdd(T("Lin", "Linen Cloth"), 132889, 1, 3)
         CQ.LootFeedAdd(T("Épée de démonstration", "Demo sword"), 135274, 3, 1)
-    end, "Montre la liste avec deux objets pour la placer (Alt + glisser).", "Shows the list with two items so you can place it (Alt + drag).", true)
+    end, "Montre la liste avec deux objets pour la placer (ancre au coin).", "Shows the list with two items so you can place it (corner anchor).", true)
     Heading(p, "Familier et infobulles", "Pet and tooltips")
     Mod(p, "pet")
     Mod(p, "questtip")
@@ -2080,8 +2080,8 @@ local function BuildOptions()
     end
     Toggle(p, "Totems du chaman", "Shaman totems", function() return DB.assist.totems ~= false end,
         function(v) DB.assist.totems = v; CQ.UpdateTotems() end,
-        "Chaman : l'icône de chaque totem posé et le temps qui lui reste (Alt + glisser pour la déplacer).",
-        "Shaman: an icon for each totem down and its time left (Alt + drag to move it).")
+        "Chaman : l'icône de chaque totem posé et le temps qui lui reste (ancre au coin).",
+        "Shaman: an icon for each totem down and its time left (corner anchor).")
     Toggle(p, "Clignoter dans la barre des tâches", "Flash in the taskbar", function() return DB.assist.flash ~= false end,
         function(v) DB.assist.flash = v end,
         "Quand tu es sur une autre fenêtre : fin de vol, invocation, invitation, chuchotement, résurrection, appel.",
@@ -2413,7 +2413,7 @@ local function BuildOptions()
     KeyLine("Horloge, marques...", "Clock, marks...", "Glisser : déplacer", "Drag: move",
         "L'horloge, la barre des marques, la portée, le fil de messages : tire-les où tu veux.",
         "The clock, the mark bar, the range frame, the message feed: drag them anywhere.")
-    KeyLine("Voyants vie et mana", "Health and mana lights", "Alt + glisser : déplacer", "Alt + drag: move",
+    KeyLine("Voyants vie et mana", "Health and mana lights", "Ancre au coin : déplacer", "Corner anchor: move",
         "Les potions rouge et bleue qui clignotent quand ta vie ou ta mana est basse.",
         "The red and blue potions that flash when your health or mana is low.")
     KeyLine("Horloge", "Clock", "Clic droit : 12 h / 24 h", "Right-click: 12h / 24h",

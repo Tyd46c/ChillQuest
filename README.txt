@@ -145,7 +145,7 @@ WHAT THE ADDON DOES
       summarized objectives; quest text readable under nameplates. "Used to craft": a reagent's
       profession even without a known recipe. Movable consumables bar.
     Options: tabs in alphabetical order, every module has its toggle and all its settings,
-      "At a glance" grouped by tab. Portraits: Shift + drag to move them.
+      "At a glance" grouped by tab. Corner anchor: hold the click to move.
     Fixed: right-click on equipment at a merchant (did not sell), errors in combat, empty HUD
       letters.
 - New in 1.9.0:

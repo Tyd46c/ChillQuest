@@ -172,7 +172,7 @@ local function ShowSold(msg)
     notice.title:SetText(#lines > 1 and string.format(T("%d ventes à l'hôtel des ventes !", "%d auction house sales!"), #lines)
         or T("Vendu à l'hôtel des ventes !", "Sold at the auction house!"))
     notice.text:SetText(table.concat(lines, "\n"))
-    notice.hint:SetText(T("Clic : fermer   ·   Alt + glisser : déplacer", "Click: close   ·   Alt + drag: move"))
+    notice.hint:SetText(T("Clic : fermer   ·   Ancre au coin : déplacer", "Click: close   ·   Corner anchor: move"))
     notice:SetHeight(math.max(76, 10 + 22 + 6 + (notice.text:GetStringHeight() or 18) + 26))
     notice:Show()
     if PlaySound and SOUNDKIT and SOUNDKIT.AUCTION_WINDOW_CLOSE then pcall(PlaySound, SOUNDKIT.AUCTION_WINDOW_CLOSE) end

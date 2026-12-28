@@ -293,8 +293,8 @@ local function ShowMissed(kind)
         b:Show()
     end
     for i = n + 1, #notice.rows do notice.rows[i]:Hide() end
-    CQ.SetL(notice.hint, "Clic sur un chuchotement : répondre · ailleurs : fermer · Alt + glisser : déplacer",
-        "Click a whisper: reply · elsewhere: close · Alt + drag: move")
+    CQ.SetL(notice.hint, "Clic sur un chuchotement : répondre · ailleurs : fermer · Ancre au coin : déplacer",
+        "Click a whisper: reply · elsewhere: close · Corner anchor: move")
     notice:SetHeight(56 + n * 19)
     notice:Show()
     if DB and DB.sound and PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081, "Master") end

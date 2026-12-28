@@ -822,15 +822,20 @@ end
 
 -- (28/12, « plus simple que des raccourcis clavier ») : une petite ancre au coin ; on la tient, on déplace,
 -- on lâche. Alt + glisser marche toujours.
-local function Grip(frame, key)
-    if frame.cqGrip then return end
+-- own (fenêtres du jeu, MoveFrames.lua) : { down, up, reset, shown } remplacent le déplacement habituel
+local function Grip(frame, key, own)
+    if not own and frame.cqGrip then return end
     local function Release()
+        if own then own.up() return end
         if not frame.cqDragging then return end
         frame.cqDragging = nil
         local stop = frame:GetScript("OnDragStop")
         if stop then stop(frame) elseif key then Drop(frame, key) end
     end
-    local function Shown() return not Frozen() and not frame.inClock end
+    local function Shown()
+        if own then return own.shown() and true or false end
+        return not Frozen() and not frame.inClock
+    end
     local g = CreateFrame("Button", nil, frame)
     g:SetSize(14, 14)
     g:SetPoint("CENTER", frame, "TOPLEFT", 0, 0)
@@ -843,7 +848,11 @@ local function Grip(frame, key)
     g.dot:SetTexture("Interface\\CURSOR\\UI-Cursor-Move")
     g:SetAlpha(0.8)
     g:SetScript("OnMouseDown", function(_, button)
-        if (button == nil or button == "LeftButton") and Shown() then Start(frame) end
+        if button == "RightButton" then
+            if own and own.reset then own.reset() end
+        elseif Shown() then
+            if own then own.down() else Start(frame) end
+        end
     end)
     g:SetScript("OnMouseUp", Release)
     g:SetScript("OnEnter", function(self)
@@ -852,6 +861,9 @@ local function Grip(frame, key)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(Frozen() and T("Éléments verrouillés (voir les options)", "Elements locked (see options)")
             or T("Maintiens le clic pour déplacer", "Hold the click to move"), 1, 0.82, 0)
+        if own and own.reset then
+            GameTooltip:AddLine(T("Clic droit : place d'origine", "Right-click: original place"), 0.6, 0.6, 0.6)
+        end
         GameTooltip:Show()
     end)
     g:SetScript("OnLeave", function(self) self:SetAlpha(0.8) if GameTooltip then GameTooltip:Hide() end end)
@@ -860,7 +872,8 @@ local function Grip(frame, key)
         frame:HookScript("OnShow", function() g:SetShown(Shown()) end)
         frame:HookScript("OnHide", Release)
     end
-    frame.cqGrip = g
+    if not own then frame.cqGrip = g end
+    return g
 end
 
 local function Movable(frame, key, alt)

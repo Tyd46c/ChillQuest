@@ -224,8 +224,8 @@ local function NewTile(i)
         Tip(self, Plain(who) and who or unit, 1, 0.82, 0)
         if cures[1] then GameTooltip:AddLine(T("Clic gauche : ", "Left click: ") .. cures[1].name, 1, 1, 1) end
         if cures[2] then GameTooltip:AddLine(T("Clic droit : ", "Right click: ") .. cures[2].name, 1, 1, 1) end
-        GameTooltip:AddLine(T("Le carré s'allume quand tu peux retirer un debuff. Alt + glisser pour déplacer.",
-            "The square lights up when you can remove a debuff. Alt + drag to move."), 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(T("Le carré s'allume quand tu peux retirer un debuff. Se déplace avec l'ancre au coin.",
+            "The square lights up when you can remove a debuff. Move it with the corner anchor."), 0.6, 0.6, 0.6, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", TipHide)

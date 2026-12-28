@@ -142,8 +142,8 @@ main:SetScript("OnClick", function(_, button)
 end)
 main:SetScript("OnEnter", function(self)
     Tip(self, T("Boutons des addons", "Addon buttons"), 1, 0.82, 0, "ANCHOR_LEFT")
-    GameTooltip:AddLine(T("Clic : ouvrir / fermer le tiroir. Alt + glisser : déplacer.",
-        "Click: open / close the drawer. Alt + drag: move."), 1, 1, 1, true)
+    GameTooltip:AddLine(T("Clic : ouvrir / fermer le tiroir. Se déplace avec l'ancre au coin.",
+        "Click: open / close the drawer. Move it with the corner anchor."), 1, 1, 1, true)
     GameTooltip:Show()
 end)
 main:SetScript("OnLeave", TipHide)

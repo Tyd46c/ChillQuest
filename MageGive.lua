@@ -136,7 +136,7 @@ btn:SetScript("OnEnter", function(self)
     GameTooltip:AddLine(T("Donner eau et nourriture", "Give water and food"), 1, 1, 1)
     GameTooltip:AddLine(T("Clic : ouvre l'échange avec ta cible et y pose un tas de chaque, du bon niveau.",
         "Click: opens a trade with your target and puts one stack of each in it, of the right level."), 0.8, 0.8, 0.8, true)
-    GameTooltip:AddLine(T("Alt + glisser : déplacer", "Alt + drag: move"), 0.6, 0.8, 1)
+    GameTooltip:AddLine(T("Ancre au coin : déplacer", "Corner anchor: move"), 0.6, 0.8, 1)
     GameTooltip:Show()
 end)
 btn:SetScript("OnLeave", CQ.TipHide)

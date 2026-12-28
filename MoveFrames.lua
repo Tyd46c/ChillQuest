@@ -80,9 +80,9 @@ end
 local function ShowHint()
     lastHint = GetTime()
     GameTooltip:SetOwner(UIParent, "ANCHOR_CURSOR")
-    GameTooltip:AddLine(T("Garde Maj enfoncée pour déplacer cette fenêtre", "Hold Shift to move this window"), 1, 0.82, 0)
-    GameTooltip:AddLine(T("Sans Maj : décoche « Fenêtres : Maj pour déplacer » dans les options (roue dentée).",
-        "Without Shift: untick \"Windows: Shift to move\" in the options (gear icon)."), 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(T("Prends l'ancre au coin haut gauche pour la déplacer", "Use the top left anchor to move it"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Pour glisser aussi son fond : décoche « Fenêtres : par l'ancre seulement » dans les options.",
+        "To drag its background too: untick \"Windows: anchor only\" in the options."), 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
     C_Timer.After(3, function() if GameTooltip:GetOwner() == UIParent then GameTooltip:Hide() end end)
 end
@@ -97,30 +97,42 @@ end)
 CQ.MoveHintShown = function() return lastHint > 0 end
 
 local moving
-local function OnMouseDown(f, button)
-    if button ~= "LeftButton" or not Active() or Blocked(f) then return end
-    if DB.move.shift and not (IsShiftKeyDown and IsShiftKeyDown()) then
-        if GetTime() - lastHint > 20 then hintAt = { Cursor() } hint:Show() end
-        return
-    end
+local function Begin(f)
     local placed = f.IsUserPlaced and f:IsUserPlaced()
     f:SetMovable(true)
     f:StartMoving()
     if f.SetUserPlaced then f:SetUserPlaced(placed and true or false) end   -- le jeu ne la retient pas lui-même
     moving = f
 end
+local function Finish(f)
+    if moving ~= f then return end
+    f:StopMovingOrSizing()
+    if f.SetUserPlaced then f:SetUserPlaced(false) end
+    moving = nil
+    Save(f)
+end
+local function Reset(f)
+    if Blocked(f) then return end
+    Store()[f:GetName()] = nil
+    f:SetScale(1)
+    if UpdateUIPanelPositions then pcall(UpdateUIPanelPositions, f) end
+end
+
+local function OnMouseDown(f, button)
+    if button ~= "LeftButton" or not Active() or Blocked(f) then return end
+    if DB.move.shift and not (IsShiftKeyDown and IsShiftKeyDown()) then
+        if GetTime() - lastHint > 20 then hintAt = { Cursor() } hint:Show() end
+        return
+    end
+    Begin(f)
+end
 
 local function OnMouseUp(f, button)
     if not Active() then return end
-    if button == "LeftButton" and moving == f then
-        f:StopMovingOrSizing()
-        if f.SetUserPlaced then f:SetUserPlaced(false) end
-        moving = nil
-        Save(f)
-    elseif button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and not Blocked(f) then
-        Store()[f:GetName()] = nil
-        f:SetScale(1)
-        if UpdateUIPanelPositions then pcall(UpdateUIPanelPositions, f) end
+    if button == "LeftButton" then
+        Finish(f)
+    elseif button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() then
+        Reset(f)
     end
 end
 
@@ -147,6 +159,14 @@ local function Hook(name)
     if f.IsForbidden and f:IsForbidden() then return end
     hooked[name] = true
     f:SetClampedToScreen(true)
+    if CQ.Grip then
+        CQ.Grip(f, nil, {
+            down = function() safe("fenetres", function() if Active() and not Blocked(f) then Begin(f) end end) end,
+            up = function() safe("fenetres", Finish, f) end,
+            reset = function() safe("fenetres", Reset, f) end,
+            shown = Active,
+        })
+    end
     if f.EnableMouse and not (f.IsMouseEnabled and f:IsMouseEnabled()) then pcall(f.EnableMouse, f, true) end
     f:HookScript("OnMouseDown", function(self, b) safe("fenetres", OnMouseDown, self, b) end)
     f:HookScript("OnMouseUp", function(self, b) safe("fenetres", OnMouseUp, self, b) end)

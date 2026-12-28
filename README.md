@@ -23,7 +23,7 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 - **Deux langues** : l'addon suit la langue du jeu ; un clic sur « FR / EN » de l'horloge (ou `/chill langue`) pour changer. Les commandes marchent dans les deux langues, avec ou sans accents.
 - **Petits services** : abandon des quêtes grises (`/chill abandon`), « merci » aux joueurs qui vous buffent, pêche au double-clic droit, macros de classe (`/chill macros`), alertes (usure, sacs presque pleins, munitions et réactifs : `/chill alertes`), photo à chaque niveau gagné, XP par heure et temps avant le prochain niveau sur l'horloge.
 - **Attrape-erreurs** (`/chill erreurs`) : les erreurs Lua de tous les addons, avec un bouton « Tout copier » pour envoyer le relevé.
-- **Tout se déplace** : chaque fenêtre et chaque cadre se glisse à la souris et garde sa place (le fil de messages : Alt + glisser).
+- **Tout se déplace** : chaque fenêtre et chaque cadre se glisse à la souris et garde sa place (petite ancre au coin : tenir le clic).
 - **Tout à la souris** : roue dentée de l'horloge ou bouton de la minicarte pour les options (tous les réglages + bilan, quêtes à rendre, sorts, idées, aide en un clic).
 
 Commandes (facultatives) : `/chill aide` dans le jeu. Addons conseillés (facultatifs) : **Questie** (base des composants et positions) et **TomTom** (flèches).

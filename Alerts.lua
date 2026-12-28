@@ -542,8 +542,8 @@ local function TestFlash()
     for _, g in pairs(gates) do g:SetAlpha(1) g.anim:Play() end
     PlaceBorders()
     for _, b in pairs(borders) do b:SetAlpha(1) end
-    Print(T("Test : les voyants vie (rouge) et mana (bleu) clignotent 15 secondes : Alt + glisser pour les placer où tu veux.",
-        "Test: the health (red) and mana (blue) lights flash for 15 seconds: Alt + drag to place them where you like."))
+    Print(T("Test : les voyants vie (rouge) et mana (bleu) clignotent 15 secondes : Se déplace avec l'ancre au coin.",
+        "Test: the health (red) and mana (blue) lights flash for 15 seconds: Move it with the corner anchor."))
     C_Timer.After(15, function()
         testing = false
         lowHolder:Hide()
