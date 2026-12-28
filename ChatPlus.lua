@@ -151,13 +151,19 @@ menu:Hide()
 table.insert(UISpecialFrames, "ChillQuestQuickMenu")
 menu.rows = {}
 
+-- clé de tri : sans majuscules ni accents (« Écoute » va avec les E, pas après Z)
+local PLAIN = { ["à"] = "a", ["â"] = "a", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["î"] = "i", ["ï"] = "i",
+    ["ô"] = "o", ["ù"] = "u", ["û"] = "u", ["ç"] = "c", ["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["À"] = "a", ["Ç"] = "c" }
+local function SortKey(s)
+    return (s:gsub("\195[\128-\191]", function(c) return PLAIN[c] end):lower())
+end
 local editWin                                -- fenêtre « modifier la liste », créée au premier besoin
 -- o = { title = {fr, en}, help = {fr, en}, list = {...}, max = 9, save = function(list) } ; sert aussi aux
 -- mots qui te préviennent (ChatTalk.lua)
 local function ListEditor(o)
     if not editWin then
         editWin = CreateFrame("Frame", "ChillQuestQuickEdit", UIParent)
-        editWin:SetSize(360, 250)
+        editWin:SetSize(360, 390)
         editWin:SetPoint("CENTER")
         editWin:SetFrameStrata("DIALOG")
         editWin:EnableMouse(true)
@@ -192,17 +198,33 @@ local function ListEditor(o)
         box.bg:SetPoint("BOTTOMRIGHT", 4, -4)
         box.bg:SetColorTexture(1, 1, 1, 0.06)
         editWin.box = box
-        local save = CQ.MakeButton(editWin, "Enregistrer", "Save", 110, 0.2, 0.5, 0.25)
-        save:SetPoint("BOTTOMRIGHT", -12, 10)
-        save:SetScript("OnClick", function()
+        local function Lines()
             local list = {}
             for line in ((box:GetText() or "") .. "\n"):gmatch("(.-)\n") do
                 line = line:gsub("^%s+", ""):gsub("%s+$", "")
-                if line ~= "" and #list < (editWin.o.max or 9) then list[#list + 1] = line:sub(1, 200) end
+                if line ~= "" then list[#list + 1] = line:sub(1, 200) end
             end
+            return list
+        end
+        local save = CQ.MakeButton(editWin, "Enregistrer", "Save", 110, 0.2, 0.5, 0.25)
+        save:SetPoint("BOTTOMRIGHT", -12, 10)
+        save:SetScript("OnClick", function()
+            local list, max, left = Lines(), editWin.o.max or 9, 0
+            while #list > max do table.remove(list) left = left + 1 end
             editWin:Hide()
             editWin.o.save(list)
+            if left > 0 and CQ.Toast then
+                CQ.Toast(string.format(T("%d ligne(s) non gardée(s) : %d au plus.", "%d line(s) not kept: %d at most."), left, max))
+            end
         end)
+        local sort = CQ.MakeButton(editWin, "Trier A→Z", "Sort A→Z", 110, 0.25, 0.35, 0.55)
+        sort:SetPoint("BOTTOMLEFT", 12, 10)
+        sort:SetScript("OnClick", function()
+            local list = Lines()
+            table.sort(list, function(a, b) return SortKey(a) < SortKey(b) end)
+            box:SetText(table.concat(list, "\n"))
+        end)
+        editWin.sort = sort
     end
     editWin.o = o
     CQ.SetL(editWin.title, o.title[1], o.title[2])
@@ -215,9 +237,9 @@ CQ.ListEditor = ListEditor
 
 local function OpenEditor()
     ListEditor({ title = { "Réponses rapides", "Quick replies" },
-        help = { "Une réponse par ligne, 9 au plus. Dans le tchat : son numéro puis Tab.",
-            "One reply per line, 9 at most. In the chat: its number then Tab." },
-        list = QuickList(), max = 9,
+        help = { "Une réponse par ligne, 20 au plus. Dans le tchat : son numéro puis Tab.",
+            "One reply per line, 20 at most. In the chat: its number then Tab." },
+        list = QuickList(), max = 20,
         save = function(list)
             DB.chat.quickList = list
             Print(string.format(T("Réponses rapides : %d enregistrée(s).", "Quick replies: %d saved."), #list))
@@ -414,7 +436,7 @@ local function Setup(edit)
     end)
     edit:HookScript("OnTabPressed", function(self)
         local text = self:GetText() or ""
-        local n = tonumber(text:match("^%s*(%d)%s*$"))
+        local n = tonumber(text:match("^%s*(%d%d?)%s*$"))
         if n and Opt("quick") then
             local q = QuickList()[n]
             if q then

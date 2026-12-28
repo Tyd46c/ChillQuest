@@ -7552,6 +7552,15 @@ class AbandonDesQuetesGrises(Base):
         self.assertIn("reponse a un clic", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_dixieme_reponse_et_tri(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.ns.ChatQuickEditor()
+            local t = {} for i = 1, 9 do t[i] = "z" .. i end t[10] = "Écoute" t[11] = "Bonjour"
+            ChillQuestQuickEditBox:SetText(table.concat(t, "\\n"))
+            ChillQuestQuickEdit.sort:GetScript("OnClick")(ChillQuestQuickEdit.sort)""")
+        self.assertTrue(self.jeu.eval("ChillQuestQuickEditBox:GetText()").startswith("Bonjour\nÉcoute\nz1"))
+        self.sans_erreur()
+
     def test_suivi_replie(self):
         journal_gris(self.jeu)
         self.jeu.connexion()
