@@ -761,6 +761,7 @@ AfterLogBurst(function(list)
                     pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_QUEST_ROLLING_FORWARD_01) or 618, "Master")
                 end
                 if DB.questReadyArrow ~= false then pcall(SetWaypoint, { id = id, title = q.title }) end
+                if CQ.OfferNext then safe("suite", CQ.OfferNext, id) end
             end
         end
     end

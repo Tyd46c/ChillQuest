@@ -1361,6 +1361,10 @@ local function BuildOptions()
     Toggle(p, "Quête terminée : flèche vers le donneur", "Quest complete: arrow to the giver", function() return DB.questReadyArrow ~= false end,
         function(v) DB.questReadyArrow = v end,
         "La flèche part vers celui qui reprend la quête.", "The arrow points to whoever takes the quest back.")
+    Toggle(p, "Quête terminée : proposer la suivante", "Quest complete: offer the next one", function() return DB.questNext ~= false end,
+        function(v) DB.questNext = v end,
+        "Deux boutons : la plus proche, ou la première de ton suivi (ton tri, tes filtres).",
+        "Two buttons: the nearest, or the first one in your tracker (your order, your filters).")
     Heading(p, "Tout seul", "Automatic")
     Toggle(p, "Prendre les quêtes tout seul", "Accept quests automatically", function() return DB.autoq.accept end,
         function(v) DB.autoq.accept = v end,

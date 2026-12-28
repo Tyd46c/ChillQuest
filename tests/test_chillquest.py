@@ -7530,6 +7530,17 @@ class AbandonDesQuetesGrises(Base):
         self.assertIsNone(self.jeu.eval("ChillQuestClock.cqDragging"))
         self.sans_erreur()
 
+    def test_quete_terminee_propose_la_suivante(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.ns.questLog = { { id = 1, title = "Finie", level = 10, zone = "Z", ready = true },
+            { id = 2, title = "Suivante", level = 12, zone = "Z" } }
+            SIM.ns.OfferNext(1)""")
+        self.assertTrue(self.jeu.eval("ChillQuestNextAsk:IsShown()"))
+        self.assertIn("Suivante", self.jeu.eval("ChillQuestNextAsk1.txt:GetText()"))
+        self.jeu.run("ChillQuestNextAsk1:GetScript('OnClick')(ChillQuestNextAsk1)")
+        self.assertFalse(self.jeu.eval("ChillQuestNextAsk:IsShown()"))
+        self.sans_erreur()
+
     def test_suivi_replie(self):
         journal_gris(self.jeu)
         self.jeu.connexion()

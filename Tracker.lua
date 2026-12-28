@@ -987,3 +987,92 @@ if C_Timer and C_Timer.NewTicker then
         if DB and (DB.tracker.sort == "distance" or not DB.tracker.hideDist) and frame:IsShown() and not Busy() then CQ.UpdateTracker() end
     end)
 end
+
+------------------------------------------------------------------ quête terminée : proposer la suivante
+-- (28/12) deux choix au plus : la plus proche, ou la première du suivi (ton tri et tes filtres). Rien ne
+-- change sans clic ; la carte s'en va seule après 30 secondes.
+do
+    CQ.NextQuests = function(doneId)
+        local zones, order = Gather()
+        local collapsed = DB.tracker.collapsed or {}
+        local nearest, mine
+        for _, z in ipairs(order) do
+            for _, q in ipairs(zones[z]) do
+                if not q.done and q.id ~= doneId then
+                    if not mine and not collapsed[z] then mine = q end
+                    if q.dist and (not nearest or q.dist < nearest.dist) then nearest = q end
+                end
+            end
+        end
+        return nearest, mine
+    end
+
+    local card = CreateFrame("Frame", "ChillQuestNextAsk", UIParent)
+    card:SetSize(320, 84)
+    card:SetPoint("TOP", UIParent, "TOP", 0, -260)
+    card:SetFrameStrata("HIGH")
+    card:Hide()
+    card.bg = card:CreateTexture(nil, "BACKGROUND")
+    card.bg:SetAllPoints()
+    card.bg:SetColorTexture(0.05, 0.05, 0.08, 0.9)
+    if CQ.Edge then CQ.Edge(card, 0.55, 0.5, 0.42, 0.9, 10, 0) end
+    if CQ.Movable then CQ.Movable(card, "nextAsk", true) end
+    card.title = card:CreateFontString(nil, "OVERLAY")
+    card.title:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+    card.title:SetPoint("TOP", 0, -7)
+    card.title:SetTextColor(1, 0.82, 0)
+    local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetSize(24, 24)
+
+    local function Choice(i)
+        local b = CreateFrame("Button", "ChillQuestNextAsk" .. i, card)
+        b:SetSize(306, 24)
+        b:SetPoint("TOP", 0, -26 - (i - 1) * 27)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints()
+        b.bg:SetColorTexture(1, 1, 1, 0.09)
+        b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        b.txt = b:CreateFontString(nil, "OVERLAY")
+        b.txt:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+        b.txt:SetPoint("LEFT", 6, 0)
+        b.txt:SetWidth(294)
+        b.txt:SetWordWrap(false)
+        b:SetScript("OnClick", function(self)
+            card:Hide()
+            if not self.quest then return end
+            if CQ.SelectQuest then safe("suite", CQ.SelectQuest, self.quest, true) end
+            if CQ.PointToQuest then safe("suite", CQ.PointToQuest, self.quest, true) end
+        end)
+        return b
+    end
+    local choices = { Choice(1), Choice(2) }
+
+    local shown = 0
+    CQ.OfferNext = function(doneId)
+        if not DB or DB.questNext == false then return end
+        local nearest, mine = CQ.NextQuests(doneId)
+        local list = {}
+        if nearest then
+            local d = nearest.dist >= 1000 and string.format("%.1f km", nearest.dist / 1000)
+                or string.format("%d m", math.floor(nearest.dist + 0.5))
+            list[1] = { nearest, T("La plus proche : ", "Nearest: ") .. nearest.title .. " |cffb0b0b0(" .. d .. ")|r" }
+        end
+        if mine and not (nearest and mine.id == nearest.id) then
+            list[#list + 1] = { mine, T("Selon mon tri : ", "My order: ") .. mine.title }
+        end
+        if #list == 0 then return end
+        card.title:SetText(T("Et ensuite ?", "What next?"))
+        for i, b in ipairs(choices) do
+            local e = list[i]
+            b.quest = e and e[1].id or nil
+            b.txt:SetText(e and e[2] or "")
+            b:SetShown(e ~= nil)
+        end
+        card:SetHeight(32 + #list * 27)
+        card:Show()
+        shown = shown + 1
+        local mineShown = shown                              -- une carte plus récente garde ses 30 secondes
+        C_Timer.After(30, function() if shown == mineShown then card:Hide() end end)
+    end
+end
