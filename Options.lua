@@ -1998,6 +1998,9 @@ local function BuildOptions()
     Toggle(p, "Signal d'interruption", "Interrupt signal", g, s,
         "Ta cible lance un sort interruptible et ton interruption est prête (Contresort, Coup de pied, Volée de coups, Horion de terre) : un gros texte au centre.",
         "Your target casts an interruptible spell and your interrupt is ready (Counterspell, Kick, Pummel, Earth Shock): a big text in the middle.")
+    Action(p, "Voir l'alerte d'interruption", "Show the interrupt alert", function() CQ.KickPreview() end,
+        "Elle s'affiche 5 secondes : prends son ancre au coin pour la placer.",
+        "Shown for 5 seconds: use its corner anchor to place it.")
     g, s = A("mobs")
     Toggle(p, "Trop de monstres sur toi", "Too many monsters on you", g, s,
         "En combat, 3 monstres ou plus te ciblent : un avertissement (barres de vie au-dessus des têtes allumées).",

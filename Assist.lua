@@ -80,6 +80,8 @@ local function ShoutTick(self)
 end
 -- hold : reste jusqu'à ShoutHide (le sort à interrompre) ; sinon dur secondes
 local function Shout(msg, r, g, b, dur, hold, tag, silent)
+    shout.text:SetFont(STANDARD_TEXT_FONT, tag == "kick" and 40 or 28, "THICKOUTLINE")
+    if tag ~= "kick" and ChillQuestKick then ChillQuestKick:Hide() end
     shout.text:SetText(msg)
     shout.text:SetTextColor(r or 1, g or 0.3, b or 0.3)
     shout.at, shout.dur, shout.hold, shout.tag = GetTime(), dur or 2, hold, tag
@@ -248,6 +250,44 @@ local function MyInterrupt()
         if usable and Known(id) and Ready(id) then return id end
     end
 end
+-- (28/12, « on a du mal à voir qu'il faut couper ») : en plus du texte, plus grand, l'icône de ton sort
+-- d'interruption qui bat dans un cadre rouge. C'est un signal, pas un bouton.
+local kick = CreateFrame("Frame", "ChillQuestKick", UIParent)
+kick:SetSize(72, 72)
+kick:SetPoint("CENTER", UIParent, "CENTER", 0, 130)
+kick:SetFrameStrata("HIGH")
+kick:Hide()
+kick.glow = kick:CreateTexture(nil, "BACKGROUND")
+kick.glow:SetPoint("TOPLEFT", -7, 7)
+kick.glow:SetPoint("BOTTOMRIGHT", 7, -7)
+kick.glow:SetColorTexture(1, 0.1, 0.1, 1)
+kick.icon = kick:CreateTexture(nil, "ARTWORK")
+kick.icon:SetAllPoints()
+kick.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+pcall(function()                                     -- le battement ; sans lui, le cadre reste rouge fixe
+    local group = kick.glow:CreateAnimationGroup()
+    local fade = group:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1) fade:SetToAlpha(0.15) fade:SetDuration(0.25)
+    group:SetLooping("BOUNCE")
+    kick:SetScript("OnShow", function() group:Play() end)
+end)
+if CQ.Movable then CQ.Movable(kick, "kick", true) end
+if shout.HookScript then shout:HookScript("OnHide", function() kick:Hide() end) end
+
+local function Kick(id, msg)
+    Shout(msg, 1, 0.25, 0.25, 2, true, "kick")
+    kick.icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id))
+    kick:SetAlpha(1)
+    kick:Show()
+end
+-- depuis les options : voir l'alerte 5 secondes, pour la placer (l'ancre au coin)
+CQ.KickPreview = function()
+    local _, class = UnitClass("player")
+    local id = (INTERRUPT[class or ""] or INTERRUPT.MAGE)[1]
+    Kick(id, string.format("%s !", SpellName(id) or "?"))
+    C_Timer.After(5, function() ShoutHide("kick") end)
+end
+
 local function CheckCast()
     if not On_("interrupt") then return end
     if not UnitExists("target") then ShoutHide("kick") return end
@@ -256,16 +296,25 @@ local function CheckCast()
     local name, notInt
     if UnitCastingInfo then
         local r = { pcall(UnitCastingInfo, "target") }
-        if r[1] and r[2] then name, notInt = r[2], r[9] end
+        if r[1] and type(r[2]) ~= "nil" then name, notInt = r[2], r[9] end
     end
-    if not name and UnitChannelInfo then
+    if type(name) == "nil" and UnitChannelInfo then
         local r = { pcall(UnitChannelInfo, "target") }
-        if r[1] and r[2] then name, notInt = r[2], r[8] end
+        if r[1] and type(r[2]) ~= "nil" then name, notInt = r[2], r[8] end
     end
-    if not name or not Plain(name) or not Plain(notInt) or notInt then ShoutHide("kick") return end
+    if type(name) == "nil" then ShoutHide("kick") return end
+    -- le jeu peut cacher aux addons le nom du sort et « interruptible » : on prévient quand même
+    local hidden = type(notInt) ~= "nil" and not Plain(notInt)
+    if not hidden and notInt then ShoutHide("kick") return end
     local id = MyInterrupt()
     if not id then return end
-    Shout(string.format(T("%s ! (%s)", "%s! (%s)"), SpellName(id) or "?", name), 1, 0.25, 0.25, 2, true, "kick")
+    local spell = SpellName(id) or "?"
+    Kick(id, Plain(name) and string.format(T("%s ! (%s)", "%s! (%s)"), spell, name) or (spell .. " !"))
+    if hidden then                                   -- le jeu seul sait : il rend l'alerte invisible si besoin
+        for _, f in ipairs({ shout, kick }) do
+            if f.SetAlphaFromBoolean then pcall(f.SetAlphaFromBoolean, f, notInt, 0, 1) end
+        end
+    end
 end
 CQ.AssistCheckCast = function() safe("interruption", CheckCast) end
 for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" }) do

@@ -1245,6 +1245,7 @@ class FlecheAuSol(Base):
         self.jeu.sim.fire("UNIT_SPELLCAST_START", "target")
         self.assertTrue(self.jeu.eval("ChillQuestShout:IsShown()"))
         self.assertEqual(self.jeu.eval("ChillQuestShout.text:GetText()"), "Contresort ! (Boule de feu)")
+        self.assertTrue(self.jeu.eval("ChillQuestKick:IsShown()"))
         self.jeu.sim.fire("UNIT_SPELLCAST_STOP", "target")
         self.assertFalse(self.jeu.eval("ChillQuestShout:IsShown()"))
         self.jeu.run("SIM.cast[8] = true")                                         # non interruptible : rien
