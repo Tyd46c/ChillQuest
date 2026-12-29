@@ -414,8 +414,9 @@ local function CheckFull()
     if n < max - 2 then warnedAt = 0 return end
     if n <= warnedAt then warnedAt = n return end
     warnedAt = n
-    local msg = string.format(T("Journal presque plein : %d/%d quêtes", "Quest log almost full: %d/%d quests"), n, max)
-    Say(msg)
+    local text = n >= max and T("Journal plein : %d/%d quêtes", "Quest log full: %d/%d quests")
+        or T("Journal presque plein : %d/%d quêtes", "Quest log almost full: %d/%d quests")
+    Say(string.format(text, n, max))
 end
 CQ.On("QUEST_ACCEPTED", function() C_Timer.After(1, function() safe("journal plein", CheckFull) end) end)
 

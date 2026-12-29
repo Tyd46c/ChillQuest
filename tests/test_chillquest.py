@@ -7484,6 +7484,10 @@ class AbandonDesQuetesGrises(Base):
         # dans le suivi, sous le titre : au-dessus, il recouvrait la minicarte
         self.assertEqual(self.jeu.eval("(SIM.ns.TrackerRoomButton:GetPoint(1))"), "TOPLEFT")
         self.assertLess(self.jeu.eval("select(5, SIM.ns.TrackerRoomButton:GetPoint(1))"), 0)
+        self.jeu.run("""SIM.quests[#SIM.quests + 1] = { id = 3, title = "Une de plus", level = 5 }""")
+        self.jeu.sim.fire("QUEST_ACCEPTED", 3)
+        self.jeu.sim.advance(2)
+        self.assertIn("Journal plein : 3/3", self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"))
         self.sans_erreur()
 
     def test_objectif_trop_long_garde_le_compte(self):

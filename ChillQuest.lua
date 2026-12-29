@@ -931,6 +931,11 @@ On("PLAYER_REGEN_ENABLED", function()
 end)
 Movable(feed, "feed", true)                                 -- fil de messages : Alt + glisser
 Movable(toast, "toast", true)
+-- le cadre colle au texte : l'ancre va au coin du bandeau, pas sur la première lettre (vu le 29/12)
+if toast.cqGrip then
+    toast.cqGrip:ClearAllPoints()
+    toast.cqGrip:SetPoint("CENTER", toast, "TOPLEFT", -14, 10)
+end
 Pop(toast)                               -- grand message flottant : Alt + glisser
 
 ------------------------------------------------------------------ sauvegarde et connexion

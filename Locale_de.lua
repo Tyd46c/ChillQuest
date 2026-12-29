@@ -1333,6 +1333,7 @@ CQ.L.de = {
     ["Quest items (tooltip)"] = "Questgegenstände (Tooltip)",
     ["Quest line started in the lower Spire; one seal is enough for the group."] = "Questreihe aus der unteren Spitze; ein Siegel genügt für die Gruppe.",
     ["Quest log almost full: %d/%d quests"] = "Questlog fast voll: %d/%d Quests",
+    ["Quest log full: %d/%d quests"] = "Questlog voll: %d/%d Quests",
     ["Quest mob highlight "] = "Questmonster hervorheben ",
     ["Quest mobs"] = "Questmonster",
     ["Quest mobs highlighted"] = "Questmonster hervorgehoben",

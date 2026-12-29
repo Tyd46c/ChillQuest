@@ -1333,6 +1333,7 @@ CQ.L.es = {
     ["Quest items (tooltip)"] = "Objetos de misión (descripción)",
     ["Quest line started in the lower Spire; one seal is enough for the group."] = "Cadena que empieza en la Cumbre inferior; basta un sello para el grupo.",
     ["Quest log almost full: %d/%d quests"] = "Diario casi lleno: %d/%d misiones",
+    ["Quest log full: %d/%d quests"] = "Diario lleno: %d/%d misiones",
     ["Quest mob highlight "] = "Resaltar monstruos de misión ",
     ["Quest mobs"] = "Monstruos de misión",
     ["Quest mobs highlighted"] = "Monstruos de misión resaltados",
