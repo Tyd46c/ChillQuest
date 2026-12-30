@@ -105,13 +105,13 @@ end
 -- la fenêtre est fermée (le jeu n'appelle pas OnUpdate d'un cadre caché).
 local AddEdge
 do
-    local N = 120
+    local N = 300                                   -- assez pour le tour d'une grande fenêtre
     local STYLES = {
         { "aucun", "none" },
         { "braises", "embers", "Spell_Fire_Fire" },
         { "électrique", "electric", "Spell_Nature_Lightning" },
     }
-    local function Style() return (DB and DB.newsEdge) or 2 end
+    local function Style(fx) return (DB and DB.newsEdge) or fx.def end
     -- un point du tour du cadre : t de 0 à 1, depuis le coin haut gauche, et la direction vers l'extérieur
     local function Around(t, w, h)
         local d = (t % 1) * 2 * (w + h)
@@ -130,9 +130,11 @@ do
     -- braises : une lueur qui bat le long des bords, des flammes qui lèchent le cadre, quelques escarbilles
     local function Fire(fx, w, h, now)
         for i, g in ipairs(fx.glow) do g:SetAlpha(0.75 + 0.25 * math.sin(now * 7 + i * 1.7) * math.sin(now * 3.1 + i)) end
+        local count = math.min(N, math.max(60, math.floor((w + h) / 7)))
         for i, t in ipairs(fx.sparks) do
+            t:SetShown(i <= count)
             local life = (now * (1.1 + (i % 7) * 0.13) + i * 0.618) % 1
-            local x, y = Around(i / N + math.sin(i * 7.3) * 0.006, w, h)
+            local x, y = Around(i / count + math.sin(i * 7.3) * 0.006, w, h)
             x = x + math.sin(now * 5 + i * 2.1) * 3 * life
             if i % 8 == 0 then                      -- escarbille : petite, monte haut
                 y = y + life * 38
@@ -200,12 +202,12 @@ do
         if fx.acc < 0.04 then return end
         fx.acc = 0
         local w, h = fx:GetWidth() or 0, fx:GetHeight() or 0
-        if Style() == 2 then Fire(fx, w, h, fx.time) else Electric(fx, w, h, fx.time) end
+        if Style(fx) == 2 then Fire(fx, w, h, fx.time) else Electric(fx, w, h, fx.time) end
     end
 
     -- ce que chaque style montre
     local function Dress(fx)
-        local style = Style()
+        local style = Style(fx)
         for _, g in ipairs(fx.glow) do g:SetShown(style == 2) end
         for _, arc in ipairs(fx.arcs) do arc[1]:SetShown(style == 3) arc[2]:SetShown(style == 3) end
         for i, t in ipairs(fx.sparks) do
@@ -215,10 +217,16 @@ do
         fx:SetShown(style ~= 1)
     end
 
-    AddEdge = function(frame)
+    -- anchor : ce que les bords entourent si ce n'est pas le cadre lui-même (le fond de l'horloge descend
+    -- plus bas qu'elle) ; inset : retrait depuis son bord
+    local all = {}
+    AddEdge = function(frame, anchor, inset, def)
+        inset = inset or 5
         local fx = CreateFrame("Frame", nil, frame)
-        fx:SetPoint("TOPLEFT", 5, -5)
-        fx:SetPoint("BOTTOMRIGHT", -5, 5)
+        fx.def = def or 1
+        fx:Hide()                                    -- rien ne tourne tant qu'un style n'est pas posé
+        fx:SetPoint("TOPLEFT", anchor or frame, "TOPLEFT", inset, -inset)
+        fx:SetPoint("BOTTOMRIGHT", anchor or frame, "BOTTOMRIGHT", -inset, inset)
         fx:SetFrameLevel((frame:GetFrameLevel() or 1) + 8)
         fx.sparks, fx.glow, fx.arcs, fx.pts = {}, {}, {}, {}
         for i = 1, N do
@@ -262,29 +270,48 @@ do
         btn.icon = btn:CreateTexture(nil, "ARTWORK")
         btn.icon:SetAllPoints()
         local function Show()
-            local st = STYLES[Style()]
+            local st = STYLES[Style(fx)]
             btn.icon:SetTexture("Interface\\Icons\\" .. (st[3] or "Spell_Frost_Stun"))
             Dress(fx)
         end
         local function Hint(self)
-            local st = STYLES[Style()]
+            local st = STYLES[Style(fx)]
             CQ.Tip(self, string.format(T("Bords : %s", "Edges: %s"), T(st[1], st[2])), 1, 0.82, 0)
             GameTooltip:AddLine(T("Clic : changer l'animation.", "Click: change the animation."), 1, 1, 1)
             GameTooltip:Show()
         end
         btn:SetScript("OnClick", function(self)
             safe("nouveautés", function()
-                DB.newsEdge = Style() % #STYLES + 1
-                Show()
+                DB.newsEdge = Style(fx) % #STYLES + 1
+                for _, apply in ipairs(all) do apply() end
                 Hint(self)
             end)
         end)
         btn:SetScript("OnEnter", function(self) safe("nouveautés", Hint, self) end)
         btn:SetScript("OnLeave", CQ.TipHide)
         fx:SetScript("OnUpdate", function(self, el) safe("nouveautés", Animate, self, el) end)
+        all[#all + 1] = Show
         frame:HookScript("OnShow", Show)
+        CQ.UseDB(function() Show() end)              -- un cadre déjà affiché (l'horloge) n'a pas de OnShow
         frame.fx, frame.fxBtn = fx, btn
     end
+end
+
+CQ.AddEdge = AddEdge                    -- la fenêtre des réglages a les mêmes bords (Options.lua)
+
+-- l'horloge : mêmes bords ; son bouton, à gauche à l'intérieur, seulement au survol
+if CQ.clock then
+    local clock = CQ.clock
+    AddEdge(clock, clock.bg, 1)
+    local btn = clock.fxBtn
+    btn:ClearAllPoints()
+    btn:SetSize(14, 14)
+    btn:SetPoint("TOPLEFT", clock, "TOPLEFT", 4, -48)
+    btn:Hide()
+    clock:HookScript("OnUpdate", function()
+        local over = (clock.bg.IsMouseOver and clock.bg:IsMouseOver()) and true or false
+        if over ~= btn:IsShown() then btn:SetShown(over) end
+    end)
 end
 
 local function Build()
@@ -346,7 +373,7 @@ local function Build()
         if CQ.OpenOptions then safe("nouveautés", CQ.OpenOptions) end
     end)
     if CQ.Movable then CQ.Movable(win, "news") end
-    AddEdge(win)
+    AddEdge(win, nil, 5, 2)
     win:Hide()
 end
 

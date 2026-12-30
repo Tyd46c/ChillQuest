@@ -8891,6 +8891,13 @@ class GuideEtNouveautes(Base):
         self.jeu.sim.onupdate(0.5)
         self.jeu.run("ChillQuestNews.fxBtn:GetScript('OnClick')(ChillQuestNews.fxBtn)")      # aucun
         self.assertFalse(self.jeu.eval("ChillQuestNews.fx:IsShown()"))
+        self.jeu.run("SIM.ns.OpenOptions = nil ChillQuestDB.newsEdge = 2 SIM.ns.ToggleOptions()")   # les réglages aussi
+        self.jeu.sim.onupdate(0.5)
+        self.assertTrue(self.jeu.eval("ChillQuestOptions.fx:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestClock.fx ~= nil"))
+        self.jeu.run("ChillQuestClock.fxBtn:GetScript('OnClick')(ChillQuestClock.fxBtn)")      # partout à la fois
+        self.assertEqual(self.jeu.eval("ChillQuestDB.newsEdge"), 3)
+        self.assertTrue(self.jeu.eval("ChillQuestClock.fx:IsShown() and ChillQuestOptions.fx:IsShown()"))
         self.jeu.run("ChillQuestNews.box:GetScript('OnClick')() ChillQuestNews:Hide()")
         self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
         self.jeu.sim.advance(8)

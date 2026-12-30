@@ -557,6 +557,7 @@ optFrame.title:SetText("ChillQuest - Options")
 optFrame:Hide()
 table.insert(UISpecialFrames, "ChillQuestOptions") -- Échap ferme la fenêtre
 CQ.Skin(optFrame, true)
+if CQ.AddEdge then CQ.AddEdge(optFrame) end
 -- allure (21/12, « esthétiquement pas terrible ») : fond sombre et opaque sous la texture du jeu (on ne voit
 -- plus le paysage au travers), un panneau plus sombre pour les onglets, un filet doré entre eux et la page
 optFrame.under = optFrame:CreateTexture(nil, "BACKGROUND", nil, -8)
