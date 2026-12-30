@@ -8863,6 +8863,11 @@ class GuideEtNouveautes(Base):
         self.jeu.run("ChillQuestNews:Show() ChillQuestNews.cqBackBtn:GetScript('OnClick')(ChillQuestNews.cqBackBtn, 'LeftButton')")
         self.assertEqual(self.jeu.eval("ChillQuestDB.backs.ChillQuestNews"), 2)          # fond de cette fenêtre
         self.assertTrue(self.jeu.eval("ChillQuestNews.cqBase:IsShown() and not ChillQuestNews.bg:IsShown()"))
+        self.jeu.sim.onupdate(0.5)                                                      # braises
+        self.jeu.run("ChillQuestNews.fxBtn:GetScript('OnClick')(ChillQuestNews.fxBtn)")      # électrique
+        self.jeu.sim.onupdate(0.5)
+        self.jeu.run("ChillQuestNews.fxBtn:GetScript('OnClick')(ChillQuestNews.fxBtn)")      # aucun
+        self.assertFalse(self.jeu.eval("ChillQuestNews.fx:IsShown()"))
         self.jeu.run("ChillQuestNews.box:GetScript('OnClick')() ChillQuestNews:Hide()")
         self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
         self.jeu.sim.advance(8)

@@ -101,6 +101,100 @@ local function Draw()
     win:SetHeight(math.max(260, -y + 74))
 end
 
+-- bords animés (30/12), pour cette fenêtre seulement : braises, électricité ou rien. Rien ne tourne quand
+-- la fenêtre est fermée (le jeu n'appelle pas OnUpdate d'un cadre caché).
+local AddEdge
+do
+    local N = 72
+    local STYLES = {
+        { "aucun", "none" },
+        { "braises", "embers", "Spell_Fire_Fire" },
+        { "électrique", "electric", "Spell_Nature_Lightning" },
+    }
+    local function Style() return (DB and DB.newsEdge) or 2 end
+    -- un point du tour du cadre : t de 0 à 1, depuis le coin haut gauche, et la direction vers l'extérieur
+    local function Around(t, w, h)
+        local d = (t % 1) * 2 * (w + h)
+        if d < w then return d, 0, 0, 1 end
+        d = d - w
+        if d < h then return w, -d, 1, 0 end
+        d = d - h
+        if d < w then return w - d, -h, 0, -1 end
+        return 0, -(h - (d - w)), -1, 0
+    end
+    local rnd = math.random
+    local function Animate(fx, el)
+        fx.time, fx.acc = (fx.time or 0) + el, (fx.acc or 0) + el
+        if fx.acc < 0.04 then return end
+        fx.acc = 0
+        local w, h, style, now = fx:GetWidth() or 0, fx:GetHeight() or 0, Style(), fx.time
+        for i, s in ipairs(fx.sparks) do
+            local x, y, ox, oy
+            if style == 2 then                      -- braises : des flammèches qui montent et vacillent
+                local life = (now * (0.7 + (i % 5) * 0.12) + i * 0.37) % 1
+                x, y = Around(i / N + math.sin(i) * 0.004, w, h)
+                x = x + math.sin(now * 3 + i) * 3
+                y = y + life * 16
+                local size = 20 - 13 * life
+                s:SetSize(size, size * 1.4)
+                s:SetVertexColor(1, 0.75 - 0.65 * life, 0.05, (1 - life) * (0.7 + 0.3 * rnd()))
+            else                                    -- électrique : des arcs qui courent et grésillent
+                local head = (now * 0.35 + (i % 3) / 3) % 1
+                local back = math.floor((i - 1) / 3) / (N / 3)
+                x, y, ox, oy = Around(head - back * 0.22, w, h)
+                local jitter = (rnd() - 0.5) * 9
+                x, y = x + ox * jitter, y + oy * jitter
+                local size = 6 + rnd() * 16 * (1 - back)
+                s:SetSize(size, size)
+                s:SetVertexColor(0.45 + 0.4 * rnd(), 0.75, 1, (1 - back) * (0.5 + 0.5 * rnd()))
+            end
+            s:ClearAllPoints()
+            s:SetPoint("CENTER", fx, "TOPLEFT", x, y)
+        end
+    end
+    AddEdge = function(frame)
+        local fx = CreateFrame("Frame", nil, frame)
+        fx:SetPoint("TOPLEFT", 5, -5)
+        fx:SetPoint("BOTTOMRIGHT", -5, 5)
+        fx:SetFrameLevel((frame:GetFrameLevel() or 1) + 8)
+        fx.sparks = {}
+        for i = 1, N do
+            local s = fx:CreateTexture(nil, "OVERLAY")
+            s:SetTexture("Interface\\Cooldown\\star4")
+            s:SetBlendMode("ADD")
+            fx.sparks[i] = s
+        end
+        local btn = CreateFrame("Button", nil, frame)
+        btn:SetSize(20, 20)
+        btn:SetPoint("TOPLEFT", frame, "TOPRIGHT", 1, -52)
+        btn.icon = btn:CreateTexture(nil, "ARTWORK")
+        btn.icon:SetAllPoints()
+        local function Show()
+            local st = STYLES[Style()]
+            btn.icon:SetTexture("Interface\\Icons\\" .. (st[3] or "Spell_Frost_Stun"))
+            fx:SetShown(Style() ~= 1)
+        end
+        local function Hint(self)
+            local st = STYLES[Style()]
+            CQ.Tip(self, string.format(T("Bords : %s", "Edges: %s"), T(st[1], st[2])), 1, 0.82, 0)
+            GameTooltip:AddLine(T("Clic : changer l'animation.", "Click: change the animation."), 1, 1, 1)
+            GameTooltip:Show()
+        end
+        btn:SetScript("OnClick", function(self)
+            safe("nouveautés", function()
+                DB.newsEdge = Style() % #STYLES + 1
+                Show()
+                Hint(self)
+            end)
+        end)
+        btn:SetScript("OnEnter", function(self) safe("nouveautés", Hint, self) end)
+        btn:SetScript("OnLeave", CQ.TipHide)
+        fx:SetScript("OnUpdate", function(self, el) safe("nouveautés", Animate, self, el) end)
+        frame:HookScript("OnShow", Show)
+        frame.fx, frame.fxBtn = fx, btn
+    end
+end
+
 local function Build()
     win = CreateFrame("Frame", "ChillQuestNews", UIParent)
     win:SetSize(460, 380)
@@ -160,6 +254,7 @@ local function Build()
         if CQ.OpenOptions then safe("nouveautés", CQ.OpenOptions) end
     end)
     if CQ.Movable then CQ.Movable(win, "news") end
+    AddEdge(win)
     win:Hide()
 end
 
