@@ -8803,6 +8803,9 @@ class QuatreIdees(Base):
         self.jeu.connexion()
         self.jeu.run("IsPlayerSpell = function(id) return id == 2366 end SIM.ns.GatherCount('herb')")
         self.assertEqual(self.jeu.eval("ChillQuestGatherRate.text:GetText()"), "Récolte : plantes 1")   # herboriste seul
+        self.jeu.sim.onupdate(1.1)
+        self.assertIn("Récolte : plantes 1", self.jeu.eval("ChillQuestClock.gather:GetText()"))     # dans l'horloge
+        self.assertFalse(self.jeu.eval("ChillQuestGatherRate:IsShown()"))
         self.jeu.run("IsFishingLoot = function() return true end")
         self.jeu.sim.fire("LOOT_OPENED")
         self.assertEqual(self.jeu.eval("ChillQuestGatherRate.text:GetText()"), "Récolte : plantes 1, pêche 1")
@@ -8833,6 +8836,31 @@ class ZoneSurLaCarte(Base):
             SIM.ns.MapZoneLabel:GetScript('OnEnter')(SIM.ns.MapZoneLabel)
         """)
         self.assertIn("Pêche conseillée : 25", self.jeu.eval("table.concat(SIM.lignes, '|')"))
+        self.sans_erreur()
+
+
+class GuideEtNouveautes(Base):
+    """Demandé le 30/12 : fenêtre au lancement, cachée par une coche."""
+
+    def test_au_lancement_puis_cachee(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestWelcome:Hide()")                          # après l'accueil : le guide
+        self.assertTrue(self.jeu.eval("ChillQuestNews:IsShown()"))
+        self.jeu.run("ChillQuestNews:Hide()")
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD", False, True)          # /reload : rien
+        self.jeu.sim.advance(8)
+        self.assertFalse(self.jeu.eval("ChillQuestNews:IsShown()"))
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
+        self.jeu.sim.advance(8)
+        self.assertTrue(self.jeu.eval("ChillQuestNews:IsShown()"))
+        self.jeu.run("ChillQuestNews.tabGuide:GetScript('OnClick')()")
+        self.assertIn("roue dentée", self.jeu.eval("ChillQuestNews.body:GetText()"))
+        self.jeu.run("ChillQuestNews.tabNews:GetScript('OnClick')()")
+        self.assertIn("Sacs", self.jeu.eval("ChillQuestNews.body:GetText()"))
+        self.jeu.run("ChillQuestNews.box:GetScript('OnClick')() ChillQuestNews:Hide()")
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
+        self.jeu.sim.advance(8)
+        self.assertFalse(self.jeu.eval("ChillQuestNews:IsShown()"))
         self.sans_erreur()
 
 

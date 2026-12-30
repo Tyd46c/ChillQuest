@@ -39,6 +39,12 @@ local function Has(k)
 end
 
 local run, token = nil, 0
+-- la ligne montrée dans l'horloge ("" : rien, ou trop ancienne)
+CQ.GatherLine = function()
+    if not (run and DB and DB.gatherRate ~= false) or GetTime() - run.last > IDLE then return "" end
+    return "|cff99dd77" .. (run.text or "") .. "|r"
+end
+
 CQ.GatherCount = function(kind)
     if not DB or DB.gatherRate == false then return end
     local now = GetTime()
@@ -56,9 +62,10 @@ CQ.GatherCount = function(kind)
     if spent >= RATE_AFTER then
         text = text .. string.format(T(" (%d par heure)", " (%d per hour)"), math.floor(run.total * 3600 / spent + 0.5))
     end
+    run.text = text
     box.text:SetText(text)
     box:SetWidth(math.max(230, (box.text:GetStringWidth() or 0) + 20))
-    box:Show()
+    box:SetShown(not (ChillQuestClock and ChillQuestClock:IsShown()))
     token = token + 1
     local mine = token
     C_Timer.After(IDLE, function() if mine == token then box:Hide() end end)

@@ -510,7 +510,13 @@ local function ShowWelcome()
         foot:SetWordWrap(true)
         SetL(foot, "Tu pourras tout changer plus tard dans les options (roue dentée de l'horloge).",
             "You can change everything later in the options (the clock's gear).")
-        welcome:SetScript("OnHide", function() DB.welcomed = true end)
+        welcome:SetScript("OnHide", function()
+            DB.welcomed = true
+            if CQ.freshInstall and not DB.newsSeen and CQ.ShowNews then
+                DB.newsSeen = true
+                safe("nouveautés", CQ.ShowNews, "guide")
+            end
+        end)
     end
     welcome:Show()
 end
@@ -1836,6 +1842,9 @@ local function BuildOptions()
         "A code to copy (Ctrl+C): a friend pastes it with \"Import settings\" and gets your setup.")
     Action(p, "Importer des réglages", "Import settings", function() CQ.ShowImportSettings() end,
         "Coller le code d'un ami (ou de ton autre compte).", "Paste a friend's code (or your other account's).")
+    Action(p, "Guide et nouveautés", "Guide and news", function() CQ.ShowNews("guide") end,
+        "La fenêtre « Premiers pas » et « Nouveautés ». Elle revient toute seule à chaque nouvelle version.",
+        "The « Getting started » and « What's new » window. It comes back with each new version.")
     Action(p, "Fenêtre d'accueil", "Welcome window", function() ShowWelcome() end,
         "Rouvre le choix du premier lancement : tout, l'essentiel ou le minimum.",
         "Reopens the first-launch choice: everything, the essentials or the minimum.")

@@ -102,5 +102,6 @@ Events.lua
 QuestVoice.lua
 EnemyNear.lua
 GatherRate.lua
+News.lua
 Options.lua
 Search.lua

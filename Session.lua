@@ -220,6 +220,48 @@ clock.hearth = clock:CreateFontString(nil, "OVERLAY")   -- pierre de foyer : où
 clock.hearth:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 clock.hearth:SetPoint("BOTTOM", 0, 49)
 
+clock.gather = clock:CreateFontString(nil, "OVERLAY")   -- compteur de récolte (GatherRate.lua), dans l'horloge
+clock.gather:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+
+-- allure (30/12, « quelque chose de plus pro ») : fond net, filet doré, barre d'XP sous l'heure, une icône
+-- devant chaque ligne (alignées à gauche), un trait au-dessus de « Session »
+do
+    clock.bg:SetColorTexture(0.05, 0.06, 0.08, 0.92)
+    local function Rule(r, g, b, a)
+        local t = clock:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(r, g, b, a)
+        t:SetHeight(1)
+        return t
+    end
+    local top = Rule(1, 0.82, 0, 0.8)
+    top:SetPoint("TOPLEFT", 6, -3)
+    top:SetPoint("TOPRIGHT", -6, -3)
+    local low = Rule(1, 1, 1, 0.14)
+    low:SetPoint("BOTTOMLEFT", 10, 23)
+    low:SetPoint("BOTTOMRIGHT", -10, 23)
+    clock.xpBar = CreateFrame("StatusBar", nil, clock)
+    clock.xpBar:SetPoint("TOPLEFT", 10, -41)
+    clock.xpBar:SetPoint("TOPRIGHT", -10, -41)
+    clock.xpBar:SetHeight(4)
+    clock.xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    clock.xpBar:SetStatusBarColor(0.58, 0.25, 0.85)
+    clock.xpBar:SetMinMaxValues(0, 1)
+    local back = clock.xpBar:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(1, 1, 1, 0.08)
+    for key, tex in pairs({ rest = "Spell_Nature_Sleep", xph = "INV_Misc_Book_11", gold = "INV_Misc_Coin_01",
+                            hearth = "INV_Misc_Rune_01", gather = "INV_Misc_Herb_07" }) do
+        if clock[key] then
+            local ic = clock:CreateTexture(nil, "ARTWORK")
+            ic:SetSize(13, 13)
+            ic:SetTexture("Interface\\Icons\\" .. tex)
+            ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            ic:Hide()
+            clock[key].icon = ic
+        end
+    end
+end
+
 -- pierre de foyer (ajoutée le 20/12) : l'endroit lié et le temps de recharge ; nil sans pierre dans les sacs
 local HEARTHSTONE = 6948
 local function Hearth()
@@ -402,17 +444,30 @@ clock:SetScript("OnUpdate", function(self, el)
     end
     local rest, xph, hearth = RestText(), XphText(), HearthText()
     local gold = GoldText()
-    if rest ~= shownRest or xph ~= shownXph or hearth ~= shownHearth or gold ~= shownGold then
+    local max = UnitXPMax("player") or 0
+    local cap = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+    local xp = (max > 0 and (UnitLevel("player") or 1) < cap) and (UnitXP("player") or 0) / max
+    if xp then self.xpBar:SetValue(xp) end
+    self.xpBar:SetShown(xp and true or false)
+    local gather = CQ.GatherLine and CQ.GatherLine() or ""
+    if rest ~= shownRest or xph ~= shownXph or hearth ~= shownHearth or gold ~= shownGold or gather ~= self.cqGather then
+        self.cqGather = gather
         shownRest, shownXph, shownHearth, shownGold = rest, xph, hearth, gold
         -- les lignes présentes s'empilent au-dessus de « Session » ; l'horloge grandit d'une ligne par ligne
         -- en plus de la première
-        local y, n = 21, 0
-        for _, l in ipairs({ { self.rest, rest }, { self.xph, xph }, { self.gold, gold }, { self.hearth, hearth } }) do
+        local y, n = 27, 0
+        for _, l in ipairs({ { self.rest, rest }, { self.xph, xph }, { self.gold, gold }, { self.hearth, hearth },
+            { self.gather, gather } }) do
             l[1]:SetText(l[2])
+            if l[1].icon then l[1].icon:SetShown(l[2] ~= "") end
             if l[2] ~= "" then
                 l[1]:ClearAllPoints()
-                l[1]:SetPoint("BOTTOM", 0, y)
-                y, n = y + 14, n + 1
+                l[1]:SetPoint("BOTTOMLEFT", 28, y)
+                if l[1].icon then
+                    l[1].icon:ClearAllPoints()
+                    l[1].icon:SetPoint("BOTTOMLEFT", 10, y - 1)
+                end
+                y, n = y + 16, n + 1
             end
         end
         -- le bouton des portails est accroché à l'horloge : en combat elle devient protégée et ne peut
@@ -420,7 +475,7 @@ clock:SetScript("OnUpdate", function(self, el)
         if InCombatLockdown and InCombatLockdown() then
             shownRest = nil
         else
-            self:SetHeight(78 + 14 * math.max(0, n - 1))
+            self:SetHeight(72 + 16 * n)
         end
     end
 end)
@@ -736,6 +791,18 @@ local function LayoutRow1()
         if on then prev = b end
     end
     rowLast = prev
+    local first
+    for _, e in ipairs(ROW1) do if e[1]:IsShown() then first = e[1] break end end
+    if not clock.band then
+        clock.band = clock:CreateTexture(nil, "BACKGROUND")
+        clock.band:SetColorTexture(0.05, 0.06, 0.08, 0.85)
+    end
+    clock.band:SetShown(first ~= nil)
+    if first then
+        clock.band:ClearAllPoints()
+        clock.band:SetPoint("TOPLEFT", first, "TOPLEFT", -3, 3)
+        clock.band:SetPoint("BOTTOMRIGHT", prev, "BOTTOMRIGHT", 3, -3)
+    end
     if CQ.LayoutClockRow2 then CQ.LayoutClockRow2(true) end
 end
 CQ.LayoutClockRow1 = function() safe("horloge", LayoutRow1) end
