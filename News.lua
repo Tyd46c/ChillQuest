@@ -114,22 +114,36 @@ do
     local function Style(fx) return (DB and DB.newsEdge) or fx.def end
     -- un point du tour du cadre : t de 0 à 1, depuis le coin haut gauche, et la direction vers l'extérieur
     local function Around(t, w, h)
-        local d = (t % 1) * 2 * (w + h)
-        if d < w then return d, 0, 0, 1 end
-        d = d - w
-        if d < h then return w, -d, 1, 0 end
-        d = d - h
-        if d < w then return w - d, -h, 0, -1 end
-        return 0, -(h - (d - w)), -1, 0
+        local r = math.min(9, w / 2, h / 2)
+        local top, side, turn = w - 2 * r, h - 2 * r, math.pi * r / 2
+        local d = (t % 1) * (2 * top + 2 * side + 4 * turn)
+        local function Corner(cx, cy, from)
+            local a = from - d / r
+            return cx + r * math.cos(a), cy + r * math.sin(a), math.cos(a), math.sin(a)
+        end
+        if d < top then return r + d, 0, 0, 1 end
+        d = d - top
+        if d < turn then return Corner(w - r, -r, math.pi / 2) end
+        d = d - turn
+        if d < side then return w, -r - d, 1, 0 end
+        d = d - side
+        if d < turn then return Corner(w - r, r - h, 0) end
+        d = d - turn
+        if d < top then return w - r - d, -h, 0, -1 end
+        d = d - top
+        if d < turn then return Corner(r, r - h, -math.pi / 2) end
+        d = d - turn
+        if d < side then return 0, r - h + d, -1, 0 end
+        d = d - side
+        return Corner(r, -r, -math.pi)
     end
     local rnd = math.random
     local GLOW = "Interface\\GLUES\\MODELS\\UI_Draenei\\GenericGlow64"      -- halo rond et doux
     local STAR = "Interface\\Cooldown\\star4"
     local ARC = 96                                  -- points du tour pour l'éclair
 
-    -- braises : une lueur qui bat le long des bords, des flammes qui lèchent le cadre, quelques escarbilles
+    -- braises : des flammes qui lèchent le cadre, quelques escarbilles
     local function Fire(fx, w, h, now)
-        for i, g in ipairs(fx.glow) do g:SetAlpha(0.75 + 0.25 * math.sin(now * 7 + i * 1.7) * math.sin(now * 3.1 + i)) end
         local count = math.min(N, math.max(60, math.floor((w + h) / (7 * fx.k))))
         for i, t in ipairs(fx.sparks) do
             t:SetShown(i <= count)
@@ -208,7 +222,6 @@ do
     -- ce que chaque style montre
     local function Dress(fx)
         local style = Style(fx)
-        for _, g in ipairs(fx.glow) do g:SetShown(style == 2) end
         for _, arc in ipairs(fx.arcs) do arc[1]:SetShown(style == 3) arc[2]:SetShown(style == 3) end
         for i, t in ipairs(fx.sparks) do
             t:SetTexture((style == 2 and i % 8 ~= 0) and GLOW or STAR)
@@ -229,30 +242,11 @@ do
         fx:SetPoint("TOPLEFT", anchor or frame, "TOPLEFT", inset, -inset)
         fx:SetPoint("BOTTOMRIGHT", anchor or frame, "BOTTOMRIGHT", -inset, inset)
         fx:SetFrameLevel((frame:GetFrameLevel() or 1) + 8)
-        fx.sparks, fx.glow, fx.arcs, fx.pts = {}, {}, {}, {}
+        fx.sparks, fx.arcs, fx.pts = {}, {}, {}
         for i = 1, N do
             local t = fx:CreateTexture(nil, "OVERLAY")
             t:SetBlendMode("ADD")
             fx.sparks[i] = t
-        end
-        -- la lueur : une bande par côté, vive sur le bord et qui s'éteint vers l'extérieur
-        local hot, cold = CreateColor and CreateColor(1, 0.45, 0.05, 0.75), CreateColor and CreateColor(1, 0.1, 0, 0)
-        for _, side in ipairs({ { "BOTTOMLEFT", "TOPLEFT", "BOTTOMRIGHT", "TOPRIGHT", "VERTICAL", false },
-                                { "TOPLEFT", "BOTTOMLEFT", "TOPRIGHT", "BOTTOMRIGHT", "VERTICAL", true },
-                                { "TOPRIGHT", "TOPLEFT", "BOTTOMRIGHT", "BOTTOMLEFT", "HORIZONTAL", true },
-                                { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", "HORIZONTAL", false } }) do
-            local g = fx:CreateTexture(nil, "ARTWORK")
-            g:SetPoint(side[1], fx, side[2])
-            g:SetPoint(side[3], fx, side[4])
-            if side[5] == "VERTICAL" then g:SetHeight(4) else g:SetWidth(4) end
-            g:SetColorTexture(1, 1, 1, 1)
-            g:SetBlendMode("ADD")
-            if g.SetGradient and hot then
-                pcall(g.SetGradient, g, side[5], side[6] and cold or hot, side[6] and hot or cold)
-            else
-                g:SetColorTexture(1, 0.45, 0.05, 0.3)
-            end
-            fx.glow[#fx.glow + 1] = g
         end
         if fx.CreateLine then
             for i = 1, ARC do
@@ -292,6 +286,7 @@ do
         btn:SetScript("OnLeave", CQ.TipHide)
         fx:SetScript("OnUpdate", function(self, el) safe("nouveautés", Animate, self, el) end)
         all[#all + 1] = Show
+        CQ.ApplyEdges = function() for _, apply in ipairs(all) do apply() end end
         frame:HookScript("OnShow", Show)
         CQ.UseDB(function() Show() end)              -- un cadre déjà affiché (l'horloge) n'a pas de OnShow
         frame.fx, frame.fxBtn = fx, btn

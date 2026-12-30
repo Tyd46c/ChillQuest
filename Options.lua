@@ -1847,6 +1847,13 @@ local function BuildOptions()
         "A code to copy (Ctrl+C): a friend pastes it with \"Import settings\" and gets your setup.")
     Action(p, "Importer des réglages", "Import settings", function() CQ.ShowImportSettings() end,
         "Coller le code d'un ami (ou de ton autre compte).", "Paste a friend's code (or your other account's).")
+    Toggle(p, "Bords animés des fenêtres", "Animated window edges", function() return DB.newsEdge ~= 1 end,
+        function(v)
+            if v then DB.newsEdge = DB.edgeLast or 2 else DB.edgeLast, DB.newsEdge = DB.newsEdge, 1 end
+            if CQ.ApplyEdges then CQ.ApplyEdges() end
+        end,
+        "Braises ou éclairs autour des réglages, des nouveautés et de l'horloge. NON : aucune animation.",
+        "Embers or lightning around the settings, the news and the clock. NO: no animation.")
     Action(p, "Guide et nouveautés", "Guide and news", function() CQ.ShowNews("guide") end,
         "La fenêtre « Premiers pas » et « Nouveautés ». Elle revient toute seule à chaque nouvelle version.",
         "The « Getting started » and « What's new » window. It comes back with each new version.")
