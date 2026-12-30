@@ -142,6 +142,37 @@ local function Text(pool, i, canvas)
     return f
 end
 
+-- au survol des niveaux d'une zone (30/12) : son nom, la pêche et les donjons
+-- pêche pour ne presque rien laisser filer (valeurs du jeu d'origine, à confirmer sur Forever)
+local FISHING = {}
+for skill, maps in pairs({
+    [25] = { 1429, 1426, 1438, 1411, 1412, 1420 },
+    [75] = { 1436, 1432, 1439, 1413, 1421 },
+    [150] = { 1433, 1442, 1440, 1431, 1424, 1437 },
+    [225] = { 1441, 1416, 1417, 1443, 1434, 1445, 1435 },
+    [300] = { 1444, 1425, 1446, 1447, 1449, 1448, 1422 },
+    [425] = { 1428, 1423, 1452, 1451, 1430 },
+}) do
+    for _, m in ipairs(maps) do FISHING[m] = skill end
+end
+local function ZoneTip(self)
+    local z = self.zone
+    local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(z.map)
+    CQ.Tip(self, (info and info.name) or "?", 1, 0.82, 0)
+    GameTooltip:AddLine(string.format(T("Niveaux %d à %d", "Levels %d to %d"), z.lo, z.hi), 1, 1, 1)
+    if FISHING[z.map] then
+        GameTooltip:AddLine(string.format(T("Pêche conseillée : %d", "Fishing advised: %d"), FISHING[z.map]), 0.4, 0.8, 1)
+    end
+    local data, seen = Build(), {}
+    for _, d in ipairs((data and data[z.map]) or {}) do
+        if not seen[d.name] then
+            seen[d.name] = true
+            GameTooltip:AddLine(string.format(T("Donjon : %s", "Dungeon: %s"), d.name), 0.6, 1, 0.6)
+        end
+    end
+    GameTooltip:Show()
+end
+
 local function Overlay()
     for _, f in ipairs(labels) do f:Hide() end
     for _, f in ipairs(docks) do f:Hide() end
@@ -161,6 +192,12 @@ local function Overlay()
                 local color = (z.hi < level - 2 and "|cff999999") or (z.lo > level + 3 and "|cffff6655")
                     or (z.lo > level and "|cffff9933") or "|cff55ff55"
                 f.text:SetText(string.format("%s%d-%d|r", color, z.lo, z.hi))
+                f.zone = z
+                f:EnableMouse(true)
+                if f.SetMouseClickEnabled then f:SetMouseClickEnabled(false) end    -- la carte garde les clics
+                f:SetScript("OnEnter", function(self) safe("carte : zone", ZoneTip, self) end)
+                f:SetScript("OnLeave", CQ.TipHide)
+                CQ.MapZoneLabel = CQ.MapZoneLabel or f
                 Place(f, canvas, scale, x, y)
             end
         end

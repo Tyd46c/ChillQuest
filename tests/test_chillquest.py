@@ -8816,6 +8816,26 @@ class QuatreIdees(Base):
         self.sans_erreur()
 
 
+class ZoneSurLaCarte(Base):
+    """Demandé le 30/12 : pêche et donjons au survol des niveaux d'une zone."""
+
+    def test_survol_des_niveaux(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            local f = CreateFrame('Frame', 'WorldMapFrame', UIParent)
+            f.GetMapID = function() return 1429 end
+            local canvas = CreateFrame('Frame', nil, f) canvas:SetSize(1000, 600)
+            f.GetCanvas = function() return canvas end
+            f:Show()
+            SIM.lignes = {}
+            GameTooltip.AddLine = function(_, t) SIM.lignes[#SIM.lignes + 1] = t end
+            SIM.ns.RefreshMapOverlay()
+            SIM.ns.MapZoneLabel:GetScript('OnEnter')(SIM.ns.MapZoneLabel)
+        """)
+        self.assertIn("Pêche conseillée : 25", self.jeu.eval("table.concat(SIM.lignes, '|')"))
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 
