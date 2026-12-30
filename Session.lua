@@ -421,7 +421,28 @@ clock:SetScript("OnLeave", TipHide)
 -- OnUpdate d'un cadre caché), et ne réécrit ses textes que quand ils changent (une fois par minute)
 local acc = 1
 local shownTime, shownSub, shownRest, shownXph, shownHearth, shownGold
+-- discrète tant que la souris n'est pas dessus (30/12), réglable : Options > Horloge
+local hoverAcc, shownAlpha = 0, nil
+local function Veil(self)
+    if not DB then return end
+    local over = self.bg.IsMouseOver and self.bg:IsMouseOver()
+    local a = 1
+    if not over then
+        a = (DB.clock.idle or 50) / 100
+        if CQ.combatFaded then a = math.min(a, 0.3) end
+    end
+    if a ~= shownAlpha then
+        shownAlpha = a
+        self:SetAlpha(a)
+    end
+end
+CQ.ClockVeil = function() shownAlpha = nil Veil(clock) end
 clock:SetScript("OnUpdate", function(self, el)
+    hoverAcc = hoverAcc + el
+    if hoverAcc >= 0.1 then
+        hoverAcc = 0
+        Veil(self)
+    end
     acc = acc + el
     if acc < 1 or not DB then return end
     acc = 0

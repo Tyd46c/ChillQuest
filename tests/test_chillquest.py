@@ -8899,6 +8899,20 @@ class FlechesDansLeTchat(Base):
         self.sans_erreur()
 
 
+class HorlogeDiscrete(Base):
+    """Demandé le 30/12 : l'horloge s'efface quand la souris n'est pas dessus."""
+
+    def test_survol(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestClock.bg.IsMouseOver = function() return SIM.over end SIM.over = false")
+        self.jeu.sim.onupdate(1.1)
+        self.assertAlmostEqual(self.jeu.eval("ChillQuestClock:GetAlpha()"), 0.5)
+        self.jeu.run("SIM.over = true")
+        self.jeu.sim.onupdate(1.1)
+        self.assertEqual(self.jeu.eval("ChillQuestClock:GetAlpha()"), 1)
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 

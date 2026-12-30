@@ -1007,6 +1007,7 @@ On("PLAYER_ENTERING_WORLD", CQ.UpdateTotems)
 local FADED = { "ChillQuestClock", "ChillQuestTracker", "ChillQuestNext" }
 local before = {}
 local function Fade(on)
+    CQ.combatFaded = on and true or nil
     for _, name in ipairs(FADED) do
         local f = _G[name]
         if f and f.SetAlpha then
