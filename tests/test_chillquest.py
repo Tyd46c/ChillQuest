@@ -1129,6 +1129,29 @@ class FlecheAuSol(Base):
         self.assertTrue(35 <= duree <= 45, duree)
         self.sans_erreur()
 
+    def test_descendu_du_bateau_loin_du_quai_prevu(self):
+        """Vu le 30/12 : descendu, le chronomètre continuait."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.ns.TravelLinks = { { nil, 1, 0.1, 0.5, 2, 5.0, 0.5, "Bateau A - B", "Boat A - B", 180 } }
+            SIM.x = 0.1 SIM.pas = 0
+            CreateVector2D = function(x, y) return { x = x, y = y } end
+            C_Map.GetWorldPosFromMapPos = function(m, v) return 0, { x = v.x * 1000, y = v.y * 1000 } end
+            SIM.ns.PlayerPos = function() return 1, SIM.x, 0.5 end
+            GetUnitSpeed = function() return SIM.pas end
+        """)
+        self.jeu.sim.advance(6)
+        for _ in range(20):
+            self.jeu.run("SIM.x = SIM.x + 0.02")
+            self.jeu.sim.advance(1)
+        self.assertTrue(self.jeu.eval("ChillQuestFlight:IsShown()"))
+        self.jeu.run("SIM.pas = 7")                                    # à terre, on marche
+        for _ in range(18):
+            self.jeu.run("SIM.x = SIM.x + 0.007")
+            self.jeu.sim.advance(1)
+        self.assertFalse(self.jeu.eval("ChillQuestFlight:IsShown()"))
+        self.sans_erreur()
+
     def test_compte_a_rebours_en_vol(self):
         """Idée du 23/12 (InFlight) : le premier vol est chronométré, le suivant a son compte à rebours."""
         self.jeu.connexion()

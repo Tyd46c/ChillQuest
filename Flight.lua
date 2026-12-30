@@ -104,7 +104,8 @@ CQ.FlightTick = function() bar.Tick(bar) end
 -- Le jeu ne dit pas quand un transport part : on le devine. Tu es porté quand ta position change alors que
 -- tu ne marches pas. Parti d'un quai connu (Travel.lua), la traversée est chronométrée puis retenue. Le
 -- tram (dans une instance, sans position) n'est pas suivi.
-local NEAR, STILL, TOO_LONG = 200, 6, 900      -- mètres du quai ; secondes d'arrêt ; abandon
+local NEAR, STILL, TOO_LONG = 200, 4, 900      -- mètres du quai ; secondes d'arrêt ; abandon
+local ARRIVED, GONE = 600, 15                  -- arrivée : quai large (30/12) ; immobile ailleurs : fini
 local ride                                     -- { key, name, start, drift, c, x, y, dur }
 local last, carried = nil, 0
 
@@ -145,7 +146,10 @@ local function Sail()
     local walking = GetUnitSpeed and (CQ.Plain(GetUnitSpeed("player")) and GetUnitSpeed("player") or 0) > 0
     local now = GetTime()
     local moved = p and last and Far(p, last)
-    local drifting = moved and not walking and moved > 2 and moved < 200
+    -- porté : la position change sans marcher ; pendant la traversée, on peut aussi marcher sur le pont :
+    -- on avance alors bien plus vite que ses jambes
+    local speed = walking and GetUnitSpeed("player") or 0
+    local drifting = moved and moved > 2 and moved < 200 and (not walking or (ride ~= nil and moved > speed * 1.5 + 3))
     carried = drifting and carried + 1 or 0
     if not ride then
         if drifting and carried == 1 then
@@ -155,11 +159,11 @@ local function Sail()
         elseif drifting and ride == nil then carried = 0 end
     else
         if drifting or (p and last and p.c ~= last.c) then ride.drift = now end
-        if p and Far(p, ride.goal) < NEAR and now - ride.drift >= STILL then      -- arrivé
+        if p and Far(p, ride.goal) < ARRIVED and now - ride.drift >= STILL then   -- arrivé
             local d = ride.drift - ride.start
             if d > 15 then Times()[ride.key] = math.floor(d + 0.5) end
             Stop()
-        elseif now - ride.start > TOO_LONG or (p and now - ride.drift > 120) then
+        elseif now - ride.start > TOO_LONG or (p and now - ride.drift >= GONE) then
             Stop()                                                  -- descendu avant le départ, ou perdu
         end
     end
