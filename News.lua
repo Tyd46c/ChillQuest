@@ -105,7 +105,7 @@ end
 -- la fenêtre est fermée (le jeu n'appelle pas OnUpdate d'un cadre caché).
 local AddEdge
 do
-    local N = 72
+    local N = 120
     local STYLES = {
         { "aucun", "none" },
         { "braises", "embers", "Spell_Fire_Fire" },
@@ -123,56 +123,148 @@ do
         return 0, -(h - (d - w)), -1, 0
     end
     local rnd = math.random
+    local GLOW = "Interface\\GLUES\\MODELS\\UI_Draenei\\GenericGlow64"      -- halo rond et doux
+    local STAR = "Interface\\Cooldown\\star4"
+    local ARC = 96                                  -- points du tour pour l'éclair
+
+    -- braises : une lueur qui bat le long des bords, des flammes qui lèchent le cadre, quelques escarbilles
+    local function Fire(fx, w, h, now)
+        for i, g in ipairs(fx.glow) do g:SetAlpha(0.75 + 0.25 * math.sin(now * 7 + i * 1.7) * math.sin(now * 3.1 + i)) end
+        for i, t in ipairs(fx.sparks) do
+            local life = (now * (1.1 + (i % 7) * 0.13) + i * 0.618) % 1
+            local x, y = Around(i / N + math.sin(i * 7.3) * 0.006, w, h)
+            x = x + math.sin(now * 5 + i * 2.1) * 3 * life
+            if i % 8 == 0 then                      -- escarbille : petite, monte haut
+                y = y + life * 38
+                t:SetSize(7, 7)
+                t:SetVertexColor(1, 0.7, 0.2, 1 - life)
+            else                                    -- flamme : haute et jaune à la base, fine et rouge au bout
+                y = y + life * 15
+                local wide = 17 - 11 * life
+                t:SetSize(wide, wide * (1.7 + 0.5 * rnd()))
+                t:SetVertexColor(1, 0.72 - 0.62 * life, 0.08 * (1 - life), (1 - life) * 0.85)
+            end
+            t:ClearAllPoints()
+            t:SetPoint("CENTER", fx, "TOPLEFT", x, y)
+        end
+    end
+
+    -- électrique : un éclair en zigzag tout autour (halo bleu + cœur blanc), des décharges qui courent
+    local function Electric(fx, w, h, now)
+        local pts = fx.pts
+        for i = 1, ARC do
+            local x, y, ox, oy = Around((i - 1) / ARC, w, h)
+            local j = (rnd() - 0.5) * 8
+            if rnd() < 0.05 then j = 6 + rnd() * 10 end          -- une dent plus longue, vers l'extérieur
+            pts[i] = pts[i] or {}
+            pts[i][1], pts[i][2] = x + ox * j, y + oy * j
+        end
+        for i = 1, #fx.arcs do
+            local a1, a2 = pts[i], pts[i % ARC + 1]
+            local t = (i - 1) / ARC
+            local pulse = 0
+            for k = 0, 2 do                                      -- trois décharges qui tournent
+                local d = (t - (now * 0.45 + k / 3)) % 1
+                if d > 0.5 then d = 1 - d end
+                pulse = math.max(pulse, 1 - d * 9)
+            end
+            local arc = fx.arcs[i]
+            for n, line in ipairs({ arc[1], arc[2] }) do
+                line:SetStartPoint("TOPLEFT", fx, a1[1], a1[2])
+                line:SetEndPoint("TOPLEFT", fx, a2[1], a2[2])
+                if n == 1 then
+                    line:SetColorTexture(0.25, 0.55, 1, 0.22 + 0.45 * pulse)
+                    line:SetThickness(5 + 5 * pulse)
+                else
+                    line:SetColorTexture(0.75 + 0.25 * pulse, 0.9, 1, 0.45 + 0.55 * pulse)
+                    line:SetThickness(1 + 1.2 * pulse)
+                end
+            end
+        end
+        for i, t in ipairs(fx.sparks) do                         -- étincelles au passage des décharges
+            if i <= 9 then
+                local k = (i - 1) % 3
+                local x, y = Around(now * 0.45 + k / 3 + (rnd() - 0.5) * 0.04, w, h)
+                local size = 10 + rnd() * 20
+                t:SetSize(size, size)
+                t:SetVertexColor(0.7, 0.85, 1, 0.5 + 0.5 * rnd())
+                t:ClearAllPoints()
+                t:SetPoint("CENTER", fx, "TOPLEFT", x + (rnd() - 0.5) * 8, y + (rnd() - 0.5) * 8)
+                t:Show()
+            end
+        end
+    end
+
     local function Animate(fx, el)
         fx.time, fx.acc = (fx.time or 0) + el, (fx.acc or 0) + el
         if fx.acc < 0.04 then return end
         fx.acc = 0
-        local w, h, style, now = fx:GetWidth() or 0, fx:GetHeight() or 0, Style(), fx.time
-        for i, s in ipairs(fx.sparks) do
-            local x, y, ox, oy
-            if style == 2 then                      -- braises : des flammèches qui montent et vacillent
-                local life = (now * (0.7 + (i % 5) * 0.12) + i * 0.37) % 1
-                x, y = Around(i / N + math.sin(i) * 0.004, w, h)
-                x = x + math.sin(now * 3 + i) * 3
-                y = y + life * 16
-                local size = 20 - 13 * life
-                s:SetSize(size, size * 1.4)
-                s:SetVertexColor(1, 0.75 - 0.65 * life, 0.05, (1 - life) * (0.7 + 0.3 * rnd()))
-            else                                    -- électrique : des arcs qui courent et grésillent
-                local head = (now * 0.35 + (i % 3) / 3) % 1
-                local back = math.floor((i - 1) / 3) / (N / 3)
-                x, y, ox, oy = Around(head - back * 0.22, w, h)
-                local jitter = (rnd() - 0.5) * 9
-                x, y = x + ox * jitter, y + oy * jitter
-                local size = 6 + rnd() * 16 * (1 - back)
-                s:SetSize(size, size)
-                s:SetVertexColor(0.45 + 0.4 * rnd(), 0.75, 1, (1 - back) * (0.5 + 0.5 * rnd()))
-            end
-            s:ClearAllPoints()
-            s:SetPoint("CENTER", fx, "TOPLEFT", x, y)
-        end
+        local w, h = fx:GetWidth() or 0, fx:GetHeight() or 0
+        if Style() == 2 then Fire(fx, w, h, fx.time) else Electric(fx, w, h, fx.time) end
     end
+
+    -- ce que chaque style montre
+    local function Dress(fx)
+        local style = Style()
+        for _, g in ipairs(fx.glow) do g:SetShown(style == 2) end
+        for _, arc in ipairs(fx.arcs) do arc[1]:SetShown(style == 3) arc[2]:SetShown(style == 3) end
+        for i, t in ipairs(fx.sparks) do
+            t:SetTexture((style == 2 and i % 8 ~= 0) and GLOW or STAR)
+            t:SetShown(style == 2 or (style == 3 and i <= 9))
+        end
+        fx:SetShown(style ~= 1)
+    end
+
     AddEdge = function(frame)
         local fx = CreateFrame("Frame", nil, frame)
         fx:SetPoint("TOPLEFT", 5, -5)
         fx:SetPoint("BOTTOMRIGHT", -5, 5)
         fx:SetFrameLevel((frame:GetFrameLevel() or 1) + 8)
-        fx.sparks = {}
+        fx.sparks, fx.glow, fx.arcs, fx.pts = {}, {}, {}, {}
         for i = 1, N do
-            local s = fx:CreateTexture(nil, "OVERLAY")
-            s:SetTexture("Interface\\Cooldown\\star4")
-            s:SetBlendMode("ADD")
-            fx.sparks[i] = s
+            local t = fx:CreateTexture(nil, "OVERLAY")
+            t:SetBlendMode("ADD")
+            fx.sparks[i] = t
+        end
+        -- la lueur : une bande par côté, vive sur le bord et qui s'éteint vers l'extérieur
+        local hot, cold = CreateColor and CreateColor(1, 0.45, 0.05, 0.75), CreateColor and CreateColor(1, 0.1, 0, 0)
+        for _, side in ipairs({ { "BOTTOMLEFT", "TOPLEFT", "BOTTOMRIGHT", "TOPRIGHT", "VERTICAL", false },
+                                { "TOPLEFT", "BOTTOMLEFT", "TOPRIGHT", "BOTTOMRIGHT", "VERTICAL", true },
+                                { "TOPRIGHT", "TOPLEFT", "BOTTOMRIGHT", "BOTTOMLEFT", "HORIZONTAL", true },
+                                { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", "HORIZONTAL", false } }) do
+            local g = fx:CreateTexture(nil, "ARTWORK")
+            g:SetPoint(side[1], fx, side[2])
+            g:SetPoint(side[3], fx, side[4])
+            if side[5] == "VERTICAL" then g:SetHeight(16) else g:SetWidth(16) end
+            g:SetColorTexture(1, 1, 1, 1)
+            g:SetBlendMode("ADD")
+            if g.SetGradient and hot then
+                pcall(g.SetGradient, g, side[5], side[6] and cold or hot, side[6] and hot or cold)
+            else
+                g:SetColorTexture(1, 0.45, 0.05, 0.3)
+            end
+            fx.glow[#fx.glow + 1] = g
+        end
+        if fx.CreateLine then
+            for i = 1, ARC do
+                local halo, core = fx:CreateLine(nil, "OVERLAY", nil, 1), fx:CreateLine(nil, "OVERLAY", nil, 2)
+                if not (halo and core) then break end
+                halo:SetBlendMode("ADD")
+                core:SetBlendMode("ADD")
+                fx.arcs[i] = { halo, core }
+            end
         end
         local btn = CreateFrame("Button", nil, frame)
         btn:SetSize(20, 20)
         btn:SetPoint("TOPLEFT", frame, "TOPRIGHT", 1, -52)
+        btn:SetFrameLevel((frame:GetFrameLevel() or 1) + 12)           -- au-dessus des flammes
+        if frame.cqBackBtn then frame.cqBackBtn:SetFrameLevel((frame:GetFrameLevel() or 1) + 12) end
         btn.icon = btn:CreateTexture(nil, "ARTWORK")
         btn.icon:SetAllPoints()
         local function Show()
             local st = STYLES[Style()]
             btn.icon:SetTexture("Interface\\Icons\\" .. (st[3] or "Spell_Frost_Stun"))
-            fx:SetShown(Style() ~= 1)
+            Dress(fx)
         end
         local function Hint(self)
             local st = STYLES[Style()]
