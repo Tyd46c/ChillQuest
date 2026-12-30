@@ -130,20 +130,20 @@ do
     -- braises : une lueur qui bat le long des bords, des flammes qui lèchent le cadre, quelques escarbilles
     local function Fire(fx, w, h, now)
         for i, g in ipairs(fx.glow) do g:SetAlpha(0.75 + 0.25 * math.sin(now * 7 + i * 1.7) * math.sin(now * 3.1 + i)) end
-        local count = math.min(N, math.max(60, math.floor((w + h) / 7)))
+        local count = math.min(N, math.max(60, math.floor((w + h) / (7 * fx.k))))
         for i, t in ipairs(fx.sparks) do
             t:SetShown(i <= count)
             local life = (now * (1.1 + (i % 7) * 0.13) + i * 0.618) % 1
             local x, y = Around(i / count + math.sin(i * 7.3) * 0.006, w, h)
             x = x + math.sin(now * 5 + i * 2.1) * 3 * life
             if i % 8 == 0 then                      -- escarbille : petite, monte haut
-                y = y + life * 38
-                t:SetSize(7, 7)
+                y = y + life * 38 * fx.k
+                t:SetSize(7 * fx.k, 7 * fx.k)
                 t:SetVertexColor(1, 0.7, 0.2, 1 - life)
             else                                    -- flamme : haute et jaune à la base, fine et rouge au bout
-                y = y + life * 15
-                local wide = 17 - 11 * life
-                t:SetSize(wide, wide * (1.7 + 0.5 * rnd()))
+                y = y + life * 15 * fx.k
+                local wide = (15 - 10 * life) * fx.k
+                t:SetSize(wide, wide * (1.9 + 0.7 * rnd()))
                 t:SetVertexColor(1, 0.72 - 0.62 * life, 0.08 * (1 - life), (1 - life) * 0.85)
             end
             t:ClearAllPoints()
@@ -224,6 +224,7 @@ do
         inset = inset or 5
         local fx = CreateFrame("Frame", nil, frame)
         fx.def = def or 1
+        fx.k = frame == CQ.clock and 0.6 or 1
         fx:Hide()                                    -- rien ne tourne tant qu'un style n'est pas posé
         fx:SetPoint("TOPLEFT", anchor or frame, "TOPLEFT", inset, -inset)
         fx:SetPoint("BOTTOMRIGHT", anchor or frame, "BOTTOMRIGHT", -inset, inset)
@@ -243,7 +244,7 @@ do
             local g = fx:CreateTexture(nil, "ARTWORK")
             g:SetPoint(side[1], fx, side[2])
             g:SetPoint(side[3], fx, side[4])
-            if side[5] == "VERTICAL" then g:SetHeight(16) else g:SetWidth(16) end
+            if side[5] == "VERTICAL" then g:SetHeight(4) else g:SetWidth(4) end
             g:SetColorTexture(1, 1, 1, 1)
             g:SetBlendMode("ADD")
             if g.SetGradient and hot then
