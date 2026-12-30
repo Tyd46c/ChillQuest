@@ -8860,7 +8860,8 @@ class GuideEtNouveautes(Base):
         self.jeu.run("SIM.ns.OpenOptions = function(p) SIM.page = p end")
         self.jeu.run("ChillQuestNews.rows[1]:GetScript('OnClick')(ChillQuestNews.rows[1])")      # clic : le réglage
         self.assertEqual(self.jeu.eval("SIM.page"), "bags")
-        self.jeu.run("ChillQuestNews:Show()")
+        self.jeu.run("ChillQuestNews:Show() ChillQuestNews.backBtn:GetScript('OnClick')()")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.newsBack"), 2)
         self.jeu.run("ChillQuestNews.box:GetScript('OnClick')() ChillQuestNews:Hide()")
         self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
         self.jeu.sim.advance(8)

@@ -40,7 +40,28 @@ local PAGES = {
     },
 }
 
+-- les fonds au choix (textures du jeu) : { nom, texture (nil : couleur unie), assombrissement }
+local BACKS = {
+    { function() return T("Pierre", "Stone") end, "Interface\\FrameGeneral\\UI-Background-Rock", 0.55 },
+    { function() return T("Marbre", "Marble") end, "Interface\\FrameGeneral\\UI-Background-Marble", 0.55 },
+    { function() return T("Ardoise", "Slate") end, "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", 1 },
+    { function() return T("Uni", "Plain") end, nil },
+}
+
 local win, tab
+local function Paint()
+    local b = BACKS[DB.newsBack or 1] or BACKS[1]
+    local t = win.back
+    if b[2] then
+        t:SetTexture(b[2], "REPEAT", "REPEAT")
+        if t.SetHorizTile then t:SetHorizTile(true) t:SetVertTile(true) end
+        t:SetVertexColor(b[3], b[3], b[3], 1)
+    else
+        t:SetColorTexture(0.05, 0.05, 0.07, 1)
+        t:SetVertexColor(1, 1, 1, 1)
+    end
+    win.backBtn.txt:SetText(string.format(T("Fond : %s", "Back: %s"), b[1]()))
+end
 -- un clic sur une ligne ouvre le réglage dont elle parle
 local function Row(i)
     local r = win.rows[i]
@@ -99,6 +120,7 @@ local function Draw()
     win.boxText:SetText(T("Ne plus afficher au lancement", "Don't show at login again"))
     win.hint:SetText(T("Clique sur une ligne à mot bleu pour ouvrir son réglage.", "Click a line with a blue word to open its setting."))
     win:SetHeight(math.max(260, -y + 74))
+    Paint()
 end
 
 local function Build()
@@ -121,10 +143,18 @@ local function Build()
     win.tabGuide:SetScript("OnClick", function() safe("nouveautés", function() tab = "guide" Draw() end) end)
     -- fond plein (rien ne doit se voir à travers) et trait doré sous l'onglet ouvert
     win:SetFrameStrata("FULLSCREEN_DIALOG")
-    local solid = win:CreateTexture(nil, "BACKGROUND", nil, -8)
-    solid:SetPoint("TOPLEFT", 4, -4)
-    solid:SetPoint("BOTTOMRIGHT", -4, 4)
-    solid:SetColorTexture(0.05, 0.05, 0.07, 1)
+    win.bg:Hide()
+    win.back = win:CreateTexture(nil, "BACKGROUND", nil, -8)
+    win.back:SetPoint("TOPLEFT", 4, -4)
+    win.back:SetPoint("BOTTOMRIGHT", -4, 4)
+    win.backBtn = CQ.MakeButton(win, "Fond", "Back", 120, 0.2, 0.22, 0.34)
+    win.backBtn:SetPoint("TOPRIGHT", -16, -38)
+    win.backBtn:SetScript("OnClick", function()
+        safe("nouveautés", function()
+            DB.newsBack = (DB.newsBack or 1) % #BACKS + 1
+            Paint()
+        end)
+    end)
     for _, b in ipairs({ win.tabNews, win.tabGuide }) do
         b.mark = b:CreateTexture(nil, "OVERLAY")
         b.mark:SetColorTexture(1, 0.82, 0, 1)
