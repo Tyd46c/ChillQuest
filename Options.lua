@@ -1555,6 +1555,14 @@ local function BuildOptions()
         function(v) DB.bags.groups = v; CQ.ApplyBags() end,
         "OUI : Équipement, Consommables, Quêtes, Métiers, Divers, Gris, puis les places libres. NON : sac par sac. Aussi : bouton en haut de la fenêtre des sacs.",
         "YES: Equipment, Consumables, Quests, Trade goods, Misc, Grey, then free slots. NO: bag by bag. Also: button at the top of the bag window.")
+    Toggle(p, "Sacs : groupe « Nouveaux »", "Bags: « New » group", function() return DB.bags.newGroup ~= false end,
+        function(v) DB.bags.newGroup = v; CQ.ApplyBags() end,
+        "Ce que tu viens de ramasser est montré en tête, jusqu'à la fermeture des sacs.",
+        "What you just picked up is shown first, until you close the bags.")
+    Toggle(p, "Sacs : places vides en une case", "Bags: free slots as one", function() return DB.bags.compact ~= false end,
+        function(v) DB.bags.compact = v; CQ.ApplyBags() end,
+        "Une seule case avec le nombre de places libres (avec le rangement par groupes).",
+        "A single slot with the number of free slots (when sorted by groups).")
     Toggle(p, "Sacs : sacs spéciaux à part", "Bags: special bags apart", function() return DB.bags.special end,
         function(v) DB.bags.special = v; CQ.ApplyBags() end,
         "OUI : le contenu d'une bourse d'herbes, d'un carquois, d'un sac d'âmes... forme son propre groupe. NON : mêlé aux autres groupes.",

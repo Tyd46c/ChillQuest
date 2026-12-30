@@ -131,6 +131,7 @@ end
 ------------------------------------------------------------------ rangement par groupes
 -- ordre des groupes dans la fenêtre : { clé, nom français, nom anglais } ; « Places libres » toujours à la fin
 local GROUPS = {
+    { "new", "Nouveaux", "New" },
     { "sell", "Marqués « à vendre »", "Marked to sell" },
     { "quest", "Quêtes", "Quests" },
     { "start", "Lancent une quête", "Start a quest" },
@@ -179,12 +180,28 @@ local function SpecialTitle(group, items)
     if only then return string.format(T("%s : places libres (%s)", "%s: free slots (%s)"), bags, only) end
     return string.format(T("%s : places libres (objets acceptés par le sac)", "%s: free slots (items the bag accepts)"), bags)
 end
+-- tes groupes passent juste après « Nouveaux » et « à vendre »
+local function Groups()
+    local own = DB.bags.own
+    if not own or #own == 0 then return GROUPS end
+    local list = { GROUPS[1], GROUPS[2] }
+    for _, o in ipairs(own) do list[#list + 1] = { o.id, o.name, o.name } end
+    for i = 3, #GROUPS do list[#list + 1] = GROUPS[i] end
+    return list
+end
 -- classes d'objets du jeu : 0 consommable, 2 arme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
 -- 9 recette, 11 carquois, 12 quête
 local ItemGroup
 local function GroupOf(bag, slot, info)
     if not info then return SpecialBag(bag) and "reserved" or "empty" end
     if CQ.IsMarked and CQ.IsMarked(info.itemID) then return "sell" end        -- marqué à la pièce d'or
+    -- ramassé depuis la dernière fermeture des sacs (le jeu le sait ; oublié à la fermeture)
+    if DB and DB.bags.newGroup ~= false and bag >= 0 and bag <= LAST and C_NewItems and C_NewItems.IsNewItem then
+        local ok, new = pcall(C_NewItems.IsNewItem, bag, slot)
+        if ok and new == true then return "new" end
+    end
+    local mine = DB and DB.bags.custom and info.itemID and DB.bags.custom[info.itemID]   -- rangé à la main
+    if mine then return mine end
     if DB and DB.bags.special and SpecialBag(bag) then return "special" end   -- option « sacs spéciaux à part »
     return ItemGroup(bag, slot, info)
 end
@@ -724,6 +741,7 @@ local function Layout(v)
             if slot <= count then
                 if not b then b = NewButton(v, bag, slot) list[slot] = b end
                 local info = SlotInfo(bag, slot)
+                if b.cqCount then b.cqCount:SetText("") end
                 order[#order + 1] = { b = b, info = info, i = #order + 1, g = DB.bags.groups and GroupOf(bag, slot, info) or "" }
                 b:Show()
             elseif b then
@@ -754,13 +772,20 @@ local function Layout(v)
                 local c = v.heads[hi]
                 if not c then
                     c = CreateFrame("Button", nil, v.area)
-                    c:SetScript("OnClick", function(self)
+                    c:SetScript("OnReceiveDrag", function(self) CQ.BagsDrop(self.key) end)
+                    c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                    c:SetScript("OnClick", function(self, button)
+                        if CursorHasItem and CursorHasItem() then CQ.BagsDrop(self.key) return end
+                        if button == "RightButton" then CQ.BagsDeleteGroup(self.key) return end
                         DB.bags.collapsed = DB.bags.collapsed or {}
                         DB.bags.collapsed[self.key] = (not DB.bags.collapsed[self.key]) or nil
                         Layout(v)
                     end)
                     c:SetScript("OnEnter", function(self)
                         Tip(self, T("Clic : replier ou déplier", "Click: collapse or expand"), 1, 0.82, 0)
+                        if tostring(self.key):find("^own") then
+                            GameTooltip:AddLine(T("Clic droit : supprimer ce groupe", "Right-click: delete this group"), 1, 1, 1)
+                        end
                         GameTooltip:Show()
                     end)
                     c:SetScript("OnLeave", TipHide)
@@ -783,6 +808,21 @@ local function Layout(v)
             placed = placed + #items
             return
         end
+        if key == "empty" and DB.bags.compact ~= false then
+            local first = items[1].b
+            if not first.cqCount then
+                first.cqCount = first:CreateFontString(nil, "OVERLAY")
+                first.cqCount:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
+                first.cqCount:SetPoint("CENTER")
+            end
+            first.cqCount:SetText(tostring(#items))
+            for k = 2, #items do items[k].b:Hide() end
+            first:ClearAllPoints()
+            first:SetPoint("TOPLEFT", v.area, "TOPLEFT", 0, -y)
+            y = y + SIZE + GAP + 4
+            placed = placed + #items
+            return
+        end
         for k, it in ipairs(items) do
             it.b:ClearAllPoints()
             it.b:SetPoint("TOPLEFT", v.area, "TOPLEFT", ((k - 1) % cols) * (SIZE + GAP),
@@ -792,7 +832,7 @@ local function Layout(v)
         placed = placed + #items
     end
     if DB.bags.groups then
-        for _, g in ipairs(GROUPS) do
+        for _, g in ipairs(Groups()) do
             local items = {}
             for _, it in ipairs(order) do if it.g == g[1] then items[#items + 1] = it end end
             local title = T(g[2], g[3])
@@ -1057,6 +1097,135 @@ local function LayoutAll()
     if bankView and bankView.win:IsShown() then Layout(bankView) end
 end
 CQ.BagsRelayout = function() safe("sacs", LayoutAll) end
+CQ.BagHeads = function()
+    local t = {}
+    for _, h in ipairs(main.headers) do if h:IsShown() then t[#t + 1] = h:GetText() end end
+    return table.concat(t, " / ")
+end
+CQ.BagFreeText = function()
+    for _, list in pairs(main.buttons) do
+        for _, b in pairs(list) do
+            local n = b:IsShown() and b.cqCount and b.cqCount:GetText()
+            if n and n ~= "" then return n end
+        end
+    end
+end
+
+------------------------------------------------------------------ tes propres groupes (demandé le 30/12)
+-- Un objet pris à la souris fait apparaître une barre au-dessus des sacs : le lâcher sur un de tes groupes,
+-- sur « Nouveau groupe » ou sur « Rangement normal ». On peut aussi le lâcher sur un titre de la fenêtre.
+-- Le choix vaut pour tous les objets du même nom, gardé dans DB.bags.custom.
+do
+local MAX_OWN = 4
+local dropBar = CreateFrame("Frame", "ChillQuestBagsDrop", win)
+dropBar:SetPoint("BOTTOMLEFT", win, "TOPLEFT", 0, 4)
+dropBar:SetPoint("BOTTOMRIGHT", win, "TOPRIGHT", 0, 4)
+dropBar:SetHeight(30)
+dropBar.bg = dropBar:CreateTexture(nil, "BACKGROUND")
+dropBar.bg:SetAllPoints()
+dropBar.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+dropBar.buttons = {}
+dropBar:Hide()
+
+local function HeldItem()
+    if not GetCursorInfo then return end
+    local kind, id = GetCursorInfo()
+    if kind == "item" then return id end
+end
+local function Assign(id, key)
+    DB.bags.custom = DB.bags.custom or {}
+    if key == "sell" then
+        DB.bags.sell = DB.bags.sell or {}
+        DB.bags.sell[id] = true
+        if DB.bags.locked then DB.bags.locked[id] = nil end
+    else
+        DB.bags.custom[id] = key
+        if DB.bags.sell then DB.bags.sell[id] = nil end
+    end
+    CQ.BagsRelayout()
+end
+local function NewGroup(id, name)
+    name = tostring(name or ""):gsub("|", ""):match("^%s*(.-)%s*$")
+    if name == "" then return end
+    DB.bags.own = DB.bags.own or {}
+    if #DB.bags.own >= MAX_OWN then return end
+    DB.bags.ownSeq = (DB.bags.ownSeq or 0) + 1
+    local key = "own" .. DB.bags.ownSeq
+    DB.bags.own[#DB.bags.own + 1] = { id = key, name = name }
+    Assign(id, key)
+end
+local function Box2(self) return self.editBox or self.EditBox or (self.GetEditBox and self:GetEditBox()) end
+local function AskName(id)
+    if not (StaticPopupDialogs and StaticPopup_Show) then return end
+    StaticPopupDialogs.CHILLQUEST_GROUP = StaticPopupDialogs.CHILLQUEST_GROUP or {
+        button1 = OKAY or "OK", button2 = CANCEL or "X", hasEditBox = true, maxLetters = 20,
+        timeout = 0, whileDead = true, hideOnEscape = true,
+        OnAccept = function(self, data)
+            local e = Box2(self)
+            safe("sacs", NewGroup, data or self.data, e and e:GetText())
+        end,
+        EditBoxOnEnterPressed = function(self)
+            local p = self:GetParent()
+            safe("sacs", NewGroup, p.data, self:GetText())
+            p:Hide()
+        end,
+    }
+    StaticPopupDialogs.CHILLQUEST_GROUP.text = T("Nom du nouveau groupe :", "Name of the new group:")
+    StaticPopup_Show("CHILLQUEST_GROUP", nil, nil, id)
+end
+-- key : un groupe, "normal" (rangement automatique) ou "new+" (créer un groupe)
+CQ.BagsDrop = function(key)
+    local id = HeldItem()
+    if not (id and key) then return end
+    if key == "new" or key == "empty" or key == "special" or key == "reserved" then return end
+    if ClearCursor then ClearCursor() end                -- l'objet retourne dans sa case
+    dropBar:Hide()
+    if key == "new+" then AskName(id)
+    elseif key == "normal" then
+        if DB.bags.custom then DB.bags.custom[id] = nil end
+        if DB.bags.sell then DB.bags.sell[id] = nil end
+        CQ.BagsRelayout()
+    else Assign(id, key) end
+end
+CQ.BagsDeleteGroup = function(key)
+    for i, o in ipairs(DB.bags.own or {}) do
+        if o.id == key then
+            table.remove(DB.bags.own, i)
+            for id, k in pairs(DB.bags.custom or {}) do if k == key then DB.bags.custom[id] = nil end end
+            CQ.BagsRelayout()
+            return
+        end
+    end
+end
+local function ShowDrop()
+    if not (DB and DB.bags.groups and win:IsShown() and HeldItem()) then dropBar:Hide() return end
+    local list = {}
+    for _, o in ipairs(DB.bags.own or {}) do list[#list + 1] = { o.id, o.name } end
+    if #list < MAX_OWN then list[#list + 1] = { "new+", T("+ Nouveau groupe", "+ New group") } end
+    list[#list + 1] = { "normal", T("Rangement normal", "Normal sorting") }
+    local w = math.max(60, ((win:GetWidth() or 400) - 8) / #list - 4)
+    for i, e in ipairs(list) do
+        local b = dropBar.buttons[i]
+        if not b then
+            b = CQ.MakeButton(dropBar, "Groupe", "Group", w, 0.2, 0.22, 0.34)
+            b:SetScript("OnReceiveDrag", function(self) safe("sacs", CQ.BagsDrop, self.key) end)
+            b:SetScript("OnClick", function(self) safe("sacs", CQ.BagsDrop, self.key) end)
+            dropBar.buttons[i] = b
+        end
+        b.key = e[1]
+        b:SetWidth(w)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", dropBar, "LEFT", 4 + (i - 1) * (w + 4), 0)
+        b.txt:SetText(e[2])
+        b:Show()
+    end
+    for i = #list + 1, #dropBar.buttons do dropBar.buttons[i]:Hide() end
+    dropBar:Show()
+end
+local cursorWatch = CreateFrame("Frame")
+for _, e in ipairs({ "CURSOR_CHANGED", "CURSOR_UPDATE" }) do pcall(cursorWatch.RegisterEvent, cursorWatch, e) end
+cursorWatch:SetScript("OnEvent", function() safe("sacs", ShowDrop) end)
+end
 
 searchBox:SetScript("OnTextChanged", function(self)
     search = self:GetText() or ""
@@ -1323,7 +1492,8 @@ local function ApplyBags()
 end
 
 win:SetScript("OnShow", function()
-    Refresh()
+    -- les « nouveaux » sont oubliés à la fermeture : on replace les cases si besoin
+    if main.sig and DB and main.sig ~= GroupSig(main) then safe("sacs", Layout, main) else Refresh() end
 end)
 -- fermer notre fenêtre (X, Échap) ferme aussi les sacs du jeu, pour que les deux restent d'accord
 -- lueur « nouvel objet » du jeu : vue à l'ouverture, oubliée à la fermeture (plus besoin de survoler

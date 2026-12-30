@@ -8695,6 +8695,47 @@ class SacsNouveauxObjets(Base):
         self.sans_erreur()
 
 
+class GroupesDesSacs(Base):
+    """Demandé le 30/12 : « Nouveaux », places vides en une case, ses propres groupes."""
+
+    def test_nouveaux_places_vides_et_groupe_perso(self):
+        self.jeu.run("""
+            SIM.fresh = { [1] = true }
+            C_NewItems = { IsNewItem = function(bag, slot) return bag == 0 and SIM.fresh[slot] == true end,
+                           ClearAll = function() SIM.fresh = {} end }
+        """)
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.slots[0] = {}
+            SIM.itemClass = { [301] = 7, [302] = 0 }
+            SIM.bag_item(0, 1, 301, 'Cuivre', 1, 5, 10)
+            OpenAllBags()
+        """)
+        texte = lambda: self.jeu.run("SIM.ns.BagsRelayout()") or self.jeu.eval("SIM.ns.BagHeads()")
+        self.assertIn("Nouveaux", texte())
+        self.assertIn("Places libres", texte())
+        self.assertGreater(int(self.jeu.eval("SIM.ns.BagFreeText()")), 1)          # une case avec leur nombre
+        # pris à la souris : la barre apparaît, on crée un groupe
+        self.jeu.run("""
+            SIM.held = 301
+            CursorHasItem = function() return SIM.held ~= nil end
+            GetCursorInfo = function() if SIM.held then return 'item', SIM.held end end
+            ClearCursor = function() SIM.held = nil end
+        """)
+        self.jeu.sim.fire("CURSOR_CHANGED")
+        self.assertTrue(self.jeu.eval("ChillQuestBagsDrop:IsShown()"))
+        self.jeu.run("SIM.ns.BagsDrop('new+')")
+        self.assertEqual(self.jeu.eval("SIM.popup"), "CHILLQUEST_GROUP")
+        self.jeu.run("StaticPopupDialogs.CHILLQUEST_GROUP.OnAccept({ editBox = { GetText = function() return 'Pour plus tard' end } }, 301)")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.bags.custom[301]"), "own1")
+        self.jeu.run("SIM.fresh = {}")
+        self.assertIn("Pour plus tard", texte())
+        self.assertNotIn("Nouveaux", texte())
+        self.jeu.run("SIM.ns.BagsDeleteGroup('own1')")
+        self.assertNotIn("Pour plus tard", texte())
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 
