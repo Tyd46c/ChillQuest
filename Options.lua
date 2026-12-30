@@ -1303,7 +1303,7 @@ local function BuildOptions()
         function(v) DB.clock.scale = v; CQ.ApplyClock() end, 0.25, 0.5, 3,
         "Plus petite ou plus grande (de 0,5 à 3).", "Smaller or bigger (from 0.5 to 3).")
     Stepper(p, "Visibilité sans la souris (%)", "Visibility without the mouse (%)", function() return DB.clock.idle or 50 end,
-        function(v) DB.clock.idle = v; CQ.ClockVeil() end, 10, 10, 100,
+        function(v) DB.clock.idle = v; CQ.ClockVeil() end, 10, 20, 100,
         "L'horloge s'efface tant que la souris n'est pas dessus. 100 : toujours bien visible.",
         "The clock fades while the mouse is not on it. 100: always fully visible.")
     Heading(p, "Lignes sous l'horloge", "Lines under the clock")

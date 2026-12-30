@@ -430,7 +430,7 @@ slider:SetOrientation("VERTICAL")
 slider:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -3, -46)
 slider:SetPoint("BOTTOMRIGHT", clock, "BOTTOMRIGHT", -3, 28)
 slider:SetWidth(12)
-slider:SetMinMaxValues(10, 100)
+slider:SetMinMaxValues(20, 100)
 slider:SetValueStep(10)
 if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
 slider:EnableMouse(true)
@@ -448,7 +448,7 @@ local function SliderTip(self)
 end
 slider:SetScript("OnValueChanged", function(self, v, byUser)
     if not (DB and byUser) then return end
-    DB.clock.idle = math.floor((110 - v) / 10 + 0.5) * 10
+    DB.clock.idle = math.floor((120 - v) / 10 + 0.5) * 10
     shownAlpha = nil
     if self:IsMouseOver() then SliderTip(self) end
 end)
@@ -461,12 +461,12 @@ local function Veil(self)
         or (slider.IsDraggingThumb and slider:IsDraggingThumb()))
     local show = (over or onSlider) and true or false
     if show ~= slider:IsShown() then
-        if show then slider:SetValue(110 - (DB.clock.idle or 50)) end
+        if show then slider:SetValue(120 - math.max(20, DB.clock.idle or 50)) end
         slider:SetShown(show)
     end
     local a = 1
     if onSlider or not over then          -- sur le curseur : on montre le résultat du réglage
-        a = (DB.clock.idle or 50) / 100
+        a = math.max(20, DB.clock.idle or 50) / 100
         if CQ.combatFaded then a = math.min(a, 0.3) end
     end
     if a ~= shownAlpha then
