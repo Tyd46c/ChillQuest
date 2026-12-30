@@ -1879,6 +1879,7 @@ CQ.L.pt = {
     ["Very close"] = "Muito perto",
     ["Very far"] = "Muito longe",
     ["Visibility without the mouse (%)"] = "Visibilidade sem o mouse (%)",
+    ["Visibility without the mouse: %d%%"] = "Visibilidade sem o mouse: %d%%",
     ["Visit your class trainer"] = "Visite seu instrutor de classe",
     ["Walk: %s"] = "A pé: %s",
     ["Warband"] = "Bando de guerra",

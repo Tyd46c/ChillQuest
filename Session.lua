@@ -423,11 +423,49 @@ local acc = 1
 local shownTime, shownSub, shownRest, shownXph, shownHearth, shownGold
 -- discrète tant que la souris n'est pas dessus (30/12), réglable : Options > Horloge
 local hoverAcc, shownAlpha = 0, nil
+-- le curseur vertical, sur le bord droit, seulement au survol : en haut bien visible, en bas presque effacée.
+-- (les valeurs d'un curseur vertical montent vers le bas : on le lit à l'envers)
+local slider = CreateFrame("Slider", nil, clock)
+slider:SetOrientation("VERTICAL")
+slider:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -3, -46)
+slider:SetPoint("BOTTOMRIGHT", clock, "BOTTOMRIGHT", -3, 28)
+slider:SetWidth(12)
+slider:SetMinMaxValues(10, 100)
+slider:SetValueStep(10)
+if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+slider:EnableMouse(true)
+local track = slider:CreateTexture(nil, "BACKGROUND")
+track:SetColorTexture(1, 1, 1, 0.15)
+track:SetPoint("TOP")
+track:SetPoint("BOTTOM")
+track:SetWidth(3)
+slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Vertical")
+slider:Hide()
+clock.slider = slider
+local function SliderTip(self)
+    Tip(self, string.format(T("Visibilité sans la souris : %d %%", "Visibility without the mouse: %d%%"), DB.clock.idle or 50))
+    GameTooltip:Show()
+end
+slider:SetScript("OnValueChanged", function(self, v, byUser)
+    if not (DB and byUser) then return end
+    DB.clock.idle = math.floor((110 - v) / 10 + 0.5) * 10
+    shownAlpha = nil
+    if self:IsMouseOver() then SliderTip(self) end
+end)
+slider:SetScript("OnEnter", function(self) safe("horloge", SliderTip, self) end)
+slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
 local function Veil(self)
     if not DB then return end
     local over = self.bg.IsMouseOver and self.bg:IsMouseOver()
+    local onSlider = slider:IsShown() and ((slider.IsMouseOver and slider:IsMouseOver())
+        or (slider.IsDraggingThumb and slider:IsDraggingThumb()))
+    local show = (over or onSlider) and true or false
+    if show ~= slider:IsShown() then
+        if show then slider:SetValue(110 - (DB.clock.idle or 50)) end
+        slider:SetShown(show)
+    end
     local a = 1
-    if not over then
+    if onSlider or not over then          -- sur le curseur : on montre le résultat du réglage
         a = (DB.clock.idle or 50) / 100
         if CQ.combatFaded then a = math.min(a, 0.3) end
     end
