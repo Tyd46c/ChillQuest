@@ -31,6 +31,10 @@ if CQ.StyleBar then                          -- allure commune (24/12) : barre d
     bar.icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster")
 end
 if CQ.Movable then CQ.Movable(bar, "flight") end
+CQ.TravelBar = bar                  -- le passe-temps (Pastime.lua) s'accroche dessous
+-- le chronomètre tourne sur un cadre à part, toujours montré : le jeu ne fait pas tourner un cadre
+-- caché (vu le 30/12 : la barre, cachée au départ, n'apparaissait jamais)
+local motor = CreateFrame("Frame", "ChillQuestFlightMotor", UIParent)
 
 local function Times() DB.flights = DB.flights or {} return DB.flights end
 local function Clock(s) s = math.max(0, math.floor(s + 0.5)) return string.format("%d:%02d", math.floor(s / 60), s % 60) end
@@ -54,14 +58,15 @@ local function HookTaxi()
             if ok and kind == "CURRENT" then from = NodeName(k) break end
         end
         pending = { from = from or "?", to = NodeName(i) or "?", at = GetTime() }
-        bar:SetScript("OnUpdate", bar.Tick)
+        motor:SetScript("OnUpdate", bar.Tick)
     end)
 end
 HookTaxi()
 On("TAXIMAP_OPENED", HookTaxi)
 
 local acc = 0
-function bar.Tick(self, dt)
+function bar.Tick(_, dt)
+    local self = bar
     acc = acc + (dt or 1)
     if acc < 0.2 then return end                 -- 5 fois par seconde suffit
     acc = 0
@@ -69,6 +74,7 @@ function bar.Tick(self, dt)
     if pending and onTaxi then                                     -- décollage
         local key = pending.from .. " > " .. pending.to
         flight = { key = key, to = pending.to, start = GetTime(), dur = Times()[key] }
+        if bar.icon then bar.icon:Show() end
         pending = nil
         self:Show()
     elseif pending and GetTime() - pending.at > 10 then            -- pas parti (annulé)
@@ -80,7 +86,7 @@ function bar.Tick(self, dt)
         flight = nil
         self:Hide()
     end
-    if not (pending or flight) then self:SetScript("OnUpdate", nil) return end
+    if not (pending or flight) then motor:SetScript("OnUpdate", nil) return end
     if flight then
         local spent = GetTime() - flight.start
         if flight.dur then
@@ -93,3 +99,90 @@ function bar.Tick(self, dt)
     end
 end
 CQ.FlightTick = function() bar.Tick(bar) end
+
+------------------------------------------------------------------ bateaux et zeppelins (demandé le 30/12)
+-- Le jeu ne dit pas quand un transport part : on le devine. Tu es porté quand ta position change alors que
+-- tu ne marches pas. Parti d'un quai connu (Travel.lua), la traversée est chronométrée puis retenue. Le
+-- tram (dans une instance, sans position) n'est pas suivi.
+local NEAR, STILL, TOO_LONG = 200, 6, 900      -- mètres du quai ; secondes d'arrêt ; abandon
+local ride                                     -- { key, name, start, drift, c, x, y, dur }
+local last, carried = nil, 0
+
+local function World(m, x, y)
+    if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D and m and x and y) then return end
+    local ok, c, pos = pcall(C_Map.GetWorldPosFromMapPos, m, CreateVector2D(x, y))
+    if ok and c and pos then return { c = c, x = pos.x, y = pos.y } end
+end
+local function Far(a, b) return a.c == b.c and math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) or math.huge end
+
+-- le quai où l'on est : la traversée, et le point d'arrivée
+local function Dock(p)
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    for _, l in ipairs(CQ.TravelLinks or {}) do
+        if (l[1] == nil or l[1] == faction) and l[2] ~= 1453 then      -- 1453 : le tram
+            local a, b = World(l[2], l[3], l[4]), World(l[5], l[6], l[7])
+            if a and b then
+                if Far(p, a) < NEAR then return T(l[8], l[9]), l[8] .. " >", b end
+                if Far(p, b) < NEAR then return T(l[8], l[9]), l[8] .. " <", a end
+            end
+        end
+    end
+end
+
+local function Stop()
+    ride = nil
+    bar:Hide()
+end
+
+local function Sail()
+    if not (DB and DB.flight ~= false) or flight or pending or (UnitOnTaxi and UnitOnTaxi("player")) then
+        last = nil
+        if ride then Stop() end
+        return
+    end
+    local m, x, y = CQ.PlayerPos()
+    local p = World(m, x, y)
+    local walking = GetUnitSpeed and (CQ.Plain(GetUnitSpeed("player")) and GetUnitSpeed("player") or 0) > 0
+    local now = GetTime()
+    local moved = p and last and Far(p, last)
+    local drifting = moved and not walking and moved > 2 and moved < 200
+    carried = drifting and carried + 1 or 0
+    if not ride then
+        if drifting and carried == 1 then
+            local name, key, goal = Dock(last)
+            if name then ride = { name = name, key = key, goal = goal, start = now - 1, drift = now,
+                dur = Times()[key] } end
+        elseif drifting and ride == nil then carried = 0 end
+    else
+        if drifting or (p and last and p.c ~= last.c) then ride.drift = now end
+        if p and Far(p, ride.goal) < NEAR and now - ride.drift >= STILL then      -- arrivé
+            local d = ride.drift - ride.start
+            if d > 15 then Times()[ride.key] = math.floor(d + 0.5) end
+            Stop()
+        elseif now - ride.start > TOO_LONG or (p and now - ride.drift > 120) then
+            Stop()                                                  -- descendu avant le départ, ou perdu
+        end
+    end
+    if p then last = p end
+    -- la barre n'apparaît qu'après quelques secondes portées : pas pour un ascenseur ou un recul
+    if ride and now - ride.start >= 4 and ride.drift - ride.start >= 3 then
+        local spent = now - ride.start
+        if ride.dur then
+            bar:SetValue(math.min(1, spent / ride.dur))
+            bar.text:SetText(string.format(T("%s : encore %s", "%s: %s left"), ride.name, Clock(ride.dur - spent)))
+        else
+            bar:SetValue(0)
+            bar.text:SetText(string.format(T("%s : %s (première fois, chronométré)", "%s: %s (first time, timing it)"),
+                ride.name, Clock(spent)))
+        end
+        if bar.icon then bar.icon:Hide() end
+        bar:Show()
+    end
+end
+CQ.BoatTick = function() safe("traversée", Sail) end
+
+local function Watch()
+    safe("traversée", Sail)
+    CQ.Timer.After(1, Watch)
+end
+On("PLAYER_LOGIN", function() CQ.Timer.After(5, Watch) end)

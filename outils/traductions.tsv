@@ -2402,3 +2402,15 @@ Quest log full: %d/%d quests	Questlog voll: %d/%d Quests	Diario lleno: %d/%d mis
 Fighting without: %s!	Kampf ohne: %s!	Combates sin: %s!	Combatti senza: %s!	Em combate sem: %s!	
 Fighting without your buffs: alert	Kampf ohne deine Buffs: Warnung	Combate sin tus beneficios: alerta	Combattimento senza i tuoi buff: avviso	Combate sem seus bônus: alerta	
 When a fight starts, a big message and a sound tell which buff or shield is missing.	Zu Kampfbeginn sagen eine große Meldung und ein Ton, welcher Buff oder Schild fehlt.	Al empezar un combate, un mensaje grande y un sonido indican qué beneficio o escudo falta.	All'inizio di un combattimento, un grande messaggio e un suono indicano quale buff o scudo manca.	Ao começar um combate, uma mensagem grande e um som indicam qual bônus ou escudo falta.	
+%s: %s left	%s: noch %s	%s: quedan %s	%s: mancano %s	%s: faltam %s	
+%s: %s (first time, timing it)	%s: %s (erstes Mal, wird gestoppt)	%s: %s (primera vez, cronometrando)	%s: %s (prima volta, cronometro)	%s: %s (primeira vez, cronometrando)	
+Pastime	Zeitvertreib	Pasatiempo	Passatempo	Passatempo	
+15-puzzle	15er-Puzzle	Puzle del 15	Gioco del 15	Jogo do 15	
+New game	Neues Spiel	Nueva partida	Nuova partita	Novo jogo	
+Won in %d tries!	In %d Versuchen gewonnen!	¡Ganado en %d intentos!	Vinto in %d tentativi!	Ganhou em %d tentativas!	
+Pairs: %d/8, tries: %d	Paare: %d/8, Versuche: %d	Parejas: %d/8, intentos: %d	Coppie: %d/8, tentativi: %d	Pares: %d/8, tentativas: %d	
+Won in %d moves!	In %d Zügen gewonnen!	¡Ganado en %d movimientos!	Vinto in %d mosse!	Ganhou em %d jogadas!	
+Moves: %d	Züge: %d	Movimientos: %d	Mosse: %d	Jogadas: %d	
+Pastime during trips	Zeitvertreib auf Reisen	Pasatiempo en los viajes	Passatempo in viaggio	Passatempo nas viagens	
+Under the flight or crossing bar, a button opens Memory or the 15-puzzle.	Unter der Flug- oder Überfahrtsleiste öffnet ein Knopf Memory oder das 15er-Puzzle.	Bajo la barra de vuelo o travesía, un botón abre Memory o el puzle del 15.	Sotto la barra di volo o di traversata, un pulsante apre Memory o il gioco del 15.	Sob a barra de voo ou travessia, um botão abre o Memory ou o jogo do 15.	
+Flying, sailing or on a zeppelin, a bar shows the time left. The first time, the trip is timed, then remembered.	Beim Fliegen, Segeln oder im Zeppelin zeigt eine Leiste die Restzeit. Beim ersten Mal wird die Reise gestoppt und gemerkt.	Volando, navegando o en zepelín, una barra muestra el tiempo restante. La primera vez se cronometra el viaje y se recuerda.	In volo, in nave o in zeppelin, una barra mostra il tempo rimanente. La prima volta il viaggio viene cronometrato e ricordato.	Voando, navegando ou de zepelim, uma barra mostra o tempo restante. Na primeira vez a viagem é cronometrada e guardada.	

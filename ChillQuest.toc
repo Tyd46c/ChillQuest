@@ -92,6 +92,7 @@ Attune.lua
 Extras.lua
 Social.lua
 Flight.lua
+Pastime.lua
 Journal.lua
 BuffOthers.lua
 CooldownPulse.lua

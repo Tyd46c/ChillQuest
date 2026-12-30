@@ -1081,6 +1081,54 @@ class FlecheAuSol(Base):
         self.assertIn("Métiers : Herboristerie 149 > 152, Alchimie 89 > 90", self.jeu.sortie())
         self.sans_erreur()
 
+    def test_barre_de_vol_tourne_vraiment(self):
+        """Vu le 30/12 : le chronomètre était sur la barre cachée, qui ne tourne donc jamais."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.taxi = false UnitOnTaxi = function() return SIM.taxi end
+            NumTaxiNodes = function() return 2 end
+            TaxiNodeName = function(i) return i == 1 and 'Hurlevent' or 'Lakeshire' end
+            TaxiNodeGetType = function(i) return i == 1 and 'CURRENT' or 'REACHABLE' end
+            TakeTaxiNode = function() end
+        """)
+        self.jeu.sim.fire("TAXIMAP_OPENED")
+        self.jeu.run("TakeTaxiNode(2) SIM.taxi = true")
+        self.assertTrue(self.jeu.eval("ChillQuestFlightMotor:IsShown()"))
+        self.jeu.run("ChillQuestFlightMotor:GetScript('OnUpdate')(ChillQuestFlightMotor, 1)")
+        self.assertTrue(self.jeu.eval("ChillQuestFlight:IsShown()"))
+        self.assertTrue(self.jeu.eval("SIM.ns.PastimeButton:IsShown()"))
+        self.sans_erreur()
+
+    def test_traversee_en_bateau_et_passe_temps(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            SIM.ns.TravelLinks = { { nil, 1, 0.1, 0.5, 2, 0.9, 0.5, "Bateau A - B", "Boat A - B", 180 } }
+            SIM.x = 0.1
+            CreateVector2D = function(x, y) return { x = x, y = y } end
+            C_Map.GetWorldPosFromMapPos = function(m, v) return 0, { x = v.x * 1000, y = v.y * 1000 } end
+            SIM.ns.PlayerPos = function() return 1, SIM.x, 0.5 end
+            GetUnitSpeed = function() return 0 end
+        """)
+        self.jeu.sim.advance(6)                                        # à quai : rien
+        self.assertFalse(self.jeu.eval("ChillQuestFlight:IsShown()"))
+        for _ in range(40):                                            # 40 s de traversée
+            self.jeu.run("SIM.x = SIM.x + 0.02")
+            self.jeu.sim.advance(1)
+        self.assertIn("Bateau A - B", self.jeu.eval("ChillQuestFlight.text:GetText()"))
+        self.jeu.run("SIM.ns.PastimeButton:GetScript('OnClick')(SIM.ns.PastimeButton)")
+        self.assertTrue(self.jeu.eval("ChillQuestPastime:IsShown()"))
+        self.jeu.run("for i = 1, 16 do local c = _G['ChillQuestPastimeCell' .. i] c:GetScript('OnClick')(c) end")
+        self.jeu.sim.advance(2)
+        self.jeu.run("ChillQuestPastime.btnTaquin:GetScript('OnClick')()")
+        self.jeu.run("for i = 1, 16 do local c = _G['ChillQuestPastimeCell' .. i] c:GetScript('OnClick')(c) end")
+        self.assertIn("Coups", self.jeu.eval("ChillQuestPastime.status:GetText()"))
+        self.jeu.sim.advance(12)                                       # arrêté au quai d'arrivée
+        self.assertFalse(self.jeu.eval("ChillQuestFlight:IsShown()"))
+        self.assertFalse(self.jeu.eval("ChillQuestPastime:IsShown()"))
+        duree = self.jeu.eval("ChillQuestDB.flights['Bateau A - B >']")
+        self.assertTrue(35 <= duree <= 45, duree)
+        self.sans_erreur()
+
     def test_compte_a_rebours_en_vol(self):
         """Idée du 23/12 (InFlight) : le premier vol est chronométré, le suivant a son compte à rebours."""
         self.jeu.connexion()

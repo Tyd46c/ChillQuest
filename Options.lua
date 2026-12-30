@@ -1984,10 +1984,14 @@ local function BuildOptions()
     Action(p, "Ouvrir mon journal d'aventure", "Open my adventure journal", function() CQ.JournalToggle() end,
         "Écrit tout seul : chaque niveau, la première visite de chaque zone et donjon, chaque objet bleu ou mieux, chaque palier de métier.",
         "Written by itself: each level, the first visit of each zone and dungeon, each blue item or better, each profession milestone.", true)
+    Toggle(p, "Passe-temps pendant les trajets", "Pastime during trips", function() return DB.pastime ~= false end,
+        function(v) DB.pastime = v end,
+        "Sous la barre de vol ou de traversée, un bouton ouvre Memory ou le Taquin.",
+        "Under the flight or crossing bar, a button opens Memory or the 15-puzzle.")
     Toggle(p, "Compte à rebours en vol", "Flight countdown", function() return DB.flight ~= false end,
         function(v) DB.flight = v end,
-        "En vol, une barre donne la destination et le temps restant. Le premier vol d'un trajet est chronométré, puis retenu.",
-        "In flight, a bar shows the destination and the time left. The first flight of a route is timed, then remembered.")
+        "En vol, en bateau ou en zeppelin, une barre donne le temps restant. La première fois, le trajet est chronométré, puis retenu.",
+        "Flying, sailing or on a zeppelin, a bar shows the time left. The first time, the trip is timed, then remembered.")
     Toggle(p, "Donner mon buff aux autres", "Give my buff to others", function() return DB.buffOthers ~= false end,
         function(v) DB.buffOthers = v; CQ.BuffOtherUpdate() end,
         "Hors combat, sous ta cible : un bouton « Lui donner » quand il manque ton buff à un joueur ami (mage, prêtre, druide).",
