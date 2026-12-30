@@ -7,7 +7,9 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 
 > La liste complète, version par version, est dans [LISEZMOI.txt](LISEZMOI.txt) (anglais : [README.txt](README.txt)). Depuis la 1.6.0, ChillQuest regroupe aussi l'équivalent simple de nombreux addons (sacs et banque, barres d'action, tchat, récoltes, menace...), chacun désactivable. Ci-dessous, les fonctions d'origine.
 >
-> **1.14.0** : ancre au coin pour déplacer, une seule barre d'icônes, tchat silencieux, quête suivante proposée, réponses rapides en un clic.
+> **1.15.0** : boussole réglable, où se procurer un objet, repères de récolte creux, note d'objet plus claire ; les messages sont préparés et Entrée les envoie.
+>
+> **1.14.0** : ancre au coin pour déplacer, une seule barre d'icônes, tchat silencieux, quête suivante proposée, réponses rapides.
 >
 > **1.13.0** : accès et clés des donjons et des raids, boutons hors combat (mage, secourisme, cuisine, pêche), aides en groupe, suivi des quêtes repliable.
 >
@@ -82,7 +84,8 @@ A comfort addon for relaxed questing on **WoW Forever**, in **English and French
 - Commands (optional): `/chill help` in game. Optional addons: **Questie** and **TomTom**.
 - Install: copy the `ChillQuest` folder from the zip into `World of Warcraft\_forever_\Interface\AddOns\` with the game closed. Details in [README.txt](README.txt).
 - The full feature list, version by version, is in [README.txt](README.txt).
-- Latest (1.14.0): corner anchor to move things, single icon bar, quiet chat, next quest offered, one-click quick replies.
+- Latest (1.15.0): adjustable compass, where to get an item, hollow gathering markers, clearer item score; messages are prepared and Enter sends them.
+- 1.14.0: corner anchor to move things, single icon bar, quiet chat, next quest offered, quick replies.
 - 1.13.0: dungeon and raid attunements and keys, out-of-combat buttons (mage, first aid, cooking, fishing), group helpers, collapsible quest tracker.
 - 1.12.0: quest tracker redone, full quest log helper, items marked "to sell", 4:3 to 32:9 screen formats, zone levels on the map, reagent restock, "Train all", helpers for other classes (only tested outside the game).
 - The zip only contains text files. Never any mail, nothing outside the game. Seen or sent: the "thank" emote when buffed (can be turned off), the pings and "Pull" countdown you send yourself, and since 1.8.0 your gathering spots shared with your guild (hidden addon channel: map, position, herb or vein, name; can be turned off).

@@ -204,9 +204,14 @@ WHAT THE ADDON DOES
     reagent restock, "Train all".
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
+- New in 1.15.0:
+    Adjustable compass (colour, shape, 8 directions, letters, arrow, travel time); tooltip:
+    where to get a reagent or consumable; hollow herb and vein markers; clearer item score;
+    more visible interrupt alert; messages are prepared in the input box and Enter sends
+    them (the game does not let an addon send them).
 - New in 1.14.0:
     A small corner anchor to move things (no more Alt or Shift); a single icon bar; quiet chat
-    by default; quest complete: offers the next one; quick replies sent with one click to the
+    by default; quest complete: offers the next one; quick replies to the
     channel you pick; potion cooldowns.
 - New in 1.13.0:
     Dungeon and raid attunements and keys, optional guild sharing; out-of-combat buttons (mage
@@ -293,6 +298,8 @@ To erase everything: delete this file while the game is closed.
 
 What ChillQuest sends: never any mail, never anything outside the game. Since 1.8.0 there
 is an exchange with the guild; here is EVERYTHING that can be seen or is sent:
+(The game does not let an addon send a chat message: the messages below are only prepared
+in the input box, they are sent only if you press Enter.)
 - the "thank" emote (/thank) when a player buffs you, out of combat, once per player every
   10 minutes; turn it off with /chill thanks or in the options (General tab);
 - the "out of mana" emote (/oom), only if you turn this option on (off by default);
@@ -303,7 +310,7 @@ is an exchange with the guild; here is EVERYTHING that can be seen or is sent:
 - on level up, a button offers to tell the guild: the message is only sent if you click it;
 - pings, only when you send them yourself (Alt + click);
 - the "Pull" countdown, only when you click it in a group: the game's countdown, or failing
-  that a few lines ("Pull in 10"...) in the group chat;
+  that one line ("Pull in 10s") prepared for the group chat;
 - your whisper replies, only on your click or your Enter key: the bubble's buttons (Yes, No,
   On my way!...) and the input box of the conversations window;
 - NEW: your gathering spots shared with the guild. When you pick a herb or mine a vein,

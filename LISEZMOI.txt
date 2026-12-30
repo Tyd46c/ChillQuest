@@ -219,10 +219,15 @@ CE QUE FAIT L'ADDON
     sur la carte, composants rachetés, « Tout apprendre ».
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
+- Nouveau en 1.15.0 :
+    Boussole réglable (couleur, forme, 8 directions, lettres, flèche, temps de trajet) ;
+    info-bulle : où se procurer un composant ou un consommable ; plantes et filons en repères
+    creux ; note d'objet plus claire ; interruption mieux visible ; les messages sont
+    préparés dans la saisie et Entrée les envoie (le jeu refuse l'envoi par un addon).
 - Nouveau en 1.14.0 :
     Petite ancre au coin pour déplacer (plus d'Alt ni de Maj) ; une seule barre d'icônes ;
     tchat silencieux au départ ; quête terminée : proposer la suivante ; réponses rapides
-    envoyées d'un clic au canal choisi ; recharge des potions.
+    vers le canal choisi ; recharge des potions.
 - Nouveau en 1.13.0 :
     Accès et clés des donjons et des raids, partage avec la guilde au choix ; boutons hors combat
     (eau et nourriture du mage, portail ou eau demandés, bandages, cuisine, appât) ; tirage de
@@ -311,6 +316,8 @@ Pour tout effacer : supprimez ce fichier, le jeu étant fermé.
 
 Ce que ChillQuest envoie : jamais de courrier, jamais rien hors du jeu. Depuis la 1.8.0,
 il y a un échange avec la guilde ; voici TOUT ce qui se voit ou s'envoie :
+(Le jeu refuse qu'un addon envoie un message de discussion : les messages cités ci-dessous
+sont seulement préparés dans la saisie, ils ne partent que si vous appuyez sur Entrée.)
 - l'émote « merci » (/merci) quand un joueur vous donne un buff, hors combat, une fois
   par joueur toutes les 10 minutes ; à couper avec /chill merci ou dans les options (onglet Général) ;
 - l'émote « à sec de mana » (/oom), seulement si vous activez cette option (éteinte au départ) ;
@@ -321,7 +328,7 @@ il y a un échange avec la guilde ; voici TOUT ce qui se voit ou s'envoie :
 - à un niveau gagné, un bouton propose de l'annoncer à la guilde : le message ne part que si vous cliquez ;
 - les pings, seulement quand vous les lancez vous-même (Alt + clic) ;
 - le compte à rebours « Pull », seulement quand vous cliquez dessus en groupe : le décompte du
-  jeu, ou à défaut quelques lignes (« Pull dans 10 »...) dans le tchat du groupe ;
+  jeu, ou à défaut une ligne (« Pull dans 10 s ») préparée pour le tchat du groupe ;
 - vos réponses aux chuchotements, seulement sur votre clic ou votre touche Entrée : les boutons de la
   bulle (Oui, Non, J'arrive !...) et la zone de saisie de la fenêtre des conversations ;
 - NOUVEAU : vos récoltes partagées avec la guilde. Quand vous cueillez une plante ou minez un

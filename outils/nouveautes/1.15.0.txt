@@ -1,0 +1,18 @@
+**Important**
+- Réponses rapides, annonce de niveau, « J'arrive ! » : le jeu refuse qu'un addon envoie un message (erreur dans la 1.14.0). La phrase est maintenant préparée : Entrée l'envoie.
+
+**Boussole**
+- Réglable : couleur, forme, 8 directions, taille des lettres, cercle, forme et taille de la flèche, distance avec temps de trajet.
+- La distance ne recouvre plus les lettres.
+
+**Objets**
+- Info-bulle : où se procurer un composant ou un consommable (marchands et butin déjà vus, base de Questie si installée).
+- « Note Givre : 16.9 (+16 % que l'objet porté) » au lieu d'un pourcentage seul.
+- Sacs : la flèche « mieux que porté » pointe vers le haut.
+- Potion prête : son icône et son nom.
+
+**Et aussi**
+- Plantes et filons : repères creux sur la minicarte, on voit ce qu'il y a dessous (option).
+- Interruption : grosse icône qui bat, texte plus grand.
+- Tchat silencieux : les rappels utiles s'affichent à l'écran.
+- Journal à 40/40 : « Journal plein » ; l'ancre ne recouvre plus le message.
