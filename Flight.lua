@@ -11,7 +11,7 @@ local pending                        -- { from, to } : vol demandé, pas encore 
 local flight                         -- { key, to, start, dur } : vol en cours
 
 local bar = CreateFrame("StatusBar", "ChillQuestFlight", UIParent)
-bar:SetSize(260, 18)
+bar:SetSize(260, 22)
 bar:SetPoint("TOP", UIParent, "TOP", 0, -60)
 bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 bar:SetStatusBarColor(0.25, 0.55, 0.95)
@@ -39,6 +39,13 @@ local motor = CreateFrame("Frame", "ChillQuestFlightMotor", UIParent)
 local function Times() DB.flights = DB.flights or {} return DB.flights end
 local function Clock(s) s = math.max(0, math.floor(s + 0.5)) return string.format("%d:%02d", math.floor(s / 60), s % 60) end
 CQ.FlightTimes = Times
+local function Say(text)
+    bar.text:SetText(text)
+    local w = bar.text.GetStringWidth and bar.text:GetStringWidth()
+    bar:SetWidth(math.max(260, (tonumber(w) or 0) + 30))
+end
+-- « Refuge des Marshal, cratère d'Un'Goro » : le premier nom suffit
+local function Short(name) return (name and name:match("^[^,]+")) or name or "" end
 
 local function NodeName(i)
     local ok, n = pcall(TaxiNodeName, i)
@@ -91,10 +98,10 @@ function bar.Tick(_, dt)
         local spent = GetTime() - flight.start
         if flight.dur then
             self:SetValue(math.min(1, spent / flight.dur))
-            self.text:SetText(string.format(T("Vol vers %s : encore %s", "Flying to %s: %s left"), flight.to, Clock(flight.dur - spent)))
+            Say(string.format(T("Vol vers %s : encore %s", "Flying to %s: %s left"), Short(flight.to), Clock(flight.dur - spent)))
         else
             self:SetValue(0)
-            self.text:SetText(string.format(T("Vol vers %s : %s (premier vol, chronométré)", "Flying to %s: %s (first flight, timing it)"), flight.to, Clock(spent)))
+            Say(string.format(T("Vol vers %s : %s (premier vol)", "Flying to %s: %s (first flight)"), Short(flight.to), Clock(spent)))
         end
     end
 end
@@ -173,11 +180,10 @@ local function Sail()
         local spent = now - ride.start
         if ride.dur then
             bar:SetValue(math.min(1, spent / ride.dur))
-            bar.text:SetText(string.format(T("%s : encore %s", "%s: %s left"), ride.name, Clock(ride.dur - spent)))
+            Say(string.format(T("%s : encore %s", "%s: %s left"), ride.name, Clock(ride.dur - spent)))
         else
             bar:SetValue(0)
-            bar.text:SetText(string.format(T("%s : %s (première fois, chronométré)", "%s: %s (first time, timing it)"),
-                ride.name, Clock(spent)))
+            Say(string.format(T("%s : %s (première fois)", "%s: %s (first time)"), ride.name, Clock(spent)))
         end
         if bar.icon then bar.icon:Hide() end
         bar:Show()
