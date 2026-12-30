@@ -460,9 +460,90 @@ end
 -- sombre du jeu, cadre doré, titre dans la police dorée du jeu, bouton de fermeture rouge (close = true).
 -- Le cadre est seulement un contour (pas de fond) : il ne recouvre pas les textes de la fenêtre.
 -- noHead : la fenêtre n'a pas de titre à mettre dans la police du jeu
+-- le fond de chaque fenêtre au choix (30/12) : une petite pastille à droite du cadre passe au suivant
+-- (clic droit : au précédent). Le premier choix est le fond d'origine.
+do
+    local ROCK, MARBLE = "Interface\\FrameGeneral\\UI-Background-Rock", "Interface\\FrameGeneral\\UI-Background-Marble"
+    -- { français, anglais, couleur de base (nil : d'origine), texture posée dessus }
+    local BACKS = {
+        { "D'origine", "Original" },
+        { "Pierre", "Stone", { 0.30, 0.25, 0.19 }, ROCK },
+        { "Marbre", "Marble", { 0.27, 0.27, 0.30 }, MARBLE },
+        { "Nuit", "Night", { 0.05, 0.10, 0.30 }, MARBLE },
+        { "Bordeaux", "Burgundy", { 0.28, 0.04, 0.07 }, MARBLE },
+        { "Forêt", "Forest", { 0.04, 0.21, 0.10 }, MARBLE },
+        { "Noir", "Black", { 0.02, 0.02, 0.02 } },
+    }
+    local store, wins = nil, {}
+    local function Paint(frame)
+        local b = BACKS[(store and store.backs and store.backs[frame:GetName()]) or 1] or BACKS[1]
+        if frame.bg then frame.bg:SetShown(not b[3]) end
+        if not b[3] then
+            if frame.cqBase then frame.cqBase:Hide() frame.cqPattern:Hide() end
+            return
+        end
+        if not frame.cqBase then
+            frame.cqBase = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+            frame.cqPattern = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+            for _, t in ipairs({ frame.cqBase, frame.cqPattern }) do
+                t:SetPoint("TOPLEFT", 4, -4)
+                t:SetPoint("BOTTOMRIGHT", -4, 4)
+            end
+        end
+        frame.cqBase:SetColorTexture(b[3][1], b[3][2], b[3][3], 1)
+        frame.cqBase:Show()
+        if b[4] then
+            local t = frame.cqPattern
+            t:SetTexture(b[4], "REPEAT", "REPEAT")
+            if t.SetHorizTile then t:SetHorizTile(true) t:SetVertTile(true) end
+            t:SetAlpha(0.45)
+            t:Show()
+        else
+            frame.cqPattern:Hide()
+        end
+    end
+    local function Hint(self)
+        local b = BACKS[(store and store.backs and store.backs[self.owner:GetName()]) or 1] or BACKS[1]
+        CQ.Tip(self, string.format(CQ.T("Fond : %s", "Back: %s"), CQ.T(b[1], b[2])), 1, 0.82, 0)
+        GameTooltip:AddLine(CQ.T("Clic : fond suivant. Clic droit : précédent.", "Click: next one. Right-click: previous."), 1, 1, 1)
+        GameTooltip:Show()
+    end
+    CQ.WinBack = function(frame)
+        if not (frame.GetName and frame:GetName()) or frame.cqBackBtn then return end
+        local btn = CreateFrame("Button", nil, frame)
+        btn.owner = frame
+        btn:SetSize(20, 20)
+        btn:SetPoint("TOPLEFT", frame, "TOPRIGHT", 1, -28)
+        btn.icon = btn:CreateTexture(nil, "ARTWORK")
+        btn.icon:SetAllPoints()
+        btn.icon:SetTexture("Interface\\Icons\\INV_Fabric_Linen_01")
+        btn:SetAlpha(0.6)
+        btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        btn:SetScript("OnClick", function(self, mouse)
+            if not store then return end
+            local key = frame:GetName()
+            store.backs = store.backs or {}
+            local i = (store.backs[key] or 1) + (mouse == "RightButton" and -1 or 1)
+            store.backs[key] = (i - 1) % #BACKS + 1
+            Paint(frame)
+            Hint(self)
+        end)
+        btn:SetScript("OnEnter", function(self) self:SetAlpha(1) Hint(self) end)
+        btn:SetScript("OnLeave", function(self) self:SetAlpha(0.6) GameTooltip:Hide() end)
+        frame.cqBackBtn = btn
+        wins[#wins + 1] = frame
+        frame:HookScript("OnShow", function() if store then Paint(frame) end end)
+    end
+    CQ.WinBackLoad = function(db)
+        store = db
+        for _, f in ipairs(wins) do Paint(f) end
+    end
+end
+
 local function Skin(frame, close, noHead)
     if frame.cqSkin then return end
     frame.cqSkin = true
+    CQ.WinBack(frame)
     if frame.bg then
         frame.bg:ClearAllPoints()
         frame.bg:SetPoint("TOPLEFT", 4, -4)                     -- sous le cadre, sans dépasser des coins
@@ -943,6 +1024,7 @@ Pop(toast)                               -- grand message flottant : Alt + gliss
 -- la sauvegarde (ChillQuestDB).
 local dbUsers = {}
 local function UseDB(fn) dbUsers[#dbUsers + 1] = fn end
+UseDB(function(db) CQ.WinBackLoad(db) end)
 
 -- Réglages propres à un personnage (suggestion du 20/12) : coché pour ce personnage, ses réglages sont
 -- gardés à part (ChillQuestCharDB, sauvegarde par personnage). À la connexion ils remplacent ceux du

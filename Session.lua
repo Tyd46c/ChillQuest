@@ -845,6 +845,7 @@ end
 CQ.LayoutClockRow1 = function() safe("horloge", LayoutRow1) end
 -- un bouton d'un autre fichier sur cette rangée (la loupe de Search.lua) ; key : son réglage « affiché »
 CQ.AddClockButton = function(btn, key)
+    btn:SetParent(clock)                                -- s'efface et se cache avec l'horloge
     ROW1[#ROW1 + 1] = { btn, key }
     safe("horloge", LayoutRow1)
 end

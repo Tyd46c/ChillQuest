@@ -8910,6 +8910,7 @@ class HorlogeDiscrete(Base):
         self.jeu.run("SIM.over = true")
         self.jeu.sim.onupdate(1.1)
         self.assertEqual(self.jeu.eval("ChillQuestClock:GetAlpha()"), 1)
+        self.assertTrue(self.jeu.eval("SIM.ns.NpcButton:GetParent() == ChillQuestClock"))   # s'efface avec elle
         self.assertTrue(self.jeu.eval("ChillQuestClock.slider:IsShown()"))          # le curseur, au survol
         self.jeu.run("ChillQuestClock.slider:GetScript('OnValueChanged')(ChillQuestClock.slider, 80, true)")
         self.assertEqual(self.jeu.eval("ChillQuestDB.clock.idle"), 40)             # vers le bas : plus effacée
