@@ -199,7 +199,7 @@ clock:RegisterForDrag("LeftButton")
 clock.bg = clock:CreateTexture(nil, "BACKGROUND")
 clock.bg:SetAllPoints()
 clock.bg:SetColorTexture(0, 0, 0, 0.35)
-if CQ.Dress then CQ.Dress(clock.bg, 0.5) end      -- allure commune (24/12)
+if CQ.Dress then CQ.Dress(clock.bg, 0.95) end      -- allure commune (24/12)
 clock.time = clock:CreateFontString(nil, "OVERLAY")
 clock.time:SetFont(STANDARD_TEXT_FONT, 32, "OUTLINE")
 clock.time:SetPoint("TOP", 0, -6)
@@ -223,43 +223,37 @@ clock.hearth:SetPoint("BOTTOM", 0, 49)
 clock.gather = clock:CreateFontString(nil, "OVERLAY")   -- compteur de récolte (GatherRate.lua), dans l'horloge
 clock.gather:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 
--- allure (30/12, « quelque chose de plus pro ») : fond net, filet doré, barre d'XP sous l'heure, une icône
--- devant chaque ligne (alignées à gauche), un trait au-dessus de « Session »
+-- allure (30/12, « faire plus propre ») : un seul bloc opaque (heure, lignes et boutons), lignes centrées
+-- sans icônes, barre d'XP sous l'heure, un trait avant « Session » et un avant les boutons
 do
-    clock.bg:SetColorTexture(0.05, 0.06, 0.08, 0.92)
-    local function Rule(r, g, b, a)
+    local function Rule(y)
         local t = clock:CreateTexture(nil, "ARTWORK")
-        t:SetColorTexture(r, g, b, a)
+        t:SetColorTexture(1, 1, 1, 0.12)
         t:SetHeight(1)
+        t:SetPoint("BOTTOMLEFT", 10, y)
+        t:SetPoint("BOTTOMRIGHT", -10, y)
         return t
     end
-    local top = Rule(1, 0.82, 0, 0.8)
-    top:SetPoint("TOPLEFT", 6, -3)
-    top:SetPoint("TOPRIGHT", -6, -3)
-    local low = Rule(1, 1, 1, 0.14)
-    low:SetPoint("BOTTOMLEFT", 10, 23)
-    low:SetPoint("BOTTOMRIGHT", -10, 23)
+    Rule(23)
+    clock.footRule = Rule(0)
     clock.xpBar = CreateFrame("StatusBar", nil, clock)
     clock.xpBar:SetPoint("TOPLEFT", 10, -41)
     clock.xpBar:SetPoint("TOPRIGHT", -10, -41)
-    clock.xpBar:SetHeight(4)
+    clock.xpBar:SetHeight(3)
     clock.xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     clock.xpBar:SetStatusBarColor(0.58, 0.25, 0.85)
     clock.xpBar:SetMinMaxValues(0, 1)
     local back = clock.xpBar:CreateTexture(nil, "BACKGROUND")
     back:SetAllPoints()
     back:SetColorTexture(1, 1, 1, 0.08)
-    for key, tex in pairs({ rest = "Spell_Nature_Sleep", xph = "INV_Misc_Book_11", gold = "INV_Misc_Coin_01",
-                            hearth = "INV_Misc_Rune_01", gather = "INV_Misc_Herb_07" }) do
-        if clock[key] then
-            local ic = clock:CreateTexture(nil, "ARTWORK")
-            ic:SetSize(13, 13)
-            ic:SetTexture("Interface\\Icons\\" .. tex)
-            ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            ic:Hide()
-            clock[key].icon = ic
-        end
-    end
+end
+-- le fond descend sous l'horloge pour entourer les rangées de boutons (0, 1 ou 2)
+CQ.ClockFoot = function(rows)
+    local h = rows > 0 and (rows * 22 + 6) or 0
+    clock.bg:ClearAllPoints()
+    clock.bg:SetPoint("TOPLEFT", clock, "TOPLEFT")
+    clock.bg:SetPoint("BOTTOMRIGHT", clock, "BOTTOMRIGHT", 0, -h)
+    clock.footRule:SetShown(rows > 0)
 end
 
 -- pierre de foyer (ajoutée le 20/12) : l'endroit lié et le temps de recharge ; nil sans pierre dans les sacs
@@ -459,14 +453,9 @@ clock:SetScript("OnUpdate", function(self, el)
         for _, l in ipairs({ { self.rest, rest }, { self.xph, xph }, { self.gold, gold }, { self.hearth, hearth },
             { self.gather, gather } }) do
             l[1]:SetText(l[2])
-            if l[1].icon then l[1].icon:SetShown(l[2] ~= "") end
             if l[2] ~= "" then
                 l[1]:ClearAllPoints()
-                l[1]:SetPoint("BOTTOMLEFT", 28, y)
-                if l[1].icon then
-                    l[1].icon:ClearAllPoints()
-                    l[1].icon:SetPoint("BOTTOMLEFT", 10, y - 1)
-                end
+                l[1]:SetPoint("BOTTOM", 0, y)
                 y, n = y + 16, n + 1
             end
         end
@@ -786,23 +775,12 @@ local function LayoutRow1()
         local b, key = e[1], e[2]
         local on = not DB or DB.clock[key] ~= false
         b:ClearAllPoints()
-        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 2, -3) end
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 8, -5) end
         b:SetShown(on)
         if on then prev = b end
     end
     rowLast = prev
-    local first
-    for _, e in ipairs(ROW1) do if e[1]:IsShown() then first = e[1] break end end
-    if not clock.band then
-        clock.band = clock:CreateTexture(nil, "BACKGROUND")
-        clock.band:SetColorTexture(0.05, 0.06, 0.08, 0.85)
-    end
-    clock.band:SetShown(first ~= nil)
-    if first then
-        clock.band:ClearAllPoints()
-        clock.band:SetPoint("TOPLEFT", first, "TOPLEFT", -3, 3)
-        clock.band:SetPoint("BOTTOMRIGHT", prev, "BOTTOMRIGHT", 3, -3)
-    end
+    if CQ.ClockFoot then CQ.ClockFoot(prev and 1 or 0) end
     if CQ.LayoutClockRow2 then CQ.LayoutClockRow2(true) end
 end
 CQ.LayoutClockRow1 = function() safe("horloge", LayoutRow1) end

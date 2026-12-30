@@ -39,7 +39,7 @@ end
 -- Vu le 27/12 : la carte à une place fixe recouvrait l'horloge et ses icônes. Sa place est calculée d'après
 -- celle de l'horloge (au-dessus si l'horloge est en bas de l'écran), sans l'y accrocher : un bouton de sort
 -- accroché à l'horloge la bloquerait en combat. Une carte déplacée à la souris garde sa place.
-local ROW = 40                                      -- la rangée d'icônes sous l'horloge
+local ROW = 58                                      -- les rangées d'icônes sous l'horloge
 local function UnderClock(f, extra)
     local clock = CQ.clock
     if not clock or f.cqDragging or (f.cqPosKey and DB and DB.pos and DB.pos[f.cqPosKey]) then return end

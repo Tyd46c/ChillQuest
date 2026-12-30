@@ -654,17 +654,18 @@ local function LayoutRow2(force)
     local sig = (barsBtn:IsShown() and 1 or 0) + (sortsBtn:IsShown() and 2 or 0) + (hourBtn:IsShown() and 4 or 0)
     if sig == row2Shown and not force then return end
     row2Shown = sig
-    local prev = CQ.ClockRowLast and CQ.ClockRowLast()
-    local first = true
+    local above = (CQ.ClockRowLast and CQ.ClockRowLast()) and 1 or 0
+    local prev
     for _, b in ipairs(ROW2) do
         b:ClearAllPoints()
         if prev then
-            b:SetPoint("LEFT", prev, "RIGHT", first and 8 or 4, 0)
+            b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
         else
-            b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 2, -3)
+            b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 8, -5 - 22 * above)
         end
-        if b:IsShown() then prev, first = b, false end
+        if b:IsShown() then prev = b end
     end
+    if CQ.ClockFoot then CQ.ClockFoot(above + (prev and 1 or 0)) end
 end
 CQ.LayoutClockRow2 = function(force) safe("horloge", LayoutRow2, force) end
 
