@@ -219,6 +219,11 @@ CE QUE FAIT L'ADDON
     sur la carte, composants rachetés, « Tout apprendre ».
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
+- Nouveau en 1.16.0 :
+    Fenêtre « Premiers pas » et « Nouveautés » ; horloge refaite, discrète sans la souris ; fonds et
+    bords animés au choix ; sacs : « Nouveaux » et tes propres groupes ; bateaux chronométrés et
+    mini-jeux ; alerte combat sans buffs, sort gratuit, ennemi en vue ; événements, compteur de
+    récolte, quête lue à voix haute ; flèches haut / bas dans le tchat ; barre de vol réparée.
 - Nouveau en 1.15.0 :
     Boussole réglable (couleur, forme, 8 directions, lettres, flèche, temps de trajet) ;
     info-bulle : où se procurer un composant ou un consommable ; plantes et filons en repères

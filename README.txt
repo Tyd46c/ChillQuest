@@ -204,6 +204,11 @@ WHAT THE ADDON DOES
     reagent restock, "Train all".
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
+- New in 1.16.0:
+    "Getting started" and "What's new" window; new clock that fades without the mouse; window
+    backgrounds and animated edges of your choice; bags: "New" and your own groups; boats timed
+    and mini-games; missing-buffs alert, free spell, enemy nearby; events, gathering counter,
+    quests read aloud; up / down arrows in chat; flight bar fixed.
 - New in 1.15.0:
     Adjustable compass (colour, shape, 8 directions, letters, arrow, travel time); tooltip:
     where to get a reagent or consumable; hollow herb and vein markers; clearer item score;

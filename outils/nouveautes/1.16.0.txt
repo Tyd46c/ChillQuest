@@ -1,0 +1,19 @@
+**Corrigé**
+- La barre de vol ne s'affichait pas en 1.15.0.
+
+**Fenêtres et horloge**
+- Fenêtre « Premiers pas » et « Nouveautés », cachée par une coche ; un clic sur une ligne ouvre son réglage.
+- Horloge refaite : un seul bloc, barre d'XP, discrète sans la souris (curseur au survol).
+- Fonds des fenêtres au choix ; bords animés (braises, éclairs ou aucun).
+
+**Sacs**
+- Groupe « Nouveaux », tes propres groupes (prends un objet à la souris), places vides en une case.
+
+**Trajets**
+- Bateaux et zeppelins chronométrés ; Memory et Taquin pour patienter.
+
+**Et aussi**
+- Alertes : combat sans tes buffs, sort gratuit, joueur ennemi en vue.
+- Événements du calendrier, compteur de récolte, quête lue à voix haute, « Nouveau » dans le suivi.
+- Carte : pêche et donjons au survol d'une zone.
+- Tchat : flèche haut / bas pour revoir tes messages, Entrée pour les renvoyer.
