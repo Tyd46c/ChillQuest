@@ -1481,6 +1481,10 @@ local function BuildOptions()
     Stepper(p, "Rappel de buffs : taille", "Buff reminder: size", function() return DB.buffs.scale end,
         function(v) DB.buffs.scale = v; CQ.UpdateBuffs() end, 0.1, 0.5, 3,
         "La taille de l'icône du buff qui manque.", "The size of the missing buff icon.")
+    Toggle(p, "Combat sans tes buffs : alerte", "Fighting without your buffs: alert", function() return DB.buffs.combat ~= false end,
+        function(v) DB.buffs.combat = v end,
+        "Au début d'un combat, un grand message et un son disent quel buff ou bouclier manque.",
+        "When a fight starts, a big message and a sound tell which buff or shield is missing.")
     Toggle(p, "Mage : rappeler Barrière de glace", "Mage: remind Ice Barrier", function() return DB.buffs.barrier ~= false end,
         function(v) DB.buffs.barrier = v; CQ.UpdateBuffs() end,
         "Hors combat, l'icône propose Barrière de glace quand le bouclier n'est plus là et que le sort est prêt.",

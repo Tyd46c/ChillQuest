@@ -143,7 +143,8 @@ local function HasRage(n)
     local ok, v = pcall(UnitPower, "player", 1)
     return ok and CQ.Plain(v) and type(v) == "number" and v >= n
 end
-local function Need()
+-- only : ne regarder que ce groupe ; 2e valeur true : les buffs sont illisibles
+local function Need(only)
     nextCheck = nil
     local function Watch(left)
         if left and left ~= math.huge and left > SOON then
@@ -152,7 +153,7 @@ local function Need()
         end
     end
     local class = select(2, UnitClass("player"))
-    for _, g in ipairs(GROUPS[class] or {}) do
+    for _, g in ipairs(only and { only } or GROUPS[class] or {}) do
         if g.pet then
             if not (UnitExists and UnitExists("pet")) then
                 for _, id in ipairs(g.cast) do
@@ -189,7 +190,7 @@ local function Need()
             local name = spell and SpellName(spell)
             if name then
                 local left = AuraLeft(name)
-                if left == nil then return nil end
+                if left == nil then return nil, true end
                 if not left then
                     local cd = 0
                     if C_Spell and C_Spell.GetSpellCooldown then
@@ -214,7 +215,7 @@ local function Need()
                     local name = SpellName(id)
                     if name then
                         local left = AuraLeft(name)
-                        if left == nil then return nil end        -- buffs illisibles : on ne rappelle rien
+                        if left == nil then return nil, true end  -- buffs illisibles : on ne rappelle rien
                         if left and (not best or left > best) then best = left end
                     end
                 end
@@ -345,6 +346,36 @@ local LABEL = {
     make = { "À créer : %s", "To create: %s" },
 }
 
+------------------------------------------------------------------ combat engagé sans ses buffs (demandé le 30/12)
+-- L'icône disparaît au combat (le jeu l'impose) : un grand message et un son disent ce qui manque.
+local ALARM = { missing = true, weapon = true, pet = true }
+local lastMissing = {}              -- par groupe : ce qui manquait au dernier regard hors combat
+local function Lacking(g)
+    local need, hidden = Need(g)
+    if hidden then return nil, true end
+    if not (need and ALARM[need.why]) then return nil end
+    return need.spell and SpellName(need.spell) or need.item and (ItemName(need.item) or ("item:" .. need.item))
+end
+local function Remember()
+    for _, g in ipairs(GROUPS[select(2, UnitClass("player"))] or {}) do
+        local name, hidden = Lacking(g)
+        if not hidden then lastMissing[g] = name end
+    end
+end
+local function CombatWarn()
+    if not Active() or DB.buffs.combat == false or Quiet() then return end
+    local names = {}
+    for _, g in ipairs(GROUPS[select(2, UnitClass("player"))] or {}) do
+        local name, hidden = Lacking(g)
+        if hidden then name = lastMissing[g] end      -- le jeu cache les buffs en combat
+        if name then names[#names + 1] = name end
+    end
+    if #names == 0 then return end
+    local msg = string.format(T("Combat sans : %s !", "Fighting without: %s!"), table.concat(names, ", "))
+    if CQ.Toast then CQ.Toast("|cffff5555" .. msg .. "|r") end
+    if DB.sound and PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959) end
+end
+
 local pending = false
 local Soon
 local recheck = 0                   -- jeton : seule la dernière vérification programmée compte
@@ -352,6 +383,7 @@ local function Update()
     if not DB then return end
     if Busy() then pending = true return end
     pending = false
+    if Active() then Remember() end
     local need = not Quiet() and ((Active() and Need()) or TrackNeed())
     if nextCheck then                -- un buff passera sous les 60 s : on revient à ce moment-là
         recheck = recheck + 1
@@ -457,7 +489,10 @@ for _, e in ipairs({ "UNIT_AURA", "UNIT_INVENTORY_CHANGED" }) do
     if auraWatch.RegisterUnitEvent then auraWatch:RegisterUnitEvent(e, "player") else auraWatch:RegisterEvent(e) end
 end
 auraWatch:SetScript("OnEvent", CQ.Auto(function(_, _, unit) if unit == "player" then Soon() end end))
-On("PLAYER_REGEN_DISABLED", function() holder:Hide() end)       -- dernier moment où le jeu le permet
+On("PLAYER_REGEN_DISABLED", function()
+    holder:Hide()                                                 -- dernier moment où le jeu le permet
+    safe("buffs au combat", CombatWarn)
+end)
 On("PLAYER_REGEN_ENABLED", Soon)
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_ALIVE",
                      "PLAYER_UNGHOST", "PLAYER_DEAD", "PLAYER_CONTROL_GAINED", "PLAYER_CONTROL_LOST",

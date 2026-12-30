@@ -1163,6 +1163,27 @@ class FlecheAuSol(Base):
         self.assertFalse(self.jeu.eval("ChillQuestBuffOther:IsShown()"))             # un ennemi : rien
         self.sans_erreur()
 
+    def test_combat_sans_ses_buffs(self):
+        """Demandé le 30/12 : engager un combat sans bouclier ni buffs se voit et s'entend."""
+        self.jeu.connexion()
+        self.jeu.run("""
+            UnitClass = function(u) return 'Mage', 'MAGE', 8 end
+            IsPlayerSpell = function(id) return id == 1459 or id == 168 end
+            C_Spell.GetSpellName = function(id) return ({ [1459] = 'Intelligence des Arcanes', [168] = 'Armure de givre' })[id] end
+            SIM.mine = {}
+            C_UnitAuras.GetAuraDataBySpellName = function(u, n) return SIM.mine[n] end
+        """)
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        texte = self.jeu.eval("SIM.ns.ToastFrame.text:GetText()")
+        self.assertIn("Combat sans : Intelligence des Arcanes, Armure de givre", texte)
+        self.jeu.run("SIM.ns.ToastFrame.text:SetText('') SIM.mine = { ['Intelligence des Arcanes'] = {}, ['Armure de givre'] = {} }")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.assertEqual(self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"), "")          # tout y est : rien
+        self.jeu.run("SIM.mine = {} ChillQuestDB.buffs.combat = false")
+        self.jeu.sim.fire("PLAYER_REGEN_DISABLED")
+        self.assertEqual(self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"), "")          # éteint dans les options
+        self.sans_erreur()
+
     def test_buff_pour_tout_le_groupe(self):
         """Demandé le 24/12 : buffer le groupe, pas seulement la cible."""
         self.jeu.connexion()
