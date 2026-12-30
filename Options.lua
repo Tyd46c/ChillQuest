@@ -2004,6 +2004,29 @@ local function BuildOptions()
         function(v) DB.buffOthers = v; CQ.BuffOtherUpdate() end,
         "Hors combat, sous ta cible : un bouton « Lui donner » quand il manque ton buff à un joueur ami (mage, prêtre, druide).",
         "Out of combat, under your target: a « Give » button when a friendly player lacks your buff (mage, priest, druid).")
+    Toggle(p, "Quête lue à voix haute : bouton", "Read quests aloud: button", function() return DB.questVoice ~= false end,
+        function(v) DB.questVoice = v; if CQ.QuestVoiceButton then CQ.QuestVoiceButton:SetShown(v) end end,
+        "Un bouton sur la fenêtre du donneur de quête lit le texte avec la voix de synthèse de l'ordinateur.",
+        "A button on the quest giver window reads the text with your computer's synthetic voice.")
+    Toggle(p, "Ennemi en vue : alerte", "Enemy nearby: alert", function() return DB.enemyNear ~= false end,
+        function(v) DB.enemyNear = v end,
+        "Hors des instances, un joueur de la faction adverse qui apparaît est annoncé (plaques de nom ennemies allumées).",
+        "Outside instances, an enemy faction player who shows up is announced (enemy nameplates on).")
+    Toggle(p, "Suivi : marquer les nouvelles quêtes", "Tracker: flag new quests", function() return DB.tracker.fresh ~= false end,
+        function(v) DB.tracker.fresh = v end,
+        "Les quêtes prises depuis moins de 15 minutes portent la mention « Nouveau ».",
+        "Quests picked up in the last 15 minutes are flagged as new.")
+    Toggle(p, "Compteur de récolte", "Gathering counter", function() return DB.gatherRate ~= false end,
+        function(v) DB.gatherRate = v end,
+        "Plantes et filons de la séance, et le rythme par heure.", "Herbs and veins this session, and the hourly rate.")
+    Toggle(p, "Grande icône « occasion ! »", "Big « now! » icon", function() return DB.procs ~= false end,
+        function(v) DB.procs = v end,
+        "Sort gratuit ou sort à lancer tout de suite (bordure allumée par le jeu) : grande icône au milieu de l'écran.",
+        "Free spell, or a spell to cast right now (lit by the game): a big icon in the middle of the screen.")
+    Toggle(p, "Rappel des événements du jour", "Today's events reminder", function() return DB.events ~= false end,
+        function(v) DB.events = v end,
+        "Une fois par jour, à l'écran : foire de Sombrelune, fêtes... La liste complète est sur le bouton sous l'horloge.",
+        "Once a day, on screen: Darkmoon Faire, holidays... The full list is on the button under the clock.")
     Toggle(p, "Grande icône quand un sort est prêt", "Big icon when a spell is ready", function() return DB.pulse ~= false end,
         function(v) DB.pulse = v end,
         "Un sort à long temps de recharge (10 s ou plus) redevient disponible : sa grande icône apparaît un instant au centre de l'écran.",

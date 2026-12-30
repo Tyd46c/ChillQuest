@@ -2423,3 +2423,31 @@ Bags: « New » group	Taschen: Gruppe « Neu »	Bolsas: grupo « Nuevos »	Borse
 What you just picked up is shown first, until you close the bags.	Gerade Aufgehobenes wird zuerst gezeigt, bis du die Taschen schließt.	Lo que acabas de recoger aparece primero, hasta que cierres las bolsas.	Ciò che hai appena raccolto è mostrato per primo, finché non chiudi le borse.	O que você acabou de pegar aparece primeiro, até fechar as bolsas.	
 Bags: free slots as one	Taschen: freie Plätze als ein Feld	Bolsas: huecos en una casilla	Borse: posti liberi in una casella	Bolsas: espaços livres em um	
 A single slot with the number of free slots (when sorted by groups).	Ein einziges Feld mit der Anzahl freier Plätze (bei Sortierung nach Gruppen).	Una sola casilla con el número de huecos libres (con orden por grupos).	Una sola casella con il numero di posti liberi (con ordine a gruppi).	Um único espaço com o número de espaços livres (com ordem por grupos).	
+Free spell!	Zauber kostenlos!	¡Hechizo gratis!	Incantesimo gratis!	Feitiço grátis!	
+Instant Shadow Bolt!	Schattenblitz sofort!	¡Descarga de las Sombras instantánea!	Dardo d'Ombra istantaneo!	Seta Sombria instantânea!	
+%s: now!	%s: jetzt!	%s: ¡ahora!	%s: ora!	%s: agora!	
+%s: in %d d	%s: in %d T	%s: en %d d	%s: tra %d g	%s: em %d d	
+%s: last day	%s: letzter Tag	%s: último día	%s: ultimo giorno	%s: último dia	
+%s: running, %d d left	%s: läuft, noch %d T	%s: en curso, quedan %d d	%s: in corso, ancora %d g	%s: em andamento, faltam %d d	
+Events (30 days)	Ereignisse (30 Tage)	Eventos (30 días)	Eventi (30 giorni)	Eventos (30 dias)	
+The game calendar is not available.	Der Spielkalender ist nicht verfügbar.	El calendario del juego no está disponible.	Il calendario del gioco non è disponibile.	O calendário do jogo não está disponível.	
+Nothing planned.	Nichts geplant.	Nada previsto.	Niente in programma.	Nada previsto.	
+Big « now! » icon	Großes « Jetzt! »-Symbol	Icono grande « ¡ahora! »	Grande icona « ora! »	Ícone grande « agora! »	
+Free spell, or a spell to cast right now (lit by the game): a big icon in the middle of the screen.	Kostenloser Zauber oder sofort zu wirkender Zauber (vom Spiel hervorgehoben): großes Symbol in der Bildschirmmitte.	Hechizo gratis o para lanzar ya (iluminado por el juego): icono grande en el centro de la pantalla.	Incantesimo gratis o da lanciare subito (illuminato dal gioco): grande icona al centro dello schermo.	Feitiço grátis ou para lançar já (aceso pelo jogo): ícone grande no meio da tela.	
+Today's events reminder	Erinnerung an heutige Ereignisse	Aviso de eventos del día	Promemoria eventi del giorno	Lembrete dos eventos do dia	
+Once a day, on screen: Darkmoon Faire, holidays... The full list is on the button under the clock.	Einmal täglich auf dem Bildschirm: Dunkelmond-Jahrmarkt, Feste... Die ganze Liste hat der Knopf unter der Uhr.	Una vez al día, en pantalla: Feria de la Luna Negra, fiestas... La lista completa está en el botón bajo el reloj.	Una volta al giorno, a schermo: Fiera di Lunacupa, feste... La lista completa è sul pulsante sotto l'orologio.	Uma vez por dia, na tela: Feira de Negraluna, festas... A lista completa está no botão sob o relógio.	
+Text to speech is not available.	Sprachausgabe ist nicht verfügbar.	La voz sintética no está disponible.	La sintesi vocale non è disponibile.	A voz sintética não está disponível.	
+Read aloud	Vorlesen	Leer en voz alta	Leggi ad alta voce	Ler em voz alta	
+Your computer's synthetic voice. Click again: stop.	Die Computerstimme. Erneut klicken: stoppen.	La voz sintética de tu ordenador. Otro clic: parar.	La voce sintetica del computer. Altro clic: stop.	A voz sintética do computador. Clique de novo: parar.	
+Enemy nearby: %s (%s)	Feind in Sicht: %s (%s)	Enemigo a la vista: %s (%s)	Nemico in vista: %s (%s)	Inimigo à vista: %s (%s)	
+Gathering: %d herbs, %d veins	Gesammelt: %d Kräuter, %d Adern	Recolección: %d hierbas, %d vetas	Raccolta: %d erbe, %d vene	Coleta: %d ervas, %d veios	
+ (%d per hour)	 (%d pro Stunde)	 (%d por hora)	 (%d all'ora)	 (%d por hora)	
+New!	Neu!	¡Nueva!	Nuova!	Nova!	
+Read quests aloud: button	Quests vorlesen: Knopf	Leer misiones: botón	Leggi le missioni: pulsante	Ler missões: botão	
+A button on the quest giver window reads the text with your computer's synthetic voice.	Ein Knopf am Questgeber-Fenster liest den Text mit der Computerstimme vor.	Un botón en la ventana de la misión lee el texto con la voz sintética del ordenador.	Un pulsante sulla finestra della missione legge il testo con la voce sintetica del computer.	Um botão na janela da missão lê o texto com a voz sintética do computador.	
+Enemy nearby: alert	Feind in Sicht: Warnung	Enemigo a la vista: alerta	Nemico in vista: avviso	Inimigo à vista: alerta	
+Outside instances, an enemy faction player who shows up is announced (enemy nameplates on).	Außerhalb von Instanzen wird ein auftauchender Spieler der Gegenfraktion gemeldet (feindliche Namensplaketten an).	Fuera de las estancias, se anuncia un jugador de la facción enemiga que aparezca (placas enemigas activadas).	Fuori dalle istanze, viene annunciato un giocatore della fazione nemica che appare (targhette nemiche attive).	Fora das instâncias, um jogador da facção inimiga que aparecer é anunciado (placas inimigas ativadas).	
+Tracker: flag new quests	Questliste: neue Quests markieren	Seguimiento: marcar misiones nuevas	Elenco: segna le missioni nuove	Rastreador: marcar missões novas	
+Quests picked up in the last 15 minutes are flagged as new.	In den letzten 15 Minuten angenommene Quests sind als neu markiert.	Las misiones aceptadas en los últimos 15 minutos se marcan como nuevas.	Le missioni prese negli ultimi 15 minuti sono segnate come nuove.	Missões aceitas nos últimos 15 minutos são marcadas como novas.	
+Gathering counter	Sammelzähler	Contador de recolección	Contatore di raccolta	Contador de coleta	
+Herbs and veins this session, and the hourly rate.	Kräuter und Adern dieser Sitzung und die Rate pro Stunde.	Hierbas y vetas de la sesión y el ritmo por hora.	Erbe e vene della sessione e il ritmo orario.	Ervas e veios da sessão e o ritmo por hora.	

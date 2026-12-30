@@ -693,6 +693,10 @@ local function Objective(text, finished)
     return "|cffdddddd" .. head .. "|r" .. col .. a .. "/" .. b .. "|r"
 end
 
+-- quêtes prises il y a moins de 15 minutes : « Nouveau » dans le suivi (demandé le 30/12)
+local fresh = {}
+CQ.On("QUEST_ACCEPTED", function(a, b) local id = b or a if id then fresh[id] = GetTime() end end)
+
 local dirty = false
 local function Refresh()
     if Busy() then dirty = true return end
@@ -758,6 +762,9 @@ local function Refresh()
                 local top = y
                 local title = done and ("|cff55ff55" .. (q.title or "?") .. "|r")
                     or (Color(q.level) .. (q.title or "?") .. "|r")
+                if fresh[q.id] and GetTime() - fresh[q.id] < 900 and tr.fresh ~= false then
+                    title = "|cff33ccff" .. T("Nouveau", "New!") .. "|r " .. title
+                end
                 local tag = q.tag and ("|cffff8040" .. q.tag .. "|r") or ""
                 local fsT = Put((done and READY or "") .. Color(q.level) .. "[" .. q.level .. "]|r" .. tag .. " " .. title, 4)
                 -- à droite : le minuteur (rouge) ou la distance et la direction

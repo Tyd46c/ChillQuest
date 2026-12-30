@@ -210,7 +210,7 @@ local function Try(f, ...)
     local ok, v = pcall(f, ...)
     if ok then return v end
 end
-local function Speak(text)
+local function Speak(text, max)
     if not (C_VoiceChat and C_VoiceChat.SpeakText) or type(text) ~= "string" or text == "" then return false end
     local voice
     if C_TTSSettings and Enum and Enum.TtsVoiceType then
@@ -223,7 +223,7 @@ local function Speak(text)
     if voice == nil then return false end
     local rate = (C_TTSSettings and Try(C_TTSSettings.GetSpeechRate)) or 0
     local volume = (C_TTSSettings and Try(C_TTSSettings.GetSpeechVolume)) or 100
-    text = Cut(Clean(text), 220)
+    text = Cut(Clean(text), max or 220)
     local ok
     if Enum and Enum.VoiceTtsDestination then     -- ancienne forme : (voix, texte, destination, vitesse, volume)
         ok = pcall(C_VoiceChat.SpeakText, voice, text, Enum.VoiceTtsDestination.LocalPlayback, rate, volume)

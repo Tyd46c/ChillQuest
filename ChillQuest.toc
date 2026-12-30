@@ -97,5 +97,10 @@ Journal.lua
 BuffOthers.lua
 CooldownPulse.lua
 Assist.lua
+Procs.lua
+Events.lua
+QuestVoice.lua
+EnemyNear.lua
+GatherRate.lua
 Options.lua
 Search.lua

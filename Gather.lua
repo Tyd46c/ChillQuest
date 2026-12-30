@@ -208,6 +208,7 @@ On("UNIT_SPELLCAST_SUCCEEDED", function(unit, castGUID)
     safe("récoltes", function()
         local m, x, y = PlayerSpot()
         if m then Note(p[1], p[2], m, x, y) end
+        if CQ.GatherCount then CQ.GatherCount(p[1]) end
         if CQ.GatherRefresh then CQ.GatherRefresh() end
     end)
 end)

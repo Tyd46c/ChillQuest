@@ -5717,7 +5717,7 @@ class CacherLeTchat(Base):
         self.jeu.connexion()
         self.assertFalse(self.jeu.eval("SIM.ns.ClockRowLast() == nil"))
         visibles = self.jeu.eval("(function() local n = 0 for _, f in ipairs(SIM.frames) do if f.cqDiscreet and f:IsShown() and f:GetParent() == ChillQuestClock and rawget(f, 'icon') and f:GetWidth() == 18 then n = n + 1 end end return n end)()")
-        self.assertEqual(visibles, 6)                                   # /reload, copier, idée, loupe, lettre, clé (27/12)
+        self.assertEqual(visibles, 7)                                   # /reload, copier, idée, loupe, lettre, clé, événements (30/12)
         self.jeu.run("ChillQuestDB.clock.btnChat = true SIM.ns.LayoutClockRow1()")
         self.assertIn("tchat", self.jeu.sim.hover_icon("UI-ChatIcon-Chat"))
         self.jeu.run("ChillQuestDB.clock.btnReload = false SIM.ns.LayoutClockRow1()")
@@ -8733,6 +8733,83 @@ class GroupesDesSacs(Base):
         self.assertNotIn("Nouveaux", texte())
         self.jeu.run("SIM.ns.BagsDeleteGroup('own1')")
         self.assertNotIn("Pour plus tard", texte())
+        self.sans_erreur()
+
+
+class OccasionsEtEvenements(Base):
+    """Demandé le 30/12 : alertes de procs et calendrier des fêtes."""
+
+    def test_sort_gratuit_et_bordure_allumee(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            C_Spell.GetSpellName = function(id) return ({ [12536] = 'Idées claires', [7384] = 'Fulgurance' })[id] end
+            SIM.proc = {}
+            C_UnitAuras.GetAuraDataBySpellName = function(u, n) return SIM.proc[n] end
+            SIM.proc['Idées claires'] = {}
+        """)
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.assertTrue(self.jeu.eval("ChillQuestProc:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestProc.text:GetText()"), "Sort gratuit !")
+        self.jeu.sim.advance(5)
+        self.assertFalse(self.jeu.eval("ChillQuestProc:IsShown()"))
+        self.jeu.sim.fire("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 7384)
+        self.assertEqual(self.jeu.eval("ChillQuestProc.text:GetText()"), "Fulgurance : maintenant !")
+        self.sans_erreur()
+
+    def test_calendrier(self):
+        self.jeu.run("""
+            C_DateAndTime = { GetCurrentCalendarTime = function() return { year = 2026, month = 12, monthDay = 30 } end }
+            C_Calendar = {
+                OpenCalendar = function() end,
+                GetMonthInfo = function(o) return { year = 2026, month = 12 + (o or 0), numDays = 31 } end,
+                GetNumDayEvents = function(o, d) if (o == 0 and d == 30) or (o == 1 and d == 3) then return 1 end return 0 end,
+                GetDayEvent = function(o, d)
+                    if o == 0 then return { calendarType = 'HOLIDAY', title = "Voile d'hiver",
+                        endTime = { year = 2027, month = 1, monthDay = 2 } } end
+                    return { calendarType = 'HOLIDAY', title = 'Foire de Sombrelune' }
+                end }
+        """)
+        self.jeu.connexion()
+        lignes = self.jeu.eval("table.concat(SIM.ns.EventLines(), '|')")
+        self.assertIn("Voile d'hiver : en cours, encore 3 j", lignes)
+        self.assertIn("Foire de Sombrelune : dans 4 j", lignes)
+        self.jeu.sim.advance(20)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.eventsSeen"), "2026-12-30")
+        self.sans_erreur()
+
+
+class QuatreIdees(Base):
+    """Demandé le 30/12 : quête lue, ennemi en vue, nouvelles quêtes, compteur de récolte."""
+
+    def test_ennemi_en_vue(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            IsInInstance = function() return false end
+            UnitIsPlayer = function() return true end
+            UnitCanAttack = function() return true end
+            UnitFactionGroup = function(u) return u == 'player' and 'Alliance' or 'Horde' end
+            UnitName = function() return 'Zog' end
+            UnitLevel = function() return 45 end
+            UnitClass = function() return 'Voleur', 'ROGUE', 4 end
+        """)
+        self.jeu.sim.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        self.assertIn("Ennemi en vue : Zog (Voleur 45)", self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"))
+        self.jeu.run("SIM.ns.ToastFrame.text:SetText('')")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertEqual(self.jeu.eval("SIM.ns.ToastFrame.text:GetText()"), "")       # pas deux fois
+        self.sans_erreur()
+
+    def test_recolte_et_voix(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.ns.GatherCount('herb') SIM.ns.GatherCount('ore')")
+        self.assertEqual(self.jeu.eval("ChillQuestGatherRate.text:GetText()"), "Récolte : 1 plantes, 1 filons")
+        self.jeu.sim.advance(360)
+        self.jeu.run("SIM.ns.GatherCount('herb')")
+        self.assertIn("(30 par heure)", self.jeu.eval("ChillQuestGatherRate.text:GetText()"))
+        self.jeu.run("""SIM.dites = {} SIM.ns.ChatSpeak = function(t, n) SIM.dites[#SIM.dites + 1] = n return true end
+            SIM.ns.QuestVoiceRead() SIM.ns.QuestVoiceRead()""")
+        self.assertEqual(self.jeu.eval("#SIM.dites"), 1)                    # le 2e clic arrête
+        self.assertEqual(self.jeu.eval("SIM.dites[1]"), 1500)
         self.sans_erreur()
 
 
