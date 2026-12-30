@@ -808,7 +808,15 @@ local function Layout(v)
             placed = placed + #items
             return
         end
-        if key == "empty" and DB.bags.compact ~= false then
+        -- places réservées aussi, si elles sont d'un seul sac (carquois et herbes : chacun ses cases)
+        local one = key == "empty"
+        if key == "reserved" then
+            one = true
+            for k = 2, #items do
+                if items[k].b:GetParent():GetID() ~= items[1].b:GetParent():GetID() then one = false end
+            end
+        end
+        if one and DB.bags.compact ~= false then
             local first = items[1].b
             if not first.cqCount then
                 first.cqCount = first:CreateFontString(nil, "OVERLAY")
