@@ -258,8 +258,12 @@ do
             end
         end
         local btn = CreateFrame("Button", nil, frame)
-        btn:SetSize(20, 20)
-        btn:SetPoint("TOPLEFT", frame, "TOPRIGHT", 1, -52)
+        btn:SetSize(18, 18)
+        if frame.cqBackBtn then
+            btn:SetPoint("RIGHT", frame.cqBackBtn, "LEFT", -4, 0)         -- à côté de celui du fond
+        else
+            btn:SetPoint("TOPLEFT", frame, "TOPRIGHT", 1, -52)
+        end
         btn:SetFrameLevel((frame:GetFrameLevel() or 1) + 12)           -- au-dessus des flammes
         if frame.cqBackBtn then frame.cqBackBtn:SetFrameLevel((frame:GetFrameLevel() or 1) + 12) end
         btn.icon = btn:CreateTexture(nil, "ARTWORK")
@@ -302,7 +306,7 @@ if CQ.clock then
     local btn = clock.fxBtn
     btn:ClearAllPoints()
     btn:SetSize(14, 14)
-    btn:SetPoint("TOPLEFT", clock, "TOPLEFT", 4, -48)
+    btn:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -46, -5)   -- près des icônes du haut
     btn:Hide()
     clock:HookScript("OnUpdate", function()
         local over = (clock.bg.IsMouseOver and clock.bg:IsMouseOver()) and true or false

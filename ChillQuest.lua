@@ -508,12 +508,19 @@ do
         GameTooltip:AddLine(CQ.T("Clic : fond suivant. Clic droit : précédent.", "Click: next one. Right-click: previous."), 1, 1, 1)
         GameTooltip:Show()
     end
-    CQ.WinBack = function(frame)
+    CQ.WinBack = function(frame, noHead)
         if not (frame.GetName and frame:GetName()) or frame.cqBackBtn then return end
         local btn = CreateFrame("Button", nil, frame)
         btn.owner = frame
-        btn:SetSize(20, 20)
-        btn:SetPoint("TOPLEFT", frame, "TOPRIGHT", 1, -28)
+        btn:SetSize(18, 18)
+        -- dans la fenêtre, à côté de la croix ; à l'extérieur pour les petites boîtes, et pour les sacs dont
+        -- le haut est déjà pris par leurs propres boutons
+        local name = frame:GetName()
+        if noHead or (frame:GetWidth() or 0) < 300 or name == "ChillQuestBags" or name == "ChillQuestBank" then
+            btn:SetPoint("TOPLEFT", frame, "TOPRIGHT", 1, -28)
+        else
+            btn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", name == "ChillQuestRoute" and -86 or -34, -8)
+        end
         btn.icon = btn:CreateTexture(nil, "ARTWORK")
         btn.icon:SetAllPoints()
         btn.icon:SetTexture("Interface\\Icons\\INV_Fabric_Linen_01")
@@ -543,7 +550,7 @@ end
 local function Skin(frame, close, noHead)
     if frame.cqSkin then return end
     frame.cqSkin = true
-    CQ.WinBack(frame)
+    CQ.WinBack(frame, noHead)
     if frame.bg then
         frame.bg:ClearAllPoints()
         frame.bg:SetPoint("TOPLEFT", 4, -4)                     -- sous le cadre, sans dépasser des coins
