@@ -8864,6 +8864,36 @@ class GuideEtNouveautes(Base):
         self.sans_erreur()
 
 
+class FlechesDansLeTchat(Base):
+    """Demandé le 30/12 : flèche haut pour revoir les messages envoyés, Entrée pour les renvoyer."""
+
+    def test_haut_et_bas(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            local e = CreateFrame('Frame', 'ChatTestEdit', UIParent)
+            e.text = ''
+            e.GetText = function(self) return self.text end
+            e.SetText = function(self, t) self.text = t end
+            SIM.ns.ChatPlusSetup(e)
+            SIM.edit = e
+            function SIM.envoie(t)
+                e.text = t
+                e:GetScript('OnTextChanged')(e, true)
+                e.text = ''                                  -- le jeu vide la zone avant nous
+                e:GetScript('OnEnterPressed')(e)
+            end
+            SIM.envoie('bonjour')
+            SIM.envoie('merci')
+            e.text = 'brouillon'
+            SIM.fleche = function(k) e:GetScript('OnArrowPressed')(e, k) end
+        """)
+        for touche, attendu in (("UP", "merci"), ("UP", "bonjour"), ("UP", "bonjour"), ("DOWN", "merci"),
+                                ("DOWN", "brouillon")):
+            self.jeu.run("SIM.fleche('%s')" % touche)
+            self.assertEqual(self.jeu.eval("SIM.edit.text"), attendu)
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 

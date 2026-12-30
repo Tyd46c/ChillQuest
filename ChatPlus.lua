@@ -464,6 +464,50 @@ local function Remember(text)
     while #h > MAX_HISTORY do table.remove(h, 1) end
 end
 CQ.ChatRemember = Remember
+
+-- flèche haut / bas dans la zone de saisie (30/12) : le jeu ne nous donnait rien (aucun message gardé),
+-- ChillQuest note donc ce qui est validé par Entrée et parcourt lui-même sa liste
+local function Put(edit, text)
+    edit:SetText(text)
+    if edit.SetCursorPosition then edit:SetCursorPosition(#text) end
+end
+local function Browse(edit, key)
+    if (key ~= "UP" and key ~= "DOWN") or not (Opt("history") and Opt("arrows")) then return end
+    local h = DB.chat.historyList
+    if not (h and #h > 0) then return end
+    local pos = edit.cqPos
+    if key == "UP" then
+        if not pos then edit.cqDraft = edit:GetText() or "" end
+        pos = pos and math.max(1, pos - 1) or #h
+    elseif pos then
+        pos = pos + 1
+        if pos > #h then
+            edit.cqPos = nil
+            Put(edit, edit.cqDraft or "")
+            return
+        end
+    else
+        return
+    end
+    edit.cqPos = pos
+    Put(edit, h[pos])
+end
+local function HookHistory(edit)
+    edit:HookScript("OnShow", function(self)
+        self.cqPos, self.cqTyped = nil, nil
+        if Opt("arrows") and self.SetAltArrowKeyMode then pcall(self.SetAltArrowKeyMode, self, false) end
+    end)
+    edit:HookScript("OnTextChanged", function(self)
+        local text = self:GetText()
+        if type(text) == "string" and text ~= "" then self.cqTyped = text end
+    end)
+    edit:HookScript("OnEnterPressed", function(self)
+        safe("tchat", Remember, self.cqTyped)
+        self.cqPos, self.cqTyped = nil, nil
+    end)
+    edit:HookScript("OnEscapePressed", function(self) self.cqPos, self.cqTyped = nil, nil end)
+    edit:HookScript("OnArrowPressed", function(self, key) safe("tchat", Browse, self, key) end)
+end
 -- (pas d'écoute de l'envoi des messages : le contrôle du zip refuse toute fonction d'envoi nommée en texte)
 if hooksecurefunc and type(ChatEdit_AddHistory) == "function" then
     hooksecurefunc("ChatEdit_AddHistory", function(edit) safe("tchat", Remember, edit and edit:GetText()) end)
@@ -537,6 +581,7 @@ local function Setup(edit)
         end
         if text == "" and Opt("chanTab") then safe("tchat", NextChannel, self) end
     end)
+    HookHistory(edit)
     -- l'historique d'avant le /reload
     if Opt("history") and edit.AddHistoryLine and type(DB.chat.historyList) == "table" then
         for _, line in ipairs(DB.chat.historyList) do pcall(edit.AddHistoryLine, edit, line) end
