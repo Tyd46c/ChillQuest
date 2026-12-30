@@ -2018,7 +2018,8 @@ local function BuildOptions()
         "Quests picked up in the last 15 minutes are flagged as new.")
     Toggle(p, "Compteur de récolte", "Gathering counter", function() return DB.gatherRate ~= false end,
         function(v) DB.gatherRate = v end,
-        "Plantes et filons de la séance, et le rythme par heure.", "Herbs and veins this session, and the hourly rate.")
+        "Le compte de la séance pour tes métiers (plantes, filons, peaux, pêche), et le rythme par heure.",
+        "This session's count for your professions (herbs, veins, skins, fishing), and the hourly rate.")
     Toggle(p, "Grande icône « occasion ! »", "Big « now! » icon", function() return DB.procs ~= false end,
         function(v) DB.procs = v end,
         "Sort gratuit ou sort à lancer tout de suite (bordure allumée par le jeu) : grande icône au milieu de l'écran.",

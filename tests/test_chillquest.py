@@ -8801,8 +8801,11 @@ class QuatreIdees(Base):
 
     def test_recolte_et_voix(self):
         self.jeu.connexion()
-        self.jeu.run("SIM.ns.GatherCount('herb') SIM.ns.GatherCount('ore')")
-        self.assertEqual(self.jeu.eval("ChillQuestGatherRate.text:GetText()"), "Récolte : 1 plantes, 1 filons")
+        self.jeu.run("IsPlayerSpell = function(id) return id == 2366 end SIM.ns.GatherCount('herb')")
+        self.assertEqual(self.jeu.eval("ChillQuestGatherRate.text:GetText()"), "Récolte : plantes 1")   # herboriste seul
+        self.jeu.run("IsFishingLoot = function() return true end")
+        self.jeu.sim.fire("LOOT_OPENED")
+        self.assertEqual(self.jeu.eval("ChillQuestGatherRate.text:GetText()"), "Récolte : plantes 1, pêche 1")
         self.jeu.sim.advance(360)
         self.jeu.run("SIM.ns.GatherCount('herb')")
         self.assertIn("(30 par heure)", self.jeu.eval("ChillQuestGatherRate.text:GetText()"))

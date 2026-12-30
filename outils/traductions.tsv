@@ -2451,3 +2451,9 @@ Tracker: flag new quests	Questliste: neue Quests markieren	Seguimiento: marcar m
 Quests picked up in the last 15 minutes are flagged as new.	In den letzten 15 Minuten angenommene Quests sind als neu markiert.	Las misiones aceptadas en los últimos 15 minutos se marcan como nuevas.	Le missioni prese negli ultimi 15 minuti sono segnate come nuove.	Missões aceitas nos últimos 15 minutos são marcadas como novas.	
 Gathering counter	Sammelzähler	Contador de recolección	Contatore di raccolta	Contador de coleta	
 Herbs and veins this session, and the hourly rate.	Kräuter und Adern dieser Sitzung und die Rate pro Stunde.	Hierbas y vetas de la sesión y el ritmo por hora.	Erbe e vene della sessione e il ritmo orario.	Ervas e veios da sessão e o ritmo por hora.	
+herbs %d	Kräuter %d	hierbas %d	erbe %d	ervas %d	
+veins %d	Adern %d	vetas %d	vene %d	veios %d	
+skins %d	Häute %d	pieles %d	pelli %d	peles %d	
+fishing %d	Angeln %d	pesca %d	pesca %d	pesca %d	
+Gathering: %s	Gesammelt: %s	Recolección: %s	Raccolta: %s	Coleta: %s	
+This session's count for your professions (herbs, veins, skins, fishing), and the hourly rate.	Zähler dieser Sitzung für deine Berufe (Kräuter, Adern, Häute, Angeln) und die Rate pro Stunde.	El recuento de la sesión para tus profesiones (hierbas, vetas, pieles, pesca) y el ritmo por hora.	Il conteggio della sessione per le tue professioni (erbe, vene, pelli, pesca) e il ritmo orario.	A contagem da sessão para suas profissões (ervas, veios, peles, pesca) e o ritmo por hora.	
