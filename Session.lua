@@ -202,7 +202,7 @@ clock.bg:SetColorTexture(0, 0, 0, 0.35)
 if CQ.Dress then CQ.Dress(clock.bg, 0.95) end      -- allure commune (24/12)
 clock.time = clock:CreateFontString(nil, "OVERLAY")
 clock.time:SetFont(STANDARD_TEXT_FONT, 32, "OUTLINE")
-clock.time:SetPoint("TOP", 0, -6)
+clock.time:SetPoint("TOP", 8, -6)          -- un peu à droite : deux icônes à gauche (31/12)
 clock.sub = clock:CreateFontString(nil, "OVERLAY")
 clock.sub:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 clock.sub:SetPoint("BOTTOM", 0, 6)
@@ -531,6 +531,8 @@ clock:SetScript("OnUpdate", function(self, el)
     local hm = DB.clock.h24 and date("%H:%M") or (date("%I:%M %p"):gsub("^0", ""))
     if hm ~= shownTime then
         shownTime = hm
+        -- « 10:38 PM » est bien plus large : plus petit, pour ne toucher aucune icône
+        self.time:SetFont(STANDARD_TEXT_FONT, DB.clock.h24 and 32 or 24, "OUTLINE")
         self.time:SetText(hm)
     end
     local t = PlayedNow()
@@ -569,7 +571,7 @@ clock:SetScript("OnUpdate", function(self, el)
         else
             if self.infoPart then              -- les lignes sont à part : l'horloge ne garde que l'heure
                 self:SetHeight(50)
-                self.infoPart:SetHeight(27 + 16 * n)
+                self.infoPart:SetHeight(32 + 16 * n)       -- un peu d'air au-dessus de la première ligne
             else
                 self:SetHeight(72 + 16 * n)
             end
