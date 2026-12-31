@@ -8998,6 +8998,38 @@ class HorlogeEnMorceaux(Base):
         self.sans_erreur()
 
 
+class Aimant(Base):
+    """Demandé le 31/12 : les cadres se collent, et c'est désactivable."""
+
+    def test_colle_puis_coupe(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            local function Faux(nom, l, t)
+                local f = CreateFrame('Frame', nom, UIParent)
+                f.x, f.y = l, t
+                f.GetLeft = function(s) return s.x end
+                f.GetRight = function(s) return s.x + 100 end
+                f.GetTop = function(s) return s.y end
+                f.GetBottom = function(s) return s.y - 50 end
+                f.GetEffectiveScale = function() return 1 end
+                f.IsVisible = function() return true end
+                f.GetPoint = function(s) return 'BOTTOMLEFT', UIParent, 'BOTTOMLEFT', s.x, s.y end
+                f.SetPoint = function(s, _, _, _, x, y) s.x, s.y = x, y end
+                return f
+            end
+            ChillQuestClock.IsVisible = function() return false end
+            SIM.a = Faux('AimantA', 2000, 2000)
+            SIM.ns.Movable(SIM.a, 'aimantA')
+            SIM.b = Faux('AimantB', 2110, 1995)
+            SIM.ns.Snap(SIM.b)
+        """)
+        self.assertEqual(self.jeu.eval("SIM.b.x"), 2104)          # collé à droite, 4 d'écart
+        self.assertEqual(self.jeu.eval("SIM.b.y"), 2000)          # et aligné en haut
+        self.jeu.run("ChillQuestDB.magnet = false SIM.b.x = 2110 SIM.ns.Snap(SIM.b)")
+        self.assertEqual(self.jeu.eval("SIM.b.x"), 2110)
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 

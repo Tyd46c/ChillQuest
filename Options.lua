@@ -1295,6 +1295,10 @@ local function BuildOptions()
         "Toutes les commandes /chill, pour ceux qui préfèrent taper.", "Every /chill command, for those who prefer typing.")
 
     ---------------------------------------------------------------- Horloge
+    Toggle(p, "Aimant entre les fenêtres", "Snap windows together", function() return DB.magnet ~= false end,
+        function(v) DB.magnet = v end,
+        "Un cadre de ChillQuest lâché près d'un autre se colle à lui ou s'aligne sur lui.",
+        "A ChillQuest frame dropped near another one sticks to it or lines up with it.")
     p = NewPage("clock", "Horloge", "Clock", "L'horloge en haut de l'écran et ce qu'elle affiche.",
         "The clock at the top of the screen and what it shows.")
     Mod(p, "clock")

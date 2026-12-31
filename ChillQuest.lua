@@ -882,6 +882,56 @@ local function PlaceSaved(frame)
     return true
 end
 
+--- aimant (31/12) : un cadre lâché près d'un autre de ChillQuest se colle à lui ou s'aligne sur lui
+do
+    local NEAR, GAP = 14, 4                       -- portée et écart entre deux cadres collés
+    -- le rectangle à l'écran : celui du fond (celui de l'horloge descend plus bas qu'elle)
+    local function Rect(f)
+        local r = f.bg or f
+        if not (r.GetLeft and f.GetEffectiveScale) then return end
+        local l, rt, t, b = r:GetLeft(), r:GetRight(), r:GetTop(), r:GetBottom()
+        if not (l and rt and t and b) then return end
+        local s = f:GetEffectiveScale()
+        return l * s, rt * s, t * s, b * s
+    end
+    local function Best(best, d)
+        if math.abs(d) <= NEAR and (not best or math.abs(d) < math.abs(best)) then return d end
+        return best
+    end
+    CQ.Snap = function(frame)
+        local db = ChillQuestDB
+        if type(db) == "table" and db.magnet == false then return end
+        local l, r, t, b = Rect(frame)
+        if not l then return end
+        local dx, dy
+        local others = { ChillQuestClock }
+        for i = 1, #movables do others[#others + 1] = movables[i] end
+        for _, o in ipairs(others) do
+            if o ~= frame and o.IsVisible and o:IsVisible() and not o.inClock then
+                local ol, orr, ot, ob = Rect(o)
+                if ol then
+                    if b <= ot + NEAR and t >= ob - NEAR then          -- à la même hauteur : collés côte à côte
+                        dx = Best(dx, orr + GAP - l)
+                        dx = Best(dx, ol - GAP - r)
+                    end
+                    if l <= orr + NEAR and r >= ol - NEAR then         -- l'un au-dessus de l'autre
+                        dy = Best(dy, ob - GAP - t)
+                        dy = Best(dy, ot + GAP - b)
+                    end
+                    if b <= ot + 4 * NEAR and t >= ob - 4 * NEAR then dy = Best(dy, ot - t) dy = Best(dy, ob - b) end
+                    if l <= orr + 4 * NEAR and r >= ol - 4 * NEAR then dx = Best(dx, ol - l) dx = Best(dx, orr - r) end
+                end
+            end
+        end
+        if not (dx or dy) then return end
+        local p, _, rp, x, y = frame:GetPoint(1)
+        if not p then return end
+        local s = frame:GetEffectiveScale()
+        frame:ClearAllPoints()
+        frame:SetPoint(p, UIParent, rp or p, (x or 0) + (dx or 0) / s, (y or 0) + (dy or 0) / s)
+    end
+end
+
 -- lâche le cadre et garde sa place
 local function Drop(frame, key)
     frame.cqDragging = nil
@@ -889,6 +939,7 @@ local function Drop(frame, key)
     -- à la sortie du combat
     if Locked(frame) then pendingStop[frame] = key return end
     frame:StopMovingOrSizing()
+    pcall(CQ.Snap, frame)
     local p, _, _, x, y = frame:GetPoint(1)
     local db = ChillQuestDB
     if p and type(db) == "table" and type(db.pos) == "table" then

@@ -366,6 +366,7 @@ local function DropClock(self)
     if Fight() then clockPending = true return end
     clockPending = false
     self:StopMovingOrSizing()
+    if CQ.Snap then pcall(CQ.Snap, self) end
     SavePos(self, DB.clock)
 end
 clock:SetScript("OnDragStop", DropClock)
