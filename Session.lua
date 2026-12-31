@@ -988,7 +988,16 @@ do
         f.cqSmall = true                                     -- petits effets, comme l'horloge
         if CQ.AddEdge then
             CQ.AddEdge(f, f.bg, 1)
-            f.fxBtn:Hide()                                    -- le choix se fait depuis l'horloge
+            local btn = f.fxBtn                               -- son propre bouton, à gauche, au survol
+            btn:ClearAllPoints()
+            btn:SetSize(14, 14)
+            btn:SetPoint("TOPRIGHT", f, "TOPLEFT", 0, -14)
+            btn:Hide()
+            f:HookScript("OnUpdate", function()
+                local over = ((f.bg.IsMouseOver and f.bg:IsMouseOver())
+                    or (btn.IsMouseOver and btn:IsMouseOver())) and true or false
+                if over ~= btn:IsShown() then btn:SetShown(over) end
+            end)
         end
         f.sizer = Sizer(f, f, function() return DB.clock[k.scale] or DB.clock.scale or 1 end,
             function(s) DB.clock[k.scale] = s end,

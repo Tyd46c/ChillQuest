@@ -111,7 +111,8 @@ do
         { "braises", "embers", "Spell_Fire_Fire" },
         { "électrique", "electric", "Spell_Nature_Lightning" },
     }
-    local function Style(fx) return (DB and DB.newsEdge) or fx.def end
+    -- chaque fenêtre a son choix (31/12) ; sans choix propre, l'ancien réglage commun puis celui d'origine
+    local function Style(fx) return DB and ((DB.edges and DB.edges[fx.key]) or DB.newsEdge) or fx.def end
     -- un point du tour du cadre : t de 0 à 1, depuis le coin haut gauche, et la direction vers l'extérieur
     local function Around(t, w, h)
         local r = math.min(9, w / 2, h / 2)
@@ -236,7 +237,7 @@ do
     AddEdge = function(frame, anchor, inset, def)
         inset = inset or 5
         local fx = CreateFrame("Frame", nil, frame)
-        fx.def = def or 1
+        fx.def, fx.key = def or 1, frame:GetName()
         fx.k = (frame == CQ.clock or frame.cqSmall) and 0.6 or 1
         fx:Hide()                                    -- rien ne tourne tant qu'un style n'est pas posé
         fx:SetPoint("TOPLEFT", anchor or frame, "TOPLEFT", inset, -inset)
@@ -281,8 +282,9 @@ do
         end
         btn:SetScript("OnClick", function(self)
             safe("nouveautés", function()
-                DB.newsEdge = Style(fx) % #STYLES + 1
-                for _, apply in ipairs(all) do apply() end
+                DB.edges = DB.edges or {}
+                DB.edges[fx.key] = Style(fx) % #STYLES + 1          -- cette fenêtre seulement
+                Show()
                 Hint(self)
             end)
         end)

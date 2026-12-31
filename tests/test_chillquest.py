@@ -8895,10 +8895,12 @@ class GuideEtNouveautes(Base):
         self.jeu.sim.onupdate(0.5)
         self.assertTrue(self.jeu.eval("ChillQuestOptions.fx:IsShown()"))
         self.assertTrue(self.jeu.eval("ChillQuestClock.fx ~= nil"))
-        self.jeu.run("ChillQuestClock.fxBtn:GetScript('OnClick')(ChillQuestClock.fxBtn)")      # partout à la fois
-        self.assertEqual(self.jeu.eval("ChillQuestDB.newsEdge"), 3)
+        self.jeu.run("ChillQuestClock.fxBtn:GetScript('OnClick')(ChillQuestClock.fxBtn)")      # l'horloge seule
+        self.assertEqual(self.jeu.eval("ChillQuestDB.edges.ChillQuestClock"), 3)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.newsEdge"), 2)
+        self.assertEqual(self.jeu.eval("ChillQuestDB.edges.ChillQuestOptions"), None)
         self.assertTrue(self.jeu.eval("ChillQuestClock.fx:IsShown() and ChillQuestOptions.fx:IsShown()"))
-        self.jeu.run("ChillQuestDB.newsEdge = 1 SIM.ns.ApplyEdges()")                       # tout éteindre
+        self.jeu.run("ChillQuestDB.newsEdge, ChillQuestDB.edges = 1, nil SIM.ns.ApplyEdges()")   # tout éteindre
         self.assertFalse(self.jeu.eval("ChillQuestClock.fx:IsShown() or ChillQuestOptions.fx:IsShown()"))
         self.jeu.run("ChillQuestNews.box:GetScript('OnClick')() ChillQuestNews:Hide()")
         self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
