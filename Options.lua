@@ -1307,6 +1307,16 @@ local function BuildOptions()
         function(v) DB.clock.idle = v; CQ.ClockVeil() end, 10, 20, 100,
         "L'horloge s'efface tant que la souris n'est pas dessus. 100 : toujours bien visible.",
         "The clock fades while the mouse is not on it. 100: always fully visible.")
+    local function Split(key, fr, en, tfr, ten)
+        Toggle(p, fr, en, function() return DB.clock[key] and true or false end,
+            function(v) DB.clock[key] = v; CQ.ApplyClockSplit() end, tfr, ten)
+    end
+    Split("splitInfo", "Lignes à part de l'horloge", "Lines apart from the clock",
+        "Les lignes (XP, or, foyer...) forment un bloc à part, qu'on déplace et redimensionne seul.",
+        "The lines (XP, gold, hearth...) make their own block, moved and resized on its own.")
+    Split("splitButtons", "Boutons à part de l'horloge", "Buttons apart from the clock",
+        "Les boutons forment un bloc à part, qu'on déplace et redimensionne seul.",
+        "The buttons make their own block, moved and resized on its own.")
     Heading(p, "Lignes sous l'horloge", "Lines under the clock")
     Toggle(p, "XP de repos", "Rested XP", function() return DB.clock.rested end, function(v) DB.clock.rested = v end,
         "Une ligne sous l'horloge : ton XP de repos (bonus quand tu t'es déconnecté à l'auberge).",

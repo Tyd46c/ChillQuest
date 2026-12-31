@@ -656,12 +656,15 @@ local function LayoutRow2(force)
     row2Shown = sig
     local above = (CQ.ClockRowLast and CQ.ClockRowLast()) and 1 or 0
     local prev
+    local host, rel = clock, "BOTTOMLEFT"
+    if CQ.ClockSlot then host, rel = CQ.ClockSlot() end
     for _, b in ipairs(ROW2) do
+        if b.GetParent and b:GetParent() ~= host then b:SetParent(host) end
         b:ClearAllPoints()
         if prev then
             b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
         else
-            b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 8, -5 - 22 * above)
+            b:SetPoint("TOPLEFT", host, rel, 8, -5 - 22 * above)
         end
         if b:IsShown() then prev = b end
     end

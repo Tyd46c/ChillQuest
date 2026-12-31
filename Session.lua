@@ -234,7 +234,7 @@ do
         t:SetPoint("BOTTOMRIGHT", -10, y)
         return t
     end
-    Rule(23)
+    clock.subRule = Rule(23)
     clock.footRule = Rule(0)
     clock.xpBar = CreateFrame("StatusBar", nil, clock)
     clock.xpBar:SetPoint("TOPLEFT", 10, -41)
@@ -473,7 +473,14 @@ local function Veil(self)
         shownAlpha = a
         self:SetAlpha(a)
     end
+    if self.sizer then self.sizer:SetShown((over or self.sizer.from) and true or false) end
+    for _, p in ipairs(CQ.clockParts or {}) do
+        local on = (p.IsMouseOver and p:IsMouseOver()) or p.sizer.from
+        p:SetAlpha(on and 1 or math.max(20, DB.clock.idle or 50) / 100)
+        p.sizer:SetShown(on and true or false)
+    end
 end
+CQ.ClockRelayout = function() shownRest, acc = nil, 1 end
 CQ.ClockVeil = function() shownAlpha = nil Veil(clock) end
 clock:SetScript("OnUpdate", function(self, el)
     hoverAcc = hoverAcc + el
@@ -523,7 +530,12 @@ clock:SetScript("OnUpdate", function(self, el)
         if InCombatLockdown and InCombatLockdown() then
             shownRest = nil
         else
-            self:SetHeight(72 + 16 * n)
+            if self.infoPart then              -- les lignes sont à part : l'horloge ne garde que l'heure
+                self:SetHeight(50)
+                self.infoPart:SetHeight(27 + 16 * n)
+            else
+                self:SetHeight(72 + 16 * n)
+            end
         end
     end
 end)
@@ -834,7 +846,10 @@ local function LayoutRow1()
         local b, key = e[1], e[2]
         local on = not DB or DB.clock[key] ~= false
         b:ClearAllPoints()
-        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", clock, "BOTTOMLEFT", 8, -5) end
+        local host, rel = clock, "BOTTOMLEFT"                -- sous l'horloge, ou dans le bloc détaché
+        if CQ.ClockSlot then host, rel = CQ.ClockSlot() end
+        if b.GetParent and b:GetParent() ~= host then b:SetParent(host) end
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", host, rel, 8, -5) end
         b:SetShown(on)
         if on then prev = b end
     end
@@ -852,6 +867,179 @@ end
 CQ.ClockRowLast = function() return rowLast end
 CQ.UseDB(function() C_Timer.After(0, function() safe("horloge", LayoutRow1) end) end)
 LayoutRow1()
+
+------------------------------------------------------------------ horloge en morceaux et à la taille voulue
+-- (demandé le 31/12) Les lignes d'informations et les boutons peuvent quitter l'horloge : chaque morceau se
+-- déplace par son ancre. Au survol, un coin en bas à droite se tire pour agrandir ou rétrécir.
+do
+    local KEYS = { info = { flag = "splitInfo", scale = "infoScale", pos = "clockInfo", y = -130 },
+                   btns = { flag = "splitButtons", scale = "btnScale", pos = "clockButtons", y = -280 } }
+    local parts = {}
+    CQ.clockParts = {}
+    local function Fighting() return InCombatLockdown and InCombatLockdown() end
+
+    -- le coin qu'on tire ; la place du coin haut gauche ne bouge pas
+    local function Sizer(frame, corner, get, set, keep)
+        local g = CreateFrame("Button", nil, frame)
+        g:SetSize(14, 14)
+        g:SetPoint("BOTTOMRIGHT", corner, "BOTTOMRIGHT", -1, 1)
+        g:SetFrameLevel((frame:GetFrameLevel() or 1) + 10)
+        g.tex = g:CreateTexture(nil, "OVERLAY")
+        g.tex:SetAllPoints()
+        g.tex:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+        g:Hide()
+        local function Move(self)
+            local from = self.from
+            if not from then return end
+            if Fighting() then self.from = nil self:SetScript("OnUpdate", nil) return end
+            local x = GetCursorPosition()
+            local s = math.max(0.5, math.min(3, from.scale * (1 + (x - from.x) / from.width)))
+            s = math.floor(s * 20 + 0.5) / 20
+            set(s)
+            frame:SetScale(s)
+            if from.left then
+                local eff = frame:GetEffectiveScale()
+                local up = UIParent:GetTop() * UIParent:GetEffectiveScale()
+                frame:ClearAllPoints()
+                frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", from.left / eff, (from.top - up) / eff)
+            end
+        end
+        g:SetScript("OnMouseDown", function(self)
+            if Fighting() or (DB and DB.clock.locked) or not GetCursorPosition then return end
+            local eff = (frame.GetEffectiveScale and frame:GetEffectiveScale()) or 1
+            local left, top = frame.GetLeft and frame:GetLeft(), frame.GetTop and frame:GetTop()
+            self.from = { x = (GetCursorPosition()), scale = get(), width = math.max(1, (frame:GetWidth() or 230) * eff),
+                          left = left and top and left * eff, top = left and top and top * eff }
+            self:SetScript("OnUpdate", function(me) safe("horloge", Move, me) end)
+        end)
+        g:SetScript("OnMouseUp", function(self)
+            if not self.from then return end
+            safe("horloge", Move, self)
+            if self.from and self.from.left then keep() end
+            self.from = nil
+            self:SetScript("OnUpdate", nil)
+        end)
+        g:SetScript("OnEnter", function(self)
+            Tip(self, T("Tire pour changer la taille", "Drag to resize"), 1, 0.82, 0)
+            GameTooltip:Show()
+        end)
+        g:SetScript("OnLeave", TipHide)
+        return g
+    end
+
+    local function Part(which)
+        if parts[which] then return parts[which] end
+        local k = KEYS[which]
+        local f = CreateFrame("Frame", which == "info" and "ChillQuestClockInfo" or "ChillQuestClockButtons", UIParent)
+        f:SetSize(230, 60)
+        f:SetPoint("TOP", UIParent, "TOP", 0, k.y)
+        f:SetFrameStrata("MEDIUM")
+        f.bg = f:CreateTexture(nil, "BACKGROUND")
+        f.bg:SetAllPoints()
+        f.bg:SetColorTexture(0, 0, 0, 0.35)
+        if CQ.Dress then CQ.Dress(f.bg, 0.95) end
+        CQ.Movable(f, k.pos, true)
+        f.sizer = Sizer(f, f, function() return DB.clock[k.scale] or DB.clock.scale or 1 end,
+            function(s) DB.clock[k.scale] = s end,
+            function()
+                local p, _, _, x, y = f:GetPoint(1)
+                DB.pos = DB.pos or {}
+                DB.pos[k.pos] = { point = p, x = math.floor((x or 0) + 0.5), y = math.floor((y or 0) + 0.5) }
+            end)
+        parts[which] = f
+        return f
+    end
+
+    clock.sizer = Sizer(clock, clock.bg, function() return DB.clock.scale or 1 end,
+        function(s) DB.clock.scale = s end, function() SavePos(clock, DB.clock) end)
+
+    CQ.ClockSlot = function()
+        if DB and DB.clock.splitButtons then return Part("btns"), "TOPLEFT" end
+        return clock, "BOTTOMLEFT"
+    end
+    local Foot = CQ.ClockFoot
+    CQ.ClockFoot = function(rows)
+        if DB and DB.clock.splitButtons then
+            local f = Part("btns")
+            f:SetHeight(rows * 22 + 8)
+            f:SetShown(rows > 0 and clock:IsShown())
+            rows = 0
+        end
+        Foot(rows)
+    end
+
+    local function Apply()
+        if not DB or Fighting() then return end
+        for which, k in pairs(KEYS) do
+            if DB.clock[k.flag] then
+                local f = Part(which)
+                f:SetScale(DB.clock[k.scale] or DB.clock.scale or 1)
+                CQ.PlaceSaved(f)
+                f:SetShown(clock:IsShown())
+            elseif parts[which] then
+                parts[which]:Hide()
+            end
+        end
+        -- les lignes et « Session » changent de cadre
+        local info = DB.clock.splitInfo and Part("info") or nil
+        local host = info or clock
+        clock.infoPart = info
+        for _, key in ipairs({ "rest", "xph", "gold", "hearth", "gather", "sub" }) do
+            local line = clock[key]
+            if line then
+                line:SetParent(host)
+                line:ClearAllPoints()
+                line:SetPoint("BOTTOM", host, "BOTTOM", 0, 6)
+            end
+        end
+        clock.subRule:SetParent(host)
+        clock.subRule:ClearAllPoints()
+        clock.subRule:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 23)
+        clock.subRule:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -10, 23)
+        clock.slider:ClearAllPoints()
+        clock.slider:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -3, info and -18 or -46)
+        clock.slider:SetPoint("BOTTOMRIGHT", clock, "BOTTOMRIGHT", -3, info and 2 or 28)
+        CQ.clockParts = {}
+        for which, f in pairs(parts) do
+            if DB.clock[KEYS[which].flag] then CQ.clockParts[#CQ.clockParts + 1] = f end
+        end
+        CQ.ClockRelayout()
+        if CQ.LayoutClockRow1 then CQ.LayoutClockRow1() end
+    end
+    CQ.ApplyClockSplit = function() safe("horloge", Apply) end
+    -- tout détacher ou tout réunir (le bouton au survol de l'horloge)
+    CQ.ToggleClockSplit = function()
+        if not DB or Fighting() then return end
+        local on = not (DB.clock.splitInfo and DB.clock.splitButtons)
+        DB.clock.splitInfo, DB.clock.splitButtons = on, on
+        CQ.ApplyClockSplit()
+    end
+    clock:HookScript("OnShow", function() CQ.ApplyClockSplit() end)
+    clock:HookScript("OnHide", function() for _, f in pairs(parts) do f:Hide() end end)
+    CQ.UseDB(function() C_Timer.After(0, function() CQ.ApplyClockSplit() end) end)
+    On("PLAYER_REGEN_ENABLED", function() CQ.ApplyClockSplit() end)
+
+    local cut = CreateFrame("Button", nil, clock)
+    cut:SetSize(14, 14)
+    cut:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -64, -5)
+    cut.icon = cut:CreateTexture(nil, "ARTWORK")
+    cut.icon:SetAllPoints()
+    cut.icon:SetTexture("Interface\\Icons\\Trade_Tailoring")
+    cut:Hide()
+    cut:SetScript("OnClick", function() CQ.ToggleClockSplit() end)
+    cut:SetScript("OnEnter", function(self)
+        Tip(self, T("Détacher / réunir les morceaux", "Detach / join the parts"), 1, 0.82, 0)
+        GameTooltip:AddLine(T("Les lignes et les boutons se déplacent alors chacun de leur côté.",
+            "The lines and the buttons can then be moved separately."), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    cut:SetScript("OnLeave", TipHide)
+    clock.cut = cut
+    clock:HookScript("OnUpdate", function()
+        local over = (clock.bg.IsMouseOver and clock.bg:IsMouseOver()) and true or false
+        if over ~= cut:IsShown() then cut:SetShown(over) end
+    end)
+end
 
 ------------------------------------------------------------------ événements
 -- Un /reload (ou une reconnexion de moins de 2 minutes) ne recommence pas la session (vu le 20/12 :

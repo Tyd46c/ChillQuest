@@ -8974,6 +8974,30 @@ class AlerteAggro(Base):
         self.sans_erreur()
 
 
+class HorlogeEnMorceaux(Base):
+    """Demandé le 31/12 : une horloge sécable et redimensionnable."""
+
+    def test_detacher_reunir_et_redimensionner(self):
+        self.jeu.connexion()
+        self.jeu.sim.onupdate(1.1)
+        self.jeu.run("SIM.ns.ToggleClockSplit()")
+        self.jeu.sim.onupdate(1.1)
+        self.assertTrue(self.jeu.eval("ChillQuestClockInfo:IsShown() and ChillQuestClockButtons:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestClock.sub:GetParent() == ChillQuestClockInfo"))
+        self.assertTrue(self.jeu.eval("SIM.ns.NpcButton:GetParent() == ChillQuestClockButtons"))
+        self.assertEqual(self.jeu.eval("ChillQuestClock:GetHeight()"), 50)
+        self.jeu.run("""SIM.cx = 100 GetCursorPosition = function() return SIM.cx, 0 end
+            local g = ChillQuestClock.sizer
+            g:GetScript('OnMouseDown')(g) SIM.cx = 215 g:GetScript('OnMouseUp')(g)""")
+        self.assertGreater(self.jeu.eval("ChillQuestDB.clock.scale"), 1.2)          # tiré vers la droite : plus grand
+        self.jeu.run("SIM.ns.ToggleClockSplit()")
+        self.jeu.sim.onupdate(1.1)
+        self.assertFalse(self.jeu.eval("ChillQuestClockInfo:IsShown() or ChillQuestClockButtons:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestClock.sub:GetParent() == ChillQuestClock"))
+        self.assertTrue(self.jeu.eval("SIM.ns.NpcButton:GetParent() == ChillQuestClock"))
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 
