@@ -478,6 +478,7 @@ do
     local function Paint(frame)
         local b = BACKS[(store and store.backs and store.backs[frame:GetName()]) or 1] or BACKS[1]
         if frame.bg then frame.bg:SetShown(not b[3]) end
+        if frame.under then frame.under:SetShown(not b[3]) end   -- le voile noir cachait le fond choisi (31/12)
         if not b[3] then
             if frame.cqBase then frame.cqBase:Hide() frame.cqPattern:Hide() end
             return
@@ -496,7 +497,7 @@ do
             local t = frame.cqPattern
             t:SetTexture(b[4], "REPEAT", "REPEAT")
             if t.SetHorizTile then t:SetHorizTile(true) t:SetVertTile(true) end
-            t:SetAlpha(0.45)
+            t:SetAlpha(0.65)
             t:Show()
         else
             frame.cqPattern:Hide()
