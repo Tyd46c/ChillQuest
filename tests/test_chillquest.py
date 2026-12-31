@@ -9085,6 +9085,20 @@ class BoutonHybris(Base):
         self.assertTrue(self.jeu.eval("SIM.ns.HybrisButton == nil"))
 
 
+class BuffPlusFort(Base):
+    """Vu le 31/12 : avec l'élixir d'Intelligence supérieure, le sort est refusé par le jeu."""
+
+    def test_elixir_pas_d_alerte(self):
+        self.jeu.run(RappelDeBuffs.MAGE + """
+            SIM.spellNames[11396] = 'Intelligence supérieure'
+            SIM.auras['Armure de givre'] = true
+            SIM.auras['Intelligence supérieure'] = true""")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.jeu.eval("ChillQuestBuffs:IsShown()"))
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 

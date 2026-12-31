@@ -35,7 +35,9 @@ local GROUPS = {
         { have = { 6673 }, cast = { 6673 }, rage = 10 },
     },
     MAGE = {
-        { have = { 1459, 23028 }, cast = { 1459 } },                       -- Intelligence / Illumination des Arcanes
+        -- Intelligence / Illumination des Arcanes. L'élixir « Intelligence supérieure » (+25) ne se cumule pas
+        -- et passe devant (vu en jeu le 31/12) : pas d'alerte, sauf avec le rang 5 (+31), plus fort que lui
+        { have = { 1459, 23028 }, cast = { 1459 }, stronger = 11396, unless = 10157 },
         { have = { 7302, 168, 6117 }, cast = { 7302, 168, 6117 } },        -- Armure de glace, de givre, du mage
         -- Barrière de glace (demandé le 24/12) : un bouclier d'1 min, 30 s de recharge. Rappelé seulement
         -- quand il manque et que le sort est prêt (jamais « bientôt fini »). Option « Rappeler Barrière de glace ».
@@ -144,6 +146,7 @@ local function HasRage(n)
     return ok and CQ.Plain(v) and type(v) == "number" and v >= n
 end
 -- only : ne regarder que ce groupe ; 2e valeur true : les buffs sont illisibles
+local refused = {}                               -- nom du sort -> pas de rappel avant cette heure
 local function Need(only)
     nextCheck = nil
     local function Watch(left)
@@ -211,7 +214,9 @@ local function Need(only)
             end
             if spell then
                 local best = false
-                for _, id in ipairs(g.have) do
+                local ids = g.have
+                if g.stronger and not IsPlayerSpell(g.unless) then ids = { g.stronger, unpack(g.have) } end
+                for _, id in ipairs(ids) do
                     local name = SpellName(id)
                     if name then
                         local left = AuraLeft(name)
@@ -219,9 +224,12 @@ local function Need(only)
                         if left and (not best or left > best) then best = left end
                     end
                 end
-                if not best then return { spell = spell, why = "missing" } end
-                if best <= SOON then return { spell = spell, why = "soon" } end
-                Watch(best)
+                -- le jeu vient de refuser ce sort (« un sort plus puissant est actif ») : on se tait un moment
+                local quiet = refused[SpellName(spell) or ""]
+                if quiet and quiet > GetTime() then Watch(quiet - GetTime() + SOON)
+                elseif not best then return { spell = spell, why = "missing" }
+                elseif best <= SOON then return { spell = spell, why = "soon" }
+                else Watch(best) end
             end
         end
     end
@@ -336,6 +344,17 @@ btn:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 btn:SetScript("OnLeave", TipHide)
+
+-- un buff plus fort sous un autre nom (élixir, autre effet) : le jeu le dit quand on clique
+local clickedAt, clickedName = -10, nil
+btn:HookScript("PostClick", function(self) clickedAt, clickedName = GetTime(), self.cqName end)
+On("UI_ERROR_MESSAGE", function(_, msg)
+    if not (clickedName and SPELL_FAILED_AURA_BOUNCED and CQ.Plain(msg)) then return end
+    if msg == SPELL_FAILED_AURA_BOUNCED and GetTime() - clickedAt < 2 then
+        refused[clickedName] = GetTime() + 600
+        btn:Hide()
+    end
+end)
 
 local LABEL = {
     missing = { "Manque : %s", "Missing: %s" },
