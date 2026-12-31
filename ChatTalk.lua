@@ -802,11 +802,92 @@ local function ShowWho(frame, name)
 end
 CQ.ChatShowWho = ShowWho
 
+-- (demandé le 31/12) survoler un objet, un sort ou une quête du tchat : sa bulle, avec le prix de vente
+-- (SellPrice.lua). Un clic la garde ouverte, avec un bouton qui donne son adresse Wowhead à copier : un
+-- addon ne peut pas ouvrir une page web.
+local KINDS = { item = "item", spell = "spell", enchant = "spell", quest = "quest" }
+local function LinkId(link)
+    local kind, id = tostring(link):match("^(%a+):(%d+)")
+    if KINDS[kind] then return KINDS[kind], tonumber(id) end
+end
+local function ShowLink(frame, link)
+    GameTooltip:SetOwner(frame, "ANCHOR_CURSOR")
+    if not pcall(GameTooltip.SetHyperlink, GameTooltip, link) then return end
+    GameTooltip:AddLine(T("Clic : la garder ouverte (bouton Wowhead)", "Click: keep it open (Wowhead button)"),
+        0.5, 0.5, 0.5)
+    GameTooltip:Show()
+    frame.cqWhoTip = true
+end
+local function WowheadUrl(kind, id)
+    local lang = CQ.Lang and CQ.Lang() or "en"
+    return "https://www.wowhead.com/classic/" .. (lang ~= "en" and (lang .. "/") or "") .. kind .. "=" .. id
+end
+CQ.WowheadUrl = WowheadUrl
+do
+    local head, urlBox, shownKind, shownId
+    local function Box()
+        if urlBox then return urlBox end
+        local f = CreateFrame("Frame", "ChillQuestWowhead", UIParent)
+        f:SetSize(420, 74)
+        f:SetPoint("CENTER", 0, 180)
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:EnableMouse(true)
+        f.bg = f:CreateTexture(nil, "BACKGROUND")
+        f.bg:SetAllPoints()
+        f.bg:SetColorTexture(0, 0, 0, 0.9)
+        if CQ.Skin then CQ.Skin(f, true, true) end
+        f.hint = f:CreateFontString(nil, "OVERLAY")
+        f.hint:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+        f.hint:SetPoint("TOP", 0, -14)
+        f.edit = CreateFrame("EditBox", nil, f)
+        f.edit:SetFont(STANDARD_TEXT_FONT, 12, "")
+        f.edit:SetPoint("BOTTOMLEFT", 16, 14)
+        f.edit:SetPoint("BOTTOMRIGHT", -16, 14)
+        f.edit:SetHeight(20)
+        f.edit:SetAutoFocus(true)
+        f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
+        f.edit:SetScript("OnEnterPressed", function() f:Hide() end)
+        table.insert(UISpecialFrames, "ChillQuestWowhead")
+        f:Hide()
+        urlBox = f
+        return f
+    end
+    local function OpenUrl()
+        if not shownId then return end
+        local f = Box()
+        f.hint:SetText(T("Ctrl + C pour copier, puis colle dans ton navigateur",
+            "Ctrl + C to copy, then paste in your browser"))
+        f.edit:SetText(WowheadUrl(shownKind, shownId))
+        f:Show()
+        f.edit:SetFocus()
+        f.edit:HighlightText()
+    end
+    local function OnRef(link)
+        if not ItemRefTooltip then return end
+        shownKind, shownId = LinkId(link)
+        if not head then
+            head = CQ.MakeButton(ItemRefTooltip, "Wowhead", "Wowhead", 80, 0.2, 0.22, 0.34)
+            head:SetPoint("TOPRIGHT", ItemRefTooltip, "BOTTOMRIGHT", 0, -2)
+            head:SetScript("OnClick", function() safe("wowhead", OpenUrl) end)
+        end
+        head:SetShown(shownId ~= nil and Opt("linkTip"))
+        CQ.WowheadButton = head
+    end
+    if hooksecurefunc and SetItemRef then
+        hooksecurefunc("SetItemRef", function(link) if Plain(link) then safe("wowhead", OnRef, link) end end)
+    end
+end
+
 local function HookFrame(frame)
     if not frame or frame.cqWhoHooked or not frame.HookScript then return end
     frame.cqWhoHooked = true
     frame:HookScript("OnHyperlinkEnter", function(self, link)
-        if not Opt("whoTip") or type(link) ~= "string" or not Plain(link) then return end
+        if type(link) ~= "string" or not Plain(link) then return end
+        if LinkId(link) then
+            if Opt("linkTip") then safe("tchat", ShowLink, self, link) end
+            return
+        end
+        if not Opt("whoTip") then return end
         local name = link:match("^player:([^:]+)")
         if name then safe("tchat", ShowWho, self, name) end
     end)

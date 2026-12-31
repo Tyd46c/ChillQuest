@@ -1760,6 +1760,9 @@ local function BuildOptions()
     ChatToggle("whoTip", "Infos en survolant un nom", "Info when hovering a name",
         "Dans le tchat : classe, niveau, zone, guilde, ami, et votre dernier échange.",
         "In the chat: class, level, zone, guild, friend, and your last exchange.")
+    ChatToggle("linkTip", "Bulle en survolant un objet", "Tooltip when hovering an item",
+        "Dans le tchat : objet, sort ou quête survolé, avec le prix de vente. Un clic donne aussi Wowhead.",
+        "In the chat: hovered item, spell or quest, with its vendor price. A click also offers Wowhead.")
     Action(p, "Mots qui me préviennent", "Words that alert me", Hide(function() CQ.ChatKeywordsEditor() end),
         "Comme ton nom : « Gnomeregan », « tank »... passent en orange avec un petit son.",
         "Like your name: \"Gnomeregan\", \"tank\"... turn orange with a small sound.")

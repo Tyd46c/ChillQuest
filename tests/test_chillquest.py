@@ -9057,6 +9057,16 @@ class SuiviALaTaille(Base):
         self.sans_erreur()
 
 
+class LiensDuTchat(Base):
+    """Demandé le 31/12 : la bulle d'un objet au survol du tchat, et son adresse Wowhead."""
+
+    def test_adresse(self):
+        self.jeu.connexion()
+        self.assertTrue(self.jeu.eval("SIM.ns.WowheadUrl('item', 6370)").startswith("https://www.wowhead.com/classic/"))
+        self.assertTrue(self.jeu.eval("SIM.ns.WowheadUrl('item', 6370)").endswith("item=6370"))
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 
