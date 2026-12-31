@@ -273,6 +273,7 @@ local function Mark(i, r, g, b, label)
     end
     for _, tx in ipairs(m.edges) do tx:SetColorTexture(r, g, b, 1) end
     m.tag:SetText(label or "|TInterface\\RaidFrame\\ReadyCheck-Ready:20:20|t")
+    m.cqSell = label ~= nil               -- « à vendre » : un autre addon peut éviter de le redire
     m:Show()
 end
 CQ.RewardMarkText = function(i)
