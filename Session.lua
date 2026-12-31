@@ -476,9 +476,21 @@ local function Veil(self)
     end
     if self.sizer then self.sizer:SetShown((over or self.sizer.from) and true or false) end
     for _, p in ipairs(CQ.clockParts or {}) do
-        local on = (p.IsMouseOver and p:IsMouseOver()) or p.sizer.from
-        p:SetAlpha(on and 1 or math.max(20, DB.clock.idle or 50) / 100)
-        p.sizer:SetShown(on and true or false)
+        local bar = p.slider
+        local onBar = bar:IsShown() and ((bar.IsMouseOver and bar:IsMouseOver())
+            or (bar.IsDraggingThumb and bar:IsDraggingThumb()))
+        local on = ((p.IsMouseOver and p:IsMouseOver()) or onBar or p.sizer.from) and true or false
+        if on ~= bar:IsShown() then
+            if on then bar:SetValue(120 - p.idle()) end
+            bar:SetShown(on)
+        end
+        local v = 1
+        if onBar or not on then
+            v = p.idle() / 100
+            if CQ.combatFaded then v = math.min(v, 0.3) end
+        end
+        p:SetAlpha(v)
+        p.sizer:SetShown(on)
     end
 end
 CQ.ClockRelayout = function() shownRest, acc = nil, 1 end
@@ -928,6 +940,39 @@ do
         return g
     end
 
+    -- le curseur vertical d'un bloc détaché : sa transparence à lui
+    local function Slider(f, key)
+        f.idle = function() return math.max(20, DB.clock[key] or DB.clock.idle or 50) end
+        local bar = CreateFrame("Slider", nil, f)
+        bar:SetOrientation("VERTICAL")
+        bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -4)
+        bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 18)
+        bar:SetWidth(12)
+        bar:SetMinMaxValues(20, 100)
+        bar:SetValueStep(10)
+        if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
+        bar:EnableMouse(true)
+        local rail = bar:CreateTexture(nil, "BACKGROUND")
+        rail:SetColorTexture(1, 1, 1, 0.15)
+        rail:SetPoint("TOP")
+        rail:SetPoint("BOTTOM")
+        rail:SetWidth(3)
+        bar:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Vertical")
+        bar:Hide()
+        local function Hint(self)
+            Tip(self, string.format(T("Visibilité sans la souris : %d %%", "Visibility without the mouse: %d%%"), f.idle()))
+            GameTooltip:Show()
+        end
+        bar:SetScript("OnValueChanged", function(self, v, byUser)
+            if not (DB and byUser) then return end
+            DB.clock[key] = math.floor((120 - v) / 10 + 0.5) * 10
+            if self:IsMouseOver() then Hint(self) end
+        end)
+        bar:SetScript("OnEnter", function(self) safe("horloge", Hint, self) end)
+        bar:SetScript("OnLeave", TipHide)
+        f.slider = bar
+    end
+
     local function Part(which)
         if parts[which] then return parts[which] end
         local k = KEYS[which]
@@ -940,6 +985,12 @@ do
         f.bg:SetColorTexture(0, 0, 0, 0.35)
         if CQ.Dress then CQ.Dress(f.bg, 0.95) end
         CQ.Movable(f, k.pos, true)
+        Slider(f, which == "info" and "infoIdle" or "btnIdle")
+        f.cqSmall = true                                     -- petits effets, comme l'horloge
+        if CQ.AddEdge then
+            CQ.AddEdge(f, f.bg, 1)
+            f.fxBtn:Hide()                                    -- le choix se fait depuis l'horloge
+        end
         f.sizer = Sizer(f, f, function() return DB.clock[k.scale] or DB.clock.scale or 1 end,
             function(s) DB.clock[k.scale] = s end,
             function()
@@ -1006,6 +1057,7 @@ do
         end
         CQ.ClockRelayout()
         if CQ.LayoutClockRow1 then CQ.LayoutClockRow1() end
+        if CQ.ApplyEdges then CQ.ApplyEdges() end
     end
     CQ.ApplyClockSplit = function() safe("horloge", Apply) end
     -- tout détacher ou tout réunir (le bouton au survol de l'horloge)

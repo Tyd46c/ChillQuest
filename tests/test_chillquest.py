@@ -8986,6 +8986,15 @@ class HorlogeEnMorceaux(Base):
         self.assertTrue(self.jeu.eval("ChillQuestClock.sub:GetParent() == ChillQuestClockInfo"))
         self.assertTrue(self.jeu.eval("SIM.ns.NpcButton:GetParent() == ChillQuestClockButtons"))
         self.assertEqual(self.jeu.eval("ChillQuestClock:GetHeight()"), 50)
+        # chaque bloc : sa bordure animée et son curseur de transparence
+        self.jeu.run("ChillQuestDB.newsEdge = 3 SIM.ns.ApplyEdges()")
+        self.assertTrue(self.jeu.eval("ChillQuestClockInfo.fx:IsShown() and ChillQuestClockButtons.fx:IsShown()"))
+        self.jeu.run("""local f = ChillQuestClockInfo
+            f.IsMouseOver = function() return true end""")
+        self.jeu.sim.onupdate(1.1)
+        self.assertTrue(self.jeu.eval("ChillQuestClockInfo.slider:IsShown()"))
+        self.jeu.run("local b = ChillQuestClockInfo.slider b:GetScript('OnValueChanged')(b, 80, true)")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.clock.infoIdle"), 40)
         self.jeu.run("""SIM.cx = 100 GetCursorPosition = function() return SIM.cx, 0 end
             local g = ChillQuestClock.sizer
             g:GetScript('OnMouseDown')(g) SIM.cx = 215 g:GetScript('OnMouseUp')(g)""")

@@ -237,7 +237,7 @@ do
         inset = inset or 5
         local fx = CreateFrame("Frame", nil, frame)
         fx.def = def or 1
-        fx.k = frame == CQ.clock and 0.6 or 1
+        fx.k = (frame == CQ.clock or frame.cqSmall) and 0.6 or 1
         fx:Hide()                                    -- rien ne tourne tant qu'un style n'est pas posé
         fx:SetPoint("TOPLEFT", anchor or frame, "TOPLEFT", inset, -inset)
         fx:SetPoint("BOTTOMRIGHT", anchor or frame, "BOTTOMRIGHT", -inset, inset)
