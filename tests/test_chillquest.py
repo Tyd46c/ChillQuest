@@ -8955,6 +8955,25 @@ class HorlogeDiscrete(Base):
         self.sans_erreur()
 
 
+class AlerteAggro(Base):
+    """Demandé le 31/12 : prévenir quand le monstre est sur soi."""
+
+    def test_en_groupe_seulement(self):
+        self.jeu.run("""SIM.menace = 3 UnitThreatSituation = function() return SIM.menace end
+            UnitClass = function() return 'Mage', 'MAGE', 8 end
+            IsInGroup = function() return SIM.groupe end""")
+        self.jeu.connexion()
+        self.jeu.sim.fire("UNIT_THREAT_SITUATION_UPDATE", "player")
+        self.assertFalse(self.jeu.eval("ChillQuestAggro:IsShown()"))                  # seul : rien
+        self.jeu.run("SIM.groupe = true")
+        self.jeu.sim.fire("UNIT_THREAT_SITUATION_UPDATE", "player")
+        self.assertIn("AGGRO", self.jeu.eval("ChillQuestAggro.text:GetText()"))
+        self.assertTrue(self.jeu.eval("ChillQuestAggro:IsShown()"))
+        self.jeu.sim.advance(3)
+        self.assertFalse(self.jeu.eval("ChillQuestAggro:IsShown()"))
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 

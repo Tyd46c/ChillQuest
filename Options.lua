@@ -1463,6 +1463,12 @@ local function BuildOptions()
     Mod(p, "range")
     Mod(p, "fsr")
     Mod(p, "threat")
+    Toggle(p, "Aggro : grande alerte", "Aggro: big alert", function() return DB.threat.aggro ~= false end,
+        function(v) DB.threat.aggro = v end,
+        "En groupe, un grand texte rouge et un son dès qu'un monstre est sur toi. Rien si tu es tank.",
+        "In a group, a big red text and a sound as soon as a monster is on you. Nothing if you are the tank.")
+    Action(p, "Aggro : voir l'alerte", "Aggro: see the alert", function() CQ.AggroTest() end,
+        "Montre l'alerte une fois, pour voir où elle apparaît.", "Shows the alert once, to see where it appears.")
     Mod(p, "combo")
     Heading(p, "Marques de cible", "Target marks")
     Mod(p, "marks")

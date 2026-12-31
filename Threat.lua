@@ -72,3 +72,56 @@ for _, e in ipairs({ "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", 
     On(e, CQ.UpdateThreat)
 end
 CQ.ThreatBar = bar
+
+------------------------------------------------------------------ « le monstre est sur toi » (demandé le 31/12)
+-- En groupe, dès qu'un monstre se tourne vers toi : un grand texte rouge qui bat et un son. Rien pour qui
+-- tient les monstres exprès (rôle tank, guerrier en posture défensive, druide en ours), ni en solo.
+do
+    local box = CreateFrame("Frame", "ChillQuestAggro", UIParent)
+    box:SetSize(420, 40)
+    box:SetPoint("CENTER", 0, 150)
+    box:SetFrameStrata("HIGH")
+    box:Hide()
+    box.text = box:CreateFontString(nil, "OVERLAY")
+    box.text:SetFont(STANDARD_TEXT_FONT, 30, "THICKOUTLINE")
+    box.text:SetPoint("CENTER")
+    box.text:SetTextColor(1, 0.15, 0.1)
+    local had, last, token = false, -10, 0
+    box:SetScript("OnUpdate", function(self)            -- ne tourne que pendant que l'alerte est affichée
+        self:SetAlpha(0.65 + 0.35 * math.abs(math.sin(GetTime() * 6)))
+    end)
+
+    local function Tank()
+        if UnitGroupRolesAssigned and UnitGroupRolesAssigned("player") == "TANK" then return true end
+        local class = UnitClass and select(2, UnitClass("player"))
+        local form = GetShapeshiftForm and GetShapeshiftForm() or 0
+        return (class == "WARRIOR" and form == 2) or (class == "DRUID" and form == 1)
+    end
+
+    local function Show()
+        box.text:SetText(T("AGGRO ! Le monstre est sur toi", "AGGRO! The monster is on you"))
+        box:Show()
+        token = token + 1
+        local mine = token
+        CQ.Timer.After(2.5, function() if mine == token then box:Hide() end end)
+        if DB.sound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
+            pcall(PlaySound, SOUNDKIT.RAID_WARNING)
+        end
+    end
+    CQ.AggroTest = function() safe("aggro", Show) end
+
+    local function Check()
+        if not (DB and DB.threat and DB.threat.aggro ~= false and UnitThreatSituation) then had = false return end
+        local ok, status = pcall(UnitThreatSituation, "player")
+        local on = ok and CQ.Plain(status) and type(status) == "number" and status >= 2
+        if not on then had = false return end
+        if had or not InGroup() or Tank() then return end
+        had = true
+        if GetTime() - last < 4 then return end          -- le monstre qui hésite ne fait pas sonner sans arrêt
+        last = GetTime()
+        Show()
+    end
+    for _, e in ipairs({ "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED" }) do
+        On(e, function() safe("aggro", Check) end)
+    end
+end
