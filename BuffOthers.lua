@@ -118,6 +118,8 @@ local function Wanted()
     local gid = GROUP[class or ""]
     local gname = gid and SpellName(gid)
     local names = { name, gname }
+    -- l'élixir « Intelligence supérieure » passe devant le sort, sauf le rang 5 (vu en jeu le 31/12)
+    if class == "MAGE" and not Known(10157) then names = { name, gname, SpellName(11396) } end
     if paladin then
         names = {}
         for _, b in ipairs(BLESSINGS) do names[#names + 1] = SpellName(b) end

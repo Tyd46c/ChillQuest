@@ -9099,6 +9099,20 @@ class BuffPlusFort(Base):
         self.sans_erreur()
 
 
+class AlertesDesAutresClasses(Base):
+    """Demandé le 31/12 : pas de fausse alerte quand un équivalent est déjà actif."""
+
+    def test_benediction_superieure(self):
+        self.jeu.run("""UnitClass = function() return 'Paladin', 'PALADIN', 2 end
+            SIM.spellNames = { [19740] = 'Puissance', [25782] = 'Puissance supérieure', [465] = 'Dévotion' }
+            SIM.known = { [19740] = true, [465] = true }
+            SIM.auras['Puissance supérieure'] = true SIM.auras['Dévotion'] = true""")
+        self.jeu.connexion()
+        self.jeu.sim.advance(4)
+        self.assertFalse(self.jeu.eval("ChillQuestBuffs:IsShown()"))
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 

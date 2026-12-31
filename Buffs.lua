@@ -57,14 +57,16 @@ local GROUPS = {
         { make = 693, items = SOULSTONES },                                -- pierre d'âme
     },
     HUNTER = {
-        { have = { 13165, 13163, 5118, 13159 }, cast = { 13165, 13163 } }, -- un aspect (faucon, singe, guépard, meute)
+        { have = { 13165, 13163, 5118, 13159, 20043, 13161 }, cast = { 13165, 13163 } }, -- un aspect (tous comptent)
     },
     SHAMAN = {
         { have = { 324 }, cast = { 324 } },                                -- Bouclier de foudre
         { weapon = 16, cast = { 8232, 8024, 8017 } },                      -- Furie-des-vents, Langue de feu, Croque-roc
     },
     PALADIN = {
-        { have = { 19740, 19742, 20217, 19977, 1038, 20911 }, cast = { 19740, 19742 } }, -- une bénédiction
+        -- une bénédiction : les simples, les « supérieures » (autres noms) et les courtes (liberté, protection)
+        { have = { 19740, 19742, 20217, 19977, 1038, 20911, 25782, 25894, 25898, 25895, 25890, 25899,
+                   1044, 1022, 6940 }, cast = { 19740, 19742 } },
         { have = { 465, 7294, 19746, 19876, 19888, 19891, 20218 }, cast = { 465, 7294 } }, -- une aura
     },
     ROGUE = {
