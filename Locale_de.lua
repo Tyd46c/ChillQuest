@@ -1144,6 +1144,7 @@ CQ.L.de = {
     ["Mouse (hover a line to see where it is)"] = "Maus (über eine Zeile fahren, um zu sehen, wo es ist)",
     ["Mouse pings"] = "Maus-Pings",
     ["Mouse pings |cffff5555off|r  "] = "Maus-Pings |cffff5555aus|r  ",
+    ["Mouse wheel: one at a time"] = "Mausrad: in Einerschritten",
     ["Mouse:"] = "Maus:",
     ["Movable windows"] = "Verschiebbare Fenster",
     ["Movable windows: "] = "Verschiebbare Fenster: ",

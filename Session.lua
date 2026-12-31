@@ -426,35 +426,59 @@ local shownTime, shownSub, shownRest, shownXph, shownHearth, shownGold
 local hoverAcc, shownAlpha = 0, nil
 -- le curseur vertical, sur le bord droit, seulement au survol : en haut bien visible, en bas presque effacée.
 -- (les valeurs d'un curseur vertical montent vers le bas : on le lit à l'envers)
-local slider = CreateFrame("Slider", nil, clock)
-slider:SetOrientation("VERTICAL")
-slider:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -3, -46)
-slider:SetPoint("BOTTOMRIGHT", clock, "BOTTOMRIGHT", -3, 28)
-slider:SetWidth(12)
-slider:SetMinMaxValues(20, 100)
-slider:SetValueStep(10)
-if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
-slider:EnableMouse(true)
-local track = slider:CreateTexture(nil, "BACKGROUND")
-track:SetColorTexture(1, 1, 1, 0.15)
-track:SetPoint("TOP")
-track:SetPoint("BOTTOM")
-track:SetWidth(3)
-slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Vertical")
-slider:Hide()
-clock.slider = slider
-local function SliderTip(self)
-    Tip(self, string.format(T("Visibilité sans la souris : %d %%", "Visibility without the mouse: %d%%"), DB.clock.idle or 50))
-    GameTooltip:Show()
+-- curseur de visibilité (31/12, un seul modèle pour les trois blocs) : posé contre le bord droit, à l'extérieur,
+-- sur toute la hauteur ; en haut = 100 %. On le tire, ou on tourne la molette dessus pour aller de 1 en 1.
+local function Fader(f, get, set)
+    local bar = CreateFrame("Slider", nil, f)
+    bar:SetOrientation("VERTICAL")
+    bar:SetPoint("TOPLEFT", f.bg, "TOPRIGHT", 0, -1)
+    bar:SetPoint("BOTTOMLEFT", f.bg, "BOTTOMRIGHT", 0, 1)
+    bar:SetWidth(14)
+    bar:SetFrameStrata("HIGH")
+    bar:SetMinMaxValues(20, 100)          -- le jeu met le minimum en haut : la valeur est retournée (120 - v)
+    bar:SetValueStep(1)
+    if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
+    bar:EnableMouse(true)
+    local back = bar:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0.05, 0.05, 0.08, 0.85)
+    local thumb = bar:CreateTexture(nil, "OVERLAY")
+    thumb:SetColorTexture(1, 0.82, 0, 1)
+    thumb:SetSize(12, 5)
+    bar:SetThumbTexture(thumb)
+    local value = bar:CreateFontString(nil, "OVERLAY")
+    value:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    value:SetPoint("LEFT", bar, "RIGHT", 3, 0)
+    bar.value = value
+    bar:Hide()
+    local function Hint(self)
+        Tip(self, string.format(T("Visibilité sans la souris : %d %%", "Visibility without the mouse: %d%%"), get()))
+        GameTooltip:AddLine(T("Molette : de 1 en 1", "Mouse wheel: one at a time"), 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end
+    local function Set(v)
+        set(v)
+        value:SetText(v .. " %")
+        if bar:IsMouseOver() then Hint(bar) end
+    end
+    bar:SetScript("OnValueChanged", function(_, v, byUser)
+        if not DB then return end
+        if byUser then Set(math.floor(120 - v + 0.5)) else value:SetText(get() .. " %") end
+    end)
+    bar:EnableMouseWheel(true)
+    bar:SetScript("OnMouseWheel", function(self, delta)
+        if not DB then return end
+        local v = math.max(20, math.min(100, get() + (delta > 0 and 1 or -1)))
+        Set(v)
+        self:SetValue(120 - v)
+    end)
+    bar:SetScript("OnEnter", function(self) safe("horloge", Hint, self) end)
+    bar:SetScript("OnLeave", TipHide)
+    return bar
 end
-slider:SetScript("OnValueChanged", function(self, v, byUser)
-    if not (DB and byUser) then return end
-    DB.clock.idle = math.floor((120 - v) / 10 + 0.5) * 10
-    shownAlpha = nil
-    if self:IsMouseOver() then SliderTip(self) end
-end)
-slider:SetScript("OnEnter", function(self) safe("horloge", SliderTip, self) end)
-slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
+local slider = Fader(clock, function() return math.max(20, DB.clock.idle or 50) end,
+    function(v) DB.clock.idle = v shownAlpha = nil end)
+clock.slider = slider
 local function Veil(self)
     if not DB then return end
     local over = self.bg.IsMouseOver and self.bg:IsMouseOver()
@@ -940,37 +964,10 @@ do
         return g
     end
 
-    -- le curseur vertical d'un bloc détaché : sa transparence à lui
+    -- le curseur d'un bloc détaché : sa transparence à lui
     local function Slider(f, key)
         f.idle = function() return math.max(20, DB.clock[key] or DB.clock.idle or 50) end
-        local bar = CreateFrame("Slider", nil, f)
-        bar:SetOrientation("VERTICAL")
-        bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -4)
-        bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 18)
-        bar:SetWidth(12)
-        bar:SetMinMaxValues(20, 100)
-        bar:SetValueStep(10)
-        if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
-        bar:EnableMouse(true)
-        local rail = bar:CreateTexture(nil, "BACKGROUND")
-        rail:SetColorTexture(1, 1, 1, 0.15)
-        rail:SetPoint("TOP")
-        rail:SetPoint("BOTTOM")
-        rail:SetWidth(3)
-        bar:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Vertical")
-        bar:Hide()
-        local function Hint(self)
-            Tip(self, string.format(T("Visibilité sans la souris : %d %%", "Visibility without the mouse: %d%%"), f.idle()))
-            GameTooltip:Show()
-        end
-        bar:SetScript("OnValueChanged", function(self, v, byUser)
-            if not (DB and byUser) then return end
-            DB.clock[key] = math.floor((120 - v) / 10 + 0.5) * 10
-            if self:IsMouseOver() then Hint(self) end
-        end)
-        bar:SetScript("OnEnter", function(self) safe("horloge", Hint, self) end)
-        bar:SetScript("OnLeave", TipHide)
-        f.slider = bar
+        f.slider = Fader(f, f.idle, function(v) DB.clock[key] = v end)
     end
 
     local function Part(which)
@@ -1048,9 +1045,6 @@ do
         clock.subRule:ClearAllPoints()
         clock.subRule:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 23)
         clock.subRule:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -10, 23)
-        clock.slider:ClearAllPoints()
-        clock.slider:SetPoint("TOPRIGHT", clock, "TOPRIGHT", -3, info and -18 or -46)
-        clock.slider:SetPoint("BOTTOMRIGHT", clock, "BOTTOMRIGHT", -3, info and 2 or 28)
         CQ.clockParts = {}
         for which, f in pairs(parts) do
             if DB.clock[KEYS[which].flag] then CQ.clockParts[#CQ.clockParts + 1] = f end

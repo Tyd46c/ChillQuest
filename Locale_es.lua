@@ -1144,6 +1144,7 @@ CQ.L.es = {
     ["Mouse (hover a line to see where it is)"] = "Ratón (pasa por una línea para ver dónde está)",
     ["Mouse pings"] = "Pings del ratón",
     ["Mouse pings |cffff5555off|r  "] = "Pings con el ratón |cffff5555desactivados|r  ",
+    ["Mouse wheel: one at a time"] = "Rueda: de 1 en 1",
     ["Mouse:"] = "Ratón:",
     ["Movable windows"] = "Ventanas movibles",
     ["Movable windows: "] = "Ventanas movibles: ",

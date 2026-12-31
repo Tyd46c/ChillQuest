@@ -8995,6 +8995,8 @@ class HorlogeEnMorceaux(Base):
         self.assertTrue(self.jeu.eval("ChillQuestClockInfo.slider:IsShown()"))
         self.jeu.run("local b = ChillQuestClockInfo.slider b:GetScript('OnValueChanged')(b, 80, true)")
         self.assertEqual(self.jeu.eval("ChillQuestDB.clock.infoIdle"), 40)
+        self.jeu.run("local b = ChillQuestClockInfo.slider b:GetScript('OnMouseWheel')(b, 1)")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.clock.infoIdle"), 41)          # la molette : de 1 en 1
         self.jeu.run("""SIM.cx = 100 GetCursorPosition = function() return SIM.cx, 0 end
             local g = ChillQuestClock.sizer
             g:GetScript('OnMouseDown')(g) SIM.cx = 215 g:GetScript('OnMouseUp')(g)""")
