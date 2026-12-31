@@ -269,6 +269,7 @@ CQ.ScreenFormat = function(n)
     local was = tr.screen or 0
     if n ~= 0 and was == 0 then tr.before = DB.pos.tracker or false end
     tr.screen, tr.screenV = n, 2
+    tr.scale = nil                                      -- le format choisi reprend la main sur la taille tirée
     local p = Preset(n)
     local scale = p and p[2] or 1
     local pos = tr.before or { point = "TOPRIGHT", x = -80, y = -260 }
@@ -697,12 +698,92 @@ end
 local fresh = {}
 CQ.On("QUEST_ACCEPTED", function(a, b) local id = b or a if id then fresh[id] = GetTime() end end)
 
+-- taille au choix (demandé le 31/12) : on tire le coin en bas à droite pour la largeur (les titres longs
+-- tiennent), la molette sur ce coin change la taille de l'ensemble
+local sizer = CreateFrame("Button", "ChillQuestTrackerSizer", frame)
+sizer:SetSize(16, 16)
+sizer:SetPoint("BOTTOMRIGHT", trackerBg, "BOTTOMRIGHT", -1, 1)
+sizer:SetFrameLevel((frame:GetFrameLevel() or 1) + 10)
+sizer.tex = sizer:CreateTexture(nil, "OVERLAY")
+sizer.tex:SetAllPoints()
+sizer.tex:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+sizer:SetAlpha(0.6)
+
+local function Frozen() return DB and DB.clock and DB.clock.locked end
+local function Place()                                   -- le coin haut gauche, en pixels d'écran
+    local l, t = frame.GetLeft and frame:GetLeft(), frame.GetTop and frame:GetTop()
+    if not (l and t) then return end
+    local e = frame:GetEffectiveScale()
+    return l * e, t * e
+end
+local function Pin(left, top)                            -- il ne bouge pas quand la taille change
+    if not left then return end
+    local e = frame:GetEffectiveScale()
+    local up = UIParent:GetTop() * UIParent:GetEffectiveScale()
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left / e, (top - up) / e)
+    DB.pos = DB.pos or {}
+    DB.pos.tracker = { point = "TOPLEFT", x = math.floor(left / e + 0.5), y = math.floor((top - up) / e + 0.5) }
+end
+local function Width(w)
+    w = math.max(200, math.min(520, math.floor(w / 10 + 0.5) * 10))
+    if w == (DB.tracker.width or 260) then return end
+    DB.tracker.width = w
+    CQ.UpdateTracker()
+end
+local function Drag(self)
+    if not self.from then return end
+    if InCombatLockdown() then self.from = nil self:SetScript("OnUpdate", nil) return end
+    local x = GetCursorPosition()
+    Width(self.from.width + (x - self.from.x) / self.from.scale)
+end
+sizer:SetScript("OnMouseDown", function(self)
+    if not DB or InCombatLockdown() or Frozen() or not GetCursorPosition then return end
+    Pin(Place())
+    self.from = { x = (GetCursorPosition()), width = DB.tracker.width or 260,
+                  scale = (frame.GetEffectiveScale and frame:GetEffectiveScale()) or 1 }
+    self:SetScript("OnUpdate", function(me) safe("suivi", Drag, me) end)
+end)
+sizer:SetScript("OnMouseUp", function(self)
+    if not self.from then return end
+    safe("suivi", Drag, self)
+    self.from = nil
+    self:SetScript("OnUpdate", nil)
+end)
+sizer:SetScript("OnHide", function(self) self.from = nil self:SetScript("OnUpdate", nil) end)
+sizer:EnableMouseWheel(true)
+sizer:SetScript("OnMouseWheel", function(_, delta)
+    if not DB or InCombatLockdown() or Frozen() then return end
+    local left, top = Place()
+    local s = (frame.GetScale and frame:GetScale() or 1) + (delta > 0 and 0.05 or -0.05)
+    s = math.max(0.6, math.min(2, math.floor(s * 20 + 0.5) / 20))
+    DB.tracker.scale = s
+    frame:SetScale(s)
+    Pin(left, top)
+end)
+sizer:SetScript("OnEnter", function(self)
+    self:SetAlpha(1)
+    CQ.Tip(self, T("Taille du suivi", "Tracker size"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Tirer : plus large ou plus étroit", "Drag: wider or narrower"), 1, 1, 1)
+    GameTooltip:AddLine(T("Molette : plus grand ou plus petit", "Mouse wheel: bigger or smaller"), 1, 1, 1)
+    GameTooltip:Show()
+end)
+sizer:SetScript("OnLeave", function(self) self:SetAlpha(0.6) CQ.TipHide() end)
+
 local dirty = false
 local function Refresh()
     if Busy() then dirty = true return end
     dirty = false
     if not Active() then frame:Hide() return end
     local tr = DB.tracker
+    WIDTH = tr.width or 260
+    frame:SetWidth(WIDTH)
+    head:SetWidth(WIDTH - 68)
+    roomBtn:SetWidth(WIDTH - 12)
+    if search then search:SetWidth(WIDTH - 16) end
+    for _, h in ipairs(heads) do h:SetWidth(WIDTH) end
+    if tr.scale then frame:SetScale(tr.scale) end
+    sizer:SetShown(not tr.folded and not Frozen())
     local zones, order, elsewhere, here, total, filtered = Gather()
     ShowRoom(total)
     local fold = tr.folded

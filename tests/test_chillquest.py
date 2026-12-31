@@ -9041,6 +9041,22 @@ class Aimant(Base):
         self.sans_erreur()
 
 
+class SuiviALaTaille(Base):
+    """Demandé le 31/12 : redimensionner le cadre des quêtes."""
+
+    def test_tirer_le_coin_et_molette(self):
+        self.jeu.connexion()
+        self.jeu.run("""SIM.cx = 500 GetCursorPosition = function() return SIM.cx, 0 end
+            SIM.ns.UpdateTracker()
+            local g = ChillQuestTrackerSizer
+            g:GetScript('OnMouseDown')(g) SIM.cx = 600 g:GetScript('OnMouseUp')(g)""")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.tracker.width"), 360)
+        self.assertEqual(self.jeu.eval("ChillQuestTracker:GetWidth()"), 360)
+        self.jeu.run("local g = ChillQuestTrackerSizer g:GetScript('OnMouseWheel')(g, 1)")
+        self.assertGreater(self.jeu.eval("ChillQuestDB.tracker.scale"), 1)
+        self.sans_erreur()
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 
