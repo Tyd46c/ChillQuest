@@ -1337,6 +1337,9 @@ local function BuildOptions()
         Toggle(p, fr, en, function() return DB.clock[key] ~= false end,
             function(v) DB.clock[key] = v; CQ.LayoutClockRow1() end, tfr, ten)
     end
+    ClockBtn("btnHybris", "Icône : Hybris Guild Manager", "Icon: Hybris Guild Manager",
+        "Ouvre cet addon de guilde. Visible seulement s'il est installé et que tu es dans une guilde.",
+        "Opens that guild addon. Shown only if it is installed and you are in a guild.")
     ClockBtn("btnReload", "Icône : recharger (/reload)", "Icon: reload (/reload)",
         "La petite flèche sous l'horloge qui recharge l'interface.", "The small arrow under the clock that reloads the interface.")
     ClockBtn("btnCopy", "Icône : copier le texte de la quête", "Icon: copy the quest text",

@@ -83,6 +83,34 @@ On("PLAYER_LOGIN", function()
     end)
 end)
 
+------------------------------------------------------------------ Hybris Guild Manager (demandé le 31/12)
+-- Un autre addon, d'un autre auteur : quand il est installé et qu'on est dans une guilde, un bouton de
+-- l'horloge l'ouvre (par sa propre commande /hgm ; rien n'est repris de son code).
+On("PLAYER_LOGIN", function()
+    C_Timer.After(10, function()
+        safe("hybris", function()
+            if CQ.HybrisButton or not (CQ.AddClockButton and CQ.AddOnLoaded("HybrisGuildManager")) then return end
+            if not (IsInGuild and IsInGuild()) then return end
+            if InCombatLockdown and InCombatLockdown() then return end
+            local btn = CQ.MakeButton(CQ.clock or UIParent, nil, nil, 18, 0, 0, 0)
+            CQ.Discreet(btn, "Interface\\AddOns\\HybrisGuildManager\\media\\HGMIcon")
+            btn:SetScript("OnClick", function()
+                local open = SlashCmdList and SlashCmdList.HYBRISGUILDMANAGER
+                if open then safe("hybris", open, "") end
+            end)
+            btn:SetScript("OnEnter", function(self)
+                Tip(self, "Hybris Guild Manager", 1, 0.82, 0)
+                GameTooltip:AddLine(T("Clic : ouvrir la fenêtre de guilde.", "Click: open the guild window."), 1, 1, 1)
+                GameTooltip:Show()
+            end)
+            btn:SetScript("OnLeave", TipHide)
+            CQ.HybrisButton = btn
+            CQ.AddClockButton(btn, "btnHybris")
+            CQ.LayoutClockRow1()
+        end)
+    end)
+end)
+
 if CQ.AddClockButton and CQ.MakeButton then
     local btn = CQ.MakeButton(CQ.clock or UIParent, nil, nil, 18, 0, 0, 0)
     CQ.Discreet(btn, "Interface\\Icons\\INV_Misc_Ticket_Tarot_Madness")

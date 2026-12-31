@@ -9067,6 +9067,24 @@ class LiensDuTchat(Base):
         self.sans_erreur()
 
 
+class BoutonHybris(Base):
+    """Demandé le 31/12 : ouvrir Hybris Guild Manager depuis l'horloge, quand on l'a."""
+
+    def test_present_seulement_avec_l_addon_et_une_guilde(self):
+        self.jeu.run("""SIM.addons.HybrisGuildManager = true IsInGuild = function() return true end
+            SlashCmdList.HYBRISGUILDMANAGER = function() SIM.hgm = (SIM.hgm or 0) + 1 end""")
+        self.jeu.connexion()
+        self.jeu.sim.advance(12)
+        self.jeu.run("local b = SIM.ns.HybrisButton b:GetScript('OnClick')(b, 'LeftButton')")
+        self.assertEqual(self.jeu.eval("SIM.hgm"), 1)
+        self.sans_erreur()
+
+    def test_absent_sans_l_addon(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(12)
+        self.assertTrue(self.jeu.eval("SIM.ns.HybrisButton == nil"))
+
+
 class SacsAuChoix(Base):
     """Icônes des sacs : afficher / cacher un sac, un seul sac, ou tous."""
 
