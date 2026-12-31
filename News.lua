@@ -337,6 +337,7 @@ local function Build()
     solid:SetPoint("TOPLEFT", 4, -4)
     solid:SetPoint("BOTTOMRIGHT", -4, 4)
     solid:SetColorTexture(0.05, 0.05, 0.07, 1)
+    win.under = solid                                     -- retiré quand un fond est choisi
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     for _, b in ipairs({ win.tabNews, win.tabGuide }) do
         b.mark = b:CreateTexture(nil, "OVERLAY")
