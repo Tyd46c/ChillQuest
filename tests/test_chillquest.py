@@ -9011,6 +9011,44 @@ class Survie(Base):
         self.assertEqual(self.jeu.eval("SIM.sounds"), son + 2)
         self.sans_erreur()
 
+    def test_elite_de_loin(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.toasts = '' SIM.ns.Toast = function(m) SIM.toasts = SIM.toasts .. m end")
+        self.jeu.run("UnitCanAttack = function() return true end")
+        self.jeu.run("SIM.add_plate('nameplate1', { name = 'Ogre', npc = 5, class = 'elite' })")
+        self.assertIn("Ennemi dangereux : Ogre", self.jeu.eval("SIM.toasts"))
+        self.jeu.run("SIM.toasts = '' SIM.add_plate('nameplate2', { name = 'Ogresse', npc = 6, class = 'elite' })")
+        self.assertEqual(self.jeu.eval("SIM.toasts"), "")                # un camp d'élites : une seule alerte
+        self.sans_erreur()
+
+    def test_quete_dangereuse(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.toasts = '' SIM.ns.Toast = function(m) SIM.toasts = SIM.toasts .. m end")
+        self.jeu.run("SIM.quests = { { id = 1, title = 'Facile', level = 20 }, { id = 2, title = 'Le Titan', level = 30 } }")
+        self.jeu.sim.fire("QUEST_ACCEPTED", 1)
+        self.jeu.sim.advance(2)
+        self.assertNotIn("dangereuse", self.jeu.eval("SIM.toasts"))
+        self.jeu.sim.fire("QUEST_ACCEPTED", 2)
+        self.jeu.sim.advance(2)
+        self.assertIn("Quête dangereuse : Le Titan", self.jeu.eval("SIM.toasts"))
+        self.sans_erreur()
+
+    def test_pret_a_repartir(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.toasts = '' SIM.ns.Toast = function(m) SIM.toasts = SIM.toasts .. m end")
+        self.jeu.run("SIM.hp = 50 UnitHealth = function() return SIM.hp end UnitHealthMax = function() return 100 end")
+        self.jeu.run("UnitPower = function() return 100 end UnitPowerMax = function() return 100 end")
+        self.jeu.sim.fire("UNIT_HEALTH", "player")
+        self.jeu.run("SIM.hp = 100")
+        self.jeu.sim.fire("UNIT_HEALTH", "player")
+        self.assertNotIn("repartir", self.jeu.eval("SIM.toasts"))        # sans repas : rien
+        self.jeu.run("SIM.hp = 50 SIM.auras['Nourriture'] = true")
+        self.jeu.sim.fire("UNIT_AURA", "player")
+        self.jeu.run("SIM.hp = 100")
+        self.jeu.sim.fire("UNIT_HEALTH", "player")
+        self.assertIn("Prêt à repartir", self.jeu.eval("SIM.toasts"))
+        self.sans_erreur()
+
     def test_avant_de_partir(self):
         self.jeu.connexion()
         self.jeu.run("SIM.toasts = '' SIM.ns.Toast = function(m) SIM.toasts = SIM.toasts .. m end")

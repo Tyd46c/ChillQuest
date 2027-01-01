@@ -2026,6 +2026,18 @@ local function BuildOptions()
         function(v) DB.surv.foe = v end,
         "Avertit quand tu cibles un élite ou un monstre d'au moins 4 niveaux de plus que toi.",
         "Warns when you target an elite or a monster at least 4 levels above you.")
+    Toggle(p, "Survie : élite repéré de loin", "Survival: elite spotted from afar", function() return DB.surv.near end,
+        function(v) DB.surv.near = v end,
+        "La même alerte dès que sa barre de vie apparaît, avant de le cibler (hors donjon).",
+        "The same alert as soon as its health bar appears, before you target it (outside dungeons).")
+    Toggle(p, "Survie : quête dangereuse", "Survival: dangerous quest", function() return DB.surv.quest end,
+        function(v) DB.surv.quest = v end,
+        "Avertit quand tu acceptes une quête de groupe, ou d'au moins 4 niveaux de plus que toi.",
+        "Warns when you accept a group quest, or one at least 4 levels above you.")
+    Toggle(p, "Survie : prêt à repartir", "Survival: ready to go", function() return DB.surv.full end,
+        function(v) DB.surv.full = v end,
+        "Un son quand ta vie et ta mana sont pleines pendant que tu manges ou bois.",
+        "A sound when your health and mana are full while you eat or drink.")
     Toggle(p, "Survie : avant de partir", "Survival: before you leave", function() return DB.surv.town end,
         function(v) DB.surv.town = v end,
         "En quittant une ville ou une auberge, rappelle s'il te manque une potion de soins ou un bandage.",

@@ -142,7 +142,7 @@ local defaults = {
     danger = { on = true, sound = true, drop = 15 },
     usedin = { on = true, map = {} },                                 -- « sert à fabriquer » (UsedIn.lua)
     cons = { on = true, mage = true, hearth = true },
-    surv = { breath = true, foe = true, town = true },                 -- Survival.lua
+    surv = { breath = true, foe = true, near = true, quest = true, full = true, town = true },   -- Survival.lua
     give = { on = true },
     fsr = { on = true },                   -- règle des 5 secondes, classes à mana (FiveSecond.lua)                  -- mage : bouton « donner eau et nourriture » (MageGive.lua)
     autoq = { accept = false, turnin = false },   -- prendre / rendre les quêtes tout seul (AutoQuest.lua)
