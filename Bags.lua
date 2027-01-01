@@ -2136,7 +2136,8 @@ local function TabBuyButton()
     b:SetAttribute("overrideBankType", BankChar())
     b:RegisterForClicks("LeftButtonUp")
     b:SetScript("OnEnter", function(self)
-        local slot = self.slot
+        if CQ.UpdateBankBagBar then CQ.UpdateBankBagBar() end
+        local slot = self:IsShown() and self.slot
         local enter = slot and slot:GetScript("OnEnter")
         if enter then enter(slot) end
     end)
@@ -2171,7 +2172,7 @@ local function UpdateBankBagBar()
         b:SetShown(bankMode ~= "account")          -- les emplacements de sacs : ceux du personnage seulement
     end
     local slot = TabApi() and bankMode ~= "account" and bankBagBar[bought + 1]
-    local buy = slot and TabBuyButton()
+    local buy = slot and not (CursorHasItem and CursorHasItem()) and TabBuyButton()
     if buy then
         buy.slot = slot
         buy:ClearAllPoints()
@@ -2245,6 +2246,10 @@ On("BANKFRAME_CLOSED", function()
 end)
 On("PLAYERBANKSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) UpdateBankBagBar() end end)
 On("PLAYERBANKBAGSLOTS_CHANGED", function() if bankWin:IsShown() then Layout(bankView) UpdateBankBagBar() end end)
+-- banque à onglets (vu le 01/01 : après un achat, le bouton restait sur la case achetée)
+for _, event in ipairs({ "BANK_TABS_CHANGED", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "CURSOR_CHANGED" }) do
+    On(event, function() if bankWin:IsShown() then UpdateBankBagBar() end end)
+end
 
 ------------------------------------------------------------------ événements
 On("PLAYER_LOGIN", function() ApplyBags() end)

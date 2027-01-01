@@ -6285,6 +6285,12 @@ class SacsRefaits(Base):
         self.assertTrue(self.jeu.eval("ChillQuestBankBuyTab.slot == SIM.ns.BankBagButton(3)"))
         self.assertEqual(self.jeu.eval("ChillQuestBankBuyTab:GetAttribute('overrideBankType')"), 0)
         self.assertIsNone(self.jeu.eval("SIM.boughtTab"))                # jamais appelé par ChillQuest
+        self.jeu.run("SIM.cursor_item = {}")                            # un sac en main : pas d'achat possible
+        self.jeu.sim.fire("CURSOR_CHANGED")
+        self.assertFalse(self.jeu.eval("ChillQuestBankBuyTab:IsShown()"))
+        self.jeu.run("SIM.cursor_item = nil C_Bank.FetchNumPurchasedBankTabs = function() return 3 end")
+        self.jeu.sim.fire("PLAYER_MONEY")                                # achat fait : il passe à la suivante
+        self.assertTrue(self.jeu.eval("ChillQuestBankBuyTab.slot == SIM.ns.BankBagButton(4)"))
         self.sans_erreur()
     def test_fenetre_du_jeu_chargee_en_combat(self):
         """Vu en jeu le 21/12 : fenêtre des métiers chargée en plein combat -> action protégée refusée."""
