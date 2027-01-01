@@ -1999,6 +1999,10 @@ local function BuildOptions()
     Toggle(p, "Butin : liste de ce qui est ramassé", "Loot: list of what you pick up", function() return DB.loot.list end, function(v) DB.loot.list = v end,
         "Une petite liste à côté du personnage : icône, nom et quantité de ce qui vient d'être ramassé.",
         "A small list next to your character: icon, name and quantity of what you just picked up.")
+    Toggle(p, "Butin : objet spécial à garder", "Loot: special item to keep", function() return DB.loot.special ~= false end,
+        function(v) DB.loot.special = v end,
+        "Alerte quand tu ramasses un objet unique qu'on peut utiliser ; les sacs le rangent avec les quêtes.",
+        "Alert when you pick up a unique item you can use; the bags file it with quest items.")
     Action(p, "Essayer la liste", "Try the list", function()
         CQ.LootFeedAdd(T("Lin", "Linen Cloth"), 132889, 1, 3)
         CQ.LootFeedAdd(T("Épée de démonstration", "Demo sword"), 135274, 3, 1)

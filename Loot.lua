@@ -129,3 +129,78 @@ ev:SetScript("OnEvent", CQ.Auto(function(_, event, arg)
         slots, tried = {}, {}
     end
 end))
+
+------------------------------------------------------------------ objet spécial à garder (demandé le 01/01)
+-- Un objet unique qu'on peut utiliser et qui n'est ni un équipement ni une potion connue : souvent la clé d'un
+-- secret (la massette qui frappe un gong). On l'annonce quand il arrive dans les sacs, et les sacs le rangent
+-- avec les objets de quête.
+do
+    local T, safe, On = CQ.T, CQ.safe, CQ.On
+    local C_Timer = CQ.Timer
+    local DB
+    CQ.UseDB(function(db) DB = db end)
+
+    -- pierre de foyer, gemmes de mana, pierres de soins : uniques aussi, mais sans secret
+    local PLAIN = {}
+    for _, id in ipairs({ 6948, 5514, 5513, 8007, 8008, 5512, 5511, 5509, 5510, 9421,
+        19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013 }) do PLAIN[id] = true end
+
+    local cache, had = {}, nil
+
+    -- la ligne « Utiliser : ... » d'un objet spécial ; false : ordinaire ; nil : bulle pas encore connue
+    local function Special(id)
+        if cache[id] ~= nil then return cache[id] end
+        if PLAIN[id] or not (C_Item and C_Item.GetItemInfoInstant and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return false end
+        local class = select(6, C_Item.GetItemInfoInstant(id))
+        if class ~= 0 and class ~= 15 then cache[id] = false return false end
+        local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+        local lines = ok and type(data) == "table" and data.lines
+        if not lines or #lines < 2 then return nil end
+        local unique, use = false, nil
+        for _, l in ipairs(lines) do
+            local text = l.leftText
+            if type(text) == "string" and CQ.Plain(text) then
+                if text == (ITEM_UNIQUE or "Unique") then unique = true end
+                if text:find(ITEM_SPELL_TRIGGER_ONUSE or "Use:", 1, true) == 1 then use = text end
+            end
+        end
+        cache[id] = (unique and use) or false
+        return cache[id]
+    end
+    CQ.SpecialItem = function(id) return DB ~= nil and DB.loot.special ~= false and id ~= nil and Special(id) or false end
+
+    local function Scan()
+        local C = C_Container
+        if not (DB and C and C.GetContainerItemInfo) then return end
+        local now = {}
+        for bag = 0, 4 do
+            for slot = 1, (C.GetContainerNumSlots(bag) or 0) do
+                local info = C.GetContainerItemInfo(bag, slot)
+                local id = info and info.itemID
+                if id then now[id] = info.hyperlink or true end
+            end
+        end
+        if had then
+            for id, link in pairs(now) do
+                if not had[id] then
+                    local use = CQ.SpecialItem(id)
+                    if use then
+                        local name = (C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or (link ~= true and link) or "?"
+                        CQ.Toast("|cff66ccff" .. string.format(T("Objet spécial, garde-le : %s", "Special item, keep it: %s"), name) .. "|r\n" .. use)
+                        if DB.sound and PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE) or 878) end
+                    elseif use == nil then
+                        now[id] = nil                                -- bulle pas prête : au prochain passage
+                    end
+                end
+            end
+        end
+        had = now
+    end
+
+    -- ce qui est déjà dans les sacs à la connexion n'est pas annoncé
+    local ready = false
+    On("PLAYER_ENTERING_WORLD", function()
+        C_Timer.After(5, function() ready = true safe("objet spécial", Scan) end)
+    end)
+    On("BAG_UPDATE_DELAYED", function() if ready then safe("objet spécial", Scan) end end)
+end

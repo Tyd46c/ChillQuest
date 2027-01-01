@@ -235,6 +235,7 @@ local function ForQuest(id)
     if not id then return false end
     -- le jeu marque certains objets « Objet de quête » dans leur infobulle (lien de type 4)
     if C_Item and C_Item.GetItemInfo and select(14, C_Item.GetItemInfo(id)) == 4 then return true end
+    if CQ.SpecialItem and CQ.SpecialItem(id) then return true end   -- unique et utilisable : un secret à garder
     local w = Wanted()
     if w.ids[id] then return true end
     local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)

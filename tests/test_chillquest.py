@@ -9078,6 +9078,25 @@ class Survie(Base):
         self.sans_erreur()
 
 
+class ObjetSpecial(Base):
+    """Demandé le 01/01 (la massette fânécorce) : un objet unique à utiliser est annoncé."""
+
+    def test_annonce_a_l_arrivee_seulement(self):
+        self.jeu.run("SIM.itemClass = SIM.itemClass or {} SIM.itemClass[900] = 0")
+        self.jeu.run("""C_TooltipInfo = C_TooltipInfo or {}
+            C_TooltipInfo.GetItemByID = function(id)
+                return { lines = { { leftText = 'Massette' }, { leftText = 'Unique' }, { leftText = 'Use: Strike the gong.' } } } end""")
+        self.jeu.connexion()
+        self.jeu.run("SIM.toasts = '' SIM.ns.Toast = function(m) SIM.toasts = SIM.toasts .. m end")
+        self.jeu.run("SIM.bag_item(0, 1, 900, 'Massette', 1, 1, 1)")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertIn("Objet spécial, garde-le", self.jeu.eval("SIM.toasts"))
+        self.jeu.run("SIM.toasts = ''")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertEqual(self.jeu.eval("SIM.toasts"), "")                # une seule fois
+        self.sans_erreur()
+
+
 class CaseVolante(Base):
     """Demandé le 01/01 : un objet de quête que le suivi ne signale pas."""
 
