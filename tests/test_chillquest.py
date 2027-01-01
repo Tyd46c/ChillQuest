@@ -8992,6 +8992,16 @@ class CaseVolante(Base):
         self.assertTrue(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
         self.assertEqual(self.jeu.eval("ChillQuestNearestItem:GetAttribute('item')"), "item:10699")
         self.assertTrue(self.jeu.eval("ChillQuestNearestItem:GetParent() == UIParent"))
+        # seulement pour la région où je suis
+        self.jeu.run("""SIM.ns.questLog = { { id = 7, zone = 'Tanaris' } }
+            C_Container.GetContainerItemQuestInfo = function() return { isQuestItem = true, questID = 7 } end
+            C_QuestLog.GetQuestsOnMap = function() return {} end
+            GetRealZoneText = function() return 'Orneval' end""")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertFalse(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
+        self.jeu.run("GetRealZoneText = function() return 'Tanaris' end")
+        self.jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
+        self.assertTrue(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
         self.jeu.run("SIM.slots[0] = {}")
         self.jeu.sim.fire("BAG_UPDATE_DELAYED")
         self.assertFalse(self.jeu.eval("ChillQuestNearestItem:IsShown()"))

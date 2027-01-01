@@ -520,6 +520,54 @@ do
     near:SetPoint("CENTER", UIParent, "CENTER", 260, -120)
     if CQ.Movable then CQ.Movable(near, "questItem", true) end
 
+    -- « pour la région où je suis » (demandé le 01/01) : la quête est rangée dans cette zone au journal, ou
+    -- le jeu lui montre un point sur la carte où tu es
+    local function Here(id)
+        local zone = GetRealZoneText and GetRealZoneText()
+        if not zone or zone == "" then return true end
+        for _, e in ipairs(CQ.questLog or {}) do
+            if e.id == id and e.zone == zone then return true end
+        end
+        local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+        if map and C_QuestLog.GetQuestsOnMap then
+            local ok, list = pcall(C_QuestLog.GetQuestsOnMap, map)
+            for _, p in ipairs(ok and type(list) == "table" and list or {}) do
+                if p.questID == id then return true end
+            end
+        end
+        return false
+    end
+
+    -- un objet des sacs : celui d'une quête d'ici ? La quête est donnée par le jeu, par un objectif qui
+    -- porte le nom de l'objet, ou par Questie (objet remis par la quête). Quête introuvable : on le montre,
+    -- mieux vaut une case de trop qu'un objet caché.
+    local function ItemHere(id, questID)
+        local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+        local Q
+        if QuestieLoader and QuestieLoader.ImportModule then
+            local ok, m = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieDB")
+            if ok and type(m) == "table" then Q = m.QueryQuestSingle end
+        end
+        local found = false
+        for _, e in ipairs(CQ.questLog or {}) do
+            local mine = e.id == questID
+            if not mine and name and C_QuestLog.GetQuestObjectives then
+                for _, o in ipairs(C_QuestLog.GetQuestObjectives(e.id) or {}) do
+                    if type(o.text) == "string" and CQ.Plain(o.text) and o.text:find(name, 1, true) then mine = true end
+                end
+            end
+            if not mine and Q then
+                local ok, source = pcall(Q, e.id, "sourceItemId")
+                mine = ok and source == id
+            end
+            if mine then
+                if Here(e.id) then return true end
+                found = true
+            end
+        end
+        return not found
+    end
+
     -- les objets de quête des sacs qu'on peut utiliser (ils ont un effet « Utiliser : »)
     local function BagItems()
         local list, seen = {}, {}
@@ -535,7 +583,7 @@ do
                     local q = C.GetContainerItemQuestInfo(bag, slot)
                     local class = C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
                     local ok, spell = pcall(spellOf, id)
-                    if ok and spell and ((q and q.isQuestItem) or class == 12) then
+                    if ok and spell and ((q and q.isQuestItem) or class == 12) and ItemHere(id, q and q.questID) then
                         list[#list + 1] = { use = "item:" .. id, link = info.hyperlink or ("item:" .. id), icon = info.iconFileID }
                     end
                 end
@@ -576,7 +624,8 @@ do
         local best
         for _, z in ipairs(order) do
             for _, q in ipairs(zones[z]) do
-                if q.item and not q.done and (not best or (q.dist or 1e9) < (best.dist or 1e9)) then best = q end
+                if q.item and not q.done and Here(q.id)
+                    and (not best or (q.dist or 1e9) < (best.dist or 1e9)) then best = q end
             end
         end
         special = best and { use = best.item.link, link = best.item.link, icon = best.item.icon, quest = best.title } or nil
@@ -585,6 +634,7 @@ do
     CQ.On("BAG_UPDATE_DELAYED", function() CQ.safe("objet de quête", Fill) end)
     CQ.On("PLAYER_REGEN_ENABLED", function() CQ.safe("objet de quête", Fill) end)
     CQ.On("PLAYER_ENTERING_WORLD", function() CQ.safe("objet de quête", Fill) end)
+    CQ.On("ZONE_CHANGED_NEW_AREA", function() CQ.safe("objet de quête", Fill) end)
 end
 _G["BINDING_NAME_CLICK ChillQuestNearestItem:LeftButton"] = T("Objet de la quête la plus proche", "Nearest quest item")
 
