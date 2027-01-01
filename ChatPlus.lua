@@ -203,7 +203,9 @@ local function ListEditor(o)
             local list = {}
             for line in ((box:GetText() or "") .. "\n"):gmatch("(.-)\n") do
                 line = line:gsub("^%s+", ""):gsub("%s+$", "")
-                if line ~= "" then list[#list + 1] = line:sub(1, 200) end
+                -- 255 : la limite du jeu (corrigé le 01/01, c'était 200), sans couper un accent en deux
+                if #line > 255 then line = (line:sub(1, 255):gsub("[\192-\255][\128-\191]*$", "")) end
+                if line ~= "" then list[#list + 1] = line end
             end
             return list
         end
