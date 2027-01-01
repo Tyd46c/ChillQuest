@@ -1863,8 +1863,9 @@ local function MoveStep()
         for slot = 1, NumSlots(bag) do
             local info = SlotInfo(bag, slot)
             local id = info and info.itemID
-            if id and id ~= HEARTHSTONE and not (CQ.IsKept and CQ.IsKept(id)) and not m.failed[bag .. ":" .. slot]
-                and KindMatch(m.kind, ItemGroup(bag, slot, info)) then
+            -- vider un sac : tout part, même la pierre de foyer et les objets gardés
+            if id and (m.emptying or (id ~= HEARTHSTONE and not (CQ.IsKept and CQ.IsKept(id))
+                and KindMatch(m.kind, ItemGroup(bag, slot, info)))) and not m.failed[bag .. ":" .. slot] then
                 if info.isLocked or #m.last >= MOVE_BATCH then
                     left = left + 1
                 else
@@ -1899,6 +1900,15 @@ local function MoveStep()
         C_Timer.After(MOVE_PAUSE, function() safe("banque", MoveStep) end)
         return
     end
+    if m.emptying then
+        local rest = 0
+        for slot = 1, NumSlots(m.emptying) do if SlotInfo(m.emptying, slot) then rest = rest + 1 end end
+        if rest == 0 then
+            return MoveDone(T("Sac vidé : tu peux le changer.", "Bag emptied: you can swap it now."))
+        end
+        return MoveDone(string.format(T("%d objet(s) restent dans le sac : pas de place ailleurs à la banque.",
+            "%d item(s) left in the bag: no room elsewhere in the bank."), rest))
+    end
     local msg = string.format(m.deposit and T("%d objet(s) déposé(s) à la banque.", "%d item(s) deposited in the bank.")
         or T("%d objet(s) retiré(s) de la banque.", "%d item(s) taken from the bank."), m.moved)
     if m.full > 0 then
@@ -1916,6 +1926,20 @@ local function StartMove(deposit, kind)
     MoveStep()
 end
 CQ.BankMove = StartMove
+-- vider un sac de la banque dans les places libres des autres (pour pouvoir le changer, demandé le 01/01)
+CQ.BankEmptyBag = function(bag)
+    if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
+    if not bankOpen or moving then return end
+    moving = { emptying = bag, steps = 0, moved = 0, full = 0, last = {}, noMerge = {}, failed = {},
+               reject = {}, tries = {},
+               from = function() return { bag } end,
+               to = function()
+                   local l = {}
+                   for _, other in ipairs(CurBank()) do if other ~= bag then l[#l + 1] = other end end
+                   return l
+               end }
+    MoveStep()
+end
 
 -- les deux boutons et leur petite liste
 local function KindMenu(btn, deposit)
@@ -2041,7 +2065,7 @@ end
 local function BankBagBtn(i, bag)
     local b = CreateFrame("Button", nil, bankWin)
     b:SetSize(22, 22)
-    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.free = b:CreateFontString(nil, "OVERLAY")
@@ -2058,7 +2082,11 @@ local function BankBagBtn(i, bag)
         if inv and PutItemInBag then PutItemInBag(inv) end
     end
     b:SetScript("OnReceiveDrag", function() if i <= Bought() then Drop() end end)
-    b:SetScript("OnClick", function()
+    b:SetScript("OnClick", function(_, mouse)
+        if mouse == "RightButton" then
+            if i <= Bought() and NumSlots(bag) > 0 then safe("banque", CQ.BankEmptyBag, bag) end
+            return
+        end
         if i > Bought() then
             if i == Bought() + 1 then BuyBankSlot() end
             return
@@ -2087,6 +2115,9 @@ local function BankBagBtn(i, bag)
             GameTooltip:AddLine(string.format(T("%d cases, %d libre(s)", "%d slots, %d free"), NumSlots(bag), BagFree(bag)), 1, 1, 1)
             GameTooltip:AddLine(T("Clic : le prendre en main (pour le changer ou le retirer)", "Click: pick it up (to swap or remove it)"), 0.6, 0.6, 0.6)
             GameTooltip:AddLine(T("Glisser un sac dessus : le remplacer", "Drag a bag onto it: replace it"), 0.6, 0.6, 0.6)
+            if NumSlots(bag) > BagFree(bag) then
+                GameTooltip:AddLine(T("Clic droit : vider ce sac (pour le changer)", "Right-click: empty this bag (to swap it)"), 0.5, 1, 0.5)
+            end
         end
         GameTooltip:Show()
     end)

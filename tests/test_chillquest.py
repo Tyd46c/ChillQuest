@@ -6242,6 +6242,22 @@ class SacsRefaits(Base):
         self.jeu.run("StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT.OnAccept()")
         self.assertEqual(self.jeu.eval("SIM.bought"), 1)
         self.sans_erreur()
+    def test_vider_un_sac_de_banque(self):
+        self.jeu.run("""
+            GetNumBankSlots = function() return 2, false end
+        """)
+        self.jeu.connexion()
+        first = self.jeu.eval("(NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1")
+        self.jeu.run(f"""SIM.bagSize[{first}] = 4  SIM.slots[{first}] = {{ [1] = {{ itemID = 6948, stackCount = 1, quality = 1 }},
+            [3] = {{ itemID = 2589, stackCount = 1, quality = 1 }} }}
+            SIM.bagSize[{first} + 1] = 4  SIM.slots[{first} + 1] = {{}}""")
+        self.jeu.sim.fire("BANKFRAME_OPENED")
+        self.jeu.run("local b = SIM.ns.BankBagButton(1) b._scripts.OnClick(b, 'RightButton')")
+        self.jeu.sim.advance(3)
+        self.assertEqual(self.jeu.eval(f"next(SIM.slots[{first}])"), None)          # tout est parti, même la pierre
+        self.assertIn("Sac vidé", self.jeu.sortie())
+        self.sans_erreur()
+
     def test_banque_a_onglets_comme_forever(self):
         """Relevé du 20/12 : grande case -1 (32 places) + « onglets » 6, 7... = les sacs de la banque."""
         self.jeu.run("""
