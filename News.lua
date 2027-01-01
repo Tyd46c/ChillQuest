@@ -21,6 +21,8 @@ local PAGES = {
             "|cff66ccffQuest tracker|r: drag its corner for width, mouse wheel for size.") end },
         { "chat", "INV_Letter_01", function() return T("|cff66ccffTchat|r : bulle au survol des objets, adresse Wowhead à copier.",
             "|cff66ccffChat|r: hover an item for its tooltip, Wowhead address to copy.") end },
+        { "quests", "INV_Misc_Bag_10", function() return T("|cff66ccffObjet de quête|r : une case volante pour l'utiliser.",
+            "|cff66ccffQuest item|r: a floating button to use it.") end },
         { "general", "INV_Misc_Gear_01", function() return T("|cff66ccffAimant|r entre les cadres ; bordure au choix par fenêtre.",
             "|cff66ccffMagnet|r between frames; one border style per window.") end },
     },

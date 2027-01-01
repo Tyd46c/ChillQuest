@@ -8978,6 +8978,26 @@ class HorlogeDiscrete(Base):
         self.sans_erreur()
 
 
+class CaseVolante(Base):
+    """Demandé le 01/01 : un objet de quête que le suivi ne signale pas."""
+
+    def test_objet_des_sacs(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            C_Container.GetContainerItemQuestInfo = function(bag, slot) return { isQuestItem = slot == 1 } end
+            C_Item.GetItemSpell = function() return "Invoquer" end
+            SIM.bagSize[0] = 16  SIM.slots[0] = { [1] = { itemID = 10699, stackCount = 1, quality = 1 } }
+        """)
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertTrue(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
+        self.assertEqual(self.jeu.eval("ChillQuestNearestItem:GetAttribute('item')"), "item:10699")
+        self.assertTrue(self.jeu.eval("ChillQuestNearestItem:GetParent() == UIParent"))
+        self.jeu.run("SIM.slots[0] = {}")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertFalse(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
+        self.sans_erreur()
+
+
 class AlerteAggro(Base):
     """Demandé le 31/12 : prévenir quand le monstre est sur soi."""
 

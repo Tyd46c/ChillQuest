@@ -220,6 +220,7 @@ CE QUE FAIT L'ADDON
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
 - Nouveau en 1.17.0 :
+    Case volante pour utiliser les objets de quête ;
     Alerte quand un monstre est sur toi (en groupe) ; horloge détachable et redimensionnable ;
     aimant entre les cadres ; bordure animée par fenêtre ; suivi des quêtes redimensionnable ;
     bulle au survol des liens du tchat et adresse Wowhead ; banque : vider un sac au clic droit,

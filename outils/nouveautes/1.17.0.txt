@@ -9,6 +9,7 @@
 - Aimant entre les cadres (désactivable).
 
 **Combat et quêtes**
+- Case volante pour utiliser les objets de quête, à placer où tu veux.
 - Alerte quand un monstre est sur toi (en groupe).
 - Suivi des quêtes : largeur au coin, taille à la molette.
 

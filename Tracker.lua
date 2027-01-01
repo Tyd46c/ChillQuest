@@ -483,49 +483,110 @@ searchBtn:SetScript("OnEnter", function(self)
 end)
 searchBtn:SetScript("OnLeave", CQ.TipHide)
 
--- l'objet de la quête la plus proche (demandé le 24/12) : un grand bouton à gauche du titre, et une touche
--- (Échap > Options > Raccourcis > AddOns) ; changé seulement hors combat, comme le veut le jeu
-local near = CreateFrame("Button", "ChillQuestNearestItem", frame, "SecureActionButtonTemplate")
-near:SetSize(30, 30)
-near:SetPoint("TOPRIGHT", frame, "TOPLEFT", -10, 0)
-near:RegisterForClicks("AnyUp", "AnyDown")
-near.icon = near:CreateTexture(nil, "ARTWORK")
-near.icon:SetAllPoints()
-near.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-if CQ.Edge then CQ.Edge(near, 1, 0.82, 0.2, 1, 12, 3) end
-near:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-near:Hide()
-near:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    if self.link then GameTooltip:SetHyperlink(self.link) end
-    if self.quest then GameTooltip:AddLine(T("Quête la plus proche : ", "Nearest quest: ") .. self.quest, 1, 0.82, 0) end
-    local key = GetBindingKey and GetBindingKey("CLICK ChillQuestNearestItem:LeftButton")
-    GameTooltip:AddLine(key and string.format(T("Touche : %s", "Key: %s"), key)
-        or T("Une touche se choisit dans Échap > Options > Raccourcis > AddOns.", "Pick a key in Esc > Options > Keybindings > AddOns."), 0.6, 0.8, 1, true)
-    GameTooltip:Show()
-end)
-near:SetScript("OnLeave", function() GameTooltip:Hide() end)
-_G["BINDING_NAME_CLICK ChillQuestNearestItem:LeftButton"] = T("Objet de la quête la plus proche", "Nearest quest item")
-CQ.TrackerNearestItem = function(zones, order)
-    if InCombatLockdown and InCombatLockdown() then return end
-    local best
-    if DB.tracker.nearItem ~= false then
+-- la case volante de l'objet de quête (demandé le 24/12, détachée du suivi le 01/01) : l'objet de la quête la
+-- plus proche, et aussi les objets de quête utilisables des sacs, que le jeu n'annonce pas au suivi (vu le 01/01 :
+-- « Ronce de Yeh'kinya »). Une touche se choisit dans Échap > Options > Raccourcis ; contenu changé hors combat.
+local near = CreateFrame("Button", "ChillQuestNearestItem", UIParent, "SecureActionButtonTemplate")
+do
+    local buttons, special = {}, nil
+
+    local function Style(b)
+        b:SetSize(40, 40)
+        b:RegisterForClicks("AnyUp", "AnyDown")
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if CQ.Edge then CQ.Edge(b, 1, 0.82, 0.2, 1, 12, 3) end
+        b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            if self.link then GameTooltip:SetHyperlink(self.link) end
+            if self.quest then GameTooltip:AddLine(T("Quête la plus proche : ", "Nearest quest: ") .. self.quest, 1, 0.82, 0) end
+            GameTooltip:AddLine(T("Objet de quête : un clic l'utilise.", "Quest item: click to use it."), 0.6, 1, 0.6)
+            if self == near then
+                local key = GetBindingKey and GetBindingKey("CLICK ChillQuestNearestItem:LeftButton")
+                GameTooltip:AddLine(key and string.format(T("Touche : %s", "Key: %s"), key)
+                    or T("Une touche se choisit dans Échap > Options > Raccourcis > AddOns.", "Pick a key in Esc > Options > Keybindings > AddOns."), 0.6, 0.8, 1, true)
+            end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:Hide()
+        buttons[#buttons + 1] = b
+        return b
+    end
+
+    Style(near)
+    near:SetPoint("CENTER", UIParent, "CENTER", 260, -120)
+    if CQ.Movable then CQ.Movable(near, "questItem", true) end
+
+    -- les objets de quête des sacs qu'on peut utiliser (ils ont un effet « Utiliser : »)
+    local function BagItems()
+        local list, seen = {}, {}
+        local C = C_Container
+        local spellOf = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+        if not (C and C.GetContainerItemInfo and C.GetContainerItemQuestInfo and spellOf) then return list end
+        for bag = 0, 4 do
+            for slot = 1, (C.GetContainerNumSlots(bag) or 0) do
+                local info = C.GetContainerItemInfo(bag, slot)
+                local id = info and info.itemID
+                if id and not seen[id] then
+                    seen[id] = true
+                    local q = C.GetContainerItemQuestInfo(bag, slot)
+                    local class = C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
+                    local ok, spell = pcall(spellOf, id)
+                    if ok and spell and ((q and q.isQuestItem) or class == 12) then
+                        list[#list + 1] = { use = "item:" .. id, link = info.hyperlink or ("item:" .. id), icon = info.iconFileID }
+                    end
+                end
+            end
+        end
+        return list
+    end
+
+    local function Fill()
+        if not DB or (InCombatLockdown and InCombatLockdown()) then return end
+        local list = {}
+        if DB.tracker.nearItem ~= false then
+            if special then list[1] = special end
+            for _, e in ipairs(BagItems()) do
+                local id = e.use:match("%d+")
+                if not (special and tostring(special.link):match("item:" .. id .. "%f[%D]")) and #list < 4 then list[#list + 1] = e end
+            end
+        end
+        for i = 1, math.max(#list, #buttons) do
+            local b, e = buttons[i], list[i]
+            if not b and e then
+                b = Style(CreateFrame("Button", "ChillQuestQuestItem" .. i, UIParent, "SecureActionButtonTemplate"))
+                b:SetPoint("LEFT", buttons[i - 1], "RIGHT", 6, 0)
+            end
+            if e then
+                b.link, b.quest = e.link, e.quest
+                b.icon:SetTexture(e.icon)
+                b:SetAttribute("type", "item")
+                b:SetAttribute("item", e.use)
+                b:Show()
+            elseif b then
+                b:Hide()
+            end
+        end
+    end
+
+    CQ.TrackerNearestItem = function(zones, order)
+        local best
         for _, z in ipairs(order) do
             for _, q in ipairs(zones[z]) do
                 if q.item and not q.done and (not best or (q.dist or 1e9) < (best.dist or 1e9)) then best = q end
             end
         end
+        special = best and { use = best.item.link, link = best.item.link, icon = best.item.icon, quest = best.title } or nil
+        Fill()
     end
-    if best then
-        near.link, near.quest = best.item.link, best.title
-        near.icon:SetTexture(best.item.icon)
-        near:SetAttribute("type", "item")
-        near:SetAttribute("item", best.item.link)
-        near:Show()
-    else
-        near:Hide()
-    end
+    CQ.On("BAG_UPDATE_DELAYED", function() CQ.safe("objet de quête", Fill) end)
+    CQ.On("PLAYER_REGEN_ENABLED", function() CQ.safe("objet de quête", Fill) end)
+    CQ.On("PLAYER_ENTERING_WORLD", function() CQ.safe("objet de quête", Fill) end)
 end
+_G["BINDING_NAME_CLICK ChillQuestNearestItem:LeftButton"] = T("Objet de la quête la plus proche", "Nearest quest item")
 
 local texts, clicks, items, heads, rights, bars = {}, {}, {}, {}, {}, {}
 local timed = {}                    -- [texte de droite] = heure de fin : le minuteur avance chaque seconde

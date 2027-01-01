@@ -205,6 +205,7 @@ WHAT THE ADDON DOES
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
 - New in 1.17.0:
+    Floating button to use quest items;
     Alert when a monster is on you (in a group); clock that splits and resizes; magnet between
     frames; animated border per window; resizable quest tracker; tooltip on chat links and
     Wowhead address; bank: right-click a bag to empty it, slot purchase fixed; Hybris Guild
