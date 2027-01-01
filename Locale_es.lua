@@ -393,6 +393,7 @@ CQ.L.es = {
     ["Buttons to place the arrow and choose its size."] = "Botones para colocar la flecha y elegir su tamaño.",
     ["Buttons without a spell stay visible (otherwise only while you drag a spell)."] = "Los botones sin hechizo siguen visibles (si no, solo mientras arrastras un hechizo).",
     ["Buy a bank bag slot for %s?"] = "¿Comprar un hueco de bolsa del banco por %s?",
+    ["Buy it in the game's bank (turn off ChillQuest bags while buying)."] = "Cómpralo en el banco del juego (desactiva las bolsas de ChillQuest mientras compras).",
     ["Buy the previous slots first."] = "Compra primero los huecos anteriores.",
     ["By bag"] = "Por bolsa",
     ["By group"] = "Por grupo",

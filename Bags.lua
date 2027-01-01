@@ -2004,15 +2004,17 @@ end
 if StaticPopupDialogs then
     StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT = {
         text = "%s", button1 = YES or "Oui", button2 = NO or "Non",
-        OnAccept = function()
-            if TabApi() and C_Bank.PurchaseBankTab then C_Bank.PurchaseBankTab(BankChar())
-            elseif PurchaseSlot then PurchaseSlot() end
-        end,
+        OnAccept = function() if PurchaseSlot then PurchaseSlot() end end,
         timeout = 0, whileDead = false, hideOnEscape = true, preferredIndex = 3,
     }
 end
 local function BuyBankSlot()
     if Busy() then Print(T("Pas en combat.", "Not in combat.")) return end
+    if TabApi() then          -- l'achat d'un onglet est réservé aux boutons du jeu (voir TabBuyButton)
+        Print(T("Achète-le dans la banque du jeu (désactive les sacs de ChillQuest le temps de l'achat).",
+            "Buy it in the game's bank (turn off ChillQuest bags while buying)."))
+        return
+    end
     local cost = SlotCost()
     if cost and GetMoney and GetMoney() < cost then
         Print(string.format(T("Pas assez d'argent : il faut %s.", "Not enough money: %s needed."), Money(cost)))
@@ -2092,6 +2094,26 @@ local function BankBagBtn(i, bag)
     return b
 end
 
+-- vu le 01/01 : appeler C_Bank.PurchaseBankTab nous-mêmes est refusé (« ChillQuest a été bloqué »). Le jeu
+-- fournit aux addons un modèle de bouton qui ouvre SA confirmation d'achat : il est posé sur
+-- l'emplacement à acheter. Ne jamais remplacer son OnClick.
+local tabBuy
+local function TabBuyButton()
+    if tabBuy ~= nil then return tabBuy end
+    local ok, b = pcall(CreateFrame, "Button", "ChillQuestBankBuyTab", bankWin, "BankPanelPurchaseButtonScriptTemplate")
+    if not (ok and b) then tabBuy = false return false end
+    b:SetAttribute("overrideBankType", BankChar())
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetScript("OnEnter", function(self)
+        local slot = self.slot
+        local enter = slot and slot:GetScript("OnEnter")
+        if enter then enter(slot) end
+    end)
+    b:SetScript("OnLeave", TipHide)
+    tabBuy = b
+    return b
+end
+
 local function UpdateBankBagBar()
     local bought = Bought()
     for i, bag in ipairs(BankBagIds()) do
@@ -2116,6 +2138,17 @@ local function UpdateBankBagBar()
             b.free:SetTextColor(1, free == 0 and 0.33 or 1, free == 0 and 0.33 or 1)
         end
         b:SetShown(bankMode ~= "account")          -- les emplacements de sacs : ceux du personnage seulement
+    end
+    local slot = TabApi() and bankMode ~= "account" and bankBagBar[bought + 1]
+    local buy = slot and TabBuyButton()
+    if buy then
+        buy.slot = slot
+        buy:ClearAllPoints()
+        buy:SetAllPoints(slot)
+        buy:SetFrameLevel(slot:GetFrameLevel() + 3)
+        buy:Show()
+    elseif tabBuy then
+        tabBuy:Hide()
     end
 end
 CQ.UpdateBankBagBar = UpdateBankBagBar

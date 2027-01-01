@@ -393,6 +393,7 @@ CQ.L.de = {
     ["Buttons to place the arrow and choose its size."] = "Knöpfe, um den Pfeil zu platzieren und seine Größe zu wählen.",
     ["Buttons without a spell stay visible (otherwise only while you drag a spell)."] = "Tasten ohne Zauber bleiben sichtbar (sonst nur, während du einen Zauber ziehst).",
     ["Buy a bank bag slot for %s?"] = "Einen Bank-Taschenplatz für %s kaufen?",
+    ["Buy it in the game's bank (turn off ChillQuest bags while buying)."] = "Kauf ihn in der Bank des Spiels (ChillQuest-Taschen für den Kauf ausschalten).",
     ["Buy the previous slots first."] = "Kaufe zuerst die vorherigen Plätze.",
     ["By bag"] = "Nach Tasche",
     ["By group"] = "Nach Gruppe",

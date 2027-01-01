@@ -393,6 +393,7 @@ CQ.L.pt = {
     ["Buttons to place the arrow and choose its size."] = "Botões para posicionar a seta e escolher o tamanho.",
     ["Buttons without a spell stay visible (otherwise only while you drag a spell)."] = "Botões sem feitiço continuam visíveis (senão só enquanto você arrasta um feitiço).",
     ["Buy a bank bag slot for %s?"] = "Comprar um espaço de bolsa do banco por %s?",
+    ["Buy it in the game's bank (turn off ChillQuest bags while buying)."] = "Compre no banco do jogo (desative as bolsas do ChillQuest durante a compra).",
     ["Buy the previous slots first."] = "Compre primeiro os espaços anteriores.",
     ["By bag"] = "Por bolsa",
     ["By group"] = "Por grupo",

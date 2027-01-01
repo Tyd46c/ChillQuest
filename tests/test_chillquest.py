@@ -6264,12 +6264,11 @@ class SacsRefaits(Base):
         self.jeu.sim.fire("BANKFRAME_OPENED")
         self.assertEqual(self.jeu.eval("ChillQuestBank.cqSlots"), 32 + 10 + 8)     # la grande case aussi
         self.assertIsNone(self.jeu.eval("SIM.ns.BankBagButton(8)"))                  # 7 emplacements au plus
-        self.jeu.run("SIM.player.money = 100 local b = SIM.ns.BankBagButton(3) b._scripts.OnClick(b, 'LeftButton')")
-        self.assertIn("Pas assez d'argent", self.jeu.sortie())
-        self.jeu.run("SIM.player.money = 300000 local b = SIM.ns.BankBagButton(3) b._scripts.OnClick(b, 'LeftButton')")
-        self.assertEqual(self.jeu.eval("SIM.popup"), "CHILLQUEST_BUY_BANK_SLOT")
-        self.jeu.run("StaticPopupDialogs.CHILLQUEST_BUY_BANK_SLOT.OnAccept()")
-        self.assertEqual(self.jeu.eval("SIM.boughtTab"), 0)
+        # l'achat passe par le bouton fourni par le jeu, posé sur le prochain emplacement (vu le 01/01)
+        self.assertTrue(self.jeu.eval("ChillQuestBankBuyTab:IsShown()"))
+        self.assertTrue(self.jeu.eval("ChillQuestBankBuyTab.slot == SIM.ns.BankBagButton(3)"))
+        self.assertEqual(self.jeu.eval("ChillQuestBankBuyTab:GetAttribute('overrideBankType')"), 0)
+        self.assertIsNone(self.jeu.eval("SIM.boughtTab"))                # jamais appelé par ChillQuest
         self.sans_erreur()
     def test_fenetre_du_jeu_chargee_en_combat(self):
         """Vu en jeu le 21/12 : fenêtre des métiers chargée en plein combat -> action protégée refusée."""
