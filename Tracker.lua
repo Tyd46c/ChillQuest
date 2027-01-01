@@ -502,6 +502,7 @@ do
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             if self.link then GameTooltip:SetHyperlink(self.link) end
             if self.quest then GameTooltip:AddLine(T("Quête la plus proche : ", "Nearest quest: ") .. self.quest, 1, 0.82, 0) end
+            if self.why then GameTooltip:AddLine(self.why, 1, 0.82, 0, true) end
             GameTooltip:AddLine(T("Objet de quête : un clic l'utilise.", "Quest item: click to use it."), 0.6, 1, 0.6)
             if self == near then
                 local key = GetBindingKey and GetBindingKey("CLICK ChillQuestNearestItem:LeftButton")
@@ -539,14 +540,28 @@ do
     end
 
     -- un objet des sacs : celui d'une quête d'ici ? La quête est donnée par le jeu, par un objectif qui
-    -- porte le nom de l'objet, ou par Questie (objet remis par la quête). Quête introuvable : on le montre,
-    -- mieux vaut une case de trop qu'un objet caché.
+    -- porte le nom de l'objet, ou par Questie (objet remis, exigé ou demandé). Aucune quête du journal :
+    -- avec Questie on le cache (vu le 01/01 : des objets d'ailleurs restaient affichés) ; sans lui on le
+    -- montre, faute de pouvoir en être sûr.
     local function ItemHere(id, questID)
         local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
         local Q
         if QuestieLoader and QuestieLoader.ImportModule then
             local ok, m = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieDB")
             if ok and type(m) == "table" then Q = m.QueryQuestSingle end
+        end
+        local function Asks(quest)
+            local ok, source = pcall(Q, quest, "sourceItemId")
+            if ok and source == id then return true end
+            local ok2, needed = pcall(Q, quest, "requiredSourceItems")
+            for _, n in ipairs(ok2 and type(needed) == "table" and needed or {}) do
+                if n == id then return true end
+            end
+            local ok3, goals = pcall(Q, quest, "objectives")
+            for _, n in ipairs(ok3 and type(goals) == "table" and type(goals[3]) == "table" and goals[3] or {}) do
+                if type(n) == "table" and n[1] == id then return true end
+            end
+            return false
         end
         local found = false
         for _, e in ipairs(CQ.questLog or {}) do
@@ -556,16 +571,13 @@ do
                     if type(o.text) == "string" and CQ.Plain(o.text) and o.text:find(name, 1, true) then mine = true end
                 end
             end
-            if not mine and Q then
-                local ok, source = pcall(Q, e.id, "sourceItemId")
-                mine = ok and source == id
-            end
+            if not mine and Q then mine = Asks(e.id) end
             if mine then
-                if Here(e.id) then return true end
+                if Here(e.id) then return true, e end
                 found = true
             end
         end
-        return not found
+        return not found and not Q
     end
 
     -- les objets de quête des sacs qu'on peut utiliser (ils ont un effet « Utiliser : »)
@@ -583,8 +595,12 @@ do
                     local q = C.GetContainerItemQuestInfo(bag, slot)
                     local class = C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
                     local ok, spell = pcall(spellOf, id)
-                    if ok and spell and ((q and q.isQuestItem) or class == 12) and ItemHere(id, q and q.questID) then
-                        list[#list + 1] = { use = "item:" .. id, link = info.hyperlink or ("item:" .. id), icon = info.iconFileID }
+                    if ok and spell and ((q and q.isQuestItem) or class == 12) then
+                        local here, quest = ItemHere(id, q and q.questID)
+                        if here then
+                            list[#list + 1] = { use = "item:" .. id, link = info.hyperlink or ("item:" .. id), icon = info.iconFileID,
+                                why = quest and (T("Quête : ", "Quest: ") .. quest.title .. " (" .. quest.zone .. ")") }
+                        end
                     end
                 end
             end
@@ -609,7 +625,7 @@ do
                 b:SetPoint("LEFT", buttons[i - 1], "RIGHT", 6, 0)
             end
             if e then
-                b.link, b.quest = e.link, e.quest
+                b.link, b.quest, b.why = e.link, e.quest, e.why
                 b.icon:SetTexture(e.icon)
                 b:SetAttribute("type", "item")
                 b:SetAttribute("item", e.use)

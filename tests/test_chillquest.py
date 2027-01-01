@@ -8993,7 +8993,10 @@ class CaseVolante(Base):
         self.assertEqual(self.jeu.eval("ChillQuestNearestItem:GetAttribute('item')"), "item:10699")
         self.assertTrue(self.jeu.eval("ChillQuestNearestItem:GetParent() == UIParent"))
         # seulement pour la région où je suis
-        self.jeu.run("""SIM.ns.questLog = { { id = 7, zone = 'Tanaris' } }
+        self.jeu.run("""C_QuestLog.GetNumQuestLogEntries = function() return 2 end
+            C_QuestLog.GetInfo = function(i) if i == 1 then return { isHeader = true, title = 'Tanaris' } end
+                return { questID = 7, title = 'Esprits', level = 44 } end
+            SIM.ns.ScanLog()
             C_Container.GetContainerItemQuestInfo = function() return { isQuestItem = true, questID = 7 } end
             C_QuestLog.GetQuestsOnMap = function() return {} end
             GetRealZoneText = function() return 'Orneval' end""")
@@ -9002,6 +9005,16 @@ class CaseVolante(Base):
         self.jeu.run("GetRealZoneText = function() return 'Tanaris' end")
         self.jeu.sim.fire("ZONE_CHANGED_NEW_AREA")
         self.assertTrue(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
+        # aucune quête du journal ne le demande : caché quand Questie peut le confirmer
+        self.jeu.run("""C_Container.GetContainerItemQuestInfo = function() return { isQuestItem = true } end
+            QuestieLoader = { ImportModule = function() return { QueryQuestSingle = function() return nil end } end }""")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertFalse(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
+        self.jeu.run("""QuestieLoader = { ImportModule = function() return { QueryQuestSingle = function(q, key)
+            if key == 'objectives' then return { nil, nil, { { 10699 } } } end end } end }""")
+        self.jeu.sim.fire("BAG_UPDATE_DELAYED")
+        self.assertTrue(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
+        self.assertIn("Tanaris", self.jeu.eval("ChillQuestNearestItem.why"))
         self.jeu.run("SIM.slots[0] = {}")
         self.jeu.sim.fire("BAG_UPDATE_DELAYED")
         self.assertFalse(self.jeu.eval("ChillQuestNearestItem:IsShown()"))
