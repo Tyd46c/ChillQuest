@@ -6098,6 +6098,19 @@ class SacsRefaits(Base):
         self.assertNotIn("Équipement", self.titres())
         self.sans_erreur()
 
+    def test_objets_d_une_quete_hors_des_consommables(self):
+        def prep(jeu):
+            sacs_remplis(jeu)
+            jeu.run("SIM.itemClass = SIM.itemClass or {}  SIM.itemClass[201], SIM.itemClass[203] = 0, 0")
+            jeu.run("SIM.quests = { { id = 7, title = 'La ronce', objectives = { { text = 'Fiole test : 0/1' } } } }")
+            jeu.run("""local name = C_Item.GetItemNameByID
+                C_Item.GetItemNameByID = function(id) if id == 201 then return 'Fiole test' end return name(id) end""")
+        self.ouvrir(prep)
+        titres = self.titres()
+        self.assertIn("Quêtes |cffaaaaaa(1)", titres)
+        self.assertIn("Consommables |cffaaaaaa(1)", titres)
+        self.sans_erreur()
+
     def test_infos_sur_les_cases(self):
         self.ouvrir(equipement_de_mage)
         b = "SIM.ns.BagButtons[0][%d]"

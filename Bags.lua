@@ -192,6 +192,55 @@ end
 -- classes d'objets du jeu : 0 consommable, 2 arme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
 -- 9 recette, 11 carquois, 12 quête
 local ItemGroup
+-- objets réclamés ou utilisés par une quête du journal, même si le jeu les dit « consommables » (vu le 01/01) :
+-- par le nom écrit dans un objectif, ou par Questie (objet remis, exigé ou demandé). Relu après un changement
+-- du journal, et seulement quand les sacs en ont besoin.
+local wanted
+local function Wanted()
+    if wanted then return wanted end
+    wanted = { ids = {}, names = {} }
+    local Q
+    if QuestieLoader and QuestieLoader.ImportModule then
+        local ok, m = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieDB")
+        if ok and type(m) == "table" then Q = m.QueryQuestSingle end
+    end
+    local function Ask(quest, field)
+        if not Q then return nil end
+        local ok, v = pcall(Q, quest, field)
+        if ok then return v end
+    end
+    for _, e in ipairs(CQ.questLog or {}) do
+        local ok, goals = pcall(function() return C_QuestLog.GetQuestObjectives(e.id) end)
+        for _, o in ipairs(ok and type(goals) == "table" and goals or {}) do
+            if type(o.text) == "string" and CQ.Plain(o.text) then
+                -- « Objet : 2/5 » ou « 2/5 Objet » : le nom seul
+                local name = o.text:gsub("%s*:?%s*%d+%s*/%s*%d+%s*", ""):match("^%s*(.-)%s*$")
+                if name ~= "" then wanted.names[name] = true end
+            end
+        end
+        local source = Ask(e.id, "sourceItemId")
+        if type(source) == "number" and source > 0 then wanted.ids[source] = true end
+        local needed = Ask(e.id, "requiredSourceItems")
+        for _, n in ipairs(type(needed) == "table" and needed or {}) do wanted.ids[n] = true end
+        local objectives = Ask(e.id, "objectives")
+        for _, n in ipairs(type(objectives) == "table" and type(objectives[3]) == "table" and objectives[3] or {}) do
+            if type(n) == "table" and n[1] then wanted.ids[n[1]] = true end
+        end
+    end
+    return wanted
+end
+CQ.BagsForgetQuests = function() wanted = nil end
+
+local function ForQuest(id)
+    if not id then return false end
+    -- le jeu marque certains objets « Objet de quête » dans leur infobulle (lien de type 4)
+    if C_Item and C_Item.GetItemInfo and select(14, C_Item.GetItemInfo(id)) == 4 then return true end
+    local w = Wanted()
+    if w.ids[id] then return true end
+    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    return name ~= nil and w.names[name] == true
+end
+
 local function GroupOf(bag, slot, info)
     if not info then return SpecialBag(bag) and "reserved" or "empty" end
     if CQ.IsMarked and CQ.IsMarked(info.itemID) then return "sell" end        -- marqué à la pièce d'or
@@ -221,7 +270,7 @@ ItemGroup = function(bag, slot, info)
         if log.IsQuestFlaggedCompleted and log.IsQuestFlaggedCompleted(q.questID) then return "old" end
         if not (log.IsOnQuest and log.IsOnQuest(q.questID)) then return "start" end
     end
-    if (type(q) == "table" and (q.isQuestItem or q.questID)) or classID == 12 then return "quest" end
+    if (type(q) == "table" and (q.isQuestItem or q.questID)) or classID == 12 or ForQuest(info.itemID) then return "quest" end
     if classID == 2 or classID == 4 then return "gear" end
     if classID == 0 or classID == 6 or classID == 11 then return "use" end
     if classID == 5 or classID == 7 or classID == 9 then return "trade" end
@@ -2284,7 +2333,9 @@ On("BAG_UPDATE_COOLDOWN", function()
         for slot, b in pairs(list) do if b:IsShown() then UpdateCooldown(b, bag, slot) end end
     end
 end)
-On("QUEST_ACCEPTED", function() RefreshAll() end)
+On("QUEST_ACCEPTED", function() CQ.BagsForgetQuests() RefreshAll() end)
+On("QUEST_REMOVED", function() CQ.BagsForgetQuests() RefreshAll() end)
+On("QUEST_LOG_UPDATE", function() CQ.BagsForgetQuests() end)
 On("UNIT_QUEST_LOG_CHANGED", function(unit) if unit == "player" then RefreshAll() end end)   -- pas les autres du groupe
 On("PLAYER_EQUIPMENT_CHANGED", function() RefreshAll() end)       -- la flèche « mieux que porté » change
 On("PLAYER_MONEY", function() if win:IsShown() then UpdateFooter() end end)
