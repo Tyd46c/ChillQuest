@@ -6,23 +6,17 @@ local T, safe, On = CQ.T, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)
 
-local NEWS_VERSION = "1.18.0"      -- à changer avec les textes ci-dessous à chaque version
+local NEWS_VERSION = "1.19.0"      -- à changer avec les textes ci-dessous à chaque version
 
 -- { page des réglages ouverte au clic (nil : aucune), icône, texte }
 local PAGES = {
     news = {
-        { "plus", "Spell_Shadow_DetectLesserInvisibility", function() return T("|cff66ccffSurvie|r : alarme de noyade et de fatigue.",
-            "|cff66ccffSurvival|r: drowning and fatigue alarm.") end },
-        { "plus", "INV_Misc_Bone_HumanSkull_01", function() return T("|cff66ccffDanger|r : élite ou quête trop forte annoncés.",
-            "|cff66ccffDanger|r: elites and risky quests announced.") end },
-        { "plus", "INV_Misc_Food_15", function() return T("|cff66ccffRepos|r : « prêt à repartir », et rappel avant de partir.",
-            "|cff66ccffRest|r: « ready to go », and a reminder before leaving.") end },
-        { "bags", "INV_Misc_Bag_08", function() return T("|cff66ccffSacs|r : les objets de quête mieux rangés.",
-            "|cff66ccffBags|r: quest items better sorted.") end },
-        { "plus", "INV_Misc_Key_03", function() return T("|cff66ccffObjet spécial|r : ChillQuest te dit de le garder.",
-            "|cff66ccffSpecial item|r: ChillQuest tells you to keep it.") end },
-        { "conso", "INV_Misc_Rune_01", function() return T("|cff66ccffPierre de foyer|r dans la barre des consommables.",
-            "|cff66ccffHearthstone|r in the consumables bar.") end },
+        { "conso", "INV_Misc_Coin_02", function() return T("|cff66ccffEnchères|r : on te dit quand quelqu'un vend moins cher.",
+            "|cff66ccffAuctions|r: told when someone sells cheaper.") end },
+        { "bags", "INV_Misc_Coin_01", function() return T("|cff66ccffOr|r : survole ton or, en bas des sacs, pour tous tes personnages.",
+            "|cff66ccffGold|r: hover your gold under the bags for all characters.") end },
+        { "dungeons", "INV_Box_01", function() return T("|cff66ccffDonjon|r : le butin dans le bilan de sortie.",
+            "|cff66ccffDungeon|r: your loot in the end summary.") end },
     },
     guide = {
         { "general", "INV_Misc_Gear_01", function() return T("|cff66ccffRéglages|r : la roue dentée de l'horloge ou la minicarte.",

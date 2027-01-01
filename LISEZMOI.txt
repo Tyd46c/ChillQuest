@@ -219,6 +219,9 @@ CE QUE FAIT L'ADDON
     sur la carte, composants rachetés, « Tout apprendre ».
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
+- Nouveau en 1.19.0 :
+    Alerte quand quelqu'un vend moins cher que toi à l'hôtel des ventes ; or de tous tes
+    personnages au survol de l'or des sacs ; butin dans le bilan de fin de donjon.
 - Nouveau en 1.18.0 :
     Survie : alarme de noyade et de fatigue, élites et quêtes dangereuses annoncés, « prêt à
       repartir », rappel de potion et de bandage en quittant la ville ;

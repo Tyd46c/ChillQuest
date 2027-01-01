@@ -204,6 +204,9 @@ WHAT THE ADDON DOES
     reagent restock, "Train all".
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
+- New in 1.19.0:
+    Alert when someone sells cheaper than you at the auction house; gold of all your characters
+    when hovering the gold in your bags; loot in the end-of-dungeon summary.
 - New in 1.18.0:
     Survival: drowning and fatigue alarm, elites and dangerous quests announced, "ready to go",
       potion and bandage reminder when leaving town;
