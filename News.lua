@@ -6,25 +6,23 @@ local T, safe, On = CQ.T, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)
 
-local NEWS_VERSION = "1.17.0"      -- à changer avec les textes ci-dessous à chaque version
+local NEWS_VERSION = "1.18.0"      -- à changer avec les textes ci-dessous à chaque version
 
 -- { page des réglages ouverte au clic (nil : aucune), icône, texte }
 local PAGES = {
     news = {
-        { "bags", "INV_Misc_Bag_08", function() return T("|cff66ccffBanque|r : clic droit sur un sac pour le vider ; achat réparé.",
-            "|cff66ccffBank|r: right-click a bag to empty it; buying fixed.") end },
-        { "clock", "INV_Misc_PocketWatch_01", function() return T("|cff66ccffHorloge|r détachable en blocs, taille et transparence réglables.",
-            "|cff66ccffClock|r splits into blocks, adjustable size and transparency.") end },
-        { "group", "Ability_DualWield", function() return T("|cff66ccffAggro|r : alerte quand un monstre est sur toi.",
-            "|cff66ccffAggro|r: an alert when a monster is on you.") end },
-        { "quests", "INV_Misc_Note_01", function() return T("|cff66ccffSuivi des quêtes|r : largeur au coin, taille à la molette.",
-            "|cff66ccffQuest tracker|r: drag its corner for width, mouse wheel for size.") end },
-        { "chat", "INV_Letter_01", function() return T("|cff66ccffTchat|r : bulle au survol des objets, adresse Wowhead à copier.",
-            "|cff66ccffChat|r: hover an item for its tooltip, Wowhead address to copy.") end },
-        { "quests", "INV_Misc_Bag_10", function() return T("|cff66ccffObjet de quête|r : une case volante pour l'utiliser.",
-            "|cff66ccffQuest item|r: a floating button to use it.") end },
-        { "general", "INV_Misc_Gear_01", function() return T("|cff66ccffAimant|r entre les cadres ; bordure au choix par fenêtre.",
-            "|cff66ccffMagnet|r between frames; one border style per window.") end },
+        { "plus", "Spell_Shadow_DetectLesserInvisibility", function() return T("|cff66ccffSurvie|r : alarme de noyade et de fatigue.",
+            "|cff66ccffSurvival|r: drowning and fatigue alarm.") end },
+        { "plus", "INV_Misc_Bone_HumanSkull_01", function() return T("|cff66ccffDanger|r : élite ou quête trop forte annoncés.",
+            "|cff66ccffDanger|r: elites and risky quests announced.") end },
+        { "plus", "INV_Misc_Food_15", function() return T("|cff66ccffRepos|r : « prêt à repartir », et rappel avant de partir.",
+            "|cff66ccffRest|r: « ready to go », and a reminder before leaving.") end },
+        { "bags", "INV_Misc_Bag_08", function() return T("|cff66ccffSacs|r : les objets de quête mieux rangés.",
+            "|cff66ccffBags|r: quest items better sorted.") end },
+        { "plus", "INV_Misc_Key_03", function() return T("|cff66ccffObjet spécial|r : ChillQuest te dit de le garder.",
+            "|cff66ccffSpecial item|r: ChillQuest tells you to keep it.") end },
+        { "conso", "INV_Misc_Rune_01", function() return T("|cff66ccffPierre de foyer|r dans la barre des consommables.",
+            "|cff66ccffHearthstone|r in the consumables bar.") end },
     },
     guide = {
         { "general", "INV_Misc_Gear_01", function() return T("|cff66ccffRéglages|r : la roue dentée de l'horloge ou la minicarte.",

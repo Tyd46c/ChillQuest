@@ -219,6 +219,11 @@ CE QUE FAIT L'ADDON
     sur la carte, composants rachetés, « Tout apprendre ».
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
+- Nouveau en 1.18.0 :
+    Survie : alarme de noyade et de fatigue, élites et quêtes dangereuses annoncés, « prêt à
+      repartir », rappel de potion et de bandage en quittant la ville ;
+    objets de quête mieux rangés dans les sacs, objet unique à garder annoncé, pierre de foyer
+      dans la barre des consommables ; réponses rapides jusqu'à 255 caractères.
 - Nouveau en 1.17.0 :
     Case volante pour utiliser les objets de quête ;
     Alerte quand un monstre est sur toi (en groupe) ; horloge détachable et redimensionnable ;

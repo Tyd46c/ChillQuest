@@ -204,6 +204,11 @@ WHAT THE ADDON DOES
     reagent restock, "Train all".
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
+- New in 1.18.0:
+    Survival: drowning and fatigue alarm, elites and dangerous quests announced, "ready to go",
+      potion and bandage reminder when leaving town;
+    quest items better sorted in bags, unique items to keep announced, hearthstone in the
+      consumables bar; quick replies up to 255 characters.
 - New in 1.17.0:
     Floating button to use quest items;
     Alert when a monster is on you (in a group); clock that splits and resizes; magnet between

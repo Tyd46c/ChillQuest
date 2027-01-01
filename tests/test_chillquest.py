@@ -8913,10 +8913,10 @@ class GuideEtNouveautes(Base):
         self.jeu.run("ChillQuestNews.tabGuide:GetScript('OnClick')()")
         self.assertIn("roue dentée", self.jeu.eval("ChillQuestNews.rows[1].text:GetText()"))
         self.jeu.run("ChillQuestNews.tabNews:GetScript('OnClick')()")
-        self.assertIn("Banque", self.jeu.eval("ChillQuestNews.rows[1].text:GetText()"))
+        self.assertIn("Survie", self.jeu.eval("ChillQuestNews.rows[1].text:GetText()"))
         self.jeu.run("SIM.ns.OpenOptions = function(p) SIM.page = p end")
         self.jeu.run("ChillQuestNews.rows[1]:GetScript('OnClick')(ChillQuestNews.rows[1])")      # clic : le réglage
-        self.assertEqual(self.jeu.eval("SIM.page"), "bags")
+        self.assertEqual(self.jeu.eval("SIM.page"), "plus")
         self.jeu.run("ChillQuestNews:Show() ChillQuestNews.cqBackBtn:GetScript('OnClick')(ChillQuestNews.cqBackBtn, 'LeftButton')")
         self.assertEqual(self.jeu.eval("ChillQuestDB.backs.ChillQuestNews"), 2)          # fond de cette fenêtre
         self.assertTrue(self.jeu.eval("ChillQuestNews.cqBase:IsShown() and not ChillQuestNews.bg:IsShown()"))

@@ -1,0 +1,16 @@
+**Survie**
+- Alarme quand il reste peu de souffle sous l'eau, ou en eaux profondes.
+- Avertissement devant un élite (ciblé ou repéré de loin) ou un monstre bien plus fort que toi.
+- Quête dangereuse annoncée quand tu l'acceptes.
+- « Prêt à repartir » quand la vie et la mana sont pleines pendant le repas.
+- En quittant la ville : rappel s'il manque une potion de soins ou un bandage.
+
+**Sacs et barres**
+- Les objets demandés ou utilisés par une quête vont dans « Quêtes », même vus comme consommables.
+- Objet unique à utiliser : ChillQuest te dit de le garder.
+- Pierre de foyer dans la barre des consommables.
+
+**Corrigé**
+- Réponses rapides : jusqu'à 255 caractères (elles étaient coupées à 200).
+
+Chaque nouveauté se désactive à part dans les options.
