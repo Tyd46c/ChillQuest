@@ -220,6 +220,10 @@ local function Refresh()
         local b = best[k]
         if b then list[#list + 1] = { item = b.id, count = b.count } end
     end
+    -- la pierre de foyer, après les objets (demandé le 01/01 : tout ce qui sauve au même endroit)
+    if DB.cons.hearth ~= false and (C_Item.GetItemCount and C_Item.GetItemCount(6948) or 0) > 0 then
+        list[#list + 1] = { item = 6948 }
+    end
     local _, class = UnitClass("player")
     if class == "MAGE" and DB.cons.mage then
         for _, key in ipairs({ "water", "food" }) do

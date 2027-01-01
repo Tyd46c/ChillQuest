@@ -8978,6 +8978,55 @@ class HorlogeDiscrete(Base):
         self.sans_erreur()
 
 
+class Survie(Base):
+    """Demandé le 01/01 : respiration, ennemi dangereux, rappel en quittant la ville, pierre de foyer."""
+
+    def test_respiration(self):
+        self.jeu.connexion()
+        son = self.jeu.eval("SIM.sounds")
+        self.jeu.sim.fire("MIRROR_TIMER_START", "BREATH", 60000, 60000, -1, 0, "Souffle")
+        self.jeu.sim.advance(30)
+        self.assertEqual(self.jeu.eval("SIM.sounds"), son)
+        self.jeu.sim.advance(11)
+        self.assertEqual(self.jeu.eval("SIM.sounds"), son + 1)           # 20 s avant la fin
+        self.jeu.sim.fire("MIRROR_TIMER_STOP", "BREATH")                 # remonté à la surface
+        self.jeu.sim.advance(30)
+        self.assertEqual(self.jeu.eval("SIM.sounds"), son + 1)
+        self.jeu.sim.fire("MIRROR_TIMER_START", "BREATH", 5000, 60000, -1, 0, "Souffle")
+        self.jeu.sim.advance(1)
+        self.assertEqual(self.jeu.eval("SIM.sounds"), son + 2)           # déjà presque à bout : une seule fois
+        self.sans_erreur()
+
+    def test_ennemi_dangereux(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.enemy = {} UnitLevel = function(u) return u == 'player' and 20 or 25 end")
+        son = self.jeu.eval("SIM.sounds")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertEqual(self.jeu.eval("SIM.sounds"), son + 1)
+        self.jeu.run("UnitLevel = function(u) return 20 end UnitGUID = function() return 'autre' end")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertEqual(self.jeu.eval("SIM.sounds"), son + 1)           # même niveau : rien
+        self.jeu.run("UnitClassification = function() return 'elite' end")
+        self.jeu.sim.fire("PLAYER_TARGET_CHANGED")
+        self.assertEqual(self.jeu.eval("SIM.sounds"), son + 2)
+        self.sans_erreur()
+
+    def test_avant_de_partir(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.toasts = '' SIM.ns.Toast = function(m) SIM.toasts = SIM.toasts .. m end")
+        self.jeu.run("SIM.set_resting(true) SIM.set_resting(false)")
+        self.assertIn("potion de soins, bandage", self.jeu.eval("SIM.toasts"))
+        self.jeu.run("SIM.toasts = '' SIM.set_resting(true) SIM.set_resting(false)")
+        self.assertEqual(self.jeu.eval("SIM.toasts"), "")                # pas à chaque porte
+        self.sans_erreur()
+
+    def test_pierre_de_foyer_dans_la_barre(self):
+        self.jeu.run("SIM.bags[6948] = 1")
+        self.jeu.connexion()
+        self.assertEqual(self.jeu.eval("ChillQuestConsButton1.item"), 6948)
+        self.sans_erreur()
+
+
 class CaseVolante(Base):
     """Demandé le 01/01 : un objet de quête que le suivi ne signale pas."""
 

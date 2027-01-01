@@ -2549,3 +2549,18 @@ Right-click: empty this bag (to swap it)	Rechtsklick: diese Tasche leeren (zum A
 |cff66ccffMagnet|r between frames; one border style per window.	|cff66ccffMagnet|r zwischen den Rahmen; Rand je Fenster wählbar.	|cff66ccffImán|r entre los marcos; borde a elegir por ventana.	|cff66ccffCalamita|r tra i riquadri; bordo a scelta per finestra.	|cff66ccffÍmã|r entre os quadros; borda à escolha por janela.	
 Quest item: click to use it.	Questgegenstand: Klick benutzt ihn.	Objeto de misión: clic para usarlo.	Oggetto di missione: clic per usarlo.	Item de missão: clique para usar.	
 |cff66ccffQuest item|r: a floating button to use it.	|cff66ccffQuestgegenstand|r: ein schwebender Knopf zum Benutzen.	|cff66ccffObjeto de misión|r: un botón flotante para usarlo.	|cff66ccffOggetto di missione|r: un pulsante mobile per usarlo.	|cff66ccffItem de missão|r: um botão flutuante para usá-lo.	
+Come up for air! %d s left	Auftauchen! Noch %d s	¡Sal a respirar! Quedan %d s	Risali a respirare! Ancora %d s	Suba para respirar! Faltam %d s	
+Fatigue: turn back! %d s left	Erschöpfung: Kehr um! Noch %d s	Fatiga: ¡da media vuelta! Quedan %d s	Affaticamento: torna indietro! Ancora %d s	Fadiga: volte! Faltam %d s	
+elite	Elite	élite	élite	elite	
+Dangerous enemy: %s (%s)	Gefährlicher Gegner: %s (%s)	Enemigo peligroso: %s (%s)	Nemico pericoloso: %s (%s)	Inimigo perigoso: %s (%s)	
+healing potion	Heiltrank	poción de sanación	pozione di cura	poção de cura	
+bandage	Verband	venda	benda	bandagem	
+Before you go, you are missing: 	Bevor du losziehst, dir fehlt: 	Antes de irte, te falta: 	Prima di partire, ti manca: 	Antes de sair, falta: 	
+Survival: breath and fatigue	Überleben: Atem und Erschöpfung	Supervivencia: respiración y fatiga	Sopravvivenza: respiro e affaticamento	Sobrevivência: fôlego e fadiga	
+Alarm with 20 then 8 seconds left under water, or in deep water.	Alarm bei 20 und dann 8 Sekunden Restzeit unter Wasser oder in tiefem Gewässer.	Alarma cuando quedan 20 y luego 8 segundos bajo el agua o en aguas profundas.	Allarme quando restano 20 e poi 8 secondi sott'acqua o in acque profonde.	Alarme quando restam 20 e depois 8 segundos debaixo d'água ou em águas profundas.	
+Survival: dangerous enemy	Überleben: gefährlicher Gegner	Supervivencia: enemigo peligroso	Sopravvivenza: nemico pericoloso	Sobrevivência: inimigo perigoso	
+Warns when you target an elite or a monster at least 4 levels above you.	Warnt, wenn du eine Elite oder ein Monster mit mindestens 4 Stufen mehr anvisierst.	Avisa cuando seleccionas un élite o un monstruo al menos 4 niveles por encima.	Avvisa quando selezioni un élite o un mostro di almeno 4 livelli superiore.	Avisa quando você mira um elite ou um monstro pelo menos 4 níveis acima.	
+Survival: before you leave	Überleben: vor dem Aufbruch	Supervivencia: antes de salir	Sopravvivenza: prima di partire	Sobrevivência: antes de sair	
+When you leave a town or an inn, reminds you if you lack a healing potion or a bandage.	Beim Verlassen einer Stadt oder eines Gasthauses erinnert es dich, wenn Heiltrank oder Verband fehlen.	Al salir de una ciudad o posada, te recuerda si te falta una poción de sanación o una venda.	Quando lasci una città o una locanda, ti ricorda se ti manca una pozione di cura o una benda.	Ao sair de uma cidade ou estalagem, lembra se falta uma poção de cura ou uma bandagem.	
+Bar: hearthstone	Leiste: Ruhestein	Barra: piedra de hogar	Barra: pietra del ritorno	Barra: pedra de regresso	
+Adds your hearthstone to the bar, with its cooldown.	Fügt deinen Ruhestein mit Abklingzeit zur Leiste hinzu.	Añade tu piedra de hogar a la barra, con su reutilización.	Aggiunge la tua pietra del ritorno alla barra, con il suo recupero.	Adiciona sua pedra de regresso à barra, com a recarga.	

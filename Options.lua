@@ -2017,6 +2017,19 @@ local function BuildOptions()
     Stepper(p, "Sors de là : vie perdue en 2 s", "Get out: health lost in 2 s", function() return DB.danger.drop end, function(v) DB.danger.drop = v end, 5, 5, 50,
         "Le pourcentage de vie perdu en 2 secondes, à l'arrêt, qui déclenche l'alarme.", "The share of health lost in 2 seconds, standing still, that sets off the alarm.", "%d %%")
     Action(p, "Essayer l'alarme", "Try the alarm", function() CQ.DangerTest() end, "Fait sonner l'alarme une fois.", "Sounds the alarm once.", true)
+    Heading(p, "Survie", "Survival")
+    Toggle(p, "Survie : respiration et fatigue", "Survival: breath and fatigue", function() return DB.surv.breath end,
+        function(v) DB.surv.breath = v end,
+        "Alarme quand il reste 20 puis 8 secondes sous l'eau, ou en eaux profondes.",
+        "Alarm with 20 then 8 seconds left under water, or in deep water.")
+    Toggle(p, "Survie : ennemi dangereux", "Survival: dangerous enemy", function() return DB.surv.foe end,
+        function(v) DB.surv.foe = v end,
+        "Avertit quand tu cibles un élite ou un monstre d'au moins 4 niveaux de plus que toi.",
+        "Warns when you target an elite or a monster at least 4 levels above you.")
+    Toggle(p, "Survie : avant de partir", "Survival: before you leave", function() return DB.surv.town end,
+        function(v) DB.surv.town = v end,
+        "En quittant une ville ou une auberge, rappelle s'il te manque une potion de soins ou un bandage.",
+        "When you leave a town or an inn, reminds you if you lack a healing potion or a bandage.")
 
     ---------------------------------------------------------------- Consommables et métiers
     p = NewPage("conso", "Consommables et métiers", "Consumables and crafting", "Barre des consommables, macro manger / boire, et ce que valent tes objets (prix, profit, désenchantement).",
@@ -2029,6 +2042,8 @@ local function BuildOptions()
         "The « eat / drink » macro on your cursor: drop it on an action bar.")
     Toggle(p, "Mage : boutons d'invocation", "Mage: conjure buttons", function() return DB.cons.mage end, function(v) DB.cons.mage = v; CQ.UpdateConsBar() end,
         "Ajoute Invocation d'eau et de nourriture (plus haut rang connu) à la barre.", "Adds Conjure Water and Food (highest known rank) to the bar.")
+    Toggle(p, "Barre : pierre de foyer", "Bar: hearthstone", function() return DB.cons.hearth end, function(v) DB.cons.hearth = v; CQ.UpdateConsBar() end,
+        "Ajoute ta pierre de foyer à la barre, avec sa recharge.", "Adds your hearthstone to the bar, with its cooldown.")
     Heading(p, "Barre d'actions et métiers", "Action bar and professions")
     Helper(p, "stock", "Mage : réserves à refaire", "Mage: supplies to conjure",
         "Eau, nourriture, gemmes : des icônes à cliquer au lieu du message.", "Water, food, gems: icons to click instead of the message.")

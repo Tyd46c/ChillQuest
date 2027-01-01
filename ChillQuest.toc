@@ -57,6 +57,7 @@ Loot.lua
 Pet.lua
 QuestItemTip.lua
 Danger.lua
+Survival.lua
 Plates.lua
 UsedIn.lua
 Consumables.lua
