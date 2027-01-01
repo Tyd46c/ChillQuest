@@ -52,6 +52,7 @@ local function Save()
     if not (DB and DB.alts.on) then return end
     local rec = Me()
     rec.bags = Count(MyBags())
+    if GetMoney then rec.money = GetMoney() end
     if bankOpen and CQ.BankBags then rec.bank = Count(CQ.BankBags()) end
     -- la banque de compte (commune à tous) : retenue à chaque visite, pour la retrouver loin du banquier
     if bankOpen and CQ.AccountBags then
@@ -81,6 +82,22 @@ local function Owners(id, me)
     return out
 end
 CQ.AltsOwners = Owners
+
+-- l'or de chaque personnage (01/01) : { { name, class, money }, ... } du plus riche au moins riche, et le total
+local function Gold()
+    local out, total = {}, 0
+    local realm = GetRealmName and GetRealmName() or ""
+    for key, rec in pairs(DB and DB.alts.chars or {}) do
+        if type(rec) == "table" and rec.money then
+            local name = key:gsub("%-" .. realm:gsub("%p", "%%%0") .. "$", "")
+            out[#out + 1] = { name = name, class = rec.class, money = rec.money }
+            total = total + rec.money
+        end
+    end
+    table.sort(out, function(a, b) if a.money ~= b.money then return a.money > b.money end return a.name < b.name end)
+    return out, total
+end
+CQ.AltsGold = Gold
 
 -- recherche dans ce qui est retenu (21/12) : combien d'objets dont le nom contient le texte, dans
 -- ma banque et dans la banque de compte -> bank, warband
@@ -118,6 +135,17 @@ local function Detail(o)
         or ("  |cff999999(" .. parts[1] .. ")|r"))
 end
 CQ.AltsDetail = Detail
+
+CQ.AltsGoldTip = function(tip)
+    if not (DB and DB.alts.on) then return end
+    CQ.AltsSave()
+    local list, total = Gold()
+    tip:AddLine(T("Or de tes personnages", "Your characters' gold"), 1, 0.82, 0)
+    for _, o in ipairs(list) do
+        tip:AddDoubleLine(ClassColor(o.class) .. o.name .. "|r", CQ.Money(o.money), 1, 1, 1, 1, 1, 1)
+    end
+    if #list > 1 then tip:AddDoubleLine(T("Total", "Total"), CQ.Money(total), 1, 0.82, 0, 1, 1, 1) end
+end
 
 local function AddLines(tip, data)
     if not (DB and DB.alts.on) or Deferred() then return end
@@ -162,7 +190,7 @@ local function Soon()
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED" }) do
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_MONEY" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", CQ.Auto(function(_, event)

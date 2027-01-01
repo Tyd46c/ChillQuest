@@ -371,6 +371,9 @@ local MODULES = {
       "Dans le panneau des composants : ce que coûtent les composants à l'hôtel des ventes, ce que vaut l'objet fabriqué, et le gain ou la perte. Il faut d'abord regarder les prix à l'hôtel des ventes.",
       "In the reagents panel: what the reagents cost at the auction house, what the crafted item is worth, and the profit or loss. Look at the auction house prices first.",
       function() return DB.ah.profit ~= false end, function(v) DB.ah.profit = v; safe("recettes", CQ.RenderRecipePanel) end, id = "profit" },
+    { "Enchères dépassées", "Undercut auctions", "Te prévient quand quelqu'un vend moins cher que toi. Ouvre tes enchères, puis cherche l'objet.",
+      "Tells you when someone sells cheaper than you. Open your auctions, then search for the item.",
+      function() return DB.ah.under ~= false end, function(v) DB.ah.under = v end, id = "under" },
     { "Caractéristiques (horloge)", "Stats (clock)",
       "Au survol de l'horloge : tes chances de critique et de toucher, ta puissance d'attaque ou des sorts, esquive, parade, blocage, armure, mana par seconde.",
       "Hovering the clock: your crit and hit chances, your attack or spell power, dodge, parry, block, armor, mana per second.",
@@ -2272,6 +2275,7 @@ local function BuildOptions()
     Mod(p, "sellprice")
     Mod(p, "ah")
     Mod(p, "profit")
+    Mod(p, "under")
     Mod(p, "detip")
 
 

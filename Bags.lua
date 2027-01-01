@@ -331,6 +331,16 @@ local buttons = main.buttons        -- buttons[sac][case] (les sacs ; la banque 
 win.money = win:CreateFontString(nil, "OVERLAY")
 win.money:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 win.money:SetPoint("BOTTOMRIGHT", -PAD - 12, 10)
+win.moneyHit = CreateFrame("Frame", "ChillQuestBagsGold", win)
+win.moneyHit:SetAllPoints(win.money)
+win.moneyHit:EnableMouse(true)
+win.moneyHit:SetScript("OnEnter", function(self)
+    if not CQ.AltsGoldTip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+    CQ.AltsGoldTip(GameTooltip)
+    GameTooltip:Show()
+end)
+win.moneyHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 local function BagParent(v, bag)
     local p = v.parents[bag]

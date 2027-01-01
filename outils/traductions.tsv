@@ -2583,3 +2583,9 @@ Alert when you pick up a unique item you can use; the bags file it with quest it
 |cff66ccffBags|r: quest items better sorted.	|cff66ccffTaschen|r: Questgegenstände besser einsortiert.	|cff66ccffBolsas|r: objetos de misión mejor ordenados.	|cff66ccffBorse|r: oggetti di missione ordinati meglio.	|cff66ccffBolsas|r: itens de missão mais bem organizados.	
 |cff66ccffSpecial item|r: ChillQuest tells you to keep it.	|cff66ccffBesonderer Gegenstand|r: ChillQuest rät, ihn zu behalten.	|cff66ccffObjeto especial|r: ChillQuest te dice que lo guardes.	|cff66ccffOggetto speciale|r: ChillQuest ti dice di tenerlo.	|cff66ccffItem especial|r: o ChillQuest avisa para guardar.	
 |cff66ccffHearthstone|r in the consumables bar.	|cff66ccffRuhestein|r in der Verbrauchsgüterleiste.	|cff66ccffPiedra de hogar|r en la barra de consumibles.	|cff66ccffPietra del ritorno|r nella barra dei consumabili.	|cff66ccffPedra de regresso|r na barra de consumíveis.	
+Someone is selling cheaper than you: %s (%s, you %s).	Jemand verkauft günstiger als du: %s (%s, du %s).	Alguien vende más barato que tú: %s (%s, tú %s).	Qualcuno vende a meno di te: %s (%s, tu %s).	Alguém vende mais barato que tu: %s (%s, tu %s).	
+Your characters' gold	Gold deiner Charaktere	Oro de tus personajes	Oro dei tuoi personaggi	Ouro das tuas personagens	
+Total	Gesamt	Total	Totale	Total	
+Loot: %s	Beute: %s	Botín: %s	Bottino: %s	Saque: %s	
+Undercut auctions	Unterbotene Auktionen	Subastas superadas	Aste battute sul prezzo	Leilões ultrapassados	
+Tells you when someone sells cheaper than you. Open your auctions, then search for the item.	Meldet, wenn jemand günstiger verkauft als du. Öffne deine Auktionen und suche dann den Gegenstand.	Te avisa cuando alguien vende más barato que tú. Abre tus subastas y luego busca el objeto.	Ti avvisa quando qualcuno vende a meno di te. Apri le tue aste, poi cerca l'oggetto.	Avisa quando alguém vende mais barato que tu. Abre os teus leilões e depois procura o item.	

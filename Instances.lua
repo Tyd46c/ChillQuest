@@ -50,6 +50,25 @@ local function XPGain()
 end
 On("PLAYER_XP_UPDATE", function() if run then safe("donjons", XPGain) end end)
 
+-- ce que j'ai ramassé de vert ou mieux pendant le passage (01/01)
+local function MyLoot(msg)
+    if not (run and type(msg) == "string" and CQ.Plain(msg)) then return end
+    local got = false
+    for _, f in ipairs({ LOOT_ITEM_SELF or "You receive loot: %s.", LOOT_ITEM_PUSHED_SELF or "You receive item: %s.",
+        LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d.", LOOT_ITEM_PUSHED_SELF_MULTIPLE or "You receive item: %sx%d." }) do
+        local start = f:match("^(.-)%%s")
+        if start and start ~= "" and msg:sub(1, #start) == start then got = true break end
+    end
+    local link = got and msg:match("|c.-|Hitem:.-|h|r")
+    if not link then return end
+    local quality = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(link)
+    if not quality and GetItemInfo then quality = select(3, GetItemInfo(link)) end
+    if (quality or 0) < 2 then return end
+    run.loot = run.loot or {}
+    run.loot[#run.loot + 1] = link
+end
+On("CHAT_MSG_LOOT", function(msg) if run then safe("donjons", MyLoot, msg) end end)
+
 local function EndRun()
     if not run then return end
     local dur = time() - run.start
@@ -60,6 +79,11 @@ local function EndRun()
     if dur < 60 then return end
     Print(string.format(T("Fin de %s : %s, %s%s, %d XP.", "End of %s: %s, %s%s, %d XP."), r.name, CQ.FmtDur(dur),
         money < 0 and "-" or "+", CQ.Money(math.abs(money)), xp))
+    if r.loot then
+        local shown = table.concat(r.loot, " ", 1, math.min(#r.loot, 5))
+        if #r.loot > 5 then shown = shown .. " +" .. (#r.loot - 5) end
+        Print(string.format(T("Butin : %s", "Loot: %s"), shown))
+    end
 end
 
 local function Enter(name)

@@ -14,6 +14,59 @@ CQ.UseDB(function(db) DB = db end)
 local function Enabled() return DB and DB.ah and DB.ah.on end
 local function Now() return (time and time()) or 0 end
 
+-- « quelqu'un vend moins cher que toi » (demandé le 01/01) : mes prix, lus dans « mes enchères » ; un prix
+-- vu sous le mien (récent : moins d'une heure) est annoncé une fois. Les objets à équiper sont laissés de
+-- côté : le même numéro couvre des objets différents (« de l'Aigle », « de l'Ours »...).
+local mine, told = {}, {}
+
+local function Under(id)
+    local my = mine[id]
+    local e = my and DB and DB.ah and DB.ah.prices and DB.ah.prices[id]
+    if not (e and DB.ah.under ~= false and Now() - (e.t or 0) < 3600 and e.p < my) then return end
+    if told[id] == e.p then return end
+    told[id] = e.p
+    local name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id))
+        or (GetItemInfo and GetItemInfo(id)) or ("#" .. id)
+    CQ.Notify(string.format(T("Quelqu'un vend moins cher que toi : %s (%s, toi %s).",
+        "Someone is selling cheaper than you: %s (%s, you %s)."), name, CQ.Money(e.p), CQ.Money(my)))
+end
+
+local function Wearable(id)
+    local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local loc = fn and select(4, fn(id))
+    return type(loc) == "string" and loc ~= "" and loc ~= "INVTYPE_NON_EQUIP_IGNORE" and loc ~= "INVTYPE_NON_EQUIP"
+end
+
+local function Mine(id, unit)
+    id, unit = tonumber(id), tonumber(unit)
+    if not (id and unit and unit > 0) or Wearable(id) then return end
+    unit = math.floor(unit + 0.5)
+    if not mine[id] or unit < mine[id] then mine[id] = unit end
+end
+
+local function ReadOwned()
+    local A = C_AuctionHouse
+    if not (A and A.GetOwnedAuctions) then return end
+    mine = {}
+    for _, a in ipairs(A.GetOwnedAuctions() or {}) do
+        -- status 0 : encore en vente ; buyoutAmount : le prix à l'unité
+        if type(a) == "table" and a.itemKey and (a.status or 0) == 0 and CQ.Plain(a.buyoutAmount) then
+            Mine(a.itemKey.itemID, a.buyoutAmount)
+        end
+    end
+    for id in pairs(mine) do Under(id) end
+end
+
+local function ReadOwnedClassic()
+    if not (GetNumAuctionItems and GetAuctionItemInfo) then return end
+    mine = {}
+    for i = 1, GetNumAuctionItems("owner") or 0 do
+        local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, sold, id = GetAuctionItemInfo("owner", i)
+        if id and buyout and buyout > 0 and sold ~= 1 then Mine(id, buyout / math.max(1, count or 1)) end
+    end
+    for id in pairs(mine) do Under(id) end
+end
+
 local function Note(id, unit)
     id, unit = tonumber(id), tonumber(unit)
     if not (id and unit and unit > 0) then return end
@@ -22,6 +75,7 @@ local function Note(id, unit)
     -- même scan (moins de 2 min) : on garde le plus bas ; sinon le nouveau prix remplace l'ancien
     if old and Now() - (old.t or 0) < 120 and old.p <= unit then return end
     DB.ah.prices[id] = { p = math.floor(unit + 0.5), t = Now() }
+    Under(id)
 end
 CQ.AHNote = Note
 
@@ -69,6 +123,9 @@ end
 On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id) if Enabled() then safe("hôtel des ventes", ReadCommodity, id) end end)
 On("ITEM_SEARCH_RESULTS_UPDATED", function(key) if Enabled() then safe("hôtel des ventes", ReadItem, key) end end)
 On("AUCTION_ITEM_LIST_UPDATE", function() if Enabled() then safe("hôtel des ventes", ReadClassic) end end)
+
+On("OWNED_AUCTIONS_UPDATED", function() if Enabled() then safe("mes enchères", ReadOwned) end end)
+On("AUCTION_OWNED_LIST_UPDATE", function() if Enabled() then safe("mes enchères", ReadOwnedClassic) end end)
 
 ------------------------------------------------------------------ ouvert / fermé
 CQ.ahOpen = false

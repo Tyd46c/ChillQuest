@@ -9078,6 +9078,48 @@ class Survie(Base):
         self.sans_erreur()
 
 
+class TroisIdeesDuSoir(Base):
+    """Demandé le 01/01 : enchères dépassées, or de tous les personnages, butin du donjon."""
+
+    def test_enchere_depassee(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.said = '' SIM.ns.Notify = function(m) SIM.said = SIM.said .. m end")
+        self.jeu.run("""C_AuctionHouse = C_AuctionHouse or {}
+            C_AuctionHouse.GetOwnedAuctions = function() return { { itemKey = { itemID = 2589 }, buyoutAmount = 100, status = 0 } } end""")
+        self.jeu.sim.fire("OWNED_AUCTIONS_UPDATED")
+        self.assertEqual(self.jeu.eval("SIM.said"), "")
+        self.jeu.run("SIM.ns.AHNote(2589, 100)")
+        self.assertEqual(self.jeu.eval("SIM.said"), "")              # mon propre prix
+        self.jeu.sim.advance(200)
+        self.jeu.run("SIM.ns.AHNote(2589, 90)")
+        self.assertIn("moins cher que toi", self.jeu.eval("SIM.said"))
+        self.jeu.run("SIM.said = '' SIM.ns.AHNote(2589, 90)")
+        self.assertEqual(self.jeu.eval("SIM.said"), "")              # une seule fois
+        self.sans_erreur()
+
+    def test_or_des_personnages(self):
+        self.jeu.connexion()
+        self.jeu.run("ChillQuestDB.alts.chars['Autre-'] = { class = 'MAGE', money = 500, bags = {}, bank = {} }")
+        self.jeu.run("GetMoney = function() return 200 end SIM.ns.AltsSave()")
+        self.assertEqual(self.jeu.eval("select(2, SIM.ns.AltsGold())"), 700)
+        self.assertEqual(self.jeu.eval("SIM.ns.AltsGold()[1].name"), "Autre")
+        self.jeu.run("ChillQuestBagsGold:GetScript('OnEnter')(ChillQuestBagsGold)")
+        self.sans_erreur()
+
+    def test_butin_du_donjon(self):
+        self.jeu.connexion()
+        self.jeu.run("SIM.printed = {}")
+        self.jeu.run("IsInInstance = function() return true, 'party' end GetInstanceInfo = function() return 'Mortemines' end")
+        self.jeu.run("C_Item = C_Item or {} C_Item.GetItemQualityByID = function() return 3 end")
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD")
+        self.jeu.sim.fire("CHAT_MSG_LOOT", "Vous recevez le butin : |cff0070dd|Hitem:5191|h[Cruel Barb]|h|r.")
+        self.jeu.sim.advance(120)
+        self.jeu.run("IsInInstance = function() return false end")
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD")
+        self.assertIn("Cruel Barb", self.jeu.eval("table.concat(SIM.printed, ' ')"))
+        self.sans_erreur()
+
+
 class ObjetSpecial(Base):
     """Demandé le 01/01 (la massette fânécorce) : un objet unique à utiliser est annoncé."""
 
