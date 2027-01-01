@@ -6,25 +6,23 @@ local T, safe, On = CQ.T, CQ.safe, CQ.On
 local DB
 CQ.UseDB(function(db) DB = db end)
 
-local NEWS_VERSION = "1.16.0"      -- à changer avec les textes ci-dessous à chaque version
+local NEWS_VERSION = "1.17.0"      -- à changer avec les textes ci-dessous à chaque version
 
 -- { page des réglages ouverte au clic (nil : aucune), icône, texte }
 local PAGES = {
     news = {
-        { "bags", "INV_Misc_Bag_08", function() return T("|cff66ccffSacs|r : groupe « Nouveaux », places vides en une case, tes groupes.",
-            "|cff66ccffBags|r: « New » group, free slots as one, your own groups.") end },
-        { "conso", "Ability_Mount_Gryphon_01", function() return T("|cff66ccffTrajets|r : barre de vol réparée, bateaux chronométrés, mini-jeux.",
-            "|cff66ccffTrips|r: flight bar fixed, boats timed, mini-games.") end },
-        { "group", "Ability_DualWield", function() return T("|cff66ccffCombat|r sans tes buffs : une alerte.",
-            "|cff66ccffCombat|r without your buffs: an alert.") end },
-        { "conso", "Spell_Frost_FrostBolt02", function() return T("|cff66ccffSort gratuit|r en grand, et |cff66ccffennemi en vue|r.",
-            "|cff66ccffFree spell|r shown big, and |cff66ccffenemy nearby|r.") end },
-        { "ui", "INV_Misc_Map_01", function() return T("|cff66ccffCarte|r : pêche et donjons au survol d'une zone.",
-            "|cff66ccffMap|r: fishing and dungeons when you hover a zone.") end },
-        { "chat", "INV_Letter_01", function() return T("|cff66ccffTchat|r : flèche haut pour renvoyer un message.",
-            "|cff66ccffChat|r: up arrow to send a message again.") end },
-        { "clock", "INV_Misc_PocketWatch_01", function() return T("|cff66ccffHorloge|r refaite, avec le compteur de récolte.",
-            "New |cff66ccffclock|r, with the gathering counter.") end },
+        { "bags", "INV_Misc_Bag_08", function() return T("|cff66ccffBanque|r : clic droit sur un sac pour le vider ; achat réparé.",
+            "|cff66ccffBank|r: right-click a bag to empty it; buying fixed.") end },
+        { "clock", "INV_Misc_PocketWatch_01", function() return T("|cff66ccffHorloge|r détachable en blocs, taille et transparence réglables.",
+            "|cff66ccffClock|r splits into blocks, adjustable size and transparency.") end },
+        { "group", "Ability_DualWield", function() return T("|cff66ccffAggro|r : alerte quand un monstre est sur toi.",
+            "|cff66ccffAggro|r: an alert when a monster is on you.") end },
+        { "quests", "INV_Misc_Note_01", function() return T("|cff66ccffSuivi des quêtes|r : largeur au coin, taille à la molette.",
+            "|cff66ccffQuest tracker|r: drag its corner for width, mouse wheel for size.") end },
+        { "chat", "INV_Letter_01", function() return T("|cff66ccffTchat|r : bulle au survol des objets, adresse Wowhead à copier.",
+            "|cff66ccffChat|r: hover an item for its tooltip, Wowhead address to copy.") end },
+        { "general", "INV_Misc_Gear_01", function() return T("|cff66ccffAimant|r entre les cadres ; bordure au choix par fenêtre.",
+            "|cff66ccffMagnet|r between frames; one border style per window.") end },
     },
     guide = {
         { "general", "INV_Misc_Gear_01", function() return T("|cff66ccffRéglages|r : la roue dentée de l'horloge ou la minicarte.",

@@ -1,0 +1,20 @@
+**Corrigé**
+- Banque : acheter un emplacement de sac n'est plus bloqué par le jeu.
+- Plus de fausse alerte de buff quand un effet plus fort est déjà actif.
+- Fonds des fenêtres enfin bien visibles.
+
+**Horloge et fenêtres**
+- Les lignes et les boutons de l'horloge se détachent ; taille réglable au coin, transparence par curseur.
+- Bordure animée au choix pour chaque fenêtre.
+- Aimant entre les cadres (désactivable).
+
+**Combat et quêtes**
+- Alerte quand un monstre est sur toi (en groupe).
+- Suivi des quêtes : largeur au coin, taille à la molette.
+
+**Banque et tchat**
+- Clic droit sur un sac de banque pour le vider, puis le changer.
+- Bulle au survol des objets, sorts et quêtes du tchat ; adresse Wowhead à copier.
+
+**Et aussi**
+- Bouton vers Hybris Guild Manager s'il est installé.

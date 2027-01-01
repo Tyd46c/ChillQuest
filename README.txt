@@ -204,6 +204,11 @@ WHAT THE ADDON DOES
     reagent restock, "Train all".
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
+- New in 1.17.0:
+    Alert when a monster is on you (in a group); clock that splits and resizes; magnet between
+    frames; animated border per window; resizable quest tracker; tooltip on chat links and
+    Wowhead address; bank: right-click a bag to empty it, slot purchase fixed; Hybris Guild
+    Manager button; fewer false buff alerts.
 - New in 1.16.0:
     "Getting started" and "What's new" window; new clock that fades without the mouse; window
     backgrounds and animated edges of your choice; bags: "New" and your own groups; boats timed

@@ -219,6 +219,11 @@ CE QUE FAIT L'ADDON
     sur la carte, composants rachetés, « Tout apprendre ».
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
+- Nouveau en 1.17.0 :
+    Alerte quand un monstre est sur toi (en groupe) ; horloge détachable et redimensionnable ;
+    aimant entre les cadres ; bordure animée par fenêtre ; suivi des quêtes redimensionnable ;
+    bulle au survol des liens du tchat et adresse Wowhead ; banque : vider un sac au clic droit,
+    achat d'un emplacement réparé ; bouton Hybris Guild Manager ; moins de fausses alertes de buff.
 - Nouveau en 1.16.0 :
     Fenêtre « Premiers pas » et « Nouveautés » ; horloge refaite, discrète sans la souris ; fonds et
     bords animés au choix ; sacs : « Nouveaux » et tes propres groupes ; bateaux chronométrés et
