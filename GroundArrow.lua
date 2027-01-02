@@ -37,6 +37,13 @@ end
 ground.arrow = ground:CreateTexture(nil, "ARTWORK")
 ground.dist = ground:CreateFontString(nil, "OVERLAY")
 ground.dist:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+-- (02/01) ombre portée : la même chose en noir, un peu décalée, dessous ; on la voit mieux sur sol clair
+ground.dist:SetShadowOffset(2, -2)
+ground.dist:SetShadowColor(0, 0, 0, 1)
+ground.shade = ground:CreateTexture(nil, "ARTWORK", nil, -2)
+ground.shade:SetVertexColor(0, 0, 0, 0.55)
+ground.shades = {}
+for i = 1, GROUND_DOTS do ground.shades[i] = ground:CreateTexture(nil, "BACKGROUND", nil, -8) end
 -- demandé le 24/12 : les lettres N, O, S, E autour du cercle (elles tournent avec le personnage)
 ground.letters = {}
 for i, l in ipairs({ { "N", "N" }, { "O", "W" }, { "S", "S" }, { "E", "E" } }) do
@@ -181,6 +188,9 @@ end
 local anchorFixed, anchorX, anchorY          -- ancrage du cadre
 local arrowA, arrowR, arrowK                 -- angle et taille de la flèche
 local distText, distY                        -- texte de distance et sa hauteur
+local blinkPhase, blinkAt, blinkShine, blinkStyle = 0, nil, nil, nil      -- le clignotement de la flèche
+local arrowW, arrowH                         -- sa taille normale (elle grossit un peu en approchant)
+local groundF = 1                            -- zoom du dernier dessin (pour l'ancre)
 
 local function ForgetDrawn()
     anchorFixed, anchorX, anchorY, arrowA, arrowR, arrowK, distText, distY = nil, nil, nil, nil, nil, nil, nil, nil
@@ -223,7 +233,10 @@ local function UpdateGround()
     local R = (fixed and (af.fsize or 34) or (af.size or 46)) * f
     if not groundDragging then                         -- pendant un glisser, c'est la souris qui place le cadre
         local ax, ay
-        if fixed then ax, ay = af.fx or 0, af.fy or 190 else ax, ay = 0, (af.y or -62) * f end
+        groundF = f
+        if fixed then ax, ay = af.fx or 0, af.fy or 190 else ax, ay = (af.x or 0) * f, (af.y or -62) * f end
+        local free = not (DB.clock and DB.clock.locked)          -- « Éléments verrouillés » : plus d'ancre
+        if ground.grip and ground.grip:IsShown() ~= free then ground.grip:SetShown(free) end
         if anchorFixed ~= fixed or anchorX ~= ax or anchorY ~= ay then
             anchorFixed, anchorX, anchorY = fixed, ax, ay
             ground:ClearAllPoints()
@@ -254,6 +267,7 @@ local function UpdateGround()
         for i, t in ipairs(ground.dots) do
             local th = (i - 1) / GROUND_DOTS * 2 * math.pi
             t:SetShown(show and not (half and math.cos(th) < -0.1))
+            ground.shades[i]:SetShown(show and not (half and math.cos(th) < -0.1))
             local back = fixed and 0 or (math.cos(th) + 1) / 2   -- 1 = fond de l'anneau (loin), 0 = devant
             if moved then
                 local s = (2.8 - back) * f
@@ -261,6 +275,11 @@ local function UpdateGround()
                 t:ClearAllPoints()
                 local m = Shape(th)
                 t:SetPoint("CENTER", ground, "CENTER", R * m * math.sin(th), R * m * K * math.cos(th))
+                local sh = ground.shades[i]
+                sh:SetSize(fixed and s * 1.2 or s * 1.5, fixed and s * 1.2 or s)
+                sh:SetColorTexture(0, 0, 0, 0.6)
+                sh:ClearAllPoints()
+                sh:SetPoint("CENTER", t, "CENTER", 1.5, -1.5)
             end
             if arrived then
                 t:SetColorTexture(0.35, 1, 0.35, (0.95 - 0.4 * back) * pulse)
@@ -300,6 +319,7 @@ local function UpdateGround()
     local txt
     if arrived then
         ground.arrow:Hide()
+        ground.shade:Hide()
         HideChevron()
         arrowA = nil
         txt = "|cff55ff55" .. T("Arrivé !", "Arrived!") .. "|r"
@@ -333,14 +353,30 @@ local function UpdateGround()
                 ground.arrow:SetRotation(0)
                 ground.arrow:SetSize(W, W * K)          -- flèche vue de dessus, aplatie comme le sol (boussole : pas aplatie)
                 ground.arrow:SetTexCoord(groundResolver(a))
+                ground.shade:SetTexture(GROUND_IMG)
+                ground.shade:SetRotation(0)
+                ground.shade:SetSize(W, W * K)
+                ground.shade:SetTexCoord(groundResolver(a))
+                arrowW, arrowH = W, W * K
             else
                 ground.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
                 ground.arrow:SetTexCoord(0, 1, 0, 1)
                 ground.arrow:SetSize(W * 0.6, W * 0.6)
                 ground.arrow:SetRotation(a)
+                ground.shade:SetTexture("Interface\\Minimap\\MinimapArrow")
+                ground.shade:SetTexCoord(0, 1, 0, 1)
+                ground.shade:SetSize(W * 0.6, W * 0.6)
+                ground.shade:SetRotation(a)
+                arrowW, arrowH = W * 0.6, W * 0.6
             end
+            if style == "chevron" then arrowW, arrowH = nil, nil end
+            blinkShine = nil                 -- taille remise : le clignotement la reprend
+            ground.shade:ClearAllPoints()
+            ground.shade:SetPoint("CENTER", ground.arrow, "CENTER", 3, -3)
         end
         if not ground.arrow:IsShown() then ground.arrow:Show() end
+        local cast = Choice("arrow")[1] ~= "chevron"
+        if ground.shade:IsShown() ~= cast then ground.shade:SetShown(cast) end
         local how = Choice("dist")[1]
         if demo then txt = "|cffffd100" .. T("Réglage", "Tuning") .. "|r"
         elseif how == "non" then txt = ""
@@ -351,6 +387,29 @@ local function UpdateGround()
                 local s = math.floor(dist / speed + 0.5)
                 txt = txt .. " - " .. (s < 60 and (s .. " s") or string.format("%d min %02d", math.floor(s / 60), s % 60))
             end
+        end
+    end
+    -- clignotement selon la distance (02/01) : à moins de 500 m, de plus en plus vite (1 à 4 fois par seconde)
+    local shine, grow = 1, 1
+    if not (arrived or demo) and af.blink ~= false then
+        local near = 1 - dist * 0.9144 / 500
+        if near > 0 then
+            local now = GetTime()
+            blinkPhase = (blinkPhase + math.min(0.2, now - (blinkAt or now)) * (1 + 3 * near)) % 1
+            blinkAt = now
+            local wave = math.cos(blinkPhase * 2 * math.pi)
+            shine = 0.775 + 0.225 * wave                 -- doux : jamais sous la moitié
+            grow = 1 + 0.2 * near + 0.06 * near * wave   -- un quart de plus au maximum
+        end
+    end
+    if shine ~= blinkShine or Choice("arrow")[1] ~= blinkStyle then
+        blinkShine, blinkStyle = shine, Choice("arrow")[1]
+        ground.arrow:SetAlpha(blinkStyle == "chevron" and 0 or shine)
+        ground.shade:SetAlpha(shine)
+        for _, d in ipairs(ground.chevron) do d:SetAlpha(shine) end
+        if arrowW then
+            ground.arrow:SetSize(arrowW * grow, arrowH * grow)
+            ground.shade:SetSize(arrowW * grow, arrowH * grow)
         end
     end
     if txt ~= distText then
@@ -374,18 +433,57 @@ ground:SetScript("OnDragStart", function(self)
     anchorFixed = nil                  -- le jeu déplace le cadre : il faudra le réancrer ensuite
     self:StartMoving()
 end)
-ground:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
+local function DropGround()
+    ground:StopMovingOrSizing()
     groundDragging = false
     anchorFixed = nil
-    local cx, cy = self:GetCenter()
-    local ux = UIParent:GetCenter()
-    if cx and cy and ux and DB and DB.arrowFeet then
-        DB.arrowFeet.fx = math.floor(cx - ux + 0.5)
-        DB.arrowFeet.fy = math.floor(cy + 0.5)
+    local cx, cy = ground:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    local af = DB and DB.arrowFeet
+    if cx and cy and ux and uy and af then
+        if af.mode == "fixe" then
+            af.fx, af.fy = math.floor(cx - ux + 0.5), math.floor(cy + 0.5)
+        else                                    -- au sol : l'écart au centre, au zoom de référence
+            af.x, af.y = math.floor((cx - ux) / groundF + 0.5), math.floor((cy - uy) / groundF + 0.5)
+        end
     end
     safe("fleche au sol", UpdateGround)
+end
+ground:SetScript("OnDragStop", DropGround)
+
+-- (02/01) une petite ancre discrète au coin, comme les autres cadres : on la tient, on déplace, on lâche
+local grip = CreateFrame("Button", nil, ground)
+ground.grip = grip
+grip:SetSize(14, 14)
+grip:SetPoint("CENTER", ground, "TOPRIGHT", 0, 0)
+grip.dot = grip:CreateTexture(nil, "OVERLAY")
+grip.dot:SetAllPoints()
+grip.dot:SetTexture("Interface\\CURSOR\\UI-Cursor-Move")
+grip:SetAlpha(0.35)
+grip:SetScript("OnMouseDown", function(_, button)
+    local af = DB and DB.arrowFeet
+    if not af then return end
+    if button == "RightButton" then                       -- place d'origine
+        if af.mode == "fixe" then af.fx, af.fy = nil, nil else af.x, af.y = nil, nil end
+        anchorFixed = nil
+        safe("fleche au sol", UpdateGround)
+        return
+    end
+    groundDragging = true
+    anchorFixed = nil
+    ground:StartMoving()
 end)
+grip:SetScript("OnMouseUp", function(_, button)
+    if button ~= "RightButton" and groundDragging then DropGround() end
+end)
+grip:SetScript("OnHide", function() if groundDragging then DropGround() end end)
+grip:SetScript("OnEnter", function(self)
+    self:SetAlpha(1)
+    CQ.Tip(self, T("Maintiens le clic pour déplacer", "Hold the click to move"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Clic droit : place d'origine", "Right-click: original place"), 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end)
+grip:SetScript("OnLeave", function(self) self:SetAlpha(0.35) GameTooltip:Hide() end)
 
 -- le moteur de la flèche : ~33 fois par seconde, seulement quand la flèche est allumée (caché sinon :
 -- le jeu n'appelle pas OnUpdate d'un cadre caché, la flèche éteinte ne coûte donc rien)
@@ -435,8 +533,9 @@ local function TuneGround(vy, vs, reset)
     else
         local f = af.on and GroundZoomFactor() or 1
         if reset then
-            af.y, af.size = d.y, d.size
+            af.y, af.size, af.x = d.y, d.size, nil
         else
+            af.x = af.x and math.floor(af.x * f + 0.5)       -- le zoom de référence change : la largeur aussi
             af.y = math.floor((af.y or -62) * f + 0.5) + vy * STEP
             af.size = math.max(20, math.min(120, math.floor((af.size or 46) * f + 0.5) + vs * STEP))
         end

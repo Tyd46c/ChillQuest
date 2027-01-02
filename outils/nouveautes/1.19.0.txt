@@ -2,5 +2,14 @@
 - Hôtel des ventes : ChillQuest te prévient quand quelqu'un vend moins cher que toi. Ouvre tes enchères, puis cherche l'objet.
 - Or de tous tes personnages : survole ton or, en bas des sacs. Chaque personnage apparaît après une connexion.
 - Fin de donjon : le bilan montre aussi le butin vert ou mieux.
+- Fenêtres et liste de quêtes : un curseur sur le bord droit (au survol) règle leur visibilité sans la souris.
+- Astuce du jour à la connexion, une fonction à la fois (désactivable).
+- Vols : la durée dès le premier vol. Les durées viennent d'InFlight Taxi Timer (licence MIT).
+- Boussole : elle clignote et grossit un peu en approchant, a une ombre portée et une ancre pour la déplacer.
+- Nouvelle allure : bandeau de titre sur les fenêtres, catégories des sacs et pages d'options plus lisibles.
+
+**Corrigé**
+- « Ennemi dangereux » désactivé : plus d'alerte de loin non plus.
+- Les réglages à nombre entier n'affichent plus de décimales.
 
 L'alerte des enchères se désactive dans les options.

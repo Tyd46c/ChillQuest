@@ -205,6 +205,8 @@ WHAT THE ADDON DOES
     Other classes (only tested outside the game): shaman totems, warlock demon and stones,
     warrior Battle Shout, paladin aura.
 - New in 1.19.0:
+     Visibility slider on windows; tip of the day; flight times; compass that blinks as you
+     get close and moves by its anchor.
     Alert when someone sells cheaper than you at the auction house; gold of all your characters
     when hovering the gold in your bags; loot in the end-of-dungeon summary.
 - New in 1.18.0:
@@ -373,6 +375,8 @@ To compute the fingerprint of your zip:
 LICENSE
 -------
 MIT license (see LICENSE.txt) - (c) 2026 Tyd46c (Frederic).
+Flight times (FlightData.lua) come from the InFlight Taxi Timer addon
+(c) TotalPackage, Deranjata, LudiusMaximus - MIT license, included in the file.
 
 
 IDEAS AND BUGS

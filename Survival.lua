@@ -66,10 +66,11 @@ local lastFar
 -- far : vu de loin, par sa barre de vie (les rares sont déjà annoncés par Rares.lua)
 local function Look(unit, far)
     if not (DB and unit) then return end
+    if DB.surv.foe == false then return end      -- « ennemi dangereux » coupé : de loin aussi (02/01)
     if far then
         if DB.surv.near == false or Read(IsInInstance) or Read(UnitOnTaxi, "player") then return end
         if lastFar and GetTime() - lastFar < CALM then return end
-    elseif DB.surv.foe == false then return end
+    end
     if not Read(UnitCanAttack, "player", unit) or Read(UnitIsPlayer, unit) then return end
     if Read(UnitIsDead, unit) then return end
     local mine, level = Read(UnitLevel, "player"), Read(UnitLevel, unit)

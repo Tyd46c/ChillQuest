@@ -52,6 +52,48 @@ local function NodeName(i)
     return ok and n or nil
 end
 
+-- trajet jamais fait (02/01) : sa longueur sur la carte des vols, multipliée par l'allure mesurée sur tes
+-- propres vols (secondes par unité de carte, une par continent). Aucune table de durées recopiée.
+local function Continent()
+    local ok, id = pcall(function() return select(8, GetInstanceInfo()) end)
+    return ok and id or "?"
+end
+local function Dist(x1, y1, x2, y2)
+    if not (x1 and y1 and x2 and y2) then return end
+    return math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+end
+-- la longueur : étape par étape si le jeu les donne, sinon à vol d'oiseau
+local function Length(i, current)
+    local ok, total = pcall(function()
+        local sum = 0
+        for r = 1, GetNumRoutes(i) do
+            sum = sum + Dist(TaxiGetSrcX(i, r), TaxiGetSrcY(i, r), TaxiGetDestX(i, r), TaxiGetDestY(i, r))
+        end
+        return sum
+    end)
+    if ok and total and total > 0 then return total end
+    ok, total = pcall(function()
+        local x1, y1 = TaxiNodePosition(current)
+        local x2, y2 = TaxiNodePosition(i)
+        return Dist(x1, y1, x2, y2)
+    end)
+    if ok and total and total > 0 then return total end
+end
+local function Pace() DB.flightPace = DB.flightPace or {} return DB.flightPace end
+
+-- durée connue d'avance (FlightData.lua, repris d'InFlight, licence MIT) : par les numéros des points de vol
+local function Known(current, i)
+    local ok, secs = pcall(function()
+        local from, to
+        for _, n in ipairs(C_TaxiMap.GetAllTaxiNodes(GetTaxiMapID())) do
+            if n.slotIndex == current then from = n.nodeID end
+            if n.slotIndex == i then to = n.nodeID end
+        end
+        return CQ.FlightData[UnitFactionGroup("player")][from][to]
+    end)
+    if ok then return secs end
+end
+
 -- le vol demandé : d'où (le point de vol où tu es) et vers où
 local hooked = false
 local function HookTaxi()
@@ -59,12 +101,13 @@ local function HookTaxi()
     hooked = true
     hooksecurefunc("TakeTaxiNode", function(i)
         if not (DB and DB.flight ~= false) then return end
-        local from
+        local from, current
         for k = 1, (NumTaxiNodes and NumTaxiNodes() or 0) do
             local ok, kind = pcall(TaxiNodeGetType, k)
-            if ok and kind == "CURRENT" then from = NodeName(k) break end
+            if ok and kind == "CURRENT" then from, current = NodeName(k), k break end
         end
-        pending = { from = from or "?", to = NodeName(i) or "?", at = GetTime() }
+        pending = { from = from or "?", to = NodeName(i) or "?", at = GetTime(),
+            len = Length(i, current), cont = Continent(), known = Known(current, i) }
         motor:SetScript("OnUpdate", bar.Tick)
     end)
 end
@@ -81,6 +124,12 @@ function bar.Tick(_, dt)
     if pending and onTaxi then                                     -- décollage
         local key = pending.from .. " > " .. pending.to
         flight = { key = key, to = pending.to, start = GetTime(), dur = Times()[key] }
+        -- sens jamais fait (02/01) : le même trajet dans l'autre sens donne une bonne idée de la durée
+        -- dans l'ordre : ta propre mesure, la durée connue, le sens inverse, puis la longueur du trajet
+        if not flight.dur then flight.guess = pending.known or Times()[pending.to .. " > " .. pending.from] end
+        flight.len, flight.cont = pending.len, pending.cont
+        local pace = flight.len and Pace()[flight.cont]
+        if not (flight.dur or flight.guess) and pace then flight.guess = flight.len * pace end
         if bar.icon then bar.icon:Show() end
         pending = nil
         self:Show()
@@ -89,7 +138,13 @@ function bar.Tick(_, dt)
     end
     if flight and not onTaxi then                                  -- atterrissage : on retient la durée
         local d = GetTime() - flight.start
-        if d > 5 then Times()[flight.key] = math.floor(d + 0.5) end
+        if d > 5 then
+            Times()[flight.key] = math.floor(d + 0.5)
+            if flight.len then                       -- l'allure s'affine à chaque vol
+                local old, now = Pace()[flight.cont], d / flight.len
+                Pace()[flight.cont] = old and (old * 0.7 + now * 0.3) or now
+            end
+        end
         flight = nil
         self:Hide()
     end
@@ -99,9 +154,13 @@ function bar.Tick(_, dt)
         if flight.dur then
             self:SetValue(math.min(1, spent / flight.dur))
             Say(string.format(T("Vol vers %s : encore %s", "Flying to %s: %s left"), Short(flight.to), Clock(flight.dur - spent)))
+        elseif flight.guess then
+            self:SetValue(math.min(1, spent / flight.guess))
+            Say(string.format(T("Vol vers %s : encore environ %s", "Flying to %s: about %s left"), Short(flight.to),
+                Clock(flight.guess - spent)))
         else
             self:SetValue(0)
-            Say(string.format(T("Vol vers %s : %s (premier vol)", "Flying to %s: %s (first flight)"), Short(flight.to), Clock(spent)))
+            Say(string.format(T("Vol vers %s : %s (premier vol)","Flying to %s: %s (first flight)"), Short(flight.to), Clock(spent)))
         end
     end
 end

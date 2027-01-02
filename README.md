@@ -7,7 +7,7 @@ Addon de confort pour quêter tranquillement sur **WoW Forever**, en **français
 
 > La liste complète, version par version, est dans [LISEZMOI.txt](LISEZMOI.txt) (anglais : [README.txt](README.txt)). Depuis la 1.6.0, ChillQuest regroupe aussi l'équivalent simple de nombreux addons (sacs et banque, barres d'action, tchat, récoltes, menace...), chacun désactivable. Ci-dessous, les fonctions d'origine.
 >
-> **1.19.0** : alerte d'enchère dépassée, or de tous les personnages, butin dans le bilan de donjon.
+> **1.19.0** : alerte d'enchère dépassée, or de tous les personnages, butin dans le bilan de donjon, curseur de visibilité des fenêtres, astuce du jour, durées de vol, boussole qui clignote.
 >
 > **1.18.0** : alertes de survie (noyade, élites, quêtes dangereuses), objets de quête mieux rangés, pierre de foyer dans la barre.
 >
@@ -79,6 +79,8 @@ Un fichier par fonction, chargés dans l'ordre de [ChillQuest.toc](ChillQuest.to
 
 [MIT](LICENSE.txt) — © 2026 Tyd46c (Frederic)
 
+Les durées des vols ([FlightData.lua](FlightData.lua)) viennent de [InFlight Taxi Timer](https://github.com/LudiusMaximus/InFlight) (© TotalPackage, Deranjata, LudiusMaximus, licence MIT reproduite dans le fichier). / Flight times come from InFlight Taxi Timer, MIT license, included in the file.
+
 ---
 
 ## English
@@ -90,7 +92,7 @@ A comfort addon for relaxed questing on **WoW Forever**, in **English and French
 - Commands (optional): `/chill help` in game. Optional addons: **Questie** and **TomTom**.
 - Install: copy the `ChillQuest` folder from the zip into `World of Warcraft\_forever_\Interface\AddOns\` with the game closed. Details in [README.txt](README.txt).
 - The full feature list, version by version, is in [README.txt](README.txt).
-- Latest (1.19.0): undercut auction alert, gold of all your characters, loot in the dungeon summary.
+- Latest (1.19.0): undercut auction alert, gold of all your characters, loot in the dungeon summary, window visibility slider, tip of the day, flight times, blinking compass.
 - 1.18.0: survival alerts (drowning, elites, dangerous quests), better sorted quest items, hearthstone in the consumables bar.
 - 1.17.0: aggro alert, clock that splits, magnet between frames, resizable quest tracker, chat link tooltips, better bank.
 - 1.16.0: getting-started window, new clock that fades, window backgrounds and animated edges, bag groups, boat timer and mini-games, flight bar fixed.

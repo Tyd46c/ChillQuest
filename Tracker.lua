@@ -190,6 +190,7 @@ if CQ.Shade then CQ.Shade(trackerBg, 0.05, 0.05, 0.08) else
     local bg = trackerBg:CreateTexture(nil, "BACKGROUND") bg:SetAllPoints() bg:SetColorTexture(0, 0, 0, 0.45)
 end
 if trackerBg.cqShade then trackerBg.cqShade:SetAlpha(0.7) end
+if CQ.WinFade then CQ.WinFade(frame, trackerBg) end           -- curseur de visibilité (ChillQuest.lua)
 if CQ.Edge then CQ.Edge(trackerBg, 0.55, 0.5, 0.42, 0.8, 12, 0) end
 
 local head = frame:CreateFontString(nil, "OVERLAY")

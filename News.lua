@@ -17,6 +17,14 @@ local PAGES = {
             "|cff66ccffGold|r: hover your gold under the bags for all characters.") end },
         { "dungeons", "INV_Box_01", function() return T("|cff66ccffDonjon|r : le butin dans le bilan de sortie.",
             "|cff66ccffDungeon|r: your loot in the end summary.") end },
+        { nil, "INV_Misc_Spyglass_01", function() return T("|cff66ccffFenêtres|r : un curseur à droite règle leur visibilité.",
+            "|cff66ccffWindows|r: a slider on the right sets their visibility.") end },
+        { "general", "INV_Misc_Book_09", function() return T("|cff66ccffAstuce du jour|r : une fonction à découvrir à la connexion.",
+            "|cff66ccffTip of the day|r: discover a feature at login.") end },
+        { "arrows", "Ability_Hunter_Pathfinding", function() return T("|cff66ccffBoussole|r : clignote à l'approche, son ancre la déplace.",
+            "|cff66ccffCompass|r: blinks as you get close, drag its anchor.") end },
+        { nil, "Ability_Mount_Gryphon_01", function() return T("|cff66ccffVols|r : la durée dès le premier vol.",
+            "|cff66ccffFlights|r: the time from the very first flight.") end },
     },
     guide = {
         { "general", "INV_Misc_Gear_01", function() return T("|cff66ccffRéglages|r : la roue dentée de l'horloge ou la minicarte.",
@@ -381,6 +389,109 @@ local function Show(which)
 end
 CQ.ShowNews = Show
 On("PLAYER_REGEN_DISABLED", function() if win then win:Hide() end end)
+
+------------------------------------------------------------------ astuce du jour (02/01)
+-- une petite carte, une fois par jour à la connexion : une fonction à la fois, avec un bouton vers son réglage.
+-- Même forme que les lignes ci-dessus : { page des réglages (nil : aucune), icône, texte }
+local TIPS = {
+    { "general", "INV_Misc_Spyglass_02", function() return T("Dans les réglages, la recherche en haut à gauche trouve tout.",
+        "In the settings, the search box at the top left finds everything.") end },
+    { "all", "INV_Misc_Spyglass_03", function() return T("L'onglet « Tout d'un coup d'œil » allume ou éteint chaque fonction.",
+        "The « At a glance » tab turns each feature on or off.") end },
+    { "chat", "INV_Letter_01", function() return T("Dans le tchat, la flèche haut rappelle tes derniers messages.",
+        "In chat, the up arrow recalls your last messages.") end },
+    { "bags", "INV_Misc_Coin_01", function() return T("Dans les sacs, la pièce d'or sert à marquer ce qu'il faut vendre.",
+        "In the bags, the gold coin lets you mark what to sell.") end },
+    { "bags", "INV_Misc_Bag_08", function() return T("Clique sur le titre d'une catégorie des sacs pour la replier.",
+        "Click a bag category title to collapse it.") end },
+    { nil, "INV_Misc_Spyglass_01", function() return T("Survole une fenêtre : le curseur à droite règle sa visibilité.",
+        "Hover a window: the slider on the right sets its visibility.") end },
+    { nil, "INV_Fabric_Linen_01", function() return T("La petite pièce de tissu, près d'une fenêtre, change son fond.",
+        "The small piece of cloth next to a window changes its background.") end },
+    { nil, "Ability_Rogue_Sprint", function() return T("Déplacer un cadre : glisse la petite ancre au coin.",
+        "Move a frame: drag the small corner anchor.") end },
+    { "plus", "INV_Potion_54", function() return T("En quittant une ville, on te rappelle s'il manque une potion ou un bandage.",
+        "Leaving a town, you are reminded if a potion or a bandage is missing.") end },
+    { "plus", "INV_Misc_QuestionMark", function() return T("L'infobulle d'un composant indique où te le procurer.",
+        "A reagent's tooltip tells you where to get it.") end },
+}
+local card
+local function BuildCard()
+    card = CreateFrame("Frame", "ChillQuestTip", UIParent)
+    card:SetSize(380, 104)
+    card:SetPoint("TOP", UIParent, "TOP", 0, -260)
+    card:SetFrameStrata("HIGH")
+    card:EnableMouse(true)
+    card:Hide()
+    card.bg = card:CreateTexture(nil, "BACKGROUND")
+    card.bg:SetAllPoints()
+    card.bg:SetColorTexture(0.05, 0.05, 0.07, 0.95)
+    if CQ.Dress then CQ.Dress(card.bg, 0.96) end
+    card.head = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    card.head:SetPoint("TOPLEFT", 12, -10)
+    card.icon = card:CreateTexture(nil, "ARTWORK")
+    card.icon:SetSize(30, 30)
+    card.icon:SetPoint("TOPLEFT", 12, -32)
+    card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    card.text = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    card.text:SetPoint("TOPLEFT", 52, -32)
+    card.text:SetWidth(314)
+    card.text:SetJustifyH("LEFT")
+    local ok, x = pcall(CreateFrame, "Button", nil, card, "UIPanelCloseButton")
+    if ok and x then
+        x:SetPoint("TOPRIGHT", 0, 0)
+        x:SetScript("OnClick", function() card:Hide() end)
+    end
+    card.open = CQ.MakeButton(card, "Voir le réglage", "Show the setting", 120, 0.2, 0.4, 0.22)
+    card.open:SetPoint("BOTTOMRIGHT", -10, 10)
+    card.open:SetScript("OnClick", function()
+        card:Hide()
+        if card.page and CQ.OpenOptions then safe("astuce", CQ.OpenOptions, card.page) end
+    end)
+    card.stop = CQ.MakeButton(card, "Plus d'astuces", "No more tips", 110, 0.27, 0.27, 0.3)
+    card.stop:SetPoint("BOTTOMLEFT", 10, 10)
+    card.stop:SetScript("OnClick", function() DB.tips = false card:Hide() end)
+end
+
+-- se referme toute seule au bout de 40 s, sauf si la souris est dessus
+local shown = 0
+local function Fold(mine)
+    C_Timer.After(40, function()
+        if mine ~= shown or not card:IsShown() then return end
+        if card.IsMouseOver and card:IsMouseOver() then Fold(mine) else card:Hide() end
+    end)
+end
+
+local function ShowTip()
+    if not DB then return end
+    if not card then BuildCard() end
+    DB.tipAt = (DB.tipAt or 0) % #TIPS + 1
+    local tip = TIPS[DB.tipAt]
+    card.page = tip[1]
+    card.head:SetText(T("Astuce du jour", "Tip of the day"))
+    card.icon:SetTexture("Interface\\Icons\\" .. tip[2])
+    card.text:SetText(tip[3]())
+    card.open:SetShown(tip[1] ~= nil)
+    card:Show()
+    shown = shown + 1
+    Fold(shown)
+end
+CQ.ShowTip = function() safe("astuce", ShowTip) end
+On("PLAYER_REGEN_DISABLED", function() if card then card:Hide() end end)
+
+On("PLAYER_ENTERING_WORLD", function(isLogin)
+    if isLogin ~= true then return end
+    C_Timer.After(9, function()                 -- après la fenêtre des nouveautés, et jamais en même temps
+        safe("astuce", function()
+            if not DB or DB.tips == false or (InCombatLockdown and InCombatLockdown()) then return end
+            if (win and win:IsShown()) or (ChillQuestWelcome and ChillQuestWelcome:IsShown()) then return end
+            local today = date and date("%Y-%m-%d")
+            if today and DB.tipDay == today then return end
+            DB.tipDay = today
+            ShowTip()
+        end)
+    end)
+end)
 
 -- au lancement du jeu seulement (pas à chaque /reload ni à chaque écran de chargement)
 On("PLAYER_ENTERING_WORLD", function(isLogin)

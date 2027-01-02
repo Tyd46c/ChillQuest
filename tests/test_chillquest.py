@@ -1099,6 +1099,25 @@ class FlecheAuSol(Base):
         self.assertTrue(self.jeu.eval("SIM.ns.PastimeButton:IsShown()"))
         self.sans_erreur()
 
+    def test_duree_connue_des_le_premier_vol(self):
+        self.jeu.connexion()
+        self.jeu.run("""
+            NumTaxiNodes = function() return 2 end
+            TaxiNodeName = function(i) return i == 1 and 'Hurlevent, Elwynn' or 'Fort-Lointain' end
+            TaxiNodeGetType = function(i) return i == 1 and 'CURRENT' or 'REACHABLE' end
+            GetTaxiMapID = function() return 1463 end
+            C_TaxiMap = { GetAllTaxiNodes = function()
+                return { { slotIndex = 1, nodeID = 2 }, { slotIndex = 2, nodeID = 3276 } } end }
+            UnitFactionGroup = function() return 'Alliance' end
+            UnitOnTaxi = function() return SIM.taxi end
+            TakeTaxiNode = function() end
+        """)
+        self.jeu.sim.fire("TAXIMAP_OPENED")
+        self.jeu.run("TakeTaxiNode(2) SIM.taxi = true")
+        self.jeu.run("ChillQuestFlightMotor:GetScript('OnUpdate')(ChillQuestFlightMotor, 1)")
+        self.assertIn("environ 4:05", self.jeu.eval("ChillQuestFlight.text:GetText()"))
+        self.sans_erreur()
+
     def test_traversee_en_bateau_et_passe_temps(self):
         self.jeu.connexion()
         self.jeu.run("""
@@ -8940,6 +8959,27 @@ class GuideEtNouveautes(Base):
         self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
         self.jeu.sim.advance(8)
         self.assertFalse(self.jeu.eval("ChillQuestNews:IsShown()"))
+        self.sans_erreur()
+
+
+class AstuceDuJour(Base):
+    """Demandé le 02/01 : une astuce à la connexion, une fois par jour, désactivable."""
+
+    def test_une_fois_par_jour(self):
+        self.jeu.connexion()
+        self.jeu.sim.advance(10)
+        self.jeu.run("ChillQuestWelcome:Hide() if ChillQuestNews then ChillQuestNews:Hide() end "
+                     "ChillQuestDB.newsHide = '1.19.0' ChillQuestDB.tipDay = nil")
+        self.jeu.sim.fire("PLAYER_ENTERING_WORLD", True, False)
+        self.jeu.sim.advance(10)
+        self.assertTrue(self.jeu.eval("ChillQuestTip ~= nil and ChillQuestTip:IsShown()"))
+        premiere = self.jeu.eval("ChillQuestTip.text:GetText()")
+        self.jeu.sim.advance(41)                                   # elle se referme toute seule
+        self.assertFalse(self.jeu.eval("ChillQuestTip:IsShown()"))
+        self.jeu.run("SIM.ns.ShowTip()")
+        self.assertNotEqual(self.jeu.eval("ChillQuestTip.text:GetText()"), premiere)
+        self.jeu.run("ChillQuestTip.stop:GetScript('OnClick')(ChillQuestTip.stop)")
+        self.assertEqual(self.jeu.eval("ChillQuestDB.tips"), False)
         self.sans_erreur()
 
 

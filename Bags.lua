@@ -827,6 +827,21 @@ local function Layout(v)
             end
             h:SetText(sign .. title .. " |cffaaaaaa(" .. #items .. ")|r")
             h:Show()
+            -- un trait doré qui prolonge le titre et s'efface (02/01) : les catégories se voient d'un coup d'œil
+            if not h.rule then
+                h.rule = v.area:CreateTexture(nil, "ARTWORK")
+                h.rule:SetHeight(1)
+                h.rule:SetColorTexture(1, 1, 1, 1)
+                if not (CreateColor and h.rule.SetGradient and pcall(h.rule.SetGradient, h.rule, "HORIZONTAL",
+                    CreateColor(1, 0.78, 0.25, 0.7), CreateColor(1, 0.78, 0.25, 0))) then
+                    h.rule:SetColorTexture(1, 0.78, 0.25, 0.35)
+                end
+            end
+            local used = h.GetStringWidth and tonumber(h:GetStringWidth()) or 0
+            h.rule:ClearAllPoints()
+            h.rule:SetPoint("TOPLEFT", v.area, "TOPLEFT", used + 6, -(y + 6))
+            h.rule:SetWidth(math.max(1, w - used - 6))
+            h.rule:SetShown(w - used - 6 > 10)
             if v == main and key then
                 v.heads = v.heads or {}
                 local c = v.heads[hi]
@@ -910,7 +925,10 @@ local function Layout(v)
     else
         Place(order)
     end
-    for i = hi + 1, #v.headers do v.headers[i]:Hide() end
+    for i = hi + 1, #v.headers do
+        v.headers[i]:Hide()
+        if v.headers[i].rule then v.headers[i].rule:Hide() end
+    end
     for i, c in pairs(v.heads or {}) do if i > hi then c:Hide() end end
     local h = math.max(y - GAP, SIZE)
     v.win.cqSlots, v.win.cqAllSlots = placed, all

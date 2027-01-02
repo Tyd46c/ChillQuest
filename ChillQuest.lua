@@ -543,8 +543,83 @@ do
         wins[#wins + 1] = frame
         frame:HookScript("OnShow", function() if store then Paint(frame) end end)
     end
+    -- visibilité de la fenêtre quand la souris n'y est pas (02/01), comme l'horloge : un curseur fin posé sur
+    -- le bord droit, montré seulement au survol. 100 % par défaut : rien ne change tant qu'on n'y touche pas.
+    local faders, ticking = {}, false
+    CQ.WinFade = function(frame, anchor)
+        local name = frame.GetName and frame:GetName()
+        if not name or frame.cqFade then return end
+        anchor = anchor or frame
+        local function Get()
+            local v = store and store.fade and tonumber(store.fade[name]) or 100
+            return math.max(20, math.min(100, v))
+        end
+        local bar = CreateFrame("Slider", nil, frame)
+        frame.cqFade = bar
+        bar:SetOrientation("VERTICAL")
+        bar:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -2, -76)    -- sous la croix et les deux petits boutons
+        bar:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -2, 12)
+        bar:SetWidth(8)
+        bar:SetFrameLevel((frame:GetFrameLevel() or 1) + 14)
+        bar:SetMinMaxValues(20, 100)             -- le jeu met le minimum en haut : la valeur est retournée (120 - v)
+        bar:SetValueStep(1)
+        if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
+        bar:EnableMouse(true)
+        local back = bar:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0.05, 0.05, 0.08, 0.85)
+        local thumb = bar:CreateTexture(nil, "OVERLAY")
+        thumb:SetColorTexture(1, 0.82, 0, 1)
+        thumb:SetSize(8, 12)
+        bar:SetThumbTexture(thumb)
+        bar:Hide()
+        local function Tip(self)
+            CQ.Tip(self, string.format(CQ.T("Visibilité sans la souris : %d %%", "Visibility without the mouse: %d%%"), Get()))
+            GameTooltip:AddLine(CQ.T("Molette : de 1 en 1", "Mouse wheel: one at a time"), 0.7, 0.7, 0.7)
+            GameTooltip:Show()
+        end
+        local function Set(v)
+            if not store then return end
+            store.fade = store.fade or {}
+            store.fade[name] = math.max(20, math.min(100, v))
+            if bar:IsMouseOver() then Tip(bar) end
+        end
+        bar:SetScript("OnValueChanged", function(_, v, byUser) if byUser then Set(math.floor(120 - v + 0.5)) end end)
+        bar:EnableMouseWheel(true)
+        bar:SetScript("OnMouseWheel", function(self, delta)
+            Set(Get() + (delta > 0 and 1 or -1))
+            self:SetValue(120 - Get())
+        end)
+        bar:SetScript("OnEnter", Tip)
+        bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- pas de OnUpdate (rien ne doit tourner à chaque image) : une seule minuterie commune passe voir les
+        -- fenêtres affichées
+        local touched = false
+        faders[#faders + 1] = function()
+            if not (store and frame:IsVisible()) then return end
+            local over = (anchor.IsMouseOver and anchor:IsMouseOver())
+                or (bar:IsShown() and bar.IsDraggingThumb and bar:IsDraggingThumb())
+            over = over and true or false
+            local show = over and (anchor:GetHeight() or 0) >= 150
+            if show ~= bar:IsShown() then
+                if show then bar:SetValue(120 - Get()) end
+                bar:SetShown(show)
+            end
+            local idle = Get()
+            if idle >= 100 and not touched then return end       -- jamais réglée : on ne touche à rien
+            local a = over and 1 or idle / 100
+            if not over and CQ.combatFaded and name == "ChillQuestTracker" then a = math.min(a, 0.3) end
+            touched = idle < 100
+            if math.abs((frame:GetAlpha() or 1) - a) > 0.01 then frame:SetAlpha(a) end
+        end
+        frame.cqFadeCheck = faders[#faders]
+    end
     CQ.WinBackLoad = function(db)
         store = db
+        if not ticking and CQ.Timer and CQ.Timer.NewTicker then
+            ticking = true
+            CQ.Timer.NewTicker(0.15, function() for _, check in ipairs(faders) do check() end end)
+        end
         for _, f in ipairs(wins) do Paint(f) end
     end
 end
@@ -553,6 +628,8 @@ local function Skin(frame, close, noHead)
     if frame.cqSkin then return end
     frame.cqSkin = true
     CQ.WinBack(frame, noHead)
+    -- les vraies fenêtres (pas les menus ni les petites bulles) ; les options ont déjà leur curseur d'opacité
+    if (close or not noHead) and frame.GetName and frame:GetName() ~= "ChillQuestOptions" then CQ.WinFade(frame) end
     if frame.bg then
         frame.bg:ClearAllPoints()
         frame.bg:SetPoint("TOPLEFT", 4, -4)                     -- sous le cadre, sans dépasser des coins
@@ -587,6 +664,36 @@ local function Skin(frame, close, noHead)
             self.cqFitted = nil
         end
     end)
+    -- bandeau de titre (02/01) : une bande plus chaude en haut et un trait doré qui s'efface sur les côtés.
+    -- Couche BORDER : au-dessus de tous les fonds (y compris celui choisi), sous les textes.
+    if not noHead and (close or frame.title) and CreateColor then
+        local function Piece(h, y, x1, x2, from, to, dir)
+            local t = frame:CreateTexture(nil, "BORDER")
+            t:SetPoint("TOPLEFT", x1, y)
+            t:SetPoint("TOPRIGHT", x2, y)
+            t:SetHeight(h)
+            t:SetColorTexture(1, 1, 1, 1)
+            if not (t.SetGradient and pcall(t.SetGradient, t, dir, from, to)) then t:SetColorTexture(0, 0, 0, 0) end
+        end
+        local mid = (frame:GetWidth() or 0) / 2
+        if mid < 20 then mid = 150 end
+        local function Gold(a) return CreateColor(1, 0.78, 0.25, a) end
+        Piece(24, -5, 5, -5, CreateColor(0.35, 0.24, 0.08, 0), CreateColor(0.35, 0.24, 0.08, 0.55), "VERTICAL")
+        local left = frame:CreateTexture(nil, "BORDER")
+        left:SetPoint("TOPLEFT", 8, -29)
+        left:SetPoint("TOPRIGHT", frame, "TOP", 0, -29)
+        left:SetHeight(1)
+        left:SetColorTexture(1, 1, 1, 1)
+        local right = frame:CreateTexture(nil, "BORDER")
+        right:SetPoint("TOPLEFT", frame, "TOP", 0, -29)
+        right:SetPoint("TOPRIGHT", -8, -29)
+        right:SetHeight(1)
+        right:SetColorTexture(1, 1, 1, 1)
+        if left.SetGradient then
+            pcall(left.SetGradient, left, "HORIZONTAL", Gold(0), Gold(0.8))
+            pcall(right.SetGradient, right, "HORIZONTAL", Gold(0.8), Gold(0))
+        end
+    end
     if close then
         local okX, x = pcall(CreateFrame, "Button", nil, frame, "UIPanelCloseButton")
         if not (okX and x) then x = MakeButton(frame, "X", "X", 20, 0.45, 0.14, 0.14) end

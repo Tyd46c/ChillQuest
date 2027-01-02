@@ -92,6 +92,7 @@ Wishlist.lua
 Attune.lua
 Extras.lua
 Social.lua
+FlightData.lua
 Flight.lua
 Pastime.lua
 Journal.lua

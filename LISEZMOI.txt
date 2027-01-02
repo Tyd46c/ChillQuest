@@ -220,6 +220,8 @@ CE QUE FAIT L'ADDON
     Autres classes (essayées seulement hors du jeu) : totems du chaman, démon et pierres du
     démoniste, Cri de guerre du guerrier, aura du paladin.
 - Nouveau en 1.19.0 :
+     Curseur de visibilité sur les fenêtres ; astuce du jour ; durées de vol ; boussole qui
+     clignote en approchant et se déplace par son ancre.
     Alerte quand quelqu'un vend moins cher que toi à l'hôtel des ventes ; or de tous tes
     personnages au survol de l'or des sacs ; butin dans le bilan de fin de donjon.
 - Nouveau en 1.18.0 :
@@ -392,6 +394,8 @@ Pour calculer l'empreinte de votre zip :
 LICENCE
 -------
 Licence MIT (voir LICENSE.txt) - (c) 2026 Tyd46c (Frederic).
+Les durées des vols (FlightData.lua) viennent de l'addon InFlight Taxi Timer
+(c) TotalPackage, Deranjata, LudiusMaximus - licence MIT, reproduite dans le fichier.
 
 
 IDÉES ET BUGS

@@ -767,9 +767,24 @@ local function NewPage(key, fr, en, dfr, den, fixed)
     p:SetSize(HOLDER_W, HOLDER_H)
     p:Hide()
     p.key = key
-    local h = Label(p, 13, 1, 0.82, 0)
-    h:SetPoint("TOPLEFT", 2, 0)
+    -- en-tête de page (02/01) : l'icône de l'onglet, un titre plus grand, un trait doré sous la phrase
+    local h = Label(p, 15, 1, 0.82, 0)
+    h:SetPoint("TOPLEFT", 24, 0)
     SetL(h, fr, en)
+    local icon = p:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("TOPLEFT", 1, 2)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexture(TAIL_ICONS[key] or ("Interface\\Icons\\" .. (TAB_ICONS[key] or "INV_Misc_Gear_01")))
+    local rule = p:CreateTexture(nil, "ARTWORK")
+    rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", 0, -34)
+    rule:SetWidth(PAGE_W)
+    rule:SetColorTexture(1, 1, 1, 1)
+    if not (CreateColor and rule.SetGradient and pcall(rule.SetGradient, rule, "HORIZONTAL",
+        CreateColor(1, 0.78, 0.25, 0.8), CreateColor(1, 0.78, 0.25, 0))) then
+        rule:SetColorTexture(1, 0.78, 0.25, 0.3)
+    end
     local d = Label(p, 11, 0.75, 0.75, 0.75)
     d:SetPoint("TOPLEFT", 2, -18)
     d:SetWidth(HOLDER_W - 4)
@@ -780,6 +795,9 @@ local function NewPage(key, fr, en, dfr, den, fixed)
     pages[#pages + 1] = p
     local t = Flat(MakeButton(optFrame, fr, en, TAB_W, 0, 0, 0), { 0, 0, 0, 0 })
     t:SetPoint("TOPLEFT", SIDE_X, TABS_TOP - (#pages - 1) * TAB_STEP)
+    t.card = t:CreateTexture(nil, "BACKGROUND", nil, -2)      -- chaque onglet sur sa petite carte (02/01)
+    t.card:SetAllPoints()
+    t.card:SetColorTexture(1, 1, 1, 0.05)
     t.mark = t:CreateTexture(nil, "ARTWORK")
     t.mark:SetPoint("TOPLEFT", 0, 0)
     t.mark:SetPoint("BOTTOMLEFT", 0, 0)
@@ -820,7 +838,11 @@ local function Heading(p, fr, en)
     line:SetHeight(1)
     line:SetPoint("LEFT", fs, "RIGHT", 8, 0)
     line:SetPoint("RIGHT", p, "TOPLEFT", PAGE_W, p.y - 7)
-    line:SetColorTexture(1, 0.82, 0, 0.22)
+    line:SetColorTexture(1, 1, 1, 1)
+    if not (CreateColor and line.SetGradient and pcall(line.SetGradient, line, "HORIZONTAL",
+        CreateColor(1, 0.78, 0.25, 0.65), CreateColor(1, 0.78, 0.25, 0))) then
+        line:SetColorTexture(1, 0.82, 0, 0.22)
+    end
     p.y = p.y - 20
 end
 
@@ -919,7 +941,7 @@ local function Stepper(p, fr, en, get, set, step, lo, hi, tfr, ten, fmt)
     SetHelp(row, fr, en, tfr, ten)
     SetHelp(plus, fr, en, tfr, ten)
     SetHelp(minus, fr, en, tfr, ten)
-    optRows[#optRows + 1] = { refresh = function() val:SetText(type(fmt) == "function" and fmt(get() or 0) or string.format(fmt or "%.2f", get() or 1)) end }
+    optRows[#optRows + 1] = { refresh = function() val:SetText(type(fmt) == "function" and fmt(get() or 0) or string.format(fmt or (step % 1 == 0 and "%.0f" or "%.2f"), get() or 1)) end }
     Index(p, row, fr, en, tfr, ten, p.y)
     p.y = p.y - 26
 end
@@ -1302,7 +1324,13 @@ local function BuildOptions()
         function(v) DB.magnet = v end,
         "Un cadre de ChillQuest lâché près d'un autre se colle à lui ou s'aligne sur lui.",
         "A ChillQuest frame dropped near another one sticks to it or lines up with it.")
-    p = NewPage("clock", "Horloge", "Clock", "L'horloge en haut de l'écran et ce qu'elle affiche.",
+    Toggle(p, "Astuce du jour", "Tip of the day", function() return DB.tips ~= false end,
+        function(v) DB.tips = v end,
+        "À la connexion, une petite carte te fait découvrir une fonction. Une fois par jour.",
+        "At login, a small card shows you one feature. Once a day.")
+    Action(p, "Voir une astuce", "Show a tip", Hide(function() CQ.ShowTip() end),
+        "Affiche l'astuce suivante tout de suite.", "Shows the next tip right away.", true)
+    p = NewPage("clock","Horloge", "Clock", "L'horloge en haut de l'écran et ce qu'elle affiche.",
         "The clock at the top of the screen and what it shows.")
     Mod(p, "clock")
     Toggle(p, "Heure au format 24h", "24-hour time", function() return DB.clock.h24 end, function(v) DB.clock.h24 = v end,
@@ -1455,6 +1483,9 @@ local function BuildOptions()
     Mod(p, "auto")
     Mod(p, "corpse")
     Mod(p, "ground")
+    Toggle(p, "Flèche au sol : clignote en approchant", "Ground arrow: blinks as you get close",
+        function() return DB.arrowFeet.blink ~= false end, function(v) DB.arrowFeet.blink = v end,
+        "À moins de 500 m, la flèche clignote, de plus en plus vite.", "Within 500 yd, the arrow blinks, faster and faster.")
     Mod(p, "mapcoords")
     Stepper(p, "Flèche en haut de l'écran : taille", "Arrow at the top of the screen: size", function() return DB.nav.scale end,
         function(v) DB.nav.scale = v; if ChillQuestNavArrow then ChillQuestNavArrow:SetScale(v) end end, 0.1, 0.5, 2,
